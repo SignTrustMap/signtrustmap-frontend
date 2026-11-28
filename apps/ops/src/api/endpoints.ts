@@ -32,6 +32,7 @@ export const API_ENDPOINTS = {
     UPDATE_STATUS: (userId: string) => `/api/v1/admin/users/${userId}/status`,
     LOW_RELIABILITY: '/api/v1/admin/users/low-reliability',
     BAN_WAVE: '/api/v1/admin/users/ban-wave',
+    STATISTICS_SUMMARY: '/api/v1/admin/users/statistics/summary',
   },
 
   ROLES: {
@@ -170,6 +171,7 @@ export const API_ENDPOINTS = {
   // ── Revalidation Field Tasks & Evidence Verification ──────────────
   REVALIDATION: {
     TASKS: '/api/v1/revalidation/tasks',
+    TASKS_SUMMARY: '/api/v1/revalidation/tasks/summary',
     TASK_DETAIL: (id: string) => `/api/v1/revalidation/tasks/${id}`,
     TASK_MAP: '/api/v1/revalidation/tasks/map',
     TASK_CHECK_IN: (id: string) => `/api/v1/revalidation/tasks/${id}/check-in`,

@@ -1,494 +1,723 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useCallback } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '@/features/auth/AuthContext'
 import { useTranslation } from 'react-i18next'
-import CustomSelect from '@/components/common/CustomSelect'
 import PageHeader from '@/components/common/PageHeader'
+import { ArrowsClockwise } from '@phosphor-icons/react'
 import {
-  Users,
-  WarningCircle,
-  FolderSimple,
-  ArrowUpRight,
-  DotsThreeVertical,
-  DownloadSimple,
-  CalendarBlank,
-  ShieldCheck,
-  HardDrives,
-  CheckSquare,
-  Flag,
-  Funnel,
-} from '@phosphor-icons/react'
-import {
-  adminKpisData,
-  adminActivitiesData,
-} from '@/data'
-import {
+  AiopsService,
+  auditService,
   candidatesService,
   catalogService,
-  revalidationService,
   escalationService,
+  revalidationService,
+  userService,
+  type AuditLogRecord,
+  type MetricItem,
+  type MissingTypeReportItem,
+  type ModerationCaseItem,
+  type ModelVersionItem,
+  type PlatformUsersSummary,
+  type RevalidationTasksSummary,
 } from '@/api/services'
+import {
+  ClassifierVersionsChartCard,
+  DonutChartCard,
+  SimpleHorizontalBarCard,
+  type ClassifierVersionMetricPoint,
+  type DonutSegment,
+  type SimpleBarItem,
+} from './components/DashboardCharts'
+
+interface KpiCardItem {
+  label: string
+  value: string
+  subtext: string
+  to: string
+  accent?: 'default' | 'warning'
+}
+
+interface StaffDashboardState {
+  pendingCandidates: number
+  inReviewCandidates: number
+  resolvedCandidates: number
+  totalCandidates: number
+  missingReportsTotal: number
+  missingReports: MissingTypeReportItem[]
+  revalidationSummary: RevalidationTasksSummary | null
+  openCasesTotal: number
+  openCases: ModerationCaseItem[]
+}
+
+interface AdminDashboardState {
+  summary: PlatformUsersSummary | null
+  lowReliabilityCount: number
+  auditLogs: AuditLogRecord[]
+}
+
+function formatDate(dateStr?: string | null): string {
+  if (!dateStr) return '—'
+  const d = new Date(dateStr)
+  if (Number.isNaN(d.getTime())) return String(dateStr)
+  const hh = String(d.getHours()).padStart(2, '0')
+  const mm = String(d.getMinutes()).padStart(2, '0')
+  const dd = String(d.getDate()).padStart(2, '0')
+  const mo = String(d.getMonth() + 1).padStart(2, '0')
+  return `${hh}:${mm} · ${dd}/${mo}/${d.getFullYear()}`
+}
+
+function formatCount(value?: number | null): string {
+  if (value === undefined || value === null || Number.isNaN(value)) return '0'
+  return Number(value).toLocaleString('vi-VN')
+}
+
+function pickMetricValue(metrics: MetricItem[], metricName: string): number | null {
+  const byName = metrics.filter((m) => m.metric_name === metricName)
+  if (byName.length === 0) return null
+  const testMatch = byName.find((m) => String(m.split || '').toUpperCase() === 'TEST')
+  const valMatch = byName.find((m) => String(m.split || '').toUpperCase() === 'VAL')
+  const picked = testMatch ?? valMatch ?? byName[0]
+  return typeof picked.metric_value === 'number' && !Number.isNaN(picked.metric_value)
+    ? picked.metric_value
+    : null
+}
+
+function selectVersionsForChart(versions: ModelVersionItem[], limit = 10): ModelVersionItem[] {
+  const sortedAsc = [...versions].sort((a, b) => {
+    const tA = a.created_at ? new Date(a.created_at).getTime() : 0
+    const tB = b.created_at ? new Date(b.created_at).getTime() : 0
+    return tA - tB || a.id - b.id
+  })
+  if (sortedAsc.length <= limit) return sortedAsc
+  const recent = sortedAsc.slice(-limit)
+  const activeVer = sortedAsc.find((v) => v.is_active)
+  if (activeVer && !recent.some((v) => v.id === activeVer.id)) {
+    return [activeVer, ...recent.slice(1)]
+  }
+  return recent
+}
+
+function KpiGrid({ items, isLoading }: { items: KpiCardItem[]; isLoading: boolean }) {
+  return (
+    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      {items.map((kpi) => (
+        <Link
+          key={kpi.label}
+          to={kpi.to}
+          className="bg-white dark:bg-[#0A171C] border border-[#E8E4E3] dark:border-white/10 rounded-2xl p-5 shadow-xs hover:border-[#007b8b]/50 dark:hover:border-[#00c4de]/40 transition-colors block"
+        >
+          <span className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider block">
+            {kpi.label}
+          </span>
+          {isLoading ? (
+            <>
+              <div className="mt-3 h-8 w-20 rounded-md bg-gray-200/80 dark:bg-white/10 animate-pulse" />
+              <div className="mt-2 h-3.5 w-36 rounded bg-gray-100 dark:bg-white/10 animate-pulse" />
+            </>
+          ) : (
+            <>
+              <div className="mt-3 text-2xl sm:text-3xl font-extrabold text-gray-900 dark:text-white tracking-tight font-mono">
+                {kpi.value}
+              </div>
+              <div
+                className={`mt-2 text-xs font-medium truncate ${
+                  kpi.accent === 'warning'
+                    ? 'text-amber-600 dark:text-amber-400'
+                    : 'text-gray-500 dark:text-gray-400'
+                }`}
+              >
+                {kpi.subtext}
+              </div>
+            </>
+          )}
+        </Link>
+      ))}
+    </div>
+  )
+}
+
+const SKELETON_ROW_WIDTHS = ['w-44', 'w-56', 'w-40', 'w-52', 'w-36']
+
+function ListSkeleton({ rows = 4 }: { rows?: number }) {
+  return (
+    <div className="divide-y divide-gray-100 dark:divide-white/5 animate-pulse">
+      {Array.from({ length: rows }).map((_, idx) => (
+        <div key={idx} className="py-3 flex items-center justify-between gap-4">
+          <span
+            className={`h-3.5 rounded bg-gray-200/80 dark:bg-white/10 ${
+              SKELETON_ROW_WIDTHS[idx % SKELETON_ROW_WIDTHS.length]
+            }`}
+          />
+          <span className="h-3 w-24 rounded bg-gray-100 dark:bg-white/10 shrink-0" />
+        </div>
+      ))}
+    </div>
+  )
+}
 
 export default function DashboardPage() {
   const { user } = useAuth()
-  const { t } = useTranslation('ops')
+  const { t, i18n } = useTranslation('ops')
+  const navigate = useNavigate()
+  const isEn = i18n.language?.startsWith('en')
   const isAdmin = user?.role === 'admin'
 
-  const [timeRange, setTimeRange] = useState('30d')
-  const [feedFilter, setFeedFilter] = useState('all')
-
-  // Live real API stats for staff
-  const [liveStaffStats, setLiveStaffStats] = useState({
-    candidatesCount: 0,
-    reportsCount: 0,
-    tasksCount: 0,
-    casesCount: 0,
+  const [isLoading, setIsLoading] = useState(true)
+  const [adminData, setAdminData] = useState<AdminDashboardState>({
+    summary: null,
+    lowReliabilityCount: 0,
+    auditLogs: [],
   })
-  const [isLoadingStats, setIsLoadingStats] = useState(true)
+  const [classifierVersions, setClassifierVersions] = useState<ClassifierVersionMetricPoint[]>([])
+  const [isClassifierLoading, setIsClassifierLoading] = useState(false)
+  const [classifierError, setClassifierError] = useState(false)
+  const [staffData, setStaffData] = useState<StaffDashboardState>({
+    pendingCandidates: 0,
+    inReviewCandidates: 0,
+    resolvedCandidates: 0,
+    totalCandidates: 0,
+    missingReportsTotal: 0,
+    missingReports: [],
+    revalidationSummary: null,
+    openCasesTotal: 0,
+    openCases: [],
+  })
 
-  useEffect(() => {
-    if (isAdmin) return
-
-    let active = true
-    setIsLoadingStats(true)
-
-    Promise.allSettled([
-      candidatesService.getCandidates({ page: 1, pageSize: 1 }),
-      catalogService.getMissingReports({ page: 1, pageSize: 1, status: 'PENDING' }),
-      revalidationService.getTasks({ page: 1, pageSize: 1, status: 'ALL' }),
-      escalationService.getCases({ page: 1, pageSize: 1, status: 'OPEN' }),
-    ]).then(([qRes, mRes, tRes, cRes]) => {
-      if (!active) return
-      const candidatesCount = qRes.status === 'fulfilled' ? (qRes.value?.total ?? qRes.value?.items?.length ?? 0) : 0
-      const reportsCount = mRes.status === 'fulfilled' ? (mRes.value?.total ?? 0) : 0
-      const tasksCount = tRes.status === 'fulfilled' ? (tRes.value?.total ?? 0) : 0
-      const casesCount = cRes.status === 'fulfilled' ? (cRes.value?.total ?? 0) : 0
-
-      setLiveStaffStats({
-        candidatesCount,
-        reportsCount,
-        tasksCount,
-        casesCount,
+  const loadClassifierVersions = useCallback(async () => {
+    if (!isAdmin) return
+    setIsClassifierLoading(true)
+    setClassifierError(false)
+    try {
+      const list = await AiopsService.getClassifierVersions()
+      if (!Array.isArray(list) || list.length === 0) {
+        setClassifierVersions([])
+        return
+      }
+      const selected = selectVersionsForChart(list, 10)
+      const evalResults = await Promise.allSettled(
+        selected.map((v) => AiopsService.getClassifierEvaluation(v.id))
+      )
+      const points: ClassifierVersionMetricPoint[] = selected.map((v, idx) => {
+        const res = evalResults[idx]
+        const metrics =
+          res?.status === 'fulfilled' && Array.isArray(res.value?.metrics) ? res.value.metrics : []
+        return {
+          id: v.id,
+          versionTag: v.version_tag,
+          isActive: v.is_active,
+          top1Accuracy: pickMetricValue(metrics, 'top1_accuracy'),
+          top5Accuracy: pickMetricValue(metrics, 'top5_accuracy'),
+          macroF1: pickMetricValue(metrics, 'macro_f1'),
+        }
       })
-      setIsLoadingStats(false)
-    })
-
-    return () => {
-      active = false
+      setClassifierVersions(points)
+    } catch {
+      setClassifierError(true)
+      setClassifierVersions([])
+    } finally {
+      setIsClassifierLoading(false)
     }
   }, [isAdmin])
 
-  // Icons map for KPIs
-  const adminIcons = [
-    <Users size={22} weight="bold" />,
-    <ShieldCheck size={22} weight="bold" />,
-    <HardDrives size={22} weight="bold" />,
-    <WarningCircle size={22} weight="bold" />,
-  ]
-
-  const staffIcons = [
-    <FolderSimple size={22} weight="bold" />,
-    <Flag size={22} weight="bold" />,
-    <CheckSquare size={22} weight="bold" />,
-    <Users size={22} weight="bold" />,
-  ]
-
-  const staffKpis = [
-    {
-      label: t('dashboard.kpi_staff_candidates_label', 'Hồ sơ biển báo cần duyệt'),
-      value: isLoadingStats ? '...' : String(liveStaffStats.candidatesCount),
-      change: `${liveStaffStats.candidatesCount}`,
-      changeText: t('dashboard.kpi_staff_candidates_sub', 'hồ sơ trong hàng đợi'),
-      isWarning: liveStaffStats.candidatesCount > 0,
-      iconBg: 'bg-[#d3f7ff] text-[#007b8b] dark:bg-[#00c4de]/20 dark:text-[#00c4de]',
-    },
-    {
-      label: t('dashboard.kpi_staff_reports_label', 'Đề xuất loại biển mới'),
-      value: isLoadingStats ? '...' : String(liveStaffStats.reportsCount),
-      change: `${liveStaffStats.reportsCount}`,
-      changeText: t('dashboard.kpi_staff_reports_sub', 'chờ xử lý'),
-      isWarning: liveStaffStats.reportsCount > 0,
-      iconBg: 'bg-red-100 text-red-600 dark:bg-red-500/20 dark:text-red-400',
-    },
-    {
-      label: t('dashboard.kpi_staff_tasks_label', 'Nhiệm vụ tái xác thực'),
-      value: isLoadingStats ? '...' : String(liveStaffStats.tasksCount),
-      change: `${liveStaffStats.tasksCount}`,
-      changeText: t('dashboard.kpi_staff_tasks_sub', 'đang mở trên hệ thống'),
-      isPositive: true,
-      iconBg: 'bg-amber-100 text-amber-700 dark:bg-amber-500/20 dark:text-amber-400',
-    },
-    {
-      label: t('dashboard.kpi_staff_credits_label', 'Sự cố / ca tranh chấp'),
-      value: isLoadingStats ? '...' : String(liveStaffStats.casesCount),
-      change: `${liveStaffStats.casesCount}`,
-      changeText: t('dashboard.kpi_staff_credits_sub', 'ca tiếp nhận'),
-      isNeutral: true,
-      iconBg: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-400',
-    },
-  ]
-
-  const adminKpis = adminKpisData.map((kpi, idx) => {
-    let label = kpi.label
-    let changeText = kpi.changeText
-    if (idx === 0) {
-      label = t('dashboard.kpi_admin_users_label')
-      changeText = t('dashboard.kpi_admin_users_sub')
-    } else if (idx === 1) {
-      label = t('dashboard.kpi_admin_staff_label')
-      changeText = t('dashboard.kpi_admin_staff_sub')
-    } else if (idx === 2) {
-      label = t('dashboard.kpi_admin_audit_label')
-      changeText = t('dashboard.kpi_admin_audit_sub')
-    } else if (idx === 3) {
-      label = t('dashboard.kpi_admin_security_label')
-      changeText = t('dashboard.kpi_admin_security_sub')
+  const loadDashboard = useCallback(async () => {
+    setIsLoading(true)
+    if (isAdmin) {
+      loadClassifierVersions()
     }
-    return { ...kpi, label, changeText }
-  })
+    try {
+      if (isAdmin) {
+        const [summaryRes, lowRelRes, logsRes] = await Promise.allSettled([
+          userService.getUsersSummary(),
+          userService.getLowReliabilityUsers({ page: 1, pageSize: 1 }),
+          auditService.getAuditLogs({ page: 1, pageSize: 6 }),
+        ])
 
-  const currentKpis = isAdmin ? adminKpis : staffKpis
-  const currentIcons = isAdmin ? adminIcons : staffIcons
+        const summary =
+          summaryRes.status === 'fulfilled'
+            ? ((summaryRes.value as any)?.data ?? summaryRes.value ?? null)
+            : null
+        const lowReliabilityCount =
+          lowRelRes.status === 'fulfilled' ? (lowRelRes.value?.total ?? 0) : 0
+        const auditLogs =
+          logsRes.status === 'fulfilled' && Array.isArray(logsRes.value?.items)
+            ? logsRes.value.items
+            : []
 
-  // Admin activities fallback; staff activities is empty if no live events
-  const recentActivities = isAdmin
-    ? adminActivitiesData.map((act) => ({
-        ...act,
-        title: t(`dashboard.act_admin_${act.id}_title`, { defaultValue: act.title }),
-        desc: t(`dashboard.act_admin_${act.id}_desc`, { defaultValue: act.desc }),
-      }))
-    : []
+        setAdminData({ summary, lowReliabilityCount, auditLogs })
+      } else {
+        const [candRes, missingRes, revalRes, casesRes] = await Promise.allSettled([
+          candidatesService.getCandidates({ page: 1, pageSize: 1 }),
+          catalogService.getMissingReports({ page: 1, pageSize: 5, status: 'PENDING' }),
+          revalidationService.getTasksSummary(),
+          escalationService.getCases({ page: 1, pageSize: 5, status: 'OPEN' }),
+        ])
 
-  return (
-    <div className="p-6 sm:p-8 max-w-7xl mx-auto space-y-6">
-      {/* Top Header */}
-      <PageHeader
-        title={isAdmin ? t('dashboard.admin_title') : t('dashboard.staff_title')}
-        actions={
-          <>
-            {/* Time Range Custom Dropdown */}
-            <CustomSelect
-              value={timeRange}
-              onChange={setTimeRange}
-              leftIcon={<CalendarBlank size={16} />}
-              options={[
-                { value: '7d', label: t('dashboard.time_range_7') },
-                { value: '30d', label: t('dashboard.time_range_30') },
-                { value: '90d', label: t('dashboard.time_range_90') },
-              ]}
-            />
+        const candVal = candRes.status === 'fulfilled' ? candRes.value : null
+        const counts = candVal?.counts
+        const pendingCandidates = counts?.PENDING_REVIEW ?? counts?.unprocessed ?? 0
+        const inReviewCandidates = counts?.IN_CONSENSUS ?? counts?.inReview ?? 0
+        const resolvedCandidates = counts?.RESOLVED ?? counts?.reviewed ?? 0
+        const totalCandidates = counts?.ALL ?? candVal?.total ?? 0
 
-            {/* Export Button */}
-            <button
-              type="button"
-              className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-white dark:bg-white/5 border border-[#E8E4E3] dark:border-white/10 text-gray-700 dark:text-gray-200 hover:bg-gray-100/80 dark:hover:bg-white/10 transition-colors shadow-xs"
-            >
-              <DownloadSimple size={16} />
-              <span>{t('dashboard.export_report')}</span>
-            </button>
-          </>
-        }
-      />
+        const missingVal = missingRes.status === 'fulfilled' ? missingRes.value : null
+        const revalidationSummary =
+          revalRes.status === 'fulfilled'
+            ? ((revalRes.value as any)?.data ?? revalRes.value ?? null)
+            : null
+        const casesVal = casesRes.status === 'fulfilled' ? casesRes.value : null
 
-      {/* 4 Top KPI Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
-        {currentKpis.map((kpi, index) => {
-          return (
-            <div
-              key={kpi.label}
-              className="bg-white dark:bg-[#0A171C] border border-[#E8E4E3] dark:border-white/10 rounded-2xl p-5 shadow-xs hover:shadow-md transition-shadow relative overflow-hidden group"
-            >
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">
-                  {kpi.label}
-                </span>
-                <span
-                  className={`p-2 rounded-xl transition-transform group-hover:scale-110 duration-200 ${kpi.iconBg}`}
-                >
-                  {currentIcons[index]}
-                </span>
-              </div>
+        setStaffData({
+          pendingCandidates,
+          inReviewCandidates,
+          resolvedCandidates,
+          totalCandidates,
+          missingReportsTotal: missingVal?.total ?? 0,
+          missingReports: Array.isArray(missingVal?.items) ? missingVal.items : [],
+          revalidationSummary,
+          openCasesTotal: casesVal?.total ?? 0,
+          openCases: Array.isArray(casesVal?.items) ? casesVal.items : [],
+        })
+      }
+    } finally {
+      setIsLoading(false)
+    }
+  }, [isAdmin, loadClassifierVersions])
 
-              <div className="mt-4 flex items-baseline gap-2">
-                <span className="text-2xl sm:text-3xl font-extrabold text-gray-900 dark:text-white tracking-tight">
-                  {kpi.value}
-                </span>
-              </div>
+  useEffect(() => {
+    loadDashboard()
+  }, [loadDashboard])
 
-              <div className="mt-2 flex items-center gap-1.5 text-xs">
-                {kpi.isPositive ? (
-                  <span className="inline-flex items-center text-emerald-600 dark:text-emerald-400 font-bold">
-                    <ArrowUpRight size={14} weight="bold" />
-                    {kpi.change}
-                  </span>
-                ) : kpi.isWarning ? (
-                  <span className="inline-flex items-center text-amber-600 dark:text-amber-400 font-bold">
-                    <ArrowUpRight size={14} weight="bold" />
-                    {kpi.change}
-                  </span>
-                ) : (
-                  <span className="text-gray-500 font-medium">{kpi.change}</span>
-                )}
-                <span className="text-gray-400 truncate">{kpi.changeText}</span>
-              </div>
-            </div>
-          )
-        })}
-      </div>
+  const viewAllLabel = t('dashboard.view_all', isEn ? 'View all' : 'Xem tất cả')
+  const refreshLabel = t('dashboard.refresh', isEn ? 'Refresh' : 'Làm mới')
 
-      {/* Middle Grid: Charts Section (8 cols left, 4 cols right) */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        {/* Left: Operations Progress Chart (8 cols) */}
-        <div className="lg:col-span-8 bg-white dark:bg-[#0A171C] border border-[#E8E4E3] dark:border-white/10 rounded-2xl p-6 shadow-xs flex flex-col justify-between">
-          <div className="flex items-center justify-between mb-4">
-            <div>
-              <h2 className="text-base font-bold text-gray-900 dark:text-white">
-                {isAdmin ? t('dashboard.chart_line_admin_title') : t('dashboard.chart_line_staff_title')}
-              </h2>
-              <p className="text-xs text-gray-400 mt-0.5">
-                {isAdmin ? t('dashboard.chart_line_admin_subtitle') : t('dashboard.chart_line_staff_subtitle')}
-              </p>
-            </div>
-            <button className="text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 p-1">
-              <DotsThreeVertical size={18} weight="bold" />
-            </button>
-          </div>
+  const refreshButton = (
+    <button
+      type="button"
+      onClick={loadDashboard}
+      disabled={isLoading}
+      className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold bg-white dark:bg-white/5 border border-[#E8E4E3] dark:border-white/10 text-gray-700 dark:text-gray-200 hover:bg-gray-100/80 dark:hover:bg-white/10 transition-colors cursor-pointer disabled:opacity-50"
+    >
+      <ArrowsClockwise size={15} className={isLoading ? 'animate-spin' : ''} />
+      <span>{refreshLabel}</span>
+    </button>
+  )
 
-          {/* SVG Line Chart */}
-          <div className="w-full h-56 pt-2">
-            <svg viewBox="0 0 720 200" className="w-full h-full overflow-visible">
-              <defs>
-                <linearGradient id="chartGradient" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#00c4de" stopOpacity="0.25" />
-                  <stop offset="100%" stopColor="#00c4de" stopOpacity="0.0" />
-                </linearGradient>
-              </defs>
+  if (isAdmin) {
+    const s = adminData.summary
+    const staffAndReviewers = (s?.usersByRole?.staff ?? 0) + (s?.usersByRole?.reviewer ?? 0)
+    const navTotal = s?.navigationSummary?.totalSessions ?? 0
+    const navCompleted = s?.navigationSummary?.completedSessions ?? 0
+    const navCompletionRate = navTotal > 0 ? Number(((navCompleted / navTotal) * 100).toFixed(1)) : 0
 
-              {/* Grid Lines */}
-              {[0, 50, 100, 150].map((y) => (
-                <line
-                  key={y}
-                  x1="40"
-                  y1={y}
-                  x2="700"
-                  y2={y}
-                  stroke="currentColor"
-                  className="text-gray-100 dark:text-white/5"
-                  strokeWidth="1"
-                />
-              ))}
+    const adminKpis: KpiCardItem[] = [
+      {
+        label: t('dashboard.kpi_admin_users_label'),
+        value: formatCount(s?.totalUsers ?? 0),
+        subtext: `${t('dashboard.active_users', isEn ? 'Active' : 'Đang hoạt động')}: ${formatCount(s?.usersByStatus?.active ?? 0)}`,
+        to: '/users',
+      },
+      {
+        label: t('dashboard.kpi_admin_staff_label'),
+        value: formatCount(staffAndReviewers),
+        subtext: `${t('dashboard.admin_count', isEn ? 'Admin' : 'Quản trị viên')}: ${formatCount(s?.usersByRole?.admin ?? 0)}`,
+        to: '/roles',
+      },
+      {
+        label: t('dashboard.kpi_admin_signs_label', isEn ? 'Verified Signs' : 'Biển báo đã xác minh'),
+        value: formatCount(s?.surveysSummary?.totalVerifiedSignsGenerated ?? 0),
+        subtext: `${t('dashboard.survey_submissions', isEn ? 'Submissions' : 'Bản khảo sát')}: ${formatCount(s?.surveysSummary?.totalSubmissions ?? 0)}`,
+        to: '/catalog',
+      },
+      {
+        label: t('dashboard.kpi_admin_security_label'),
+        value: formatCount(adminData.lowReliabilityCount),
+        subtext: `${t('dashboard.banned_users', isEn ? 'Banned' : 'Đã khóa')}: ${formatCount(s?.usersByStatus?.banned ?? 0)}`,
+        to: '/users',
+        accent: adminData.lowReliabilityCount > 0 ? 'warning' : 'default',
+      },
+    ]
 
-              {/* Area under line 1 */}
-              <polygon
-                points="50,140 210,90 360,110 520,40 670,20 670,180 50,180"
-                fill="url(#chartGradient)"
-              />
+    const roleSegments: DonutSegment[] = [
+      {
+        label: t('dashboard.legend_driver'),
+        value: s?.usersByRole?.driver ?? 0,
+        color: '#00c4de',
+      },
+      {
+        label: t('dashboard.legend_surveyor'),
+        value: s?.usersByRole?.surveyor ?? 0,
+        color: '#10b981',
+      },
+      {
+        label: t('dashboard.role_reviewer', isEn ? 'Reviewer' : 'Kiểm duyệt viên'),
+        value: s?.usersByRole?.reviewer ?? 0,
+        color: '#6366f1',
+      },
+      {
+        label: t('dashboard.role_staff', isEn ? 'Staff' : 'Nhân viên'),
+        value: s?.usersByRole?.staff ?? 0,
+        color: '#f59e0b',
+      },
+      {
+        label: t('dashboard.role_admin', isEn ? 'Admin' : 'Quản trị viên'),
+        value: s?.usersByRole?.admin ?? 0,
+        color: '#64748b',
+      },
+    ]
 
-              {/* Main Line 1 (Cyan) */}
-              <polyline
-                points="50,140 210,90 360,110 520,40 670,20"
-                fill="none"
-                stroke="#00c4de"
-                strokeWidth="3"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
+    const platformBars: SimpleBarItem[] = [
+      {
+        label: t('dashboard.perf_reviews', isEn ? 'Candidate review consensus' : 'Kiểm duyệt hồ sơ'),
+        percent: s?.reviewsSummary?.platformAccuracyRate ?? 0,
+        displayValue: `${s?.reviewsSummary?.platformAccuracyRate ?? 0}%`,
+      },
+      {
+        label: t('dashboard.perf_surveys', isEn ? 'Field survey approval' : 'Khảo sát thực địa'),
+        percent: s?.surveysSummary?.platformAcceptanceRate ?? 0,
+        displayValue: `${s?.surveysSummary?.platformAcceptanceRate ?? 0}%`,
+      },
+      {
+        label: t('dashboard.perf_hazards', isEn ? 'Traffic hazard verification' : 'Cảnh báo giao thông'),
+        percent: s?.hazardsSummary?.platformConfirmedRatio ?? 0,
+        displayValue: `${s?.hazardsSummary?.platformConfirmedRatio ?? 0}%`,
+      },
+      {
+        label: t('dashboard.perf_navigation', isEn ? 'Navigation completion' : 'Phiên dẫn đường'),
+        percent: navCompletionRate,
+        displayValue: `${navCompletionRate}%`,
+      },
+    ]
 
-              {/* Points on Line 1 */}
-              {[[50, 140], [210, 90], [360, 110], [520, 40], [670, 20]].map(([cx, cy], i) => (
-                <circle
-                  key={i}
-                  cx={cx}
-                  cy={cy}
-                  r="4"
-                  fill="#00c4de"
-                  className="stroke-white dark:stroke-[#0A171C]"
-                  strokeWidth="2"
-                />
-              ))}
+    const adminPerfFooter = [
+      {
+        label: t('dashboard.metric_pending_consensus', isEn ? 'Pending consensus' : 'Chờ đồng thuận'),
+        value: formatCount(s?.reviewsSummary?.totalPendingConsensus ?? 0),
+      },
+      {
+        label: t('dashboard.metric_active_nav', isEn ? 'Active routes' : 'Đang dẫn đường'),
+        value: formatCount(s?.navigationSummary?.activeSessions ?? 0),
+      },
+    ]
 
-              {/* Main Line 2 (Dashed gray) */}
-              <polyline
-                points="50,170 210,150 360,160 520,130 670,100"
-                fill="none"
-                stroke="#94a3b8"
-                strokeWidth="2"
-                strokeDasharray="5 5"
-              />
+    const adminDonutFooter = [
+      {
+        label: t('dashboard.active_users', isEn ? 'Active' : 'Đang hoạt động'),
+        value: formatCount(s?.usersByStatus?.active ?? 0),
+      },
+      {
+        label: t('dashboard.suspended_users', isEn ? 'Suspended' : 'Tạm khóa'),
+        value: formatCount(s?.usersByStatus?.suspended ?? 0),
+      },
+      {
+        label: t('dashboard.banned_users', isEn ? 'Banned' : 'Đã khóa'),
+        value: formatCount(s?.usersByStatus?.banned ?? 0),
+      },
+    ]
 
-              {/* Points on Line 2 */}
-              {[[50, 170], [210, 150], [360, 160], [520, 130], [670, 100]].map(([cx, cy], i) => (
-                <circle
-                  key={i}
-                  cx={cx}
-                  cy={cy}
-                  r="3.5"
-                  fill="#ffffff"
-                  stroke="#64748b"
-                  strokeWidth="2"
-                />
-              ))}
-            </svg>
+    return (
+      <div className="p-4 sm:p-6 w-full space-y-6">
+        <PageHeader title={t('dashboard.admin_title')} actions={refreshButton} />
 
-            {/* X Axis Labels */}
-            <div className="flex justify-between pl-10 pr-2 pt-2 text-[11px] font-mono text-gray-400">
-              <span>{t('dashboard.week_1')}</span>
-              <span>{t('dashboard.week_2')}</span>
-              <span>{t('dashboard.week_3')}</span>
-              <span>{t('dashboard.week_4')}</span>
-              <span>{t('dashboard.week_5')}</span>
-            </div>
-          </div>
-        </div>
+        <KpiGrid items={adminKpis} isLoading={isLoading} />
 
-        {/* Right: Category Donut Chart (4 cols) */}
-        <div className="lg:col-span-4 bg-white dark:bg-[#0A171C] border border-[#E8E4E3] dark:border-white/10 rounded-2xl p-6 shadow-xs flex flex-col justify-between">
-          <div className="flex items-center justify-between mb-2">
-            <div>
-              <h2 className="text-base font-bold text-gray-900 dark:text-white">
-                {isAdmin ? t('dashboard.chart_donut_admin_title') : t('dashboard.chart_donut_staff_title')}
-              </h2>
-              <p className="text-xs text-gray-400 mt-0.5">
-                {isAdmin ? t('dashboard.chart_donut_admin_subtitle') : t('dashboard.chart_donut_staff_subtitle')}
-              </p>
-            </div>
-            <button className="text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 p-1">
-              <DotsThreeVertical size={18} weight="bold" />
-            </button>
-          </div>
-
-          {/* SVG Donut */}
-          <div className="relative flex items-center justify-center my-4">
-            <svg width="180" height="180" viewBox="0 0 180 180" className="transform -rotate-90">
-              <circle
-                cx="90"
-                cy="90"
-                r="70"
-                stroke="currentColor"
-                className="text-gray-100 dark:text-white/10"
-                strokeWidth="22"
-                fill="transparent"
-              />
-              <circle
-                cx="90"
-                cy="90"
-                r="70"
-                stroke="#00c4de"
-                strokeWidth="22"
-                fill="transparent"
-                strokeDasharray="440"
-                strokeDashoffset="264"
-                strokeLinecap="round"
-              />
-              <circle
-                cx="90"
-                cy="90"
-                r="70"
-                stroke="#ef4444"
-                strokeWidth="22"
-                fill="transparent"
-                strokeDasharray="440"
-                strokeDashoffset="316"
-                strokeLinecap="round"
-                className="transform rotate-144 origin-center"
-              />
-              <circle
-                cx="90"
-                cy="90"
-                r="70"
-                stroke="#f59e0b"
-                strokeWidth="22"
-                fill="transparent"
-                strokeDasharray="440"
-                strokeDashoffset="360"
-                strokeLinecap="round"
-                className="transform rotate-245 origin-center"
-              />
-            </svg>
-          </div>
-
-          {/* Donut Legend */}
-          <div className="grid grid-cols-2 gap-2 text-xs pt-2 border-t border-[#E8E4E3] dark:border-white/10">
-            <div className="flex items-center gap-2">
-              <span className="w-2.5 h-2.5 rounded-full bg-[#00c4de] shrink-0" />
-              <span className="text-gray-700 dark:text-gray-300 truncate">{isAdmin ? t('dashboard.legend_driver') : t('dashboard.legend_misleading')}</span>
-            </div>
-            <div className="flex items-center gap-2">
-              <span className="w-2.5 h-2.5 rounded-full bg-[#ef4444] shrink-0" />
-              <span className="text-gray-700 dark:text-gray-300 truncate">{isAdmin ? t('dashboard.legend_violator') : t('dashboard.legend_safety')}</span>
-            </div>
-            <div className="flex items-center gap-2">
-              <span className="w-2.5 h-2.5 rounded-full bg-[#f59e0b] shrink-0" />
-              <span className="text-gray-700 dark:text-gray-300 truncate">{isAdmin ? t('dashboard.legend_surveyor') : t('dashboard.legend_poor_quality')}</span>
-            </div>
-            <div className="flex items-center gap-2">
-              <span className="w-2.5 h-2.5 rounded-full bg-gray-300 dark:bg-white/20 shrink-0" />
-              <span className="text-gray-700 dark:text-gray-300 truncate">{t('dashboard.legend_other')}</span>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Bottom: Recent Activity Feed */}
-      <div className="bg-white dark:bg-[#0A171C] border border-[#E8E4E3] dark:border-white/10 rounded-2xl p-6 shadow-xs">
-        <div className="flex items-center justify-between border-b border-[#E8E4E3] dark:border-white/10 pb-4 mb-4">
-          <div className="flex items-center gap-2">
-            <h2 className="text-base font-bold text-gray-900 dark:text-white">
-              {t('dashboard.recent_activities')}
-            </h2>
-          </div>
-
-          <CustomSelect
-            value={feedFilter}
-            onChange={setFeedFilter}
-            size="sm"
-            leftIcon={<Funnel size={14} />}
-            options={[
-              { value: 'all', label: t('dashboard.filter_all_events') },
-              { value: 'critical', label: t('dashboard.filter_critical_only') },
-              { value: 'user', label: t('dashboard.filter_user_only') },
-            ]}
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-stretch">
+          <DonutChartCard
+            title={t('dashboard.chart_donut_admin_title')}
+            segments={roleSegments}
+            total={s?.totalUsers ?? 0}
+            centerLabel={t('dashboard.total_label', isEn ? 'Total' : 'Tổng')}
+            footerItems={adminDonutFooter}
+            actionLabel={viewAllLabel}
+            actionTo="/users"
+            isLoading={isLoading}
+          />
+          <SimpleHorizontalBarCard
+            title={t('dashboard.platform_metrics_title', isEn ? 'System Performance' : 'Hiệu suất hệ thống')}
+            items={platformBars}
+            footerItems={adminPerfFooter}
+            isLoading={isLoading}
           />
         </div>
 
-        {/* Activity Feed List */}
-        <div className="space-y-1.5 pt-1">
-          {recentActivities.length === 0 ? (
+        <ClassifierVersionsChartCard
+          title={t('dashboard.classifier_versions_chart_title', isEn ? 'Classifier Version Comparison' : 'So sánh phiên bản Classifier')}
+          versions={classifierVersions}
+          isLoading={isClassifierLoading}
+          error={classifierError}
+          actionLabel={viewAllLabel}
+          actionTo="/mlops?tab=versions"
+          onSelectVersion={(versionId) => navigate(`/mlops/classifier/versions/${versionId}`)}
+          labels={{
+            active: 'Active',
+            loading: t('dashboard.loading', isEn ? 'Loading...' : 'Đang tải...'),
+            empty: t('dashboard.classifier_empty', isEn ? 'No classifier versions found.' : 'Chưa có phiên bản classifier nào.'),
+            unavailable: t('dashboard.classifier_unavailable', isEn ? 'AI server is unreachable.' : 'Không thể kết nối máy chủ AI.'),
+          }}
+        />
+
+        <div className="bg-white dark:bg-[#0A171C] border border-[#E8E4E3] dark:border-white/10 rounded-2xl p-5 shadow-xs space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-sm font-bold text-gray-900 dark:text-white">
+              {t('dashboard.recent_activities')}
+            </h2>
+            <Link
+              to="/audit-logs"
+              className="text-xs font-semibold text-[#007b8b] dark:text-[#00c4de] hover:underline shrink-0"
+            >
+              {viewAllLabel}
+            </Link>
+          </div>
+
+          {isLoading ? (
+            <ListSkeleton rows={5} />
+          ) : adminData.auditLogs.length === 0 ? (
             <div className="py-8 text-center text-xs text-gray-400">
-              {t('dashboard.no_activities', 'Không có hoạt động mới ghi nhận.')}
+              {t('dashboard.no_activities', isEn ? 'No activity recorded.' : 'Chưa có hoạt động nào được ghi nhận.')}
             </div>
           ) : (
-            recentActivities.map((act) => (
-              <div
-                key={act.id}
-                className="p-3.5 flex items-center justify-between gap-4 hover:bg-gray-100/70 dark:hover:bg-white/5 rounded-xl transition-all cursor-default"
-              >
-                <div className="flex items-center gap-3.5 min-w-0">
-                  <span className={`w-2.5 h-2.5 rounded-full shrink-0 ${act.dotColor}`} />
-                  <div className="min-w-0">
-                    <p className="text-xs sm:text-sm font-bold text-gray-900 dark:text-white truncate">
-                      {act.title}
-                    </p>
-                    <p className="text-xs text-gray-500 dark:text-gray-400 truncate mt-0.5">
-                      {act.desc}
-                    </p>
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-6 shrink-0 text-xs">
-                  <div className="flex items-center gap-2">
-                    {act.avatar ? (
-                      <span className="w-6 h-6 rounded-full bg-[#d3f7ff] dark:bg-[#00c4de]/20 text-[#007b8b] dark:text-[#00c4de] font-bold text-[10px] flex items-center justify-center">
-                        {act.avatar}
+            <div className="divide-y divide-gray-100 dark:divide-white/5">
+              {adminData.auditLogs.map((log) => (
+                <div key={log.id} className="py-3 flex items-center justify-between gap-4 text-xs">
+                  <div className="min-w-0 flex items-center gap-3">
+                    <span className="font-mono font-semibold text-gray-900 dark:text-white truncate">
+                      {log.action}
+                    </span>
+                    {log.resource_name && (
+                      <span className="text-gray-500 dark:text-gray-400 truncate">
+                        {log.resource_name}
                       </span>
-                    ) : null}
-                    <span className="font-semibold text-gray-700 dark:text-gray-300">{act.user}</span>
+                    )}
                   </div>
-                  <span className="font-mono text-gray-400 w-16 text-right">
-                    {act.time}
-                  </span>
+                  <div className="flex items-center gap-4 shrink-0 text-gray-400 font-mono">
+                    {log.ip_address && <span className="hidden sm:inline">{log.ip_address}</span>}
+                    <span>{formatDate(log.created_at)}</span>
+                  </div>
                 </div>
-              </div>
-            ))
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+    )
+  }
+
+  // Staff Dashboard
+  const candidateBacklog = staffData.pendingCandidates + staffData.inReviewCandidates
+  const reval = staffData.revalidationSummary
+
+  const staffKpis: KpiCardItem[] = [
+    {
+      label: t('dashboard.kpi_staff_candidates_label'),
+      value: formatCount(candidateBacklog || staffData.totalCandidates),
+      subtext: `${t('dashboard.pending_label', isEn ? 'Pending' : 'Chờ duyệt')}: ${formatCount(staffData.pendingCandidates)} · ${t('dashboard.in_review_label', isEn ? 'In review' : 'Đang xem xét')}: ${formatCount(staffData.inReviewCandidates)}`,
+      to: '/candidates',
+      accent: candidateBacklog > 0 ? 'warning' : 'default',
+    },
+    {
+      label: t('dashboard.kpi_staff_reports_label'),
+      value: formatCount(staffData.missingReportsTotal),
+      subtext: t('dashboard.kpi_staff_reports_sub'),
+      to: '/catalog/new-types',
+      accent: staffData.missingReportsTotal > 0 ? 'warning' : 'default',
+    },
+    {
+      label: t('dashboard.kpi_staff_tasks_label'),
+      value: formatCount(reval?.activeTasks ?? 0),
+      subtext: `${t('dashboard.open_label', isEn ? 'Open' : 'Đang mở')}: ${formatCount(reval?.openTasks ?? 0)} · ${t('dashboard.evaluating_label', isEn ? 'Evaluating' : 'Đang đánh giá')}: ${formatCount(reval?.evaluatingTasks ?? 0)}`,
+      to: '/tasks',
+    },
+    {
+      label: t('dashboard.kpi_staff_credits_label'),
+      value: formatCount(staffData.openCasesTotal),
+      subtext: t('dashboard.kpi_staff_credits_sub'),
+      to: '/reports',
+      accent: staffData.openCasesTotal > 0 ? 'warning' : 'default',
+    },
+  ]
+
+  const candidateSegments: DonutSegment[] = [
+    {
+      label: t('candidates.status_pending', isEn ? 'Pending' : 'Chưa xử lý'),
+      value: staffData.pendingCandidates,
+      color: '#f59e0b',
+    },
+    {
+      label: t('candidates.status_reviewing', isEn ? 'Under Review' : 'Đang xem xét'),
+      value: staffData.inReviewCandidates,
+      color: '#00c4de',
+    },
+    {
+      label: t('candidates.status_resolved', isEn ? 'Resolved' : 'Đã giải quyết'),
+      value: staffData.resolvedCandidates,
+      color: '#10b981',
+    },
+  ]
+
+  const revalCounts = [
+    reval?.openTasks ?? 0,
+    reval?.evaluatingTasks ?? 0,
+    reval?.escalatedTasks ?? 0,
+    reval?.completedTasks ?? 0,
+    reval?.expiredTasks ?? 0,
+  ]
+  const maxRevalCount = Math.max(1, ...revalCounts)
+
+  const revalidationBars: SimpleBarItem[] = [
+    {
+      label: t('dashboard.reval_open', isEn ? 'Open' : 'Đang mở'),
+      percent: ((reval?.openTasks ?? 0) / maxRevalCount) * 100,
+      displayValue: formatCount(reval?.openTasks ?? 0),
+      color: '#00c4de',
+    },
+    {
+      label: t('dashboard.reval_evaluating', isEn ? 'Evaluating' : 'Đang đánh giá'),
+      percent: ((reval?.evaluatingTasks ?? 0) / maxRevalCount) * 100,
+      displayValue: formatCount(reval?.evaluatingTasks ?? 0),
+      color: '#6366f1',
+    },
+    {
+      label: t('dashboard.reval_escalated', isEn ? 'Escalated' : 'Chuyển sự cố'),
+      percent: ((reval?.escalatedTasks ?? 0) / maxRevalCount) * 100,
+      displayValue: formatCount(reval?.escalatedTasks ?? 0),
+      color: '#f59e0b',
+    },
+    {
+      label: t('dashboard.reval_completed', isEn ? 'Completed' : 'Đã hoàn tất'),
+      percent: ((reval?.completedTasks ?? 0) / maxRevalCount) * 100,
+      displayValue: formatCount(reval?.completedTasks ?? 0),
+      color: '#10b981',
+    },
+    {
+      label: t('dashboard.reval_expired', isEn ? 'Expired' : 'Hết hạn'),
+      percent: ((reval?.expiredTasks ?? 0) / maxRevalCount) * 100,
+      displayValue: formatCount(reval?.expiredTasks ?? 0),
+      color: '#94a3b8',
+    },
+  ]
+
+  const revalidationFooter = [
+    {
+      label: t('dashboard.reval_stale_180', isEn ? 'Overdue over 180 days' : 'Quá hạn trên 180 ngày'),
+      value: formatCount(reval?.criticalStaleOver180Days ?? 0),
+    },
+    {
+      label: t('dashboard.reval_evidences', isEn ? 'Submitted evidences' : 'Bằng chứng đã gửi'),
+      value: formatCount(reval?.totalEvidencesSubmitted ?? 0),
+    },
+  ]
+
+  const staffDonutFooter = [
+    {
+      label: t('dashboard.pending_label', isEn ? 'Pending' : 'Chờ duyệt'),
+      value: formatCount(staffData.pendingCandidates),
+    },
+    {
+      label: t('candidates.status_resolved', isEn ? 'Resolved' : 'Đã giải quyết'),
+      value: formatCount(staffData.resolvedCandidates),
+    },
+  ]
+
+  return (
+    <div className="p-4 sm:p-6 w-full space-y-6">
+      <PageHeader title={t('dashboard.staff_title')} actions={refreshButton} />
+
+      <KpiGrid items={staffKpis} isLoading={isLoading} />
+
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-stretch">
+        <DonutChartCard
+          title={t('dashboard.candidate_status_title', isEn ? 'Candidate Status' : 'Trạng thái hồ sơ biển báo')}
+          segments={candidateSegments}
+          total={staffData.totalCandidates}
+          centerLabel={t('dashboard.total_label', isEn ? 'Total' : 'Tổng')}
+          footerItems={staffDonutFooter}
+          actionLabel={viewAllLabel}
+          actionTo="/candidates"
+          isLoading={isLoading}
+        />
+        <SimpleHorizontalBarCard
+          title={t('dashboard.reval_summary_title', isEn ? 'Revalidation Tasks' : 'Nhiệm vụ tái xác thực')}
+          items={revalidationBars}
+          footerItems={revalidationFooter}
+          actionLabel={viewAllLabel}
+          actionTo="/tasks"
+          isLoading={isLoading}
+        />
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div className="bg-white dark:bg-[#0A171C] border border-[#E8E4E3] dark:border-white/10 rounded-2xl p-5 shadow-xs space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-sm font-bold text-gray-900 dark:text-white">
+              {t('dashboard.pending_new_signs_title', isEn ? 'Pending New Sign Proposals' : 'Đề xuất loại biển mới chờ xử lý')}
+            </h2>
+            <Link
+              to="/catalog/new-types"
+              className="text-xs font-semibold text-[#007b8b] dark:text-[#00c4de] hover:underline shrink-0"
+            >
+              {viewAllLabel}
+            </Link>
+          </div>
+
+          {isLoading ? (
+            <ListSkeleton rows={4} />
+          ) : staffData.missingReports.length === 0 ? (
+            <div className="py-8 text-center text-xs text-gray-400">
+              {t('dashboard.no_pending_items', isEn ? 'No pending items.' : 'Không có mục nào đang chờ.')}
+            </div>
+          ) : (
+            <div className="divide-y divide-gray-100 dark:divide-white/5">
+              {staffData.missingReports.map((item) => (
+                <Link
+                  key={item.id}
+                  to="/catalog/new-types"
+                  className="py-2.5 flex items-center justify-between gap-4 text-xs hover:bg-gray-50 dark:hover:bg-white/5 rounded-lg px-2 -mx-2 transition-colors"
+                >
+                  <span className="font-semibold text-gray-900 dark:text-white truncate">
+                    {item.suggestedNameVi || item.proposedName || item.suggestedCode || item.id}
+                  </span>
+                  <span className="text-gray-400 font-mono shrink-0">{formatDate(item.createdAt)}</span>
+                </Link>
+              ))}
+            </div>
+          )}
+        </div>
+
+        <div className="bg-white dark:bg-[#0A171C] border border-[#E8E4E3] dark:border-white/10 rounded-2xl p-5 shadow-xs space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-sm font-bold text-gray-900 dark:text-white">
+              {t('dashboard.open_cases_title', isEn ? 'Open Incidents' : 'Sự cố đang mở')}
+            </h2>
+            <Link
+              to="/reports"
+              className="text-xs font-semibold text-[#007b8b] dark:text-[#00c4de] hover:underline shrink-0"
+            >
+              {viewAllLabel}
+            </Link>
+          </div>
+
+          {isLoading ? (
+            <ListSkeleton rows={4} />
+          ) : staffData.openCases.length === 0 ? (
+            <div className="py-8 text-center text-xs text-gray-400">
+              {t('dashboard.no_pending_items', isEn ? 'No pending items.' : 'Không có mục nào đang chờ.')}
+            </div>
+          ) : (
+            <div className="divide-y divide-gray-100 dark:divide-white/5">
+              {staffData.openCases.map((item) => (
+                <Link
+                  key={item.id}
+                  to="/reports"
+                  className="py-2.5 flex items-center justify-between gap-4 text-xs hover:bg-gray-50 dark:hover:bg-white/5 rounded-lg px-2 -mx-2 transition-colors"
+                >
+                  <span className="font-semibold text-gray-900 dark:text-white truncate">
+                    {item.targetTitle || item.proposedName || item.caseType || item.case_type || item.id}
+                  </span>
+                  <span className="text-gray-400 font-mono shrink-0">
+                    {formatDate(item.createdAt || item.created_at)}
+                  </span>
+                </Link>
+              ))}
+            </div>
           )}
         </div>
       </div>
