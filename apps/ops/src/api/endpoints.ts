@@ -228,6 +228,55 @@ export const API_ENDPOINTS = {
     CLASSIFIER_REBUILD: '/api/v1/classifier/rebuild',
     CLASSIFIER_VERSIONS: '/api/v1/classifier/versions',
     CLASSIFIER_EVALUATION: (versionId: number | string) => `/api/v1/classifier/versions/${versionId}/evaluation`,
+    CLASSIFIER_SUPPORT_DIFF: (versionId: number | string, compareTo?: number | string | null) => {
+      const q =
+        compareTo !== undefined && compareTo !== null && compareTo !== ''
+          ? `?compare_to=${encodeURIComponent(compareTo)}`
+          : ''
+      return `/api/v1/classifier/versions/${versionId}/support-diff${q}`
+    },
+    CLASSIFIER_EVALUATION_BREAKDOWN: (
+      versionId: number | string,
+      compareTo?: number | string | null,
+      split: string = 'TEST'
+    ) => {
+      const params = new URLSearchParams()
+      if (compareTo !== undefined && compareTo !== null && compareTo !== '') {
+        params.set('compare_to', String(compareTo))
+      }
+      if (split) params.set('split', split)
+      const q = params.toString()
+      return `/api/v1/classifier/versions/${versionId}/evaluation/breakdown${q ? `?${q}` : ''}`
+    },
+    CLASSIFIER_EVALUATION_SAMPLES: (
+      versionId: number | string,
+      options: {
+        compare_to?: number | string | null
+        split?: string
+        change_type?: string
+        true_class_index?: number
+        pred_class_index?: number
+        limit?: number
+        offset?: number
+      } = {}
+    ) => {
+      const params = new URLSearchParams()
+      if (options.compare_to !== undefined && options.compare_to !== null && options.compare_to !== '') {
+        params.set('compare_to', String(options.compare_to))
+      }
+      if (options.split) params.set('split', options.split)
+      if (options.change_type) params.set('change_type', options.change_type)
+      if (options.true_class_index !== undefined && options.true_class_index !== null) {
+        params.set('true_class_index', String(options.true_class_index))
+      }
+      if (options.pred_class_index !== undefined && options.pred_class_index !== null) {
+        params.set('pred_class_index', String(options.pred_class_index))
+      }
+      if (options.limit !== undefined) params.set('limit', String(options.limit))
+      if (options.offset !== undefined) params.set('offset', String(options.offset))
+      const q = params.toString()
+      return `/api/v1/classifier/versions/${versionId}/evaluation/samples${q ? `?${q}` : ''}`
+    },
     CLASSIFIER_DEPLOY: (versionId: number | string) => `/api/v1/classifier/versions/${versionId}/deploy`,
     CLASSIFIER_ROLLBACK: '/api/v1/classifier/rollback',
     CLASSIFIER_SWITCH: (versionId: number | string) => `/api/v1/classifier/switch/${versionId}`,

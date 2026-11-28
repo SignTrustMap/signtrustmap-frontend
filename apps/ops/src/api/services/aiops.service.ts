@@ -325,11 +325,28 @@ export interface RebuildEvaluationMetrics {
   [key: string]: any
 }
 
+export interface PhaseDetailItem {
+  key: string
+  label: string
+  value: string | number | boolean | null
+  unit?: string | null
+}
+
+export interface RebuildPhaseItem {
+  phase: string
+  label: string
+  status: string
+  elapsed_ms: number
+  items: PhaseDetailItem[]
+  details?: Record<string, any>
+}
+
 export interface ClassifierRebuildResponse {
   status: string
   message: string
   new_model: RebuildNewModelInfo
   evaluation_metrics: RebuildEvaluationMetrics
+  phases?: RebuildPhaseItem[]
 }
 
 export interface ModelVersionItem {
@@ -339,6 +356,7 @@ export interface ModelVersionItem {
   is_active: boolean
   note: string | null
   created_at: string
+  phases?: RebuildPhaseItem[]
 }
 
 export interface MetricItem {
@@ -353,6 +371,127 @@ export interface EvaluationMetricsResponse {
   is_active: boolean
   created_at: string
   metrics: MetricItem[]
+  phases?: RebuildPhaseItem[]
+}
+
+export interface SupportShotItem {
+  role: 'ANCHOR' | 'MEDOID' | string
+  s3_key: string
+  image_url: string
+  source: 'baseline' | 'verified_candidate' | string
+}
+
+export interface ClassSupportDiffItem {
+  class_index: number
+  sign_code: string
+  class_name: string
+  new_verified_count: number
+  before_shots: SupportShotItem[]
+  after_shots: SupportShotItem[]
+}
+
+export interface ClassifierSupportDiffResponse {
+  version_id: number
+  version_tag: string
+  compare_to_version_id: number
+  compare_to_version_tag: string
+  affected_classes_count: number
+  affected_classes: ClassSupportDiffItem[]
+}
+
+export interface OverallMetricDiffItem {
+  key: string
+  label: string
+  before: number
+  after: number
+  delta: number
+  unit?: string | null
+}
+
+export interface ClassEvaluationDeltaItem {
+  class_index: number
+  sign_code: string
+  class_name: string
+  test_sample_count: number
+  before_acc: number
+  after_acc: number
+  delta_acc: number
+  before_f1: number
+  after_f1: number
+  delta_f1: number
+}
+
+export interface ConfusionDiffItem {
+  true_class_index: number
+  true_sign_code: string
+  pred_class_index: number
+  pred_sign_code: string
+  before_count: number
+  after_count: number
+  delta_count: number
+}
+
+export interface ClassifierEvaluationBreakdownResponse {
+  version_id: number
+  version_tag: string
+  compare_to_version_id: number
+  compare_to_version_tag: string
+  split: 'TEST' | 'VAL' | string
+  sample_count: number
+  overall: Record<string, any>
+  overall_items: OverallMetricDiffItem[]
+  class_deltas: ClassEvaluationDeltaItem[]
+  confusion_diffs: ConfusionDiffItem[]
+}
+
+export interface EvaluationSamplePrediction {
+  class_index: number
+  sign_code: string
+  class_name: string
+  confidence: number
+  is_correct: boolean
+}
+
+export interface EvaluationSampleDiffItem {
+  eval_id: number
+  s3_key?: string | null
+  image_url?: string | null
+  change_type: 'improved' | 'regressed' | 'unchanged' | string
+  true_class: {
+    class_index: number
+    sign_code: string
+    class_name: string
+  }
+  before: EvaluationSamplePrediction
+  after: EvaluationSamplePrediction
+}
+
+export interface EvaluationSampleDiffSummary {
+  total_samples: number
+  improved_count: number
+  regressed_count: number
+  unchanged_count: number
+  filtered_count: number
+}
+
+export interface ClassifierEvaluationSamplesResponse {
+  version_id: number
+  version_tag: string
+  compare_to_version_id: number
+  compare_to_version_tag: string
+  split: 'TEST' | 'VAL' | string
+  summary: EvaluationSampleDiffSummary
+  items: EvaluationSampleDiffItem[]
+}
+
+export interface ClassifierEvaluationSamplesParams {
+  compare_to?: number | string | null
+  split?: 'TEST' | 'VAL' | string
+  change_type?: 'all' | 'improved' | 'regressed' | 'unchanged' | string
+  true_class_index?: number
+  pred_class_index?: number
+  limit?: number
+  offset?: number
 }
 
 export interface ModelDeployResponse {
@@ -599,6 +738,46 @@ export const aiopsService = {
    */
   getClassifierEvaluation: async (versionId: number | string): Promise<EvaluationMetricsResponse> => {
     return edgeFetch<EvaluationMetricsResponse>(API_ENDPOINTS.AIOPS.CLASSIFIER_EVALUATION(versionId))
+  },
+
+  /**
+   * Compare support shots diff between a classifier version and reference version
+   */
+  getClassifierSupportDiff: async (
+    versionId: number | string,
+    compareTo?: number | string | null
+  ): Promise<ClassifierSupportDiffResponse> => {
+    return edgeFetch<ClassifierSupportDiffResponse>(
+      API_ENDPOINTS.AIOPS.CLASSIFIER_SUPPORT_DIFF(versionId, compareTo),
+      { timeoutMs: 30000 }
+    )
+  },
+
+  /**
+   * Get per-class deltas and confusion matrix diffs between two classifier versions
+   */
+  getClassifierEvaluationBreakdown: async (
+    versionId: number | string,
+    compareTo?: number | string | null,
+    split: 'TEST' | 'VAL' | string = 'TEST'
+  ): Promise<ClassifierEvaluationBreakdownResponse> => {
+    return edgeFetch<ClassifierEvaluationBreakdownResponse>(
+      API_ENDPOINTS.AIOPS.CLASSIFIER_EVALUATION_BREAKDOWN(versionId, compareTo, split),
+      { timeoutMs: 45000 }
+    )
+  },
+
+  /**
+   * Get paginated evaluation test/val samples diff between two classifier versions
+   */
+  getClassifierEvaluationSamples: async (
+    versionId: number | string,
+    params: ClassifierEvaluationSamplesParams = {}
+  ): Promise<ClassifierEvaluationSamplesResponse> => {
+    return edgeFetch<ClassifierEvaluationSamplesResponse>(
+      API_ENDPOINTS.AIOPS.CLASSIFIER_EVALUATION_SAMPLES(versionId, params),
+      { timeoutMs: 45000 }
+    )
   },
 
   /**
