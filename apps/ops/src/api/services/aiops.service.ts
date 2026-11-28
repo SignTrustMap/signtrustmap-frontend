@@ -1,5 +1,5 @@
 import { http, type ApiResponse } from '../client'
-import { API_ENDPOINTS } from '../endpoints'
+import { API_ENDPOINTS, AIOPS_BASE_URL } from '../endpoints'
 import { edgeFetch } from '../edgeClient'
 import type { ModelRetrainingRun } from '@shared/types'
 
@@ -520,6 +520,118 @@ export interface ModelSwitchResponse {
   is_active: boolean
 }
 
+// ── Active Learning Benchmark Types ─────────────────────────────────────────
+
+export interface ALBenchmarkRunRequest {
+  force?: boolean
+  recompute_baselines?: boolean
+  rounds?: number
+  budget_per_round?: number
+  seeds?: number[]
+  test_ratio?: number
+  split_seed?: number
+}
+
+export interface ALBenchmarkRoundPoint {
+  round: number
+  cumulative_budget: number
+  top1_acc_mean: number
+  top1_acc_std: number
+  top5_acc_mean: number
+  top5_acc_std: number
+  macro_f1_mean: number
+  macro_f1_std: number
+  class_coverage_mean: number
+  selection_latency_ms: number
+  eval_latency_ms: number
+}
+
+export interface ALBenchmarkBaselineMetrics {
+  top1_accuracy: number
+  top5_accuracy: number
+  macro_f1: number
+  latency_ms: number
+}
+
+export interface ALBenchmarkConfig {
+  rounds: number
+  budget_per_round: number
+  total_budget: number
+  seeds: number[]
+  candidate_pool_size: number
+  test_sample_count: number
+  num_classes: number
+  test_ratio: number
+  split_seed: number
+}
+
+export interface ALBenchmarkResponse {
+  status: 'COMPLETED' | 'RUNNING' | 'NOT_RUN' | string
+  source: 'cached' | 'live' | string
+  run_id?: string | null
+  active_run_id?: string | null
+  generated_at?: string | null
+  stream_url?: string | null
+  status_url?: string | null
+  phases: RebuildPhaseItem[]
+  baseline?: ALBenchmarkBaselineMetrics | null
+  config?: ALBenchmarkConfig | null
+  strategies: Record<string, ALBenchmarkRoundPoint[]>
+}
+
+export interface ALBenchmarkProgressEvent {
+  strategy: string
+  seed: number
+  round: number
+  top1_acc: number
+  top5_acc: number
+  macro_f1: number
+  sel_latency_ms: number
+  progress_pct: number
+}
+
+export interface ALBenchmarkRunStatusResponse {
+  run_id: string
+  status: 'RUNNING' | 'COMPLETED' | 'FAILED' | string
+  progress_pct: number
+  current_step?: ALBenchmarkProgressEvent | null
+  phases: RebuildPhaseItem[]
+  raw_logs: string[]
+  next_log_offset: number
+  results?: {
+    generated_at?: string
+    baseline?: ALBenchmarkBaselineMetrics
+    config?: ALBenchmarkConfig
+    phases?: RebuildPhaseItem[]
+    strategies?: Record<string, ALBenchmarkRoundPoint[]>
+  } | null
+  error?: string | null
+  started_at?: string | null
+  finished_at?: string | null
+}
+
+export interface ALBenchmarkStreamHandlers {
+  onPhase?: (phase: RebuildPhaseItem) => void
+  onProgress?: (progress: ALBenchmarkProgressEvent) => void
+  onRawLog?: (line: string) => void
+  onCompleted?: (payload: ALBenchmarkResponse) => void
+  onError?: (err: { run_id?: string; error?: string; isTransportError?: boolean }) => void
+}
+
+function resolveEdgeUrl(pathOrUrl: string): string {
+  if (/^https?:\/\//i.test(pathOrUrl)) {
+    return pathOrUrl
+  }
+  const normalized = pathOrUrl.startsWith('/') ? pathOrUrl : `/${pathOrUrl}`
+  if (!AIOPS_BASE_URL) {
+    return normalized
+  }
+  if (normalized === AIOPS_BASE_URL || normalized.startsWith(`${AIOPS_BASE_URL}/`)) {
+    return normalized
+  }
+  return `${AIOPS_BASE_URL}${normalized}`
+}
+
 export const aiopsService = {
   /**
    * Fetch one-time infrastructure health snapshot (CUDA, TensorRT, MinIO)
@@ -846,6 +958,156 @@ export const aiopsService = {
     return edgeFetch<ModelSwitchResponse>(API_ENDPOINTS.AIOPS.DETECTOR_SWITCH(versionId), {
       method: 'POST',
     })
+  },
+
+  /**
+   * Get latest cached Active Learning benchmark result or active run metadata
+   */
+  getAlBenchmark: async (): Promise<ALBenchmarkResponse> => {
+    return edgeFetch<ALBenchmarkResponse>(API_ENDPOINTS.AIOPS.AL_BENCHMARK, {
+      timeoutMs: 30000,
+    })
+  },
+
+  /**
+   * Load cached benchmark matching config (force=false) or start a new live run (force=true)
+   */
+  runOrLoadAlBenchmark: async (payload: ALBenchmarkRunRequest = {}): Promise<ALBenchmarkResponse> => {
+    return edgeFetch<ALBenchmarkResponse>(API_ENDPOINTS.AIOPS.AL_BENCHMARK, {
+      method: 'POST',
+      data: payload,
+      timeoutMs: 30000,
+    })
+  },
+
+  /**
+   * Poll live benchmark run status & incremental raw logs (fallback when SSE drops)
+   */
+  getAlBenchmarkRunStatus: async (
+    runId: string,
+    logOffset: number = 0
+  ): Promise<ALBenchmarkRunStatusResponse> => {
+    return edgeFetch<ALBenchmarkRunStatusResponse>(
+      API_ENDPOINTS.AIOPS.AL_BENCHMARK_RUN_STATUS(runId, logOffset),
+      { timeoutMs: 20000 }
+    )
+  },
+
+  /**
+   * Subscribe to named SSE events for a live Active Learning benchmark run
+   */
+  subscribeAlBenchmarkStream: (
+    streamUrl: string,
+    handlers: ALBenchmarkStreamHandlers
+  ): (() => void) => {
+    const controller = new AbortController()
+    let isCancelled = false
+    let receivedTerminalEvent = false
+
+    const dispatchBlock = (rawBlock: string) => {
+      const lines = rawBlock.split(/\r?\n/)
+      let eventName = 'message'
+      const dataLines: string[] = []
+
+      for (const line of lines) {
+        if (!line || line.startsWith(':')) continue
+        if (line.startsWith('event:')) {
+          eventName = line.slice('event:'.length).trim()
+        } else if (line.startsWith('data:')) {
+          dataLines.push(line.slice('data:'.length).trimStart())
+        }
+      }
+
+      if (dataLines.length === 0) return
+      const payloadText = dataLines.join('\n')
+      if (!payloadText || payloadText === '[DONE]') return
+
+      try {
+        const parsed = JSON.parse(payloadText)
+        if (eventName === 'phase') {
+          handlers.onPhase?.(parsed as RebuildPhaseItem)
+        } else if (eventName === 'progress') {
+          handlers.onProgress?.(parsed as ALBenchmarkProgressEvent)
+        } else if (eventName === 'raw_log') {
+          if (typeof parsed?.line === 'string') {
+            handlers.onRawLog?.(parsed.line)
+          }
+        } else if (eventName === 'completed') {
+          receivedTerminalEvent = true
+          handlers.onCompleted?.(parsed as ALBenchmarkResponse)
+        } else if (eventName === 'error') {
+          receivedTerminalEvent = true
+          handlers.onError?.({
+            run_id: parsed?.run_id,
+            error: parsed?.error || 'Benchmark execution failed',
+            isTransportError: false,
+          })
+        }
+      } catch (err) {
+        console.warn('[AL Benchmark SSE Parse Error]', err)
+      }
+    }
+
+    const startStream = async () => {
+      try {
+        const response = await fetch(resolveEdgeUrl(streamUrl), {
+          method: 'GET',
+          headers: {
+            'ngrok-skip-browser-warning': '69420',
+            Accept: 'text/event-stream',
+          },
+          signal: controller.signal,
+        })
+
+        if (!response.ok || !response.body) {
+          throw new Error(`Stream HTTP error: ${response.status} ${response.statusText}`)
+        }
+
+        const reader = response.body.getReader()
+        const decoder = new TextDecoder()
+        let buffer = ''
+
+        while (!isCancelled) {
+          const { done, value } = await reader.read()
+          if (done) break
+
+          buffer += decoder.decode(value, { stream: true })
+          const blocks = buffer.split(/\r?\n\r?\n/)
+          buffer = blocks.pop() || ''
+
+          for (const block of blocks) {
+            if (block.trim()) {
+              dispatchBlock(block)
+            }
+          }
+        }
+
+        if (!isCancelled && buffer.trim()) {
+          dispatchBlock(buffer)
+        }
+
+        if (!isCancelled && !receivedTerminalEvent) {
+          handlers.onError?.({
+            error: 'Stream ended unexpectedly before completion',
+            isTransportError: true,
+          })
+        }
+      } catch (err: any) {
+        if (!isCancelled && err?.name !== 'AbortError' && !receivedTerminalEvent) {
+          handlers.onError?.({
+            error: err?.message || 'SSE connection error',
+            isTransportError: true,
+          })
+        }
+      }
+    }
+
+    startStream()
+
+    return () => {
+      isCancelled = true
+      controller.abort()
+    }
   },
 }
 

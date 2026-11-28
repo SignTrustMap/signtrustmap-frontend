@@ -211,6 +211,11 @@ export const API_ENDPOINTS = {
     STREAM: `${AIOPS_BASE_URL}/api/v1/system/stream`,
     MODELS: '/api/v1/models',
     STRATEGIES: '/api/v1/active-learning/strategies',
+    AL_BENCHMARK: '/api/v1/active-learning/benchmark',
+    AL_BENCHMARK_RUN_STATUS: (runId: string, logOffset: number = 0) =>
+      `/api/v1/active-learning/benchmark/runs/${encodeURIComponent(runId)}?log_offset=${encodeURIComponent(logOffset)}`,
+    AL_BENCHMARK_RUN_STREAM: (runId: string) =>
+      `/api/v1/active-learning/benchmark/runs/${encodeURIComponent(runId)}/stream`,
     CLASSES: '/api/v1/classes',
     CONFIG: '/api/v1/config',
     CONFIG_GROUP: (groupName: string) => `/api/v1/config/${encodeURIComponent(groupName)}`,
