@@ -233,6 +233,7 @@ export const API_ENDPOINTS = {
 
     // Classifier Lifecycle
     CLASSIFIER_REBUILD: '/api/v1/classifier/rebuild',
+    CLASSIFIER_ACTIVE_SUPPORT_SHOTS: '/api/v1/classifier/active/support-shots',
     CLASSIFIER_VERSIONS: '/api/v1/classifier/versions',
     CLASSIFIER_EVALUATION: (versionId: number | string) => `/api/v1/classifier/versions/${versionId}/evaluation`,
     CLASSIFIER_SUPPORT_DIFF: (versionId: number | string, compareTo?: number | string | null) => {

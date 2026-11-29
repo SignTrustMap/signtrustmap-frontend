@@ -17,6 +17,7 @@ import {
   type CatalogSignTypeItem,
   type VehicleType,
 } from '@/api/services/catalog.service'
+import { AiopsService } from '@/api/services/aiops.service'
 import { resolveImageUrl, normalizeSignCodeCase } from '@/features/map/utils/signUrlHelpers'
 import { TrafficSignGraphic } from './TrafficSignGraphic'
 
@@ -181,12 +182,17 @@ export const CatalogDetailModal: React.FC<CatalogDetailModalProps> = ({
     if (!sign || isNaN(numericId)) return
     setIsLoadingShots(true)
     try {
-      const res: any = await catalogService.getSupportShots(numericId)
-      const rawList =
-        res?.shots ||
-        res?.data?.shots ||
-        (Array.isArray(res) ? res : Array.isArray(res?.data) ? res.data : [])
-      setSupportShots(Array.isArray(rawList) ? rawList : [])
+      const res = await AiopsService.getActiveSupportShots(sign.code)
+      const rawList: SupportShotItem[] = (res?.shots || [])
+        .filter((s) => Boolean(s.image_url))
+        .map((s) => ({
+          id: s.id,
+          imageUrl: s.image_url!,
+          role: (s.role as SupportShotItem['role']) || 'MEDOID',
+          isPrimary: false,
+          isPinned: false,
+        }))
+      setSupportShots(rawList)
     } catch (err) {
       console.error('Lỗi tải danh sách ảnh mẫu nhận diện:', err)
     } finally {
