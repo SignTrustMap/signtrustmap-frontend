@@ -219,7 +219,7 @@ describe('ReviewWorkflowProvider and useReviewWorkflow', () => {
         candidateId: 'sub-2',
         proposedName: 'Biển lạ',
         description: 'Cần bổ sung',
-      })
+      }),
     );
   });
 

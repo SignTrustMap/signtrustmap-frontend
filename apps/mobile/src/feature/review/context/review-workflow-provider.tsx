@@ -79,6 +79,7 @@ export type ReviewWorkflowContextValue = {
   keepCurrentReviewAndNext?: () => boolean;
   loadSubmissionForEdit?: (record: ReviewHistoryRecord) => void;
   pendingSubmissions: ReviewSubmission[];
+  queueLoadVersion?: number;
   refresh: () => Promise<void>;
   recheckingPreviousAction?: ReviewActionType;
   recheckingReviewIndex?: number;
@@ -128,7 +129,9 @@ export function ReviewWorkflowProvider({ children }: { children: ReactNode }) {
   const [error, setError] = useState<string>();
   const [totalSubmissions, setTotalSubmissions] = useState(0);
   const [sessionReviewCount, setSessionReviewCount] = useState(0);
+  const [queueLoadVersion, setQueueLoadVersion] = useState(0);
   const hasLoadedRef = useRef(false);
+  const injectedSubmissionsRef = useRef<ReviewSubmission[]>([]);
 
   const segments = useSegments();
   const rawSegments = segments as string[];
@@ -148,39 +151,42 @@ export function ReviewWorkflowProvider({ children }: { children: ReactNode }) {
   const myClaimsRefetchRef = useRef(myClaimsRefetch);
   myClaimsRefetchRef.current = myClaimsRefetch;
 
-  const buildClaimFallbackSubmission = useCallback((claim: ReviewerQuestClaim): ReviewSubmission => {
-    return toSubmission({
-      id: claim.targetId,
-      submissionId: claim.submissionId ?? claim.targetId,
-      createdAt: claim.claimedAt,
-      signCropUrl: claim.signCropUrl ?? undefined,
-      bestFrameUrl: claim.bestFrameUrl ?? undefined,
-      latitude: claim.latitude ?? undefined,
-      longitude: claim.longitude ?? undefined,
-      status: claim.targetStatus ?? 'PENDING_REVIEW',
-      predictedSignType:
-        claim.signCode || claim.signName
-          ? {
-              id: claim.signTypeId ?? 0,
-              signCode: claim.signCode ?? '',
-              nameVi: claim.signName ?? claim.signCode ?? '',
-              nameEn: claim.signNameEn ?? '',
-            }
-          : undefined,
-      locationContext:
-        claim.displayAddress || claim.nearestLocation || claim.roadName
-          ? {
-              displayLocation:
-                claim.nearestLocation ?? claim.displayAddress ?? claim.roadName ?? undefined,
-              nearbyRoad: claim.roadName ?? undefined,
-              coordinates:
-                claim.latitude != null && claim.longitude != null
-                  ? { latitude: claim.latitude, longitude: claim.longitude }
-                  : undefined,
-            }
-          : undefined,
-    });
-  }, []);
+  const buildClaimFallbackSubmission = useCallback(
+    (claim: ReviewerQuestClaim): ReviewSubmission => {
+      return toSubmission({
+        id: claim.targetId,
+        submissionId: claim.submissionId ?? claim.targetId,
+        createdAt: claim.claimedAt,
+        signCropUrl: claim.signCropUrl ?? undefined,
+        bestFrameUrl: claim.bestFrameUrl ?? undefined,
+        latitude: claim.latitude ?? undefined,
+        longitude: claim.longitude ?? undefined,
+        status: claim.targetStatus ?? 'PENDING_REVIEW',
+        predictedSignType:
+          claim.signCode || claim.signName
+            ? {
+                id: claim.signTypeId ?? 0,
+                signCode: claim.signCode ?? '',
+                nameVi: claim.signName ?? claim.signCode ?? '',
+                nameEn: claim.signNameEn ?? '',
+              }
+            : undefined,
+        locationContext:
+          claim.displayAddress || claim.nearestLocation || claim.roadName
+            ? {
+                displayLocation:
+                  claim.nearestLocation ?? claim.displayAddress ?? claim.roadName ?? undefined,
+                nearbyRoad: claim.roadName ?? undefined,
+                coordinates:
+                  claim.latitude != null && claim.longitude != null
+                    ? { latitude: claim.latitude, longitude: claim.longitude }
+                    : undefined,
+              }
+            : undefined,
+      });
+    },
+    [],
+  );
 
   const hydrateClaimedSubmissions = useCallback(
     async (
@@ -239,7 +245,9 @@ export function ReviewWorkflowProvider({ children }: { children: ReactNode }) {
     const [queueResult, historyResult, claimsResult] = await Promise.all([
       refetchQueue({ throwOnError: true }),
       refetchHistory({ throwOnError: true }),
-      refetchClaimsFn ? refetchClaimsFn().catch(() => ({ data: undefined })) : Promise.resolve({ data: undefined }),
+      refetchClaimsFn
+        ? refetchClaimsFn().catch(() => ({ data: undefined }))
+        : Promise.resolve({ data: undefined }),
     ]);
 
     const rawSubmissions = queueResult.data?.submissions ?? [];
@@ -288,6 +296,8 @@ export function ReviewWorkflowProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!accessToken) {
       hasLoadedRef.current = false;
+      injectedSubmissionsRef.current = [];
+      setQueueLoadVersion(0);
       return;
     }
     // Only load initial queue when actively on a review screen, preventing background
@@ -329,12 +339,22 @@ export function ReviewWorkflowProvider({ children }: { children: ReactNode }) {
           );
       })
       .finally(() => {
-        if (active) setIsLoading(false);
+        if (active) {
+          setIsLoading(false);
+          setQueueLoadVersion((v) => v + 1);
+        }
       });
     return () => {
       active = false;
     };
-  }, [accessToken, accountId, isRecheckingSubmission, isReviewActive, refetchWorkflow, reviewHistory.length]);
+  }, [
+    accessToken,
+    accountId,
+    isRecheckingSubmission,
+    isReviewActive,
+    refetchWorkflow,
+    reviewHistory.length,
+  ]);
 
   useEffect(() => {
     if (!accessToken || !isReviewActive || isRecheckingSubmission || isLoading) return;
@@ -511,12 +531,14 @@ export function ReviewWorkflowProvider({ children }: { children: ReactNode }) {
         };
         const submission = toSubmission(mergedCandidate);
 
+        if (!injectedSubmissionsRef.current.some((s) => s.id === submission.id)) {
+          injectedSubmissionsRef.current = [submission, ...injectedSubmissionsRef.current];
+        }
+
         setPendingSubmissions((prev) => {
           if (prev.some((s) => s.id === submission.id)) {
             const idx = prev.findIndex((s) => s.id === submission.id);
-            return idx > 0
-              ? [prev[idx], ...prev.slice(0, idx), ...prev.slice(idx + 1)]
-              : prev;
+            return idx > 0 ? [prev[idx], ...prev.slice(0, idx), ...prev.slice(idx + 1)] : prev;
           }
           return [submission, ...prev];
         });
@@ -862,6 +884,7 @@ export function ReviewWorkflowProvider({ children }: { children: ReactNode }) {
         keepCurrentReviewAndNext,
         loadSubmissionForEdit,
         pendingSubmissions,
+        queueLoadVersion,
         refresh,
         recheckingPreviousAction,
         recheckingReviewIndex,

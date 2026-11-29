@@ -157,6 +157,17 @@ export interface RequestRecapturePayload {
   note?: string
 }
 
+export interface RevalidationTasksSummary {
+  activeTasks: number
+  openTasks: number
+  evaluatingTasks: number
+  escalatedTasks: number
+  completedTasks: number
+  expiredTasks: number
+  criticalStaleOver180Days: number
+  totalEvidencesSubmitted: number
+}
+
 export function normalizeRevalidationTask(raw: any): RevalidationTaskItem {
   if (!raw || typeof raw !== 'object') return raw
   const lat = raw.latitude ?? raw.lat ?? raw.location?.lat
@@ -191,6 +202,13 @@ export function normalizeRevalidationTask(raw: any): RevalidationTaskItem {
 }
 
 export const revalidationService = {
+  /**
+   * Get operational KPI summary for revalidation tasks via GET /api/v1/revalidation/tasks/summary
+   */
+  getTasksSummary: async (): Promise<RevalidationTasksSummary> => {
+    return http.get<RevalidationTasksSummary>(API_ENDPOINTS.REVALIDATION.TASKS_SUMMARY)
+  },
+
   /**
    * List revalidation verification tasks with filters (status, sort, spatial radius)
    */

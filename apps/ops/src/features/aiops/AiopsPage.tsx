@@ -14,7 +14,7 @@ import {
 } from '@/api/services/aiops.service'
 import { HardwareMetricsTab } from './components/HardwareMetricsTab'
 import { ModelsTab } from './components/ModelsTab'
-import { ActiveLearningTab } from './components/ActiveLearningTab'
+import { ActiveLearningTab, type ActiveLearningSubTab } from './components/ActiveLearningTab'
 import { ClassesTab } from './components/ClassesTab'
 import { SystemConfigTab } from './components/SystemConfigTab'
 import { ModelLifecycleTab } from './components/lifecycle/ModelLifecycleTab'
@@ -59,6 +59,27 @@ export default function AiopsPage() {
         (prev) => {
           const next = new URLSearchParams(prev)
           next.set('tab', tab)
+          if (tab !== 'active-learning') {
+            next.delete('sub')
+          }
+          return next
+        },
+        { replace: true }
+      )
+    },
+    [setSearchParams]
+  )
+
+  const alSubTab: ActiveLearningSubTab =
+    searchParams.get('sub') === 'benchmark' ? 'benchmark' : 'config'
+
+  const setAlSubTab = useCallback(
+    (sub: ActiveLearningSubTab) => {
+      setSearchParams(
+        (prev) => {
+          const next = new URLSearchParams(prev)
+          next.set('tab', 'active-learning')
+          next.set('sub', sub)
           return next
         },
         { replace: true }
@@ -465,9 +486,11 @@ export default function AiopsPage() {
         />
       )}
 
-      {/* Tab 3: Active Learning Strategy */}
+      {/* Tab 3: Active Learning Strategy & Benchmark */}
       {activeTab === 'active-learning' && (
         <ActiveLearningTab
+          subTab={alSubTab}
+          onSubTabChange={setAlSubTab}
           strategiesData={strategiesData}
           selectedStrategy={selectedStrategy}
           setSelectedStrategy={setSelectedStrategy}

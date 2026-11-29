@@ -8,6 +8,7 @@ import CustomSelect from '@/components/common/CustomSelect'
 import {
   systemService,
   catalogService,
+  type ConsensusConfigItem,
   type SystemParameterItem,
   type RouteMatrixItem,
   type SystemFeatureFlagItem,
@@ -115,24 +116,6 @@ const PRIORITY_LABELS: Record<string, { vi: string; en: string; className: strin
     en: 'High',
     className: 'bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300',
   },
-}
-
-const DEFAULT_CONSENSUS_VALUES = {
-  approvalThreshold: 2.0,
-  rejectionThreshold: -2.0,
-  minVotesRequired: 3,
-  maxVotesLimit: 9,
-  alphaSmoothingFactor: 0.1,
-  weightCorrect: 1.0,
-  penaltyFalse: 2.0,
-  provisionalVoteWeight: 0.5,
-  minSampleBaseline: 5,
-  minReliabilityThreshold: 50,
-  consecutiveErrorLimit: 3,
-  suspensionCooldownDays: 7,
-  provisionalMinReliabilityThreshold: 40,
-  provisionalConsecutiveErrorLimit: 2,
-  provisionalAutoBanEnabled: true,
 }
 
 function getCategoryDisplayName(
@@ -537,6 +520,61 @@ export default function SystemSettingsPage() {
   const [togglingSwitchKey, setTogglingSwitchKey] = useState<string | null>(null)
   const [isBulkTogglingDemo, setIsBulkTogglingDemo] = useState(false)
 
+  const applyConsensusConfig = useCallback((c: Partial<ConsensusConfigItem>) => {
+    if (!c || typeof c !== 'object') return
+    if (c.approvalThreshold !== undefined && c.approvalThreshold !== null) {
+      setApprovalThreshold(Number(c.approvalThreshold))
+    }
+    if (c.rejectionThreshold !== undefined && c.rejectionThreshold !== null) {
+      setRejectionThreshold(Number(c.rejectionThreshold))
+    }
+    if (c.minVotesRequired !== undefined && c.minVotesRequired !== null) {
+      setMinVotesRequired(Number(c.minVotesRequired))
+    }
+    if (c.maxVotesLimit !== undefined && c.maxVotesLimit !== null) {
+      setMaxVotesLimit(Number(c.maxVotesLimit))
+    }
+    if (c.alphaSmoothingFactor !== undefined && c.alphaSmoothingFactor !== null) {
+      setAlphaSmoothingFactor(Number(c.alphaSmoothingFactor))
+    }
+    if (c.weightCorrect !== undefined && c.weightCorrect !== null) {
+      setWeightCorrect(Number(c.weightCorrect))
+    }
+    if (c.penaltyFalse !== undefined && c.penaltyFalse !== null) {
+      setPenaltyFalse(Number(c.penaltyFalse))
+    }
+    if (c.provisionalVoteWeight !== undefined && c.provisionalVoteWeight !== null) {
+      setProvisionalVoteWeight(Number(c.provisionalVoteWeight))
+    }
+    if (c.minSampleBaseline !== undefined && c.minSampleBaseline !== null) {
+      setMinSampleBaseline(Number(c.minSampleBaseline))
+    }
+    if (c.minReliabilityThreshold !== undefined && c.minReliabilityThreshold !== null) {
+      setMinReliabilityThreshold(Number(c.minReliabilityThreshold))
+    }
+    if (c.consecutiveErrorLimit !== undefined && c.consecutiveErrorLimit !== null) {
+      setConsecutiveErrorLimit(Number(c.consecutiveErrorLimit))
+    }
+    if (c.suspensionCooldownDays !== undefined && c.suspensionCooldownDays !== null) {
+      setSuspensionCooldownDays(Number(c.suspensionCooldownDays))
+    }
+    if (
+      c.provisionalMinReliabilityThreshold !== undefined &&
+      c.provisionalMinReliabilityThreshold !== null
+    ) {
+      setProvisionalMinReliabilityThreshold(Number(c.provisionalMinReliabilityThreshold))
+    }
+    if (
+      c.provisionalConsecutiveErrorLimit !== undefined &&
+      c.provisionalConsecutiveErrorLimit !== null
+    ) {
+      setProvisionalConsecutiveErrorLimit(Number(c.provisionalConsecutiveErrorLimit))
+    }
+    if (c.provisionalAutoBanEnabled !== undefined && c.provisionalAutoBanEnabled !== null) {
+      setProvisionalAutoBanEnabled(Boolean(c.provisionalAutoBanEnabled))
+    }
+  }, [])
+
   const loadSettings = useCallback(async () => {
     setIsLoading(true)
     try {
@@ -555,22 +593,7 @@ export default function SystemSettingsPage() {
       }
 
       if (consensusRes.status === 'fulfilled' && consensusRes.value) {
-        const c = consensusRes.value
-        if (c.approvalThreshold !== undefined) setApprovalThreshold(Number(c.approvalThreshold))
-        if (c.rejectionThreshold !== undefined) setRejectionThreshold(Number(c.rejectionThreshold))
-        if (c.minVotesRequired !== undefined) setMinVotesRequired(Number(c.minVotesRequired))
-        if (c.maxVotesLimit !== undefined) setMaxVotesLimit(Number(c.maxVotesLimit))
-        if (c.alphaSmoothingFactor !== undefined) setAlphaSmoothingFactor(Number(c.alphaSmoothingFactor))
-        if (c.weightCorrect !== undefined) setWeightCorrect(Number(c.weightCorrect))
-        if (c.penaltyFalse !== undefined) setPenaltyFalse(Number(c.penaltyFalse))
-        if (c.provisionalVoteWeight !== undefined) setProvisionalVoteWeight(Number(c.provisionalVoteWeight))
-        if (c.minSampleBaseline !== undefined) setMinSampleBaseline(Number(c.minSampleBaseline))
-        if (c.minReliabilityThreshold !== undefined) setMinReliabilityThreshold(Number(c.minReliabilityThreshold))
-        if (c.consecutiveErrorLimit !== undefined) setConsecutiveErrorLimit(Number(c.consecutiveErrorLimit))
-        if (c.suspensionCooldownDays !== undefined) setSuspensionCooldownDays(Number(c.suspensionCooldownDays))
-        if (c.provisionalMinReliabilityThreshold !== undefined) setProvisionalMinReliabilityThreshold(Number(c.provisionalMinReliabilityThreshold))
-        if (c.provisionalConsecutiveErrorLimit !== undefined) setProvisionalConsecutiveErrorLimit(Number(c.provisionalConsecutiveErrorLimit))
-        if (c.provisionalAutoBanEnabled !== undefined) setProvisionalAutoBanEnabled(Boolean(c.provisionalAutoBanEnabled))
+        applyConsensusConfig(consensusRes.value)
         setConsensusLoaded(true)
         setConsensusError(null)
       } else if (consensusRes.status === 'rejected') {
@@ -607,7 +630,7 @@ export default function SystemSettingsPage() {
     } finally {
       setIsLoading(false)
     }
-  }, [])
+  }, [applyConsensusConfig, isEn])
 
   useEffect(() => {
     loadSettings()
@@ -626,7 +649,7 @@ export default function SystemSettingsPage() {
     }
     setIsSavingConsensus(true)
     try {
-      await systemService.updateConsensusConfig({
+      const updated = await systemService.updateConsensusConfig({
         approvalThreshold,
         rejectionThreshold,
         minVotesRequired,
@@ -644,33 +667,18 @@ export default function SystemSettingsPage() {
         provisionalAutoBanEnabled,
         reason: consensusReason.trim() || undefined,
       })
+      if (updated) {
+        applyConsensusConfig(updated)
+        setConsensusLoaded(true)
+        setConsensusError(null)
+      }
       setConsensusReason('')
       toast.success(isEn ? 'Consensus configuration saved.' : 'Đã lưu cấu hình độ đồng thuận.')
-      loadSettings()
     } catch (err: any) {
       toast.error(err?.message || (isEn ? 'Could not save consensus settings.' : 'Không thể lưu cấu hình độ đồng thuận.'))
     } finally {
       setIsSavingConsensus(false)
     }
-  }
-
-  function handleResetConsensusDefaults() {
-    setApprovalThreshold(DEFAULT_CONSENSUS_VALUES.approvalThreshold)
-    setRejectionThreshold(DEFAULT_CONSENSUS_VALUES.rejectionThreshold)
-    setMinVotesRequired(DEFAULT_CONSENSUS_VALUES.minVotesRequired)
-    setMaxVotesLimit(DEFAULT_CONSENSUS_VALUES.maxVotesLimit)
-    setAlphaSmoothingFactor(DEFAULT_CONSENSUS_VALUES.alphaSmoothingFactor)
-    setWeightCorrect(DEFAULT_CONSENSUS_VALUES.weightCorrect)
-    setPenaltyFalse(DEFAULT_CONSENSUS_VALUES.penaltyFalse)
-    setProvisionalVoteWeight(DEFAULT_CONSENSUS_VALUES.provisionalVoteWeight)
-    setMinSampleBaseline(DEFAULT_CONSENSUS_VALUES.minSampleBaseline)
-    setMinReliabilityThreshold(DEFAULT_CONSENSUS_VALUES.minReliabilityThreshold)
-    setConsecutiveErrorLimit(DEFAULT_CONSENSUS_VALUES.consecutiveErrorLimit)
-    setSuspensionCooldownDays(DEFAULT_CONSENSUS_VALUES.suspensionCooldownDays)
-    setProvisionalMinReliabilityThreshold(DEFAULT_CONSENSUS_VALUES.provisionalMinReliabilityThreshold)
-    setProvisionalConsecutiveErrorLimit(DEFAULT_CONSENSUS_VALUES.provisionalConsecutiveErrorLimit)
-    setProvisionalAutoBanEnabled(DEFAULT_CONSENSUS_VALUES.provisionalAutoBanEnabled)
-    toast.info(isEn ? 'Loaded recommended baseline values' : 'Đã nạp bộ giá trị chuẩn khuyến nghị')
   }
 
   const reloadConsensus = useCallback(async () => {
@@ -679,21 +687,7 @@ export default function SystemSettingsPage() {
     try {
       const c = await systemService.getConsensusConfig()
       if (c) {
-        if (c.approvalThreshold !== undefined) setApprovalThreshold(Number(c.approvalThreshold))
-        if (c.rejectionThreshold !== undefined) setRejectionThreshold(Number(c.rejectionThreshold))
-        if (c.minVotesRequired !== undefined) setMinVotesRequired(Number(c.minVotesRequired))
-        if (c.maxVotesLimit !== undefined) setMaxVotesLimit(Number(c.maxVotesLimit))
-        if (c.alphaSmoothingFactor !== undefined) setAlphaSmoothingFactor(Number(c.alphaSmoothingFactor))
-        if (c.weightCorrect !== undefined) setWeightCorrect(Number(c.weightCorrect))
-        if (c.penaltyFalse !== undefined) setPenaltyFalse(Number(c.penaltyFalse))
-        if (c.provisionalVoteWeight !== undefined) setProvisionalVoteWeight(Number(c.provisionalVoteWeight))
-        if (c.minSampleBaseline !== undefined) setMinSampleBaseline(Number(c.minSampleBaseline))
-        if (c.minReliabilityThreshold !== undefined) setMinReliabilityThreshold(Number(c.minReliabilityThreshold))
-        if (c.consecutiveErrorLimit !== undefined) setConsecutiveErrorLimit(Number(c.consecutiveErrorLimit))
-        if (c.suspensionCooldownDays !== undefined) setSuspensionCooldownDays(Number(c.suspensionCooldownDays))
-        if (c.provisionalMinReliabilityThreshold !== undefined) setProvisionalMinReliabilityThreshold(Number(c.provisionalMinReliabilityThreshold))
-        if (c.provisionalConsecutiveErrorLimit !== undefined) setProvisionalConsecutiveErrorLimit(Number(c.provisionalConsecutiveErrorLimit))
-        if (c.provisionalAutoBanEnabled !== undefined) setProvisionalAutoBanEnabled(Boolean(c.provisionalAutoBanEnabled))
+        applyConsensusConfig(c)
         setConsensusLoaded(true)
         setConsensusError(null)
       }
@@ -703,7 +697,7 @@ export default function SystemSettingsPage() {
     } finally {
       setIsLoading(false)
     }
-  }, [isEn])
+  }, [applyConsensusConfig, isEn])
 
   // ── Freshness Rule Helpers ──
   function openEditRuleForm(rule: FreshnessRuleItem) {
@@ -935,21 +929,14 @@ export default function SystemSettingsPage() {
     setEditReason('')
   }
 
-  const clampAndSnapModalValue = (raw: string) => {
+  const clampModalValue = (raw: string) => {
     const num = parseFloat(raw)
     if (!isNaN(num) && modalRangeMin !== undefined && modalRangeMax !== undefined) {
       let clamped = Math.min(Math.max(num, modalRangeMin), modalRangeMax)
       if (isModalParamInteger) {
         clamped = Math.round(clamped)
-        return clamped.toString()
       }
-      if (modalRangeStep && modalRangeStep > 0) {
-        const stepsCount = Math.round((clamped - modalRangeMin) / modalRangeStep)
-        clamped = modalRangeMin + stepsCount * modalRangeStep
-        clamped = Math.min(Math.max(clamped, modalRangeMin), modalRangeMax)
-      }
-      const stepDecimals = modalRangeStep?.toString().split('.')[1]?.length || 0
-      return stepDecimals > 0 ? clamped.toFixed(stepDecimals) : clamped.toString()
+      return clamped.toString()
     }
     return raw
   }
@@ -959,23 +946,53 @@ export default function SystemSettingsPage() {
     if (!editingParam || !hasParamChanges) return
     let valToSave = editValue.trim()
     if (hasModalSlider) {
-      valToSave = clampAndSnapModalValue(valToSave)
+      valToSave = clampModalValue(valToSave)
     }
     if (!valToSave) {
       toast.warning(isEn ? 'Please enter a parameter value.' : 'Vui lòng nhập giá trị tham số.')
       return
     }
+    const targetKey = editingParam.key
+    const trimmedDesc = isParamDescChanged && editDesc.trim() ? editDesc.trim() : undefined
     setIsSavingParam(true)
     try {
-      await systemService.upsertParameter(editingParam.key, {
+      const res: any = await systemService.upsertParameter(targetKey, {
         value: valToSave,
-        description: isParamDescChanged && editDesc.trim() ? editDesc.trim() : undefined,
+        description: trimmedDesc,
         changeReason: editReason.trim() || (isEn ? 'Update system parameter' : 'Cập nhật tham số hệ thống'),
       })
-      toast.success(isEn ? `Parameter ${editingParam.key} updated.` : `Đã cập nhật tham số ${editingParam.key}.`)
+      const updatedParam: Partial<SystemParameterItem> | undefined = res?.key ? res : res?.data
+
+      // Update tree state immediately from PUT response without waiting for all 6 endpoints in loadSettings()
+      setRawParameters((prev) =>
+        prev.map((item) =>
+          item.key === targetKey
+            ? {
+                ...item,
+                ...(updatedParam && typeof updatedParam === 'object' ? updatedParam : {}),
+                value: updatedParam?.value ?? valToSave,
+                description:
+                  updatedParam?.description !== undefined
+                    ? updatedParam.description
+                    : trimmedDesc ?? item.description,
+              }
+            : item
+        )
+      )
+
+      toast.success(isEn ? `Parameter ${targetKey} updated.` : `Đã cập nhật tham số ${targetKey}.`)
       setIsParamModalOpen(false)
       setEditingParam(null)
-      loadSettings()
+
+      // Silent background sync of parameters list only
+      systemService
+        .getParameters()
+        .then((list) => {
+          if (Array.isArray(list)) {
+            setRawParameters(list)
+          }
+        })
+        .catch(() => {})
     } catch (err: any) {
       toast.error(err?.message || (isEn ? 'Could not save parameter.' : 'Không thể lưu tham số.'))
     } finally {
@@ -1179,7 +1196,7 @@ export default function SystemSettingsPage() {
               <p className="text-xs text-gray-500 dark:text-gray-400">
                 {consensusError}
               </p>
-              <div className="pt-2 flex items-center justify-center gap-2">
+              <div className="pt-2 flex items-center justify-center">
                 <button
                   type="button"
                   onClick={reloadConsensus}
@@ -1187,40 +1204,19 @@ export default function SystemSettingsPage() {
                 >
                   {isEn ? 'Retry' : 'Thử lại'}
                 </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    handleResetConsensusDefaults()
-                    setConsensusLoaded(true)
-                    setConsensusError(null)
-                  }}
-                  className="px-4 py-2 rounded-xl text-xs font-semibold border border-gray-200 dark:border-white/10 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-white/5 transition-colors cursor-pointer"
-                >
-                  {isEn ? 'Use recommended defaults' : 'Dùng giá trị chuẩn'}
-                </button>
               </div>
             </div>
           ) : (
             <form onSubmit={handleSaveConsensus} className="space-y-6">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <h2 className="text-base font-bold text-gray-900 dark:text-white">
-                    {isEn ? 'Consensus configuration' : 'Cấu hình độ đồng thuận'}
-                  </h2>
-                  <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
-                    {isEn
-                      ? 'Adjust vote thresholds, reviewer weights, and reliability penalties.'
-                      : 'Cấu hình ngưỡng điểm duyệt, số lượng phiếu đánh giá và cơ chế tính điểm uy tín cho reviewer.'}
-                  </p>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={handleResetConsensusDefaults}
-                  className="px-3 py-1.5 rounded-lg border border-gray-200 dark:border-white/10 text-xs font-semibold text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-white/5 transition-colors cursor-pointer shrink-0"
-                >
-                  <span>{isEn ? 'Standard defaults' : 'Giá trị chuẩn khuyến nghị'}</span>
-                </button>
+              <div>
+                <h2 className="text-base font-bold text-gray-900 dark:text-white">
+                  {isEn ? 'Consensus configuration' : 'Cấu hình độ đồng thuận'}
+                </h2>
+                <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
+                  {isEn
+                    ? 'Adjust vote thresholds, reviewer weights, and reliability penalties.'
+                    : 'Cấu hình ngưỡng điểm duyệt, số lượng phiếu đánh giá và cơ chế tính điểm uy tín cho reviewer.'}
+                </p>
               </div>
 
               {/* Group 1: Approval & Vote Quorums */}
@@ -2167,7 +2163,7 @@ export default function SystemSettingsPage() {
                         type="number"
                         min={modalRangeMin}
                         max={modalRangeMax}
-                        step={isModalParamInteger ? 1 : modalRangeStep}
+                        step={isModalParamInteger ? 1 : 'any'}
                         value={editValue}
                         onKeyDown={(e) => {
                           if (isModalParamInteger && (e.key === '.' || e.key === ',' || e.key === 'e' || e.key === 'E')) {
@@ -2181,7 +2177,7 @@ export default function SystemSettingsPage() {
                           }
                           setEditValue(val)
                         }}
-                        onBlur={() => setEditValue(clampAndSnapModalValue(editValue))}
+                        onBlur={() => setEditValue(clampModalValue(editValue))}
                         className="w-20 px-2.5 py-1.5 bg-white dark:bg-[#061115] border border-gray-200 dark:border-white/10 rounded-lg font-mono font-semibold text-xs text-right focus:outline-none focus:border-[#007b8b]"
                       />
                     </div>

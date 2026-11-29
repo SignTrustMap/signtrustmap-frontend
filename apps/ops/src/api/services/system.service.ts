@@ -138,7 +138,12 @@ export const systemService = {
 
   // ── Consensus Hyperparameters (Flow 4) ──────────────────────────
   getConsensusConfig: async (): Promise<ConsensusConfigItem> => {
-    const res: any = await http.get(API_ENDPOINTS.SETTINGS.CONSENSUS_CONFIG)
+    const res: any = await http.get(API_ENDPOINTS.SETTINGS.CONSENSUS_CONFIG, {
+      headers: {
+        'Cache-Control': 'no-cache',
+        Pragma: 'no-cache',
+      },
+    })
     return res?.data || res
   },
 
