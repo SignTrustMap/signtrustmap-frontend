@@ -8,6 +8,7 @@ import CustomSelect from '@/components/common/CustomSelect'
 import {
   systemService,
   catalogService,
+  type ConsensusConfigItem,
   type SystemParameterItem,
   type RouteMatrixItem,
   type SystemFeatureFlagItem,
@@ -519,6 +520,61 @@ export default function SystemSettingsPage() {
   const [togglingSwitchKey, setTogglingSwitchKey] = useState<string | null>(null)
   const [isBulkTogglingDemo, setIsBulkTogglingDemo] = useState(false)
 
+  const applyConsensusConfig = useCallback((c: Partial<ConsensusConfigItem>) => {
+    if (!c || typeof c !== 'object') return
+    if (c.approvalThreshold !== undefined && c.approvalThreshold !== null) {
+      setApprovalThreshold(Number(c.approvalThreshold))
+    }
+    if (c.rejectionThreshold !== undefined && c.rejectionThreshold !== null) {
+      setRejectionThreshold(Number(c.rejectionThreshold))
+    }
+    if (c.minVotesRequired !== undefined && c.minVotesRequired !== null) {
+      setMinVotesRequired(Number(c.minVotesRequired))
+    }
+    if (c.maxVotesLimit !== undefined && c.maxVotesLimit !== null) {
+      setMaxVotesLimit(Number(c.maxVotesLimit))
+    }
+    if (c.alphaSmoothingFactor !== undefined && c.alphaSmoothingFactor !== null) {
+      setAlphaSmoothingFactor(Number(c.alphaSmoothingFactor))
+    }
+    if (c.weightCorrect !== undefined && c.weightCorrect !== null) {
+      setWeightCorrect(Number(c.weightCorrect))
+    }
+    if (c.penaltyFalse !== undefined && c.penaltyFalse !== null) {
+      setPenaltyFalse(Number(c.penaltyFalse))
+    }
+    if (c.provisionalVoteWeight !== undefined && c.provisionalVoteWeight !== null) {
+      setProvisionalVoteWeight(Number(c.provisionalVoteWeight))
+    }
+    if (c.minSampleBaseline !== undefined && c.minSampleBaseline !== null) {
+      setMinSampleBaseline(Number(c.minSampleBaseline))
+    }
+    if (c.minReliabilityThreshold !== undefined && c.minReliabilityThreshold !== null) {
+      setMinReliabilityThreshold(Number(c.minReliabilityThreshold))
+    }
+    if (c.consecutiveErrorLimit !== undefined && c.consecutiveErrorLimit !== null) {
+      setConsecutiveErrorLimit(Number(c.consecutiveErrorLimit))
+    }
+    if (c.suspensionCooldownDays !== undefined && c.suspensionCooldownDays !== null) {
+      setSuspensionCooldownDays(Number(c.suspensionCooldownDays))
+    }
+    if (
+      c.provisionalMinReliabilityThreshold !== undefined &&
+      c.provisionalMinReliabilityThreshold !== null
+    ) {
+      setProvisionalMinReliabilityThreshold(Number(c.provisionalMinReliabilityThreshold))
+    }
+    if (
+      c.provisionalConsecutiveErrorLimit !== undefined &&
+      c.provisionalConsecutiveErrorLimit !== null
+    ) {
+      setProvisionalConsecutiveErrorLimit(Number(c.provisionalConsecutiveErrorLimit))
+    }
+    if (c.provisionalAutoBanEnabled !== undefined && c.provisionalAutoBanEnabled !== null) {
+      setProvisionalAutoBanEnabled(Boolean(c.provisionalAutoBanEnabled))
+    }
+  }, [])
+
   const loadSettings = useCallback(async () => {
     setIsLoading(true)
     try {
@@ -537,22 +593,7 @@ export default function SystemSettingsPage() {
       }
 
       if (consensusRes.status === 'fulfilled' && consensusRes.value) {
-        const c = consensusRes.value
-        if (c.approvalThreshold !== undefined) setApprovalThreshold(Number(c.approvalThreshold))
-        if (c.rejectionThreshold !== undefined) setRejectionThreshold(Number(c.rejectionThreshold))
-        if (c.minVotesRequired !== undefined) setMinVotesRequired(Number(c.minVotesRequired))
-        if (c.maxVotesLimit !== undefined) setMaxVotesLimit(Number(c.maxVotesLimit))
-        if (c.alphaSmoothingFactor !== undefined) setAlphaSmoothingFactor(Number(c.alphaSmoothingFactor))
-        if (c.weightCorrect !== undefined) setWeightCorrect(Number(c.weightCorrect))
-        if (c.penaltyFalse !== undefined) setPenaltyFalse(Number(c.penaltyFalse))
-        if (c.provisionalVoteWeight !== undefined) setProvisionalVoteWeight(Number(c.provisionalVoteWeight))
-        if (c.minSampleBaseline !== undefined) setMinSampleBaseline(Number(c.minSampleBaseline))
-        if (c.minReliabilityThreshold !== undefined) setMinReliabilityThreshold(Number(c.minReliabilityThreshold))
-        if (c.consecutiveErrorLimit !== undefined) setConsecutiveErrorLimit(Number(c.consecutiveErrorLimit))
-        if (c.suspensionCooldownDays !== undefined) setSuspensionCooldownDays(Number(c.suspensionCooldownDays))
-        if (c.provisionalMinReliabilityThreshold !== undefined) setProvisionalMinReliabilityThreshold(Number(c.provisionalMinReliabilityThreshold))
-        if (c.provisionalConsecutiveErrorLimit !== undefined) setProvisionalConsecutiveErrorLimit(Number(c.provisionalConsecutiveErrorLimit))
-        if (c.provisionalAutoBanEnabled !== undefined) setProvisionalAutoBanEnabled(Boolean(c.provisionalAutoBanEnabled))
+        applyConsensusConfig(consensusRes.value)
         setConsensusLoaded(true)
         setConsensusError(null)
       } else if (consensusRes.status === 'rejected') {
@@ -589,7 +630,7 @@ export default function SystemSettingsPage() {
     } finally {
       setIsLoading(false)
     }
-  }, [])
+  }, [applyConsensusConfig, isEn])
 
   useEffect(() => {
     loadSettings()
@@ -608,7 +649,7 @@ export default function SystemSettingsPage() {
     }
     setIsSavingConsensus(true)
     try {
-      await systemService.updateConsensusConfig({
+      const updated = await systemService.updateConsensusConfig({
         approvalThreshold,
         rejectionThreshold,
         minVotesRequired,
@@ -626,9 +667,13 @@ export default function SystemSettingsPage() {
         provisionalAutoBanEnabled,
         reason: consensusReason.trim() || undefined,
       })
+      if (updated) {
+        applyConsensusConfig(updated)
+        setConsensusLoaded(true)
+        setConsensusError(null)
+      }
       setConsensusReason('')
       toast.success(isEn ? 'Consensus configuration saved.' : 'Đã lưu cấu hình độ đồng thuận.')
-      loadSettings()
     } catch (err: any) {
       toast.error(err?.message || (isEn ? 'Could not save consensus settings.' : 'Không thể lưu cấu hình độ đồng thuận.'))
     } finally {
@@ -642,21 +687,7 @@ export default function SystemSettingsPage() {
     try {
       const c = await systemService.getConsensusConfig()
       if (c) {
-        if (c.approvalThreshold !== undefined) setApprovalThreshold(Number(c.approvalThreshold))
-        if (c.rejectionThreshold !== undefined) setRejectionThreshold(Number(c.rejectionThreshold))
-        if (c.minVotesRequired !== undefined) setMinVotesRequired(Number(c.minVotesRequired))
-        if (c.maxVotesLimit !== undefined) setMaxVotesLimit(Number(c.maxVotesLimit))
-        if (c.alphaSmoothingFactor !== undefined) setAlphaSmoothingFactor(Number(c.alphaSmoothingFactor))
-        if (c.weightCorrect !== undefined) setWeightCorrect(Number(c.weightCorrect))
-        if (c.penaltyFalse !== undefined) setPenaltyFalse(Number(c.penaltyFalse))
-        if (c.provisionalVoteWeight !== undefined) setProvisionalVoteWeight(Number(c.provisionalVoteWeight))
-        if (c.minSampleBaseline !== undefined) setMinSampleBaseline(Number(c.minSampleBaseline))
-        if (c.minReliabilityThreshold !== undefined) setMinReliabilityThreshold(Number(c.minReliabilityThreshold))
-        if (c.consecutiveErrorLimit !== undefined) setConsecutiveErrorLimit(Number(c.consecutiveErrorLimit))
-        if (c.suspensionCooldownDays !== undefined) setSuspensionCooldownDays(Number(c.suspensionCooldownDays))
-        if (c.provisionalMinReliabilityThreshold !== undefined) setProvisionalMinReliabilityThreshold(Number(c.provisionalMinReliabilityThreshold))
-        if (c.provisionalConsecutiveErrorLimit !== undefined) setProvisionalConsecutiveErrorLimit(Number(c.provisionalConsecutiveErrorLimit))
-        if (c.provisionalAutoBanEnabled !== undefined) setProvisionalAutoBanEnabled(Boolean(c.provisionalAutoBanEnabled))
+        applyConsensusConfig(c)
         setConsensusLoaded(true)
         setConsensusError(null)
       }
@@ -666,7 +697,7 @@ export default function SystemSettingsPage() {
     } finally {
       setIsLoading(false)
     }
-  }, [isEn])
+  }, [applyConsensusConfig, isEn])
 
   // ── Freshness Rule Helpers ──
   function openEditRuleForm(rule: FreshnessRuleItem) {

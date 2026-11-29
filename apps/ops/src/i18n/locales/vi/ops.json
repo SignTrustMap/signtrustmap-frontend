@@ -491,7 +491,7 @@
       "table_title": "Bảng so sánh các chiến lược",
       "col_strategy": "Chiến lược",
       "baseline_r0": "Baseline R0",
-      "deterministic_tag": "Tất định",
+      "deterministic_tag": "Deterministic",
       "phases_title": "Các pha thực thi"
     },
     "metrics_live_node": "NVIDIA Jetson Orin",
