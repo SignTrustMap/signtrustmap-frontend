@@ -2,7 +2,7 @@ import React from 'react'
 import { useTranslation } from 'react-i18next'
 import type { CatalogEntry } from '@/data/catalogData'
 import { TrafficSignGraphic } from './TrafficSignGraphic'
-import type { CategoryMeta } from './CatalogDetailModal'
+import type { CategoryMeta } from '../catalogUtils'
 
 export interface CatalogTableViewProps {
   /** Filtered and paginated list of catalog entries to render in table rows. */

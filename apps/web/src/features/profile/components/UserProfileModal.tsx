@@ -70,7 +70,7 @@ export default function UserProfileModal({ isOpen, onClose }: UserProfileModalPr
   }
 
   const handlePhoneChange = (val: string) => {
-    setPhone(val)
+    setPhone(val.replace(/\D/g, ''))
     if (phoneError) setPhoneError(null)
   }
 
@@ -369,6 +369,8 @@ export default function UserProfileModal({ isOpen, onClose }: UserProfileModalPr
                   <Phone size={16} className={`absolute left-3.5 top-1/2 -translate-y-1/2 ${phoneError ? 'text-rose-500' : 'text-gray-400'}`} />
                   <input
                     type="tel"
+                    inputMode="numeric"
+                    pattern="[0-9]*"
                     maxLength={15}
                     value={phone}
                     onChange={(e) => handlePhoneChange(e.target.value)}

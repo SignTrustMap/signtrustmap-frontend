@@ -117,7 +117,7 @@ export function ProfileModal({ isOpen, onClose }: ProfileModalProps) {
   }
 
   const handlePhoneChange = (val: string) => {
-    setPhone(val)
+    setPhone(val.replace(/\D/g, ''))
     if (phoneError) setPhoneError(null)
   }
 
@@ -423,6 +423,8 @@ export function ProfileModal({ isOpen, onClose }: ProfileModalProps) {
                 <div className="relative">
                   <input
                     type="tel"
+                    inputMode="numeric"
+                    pattern="[0-9]*"
                     maxLength={15}
                     value={phone}
                     onChange={(e) => handlePhoneChange(e.target.value)}

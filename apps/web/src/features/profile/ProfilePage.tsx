@@ -96,7 +96,7 @@ export default function ProfilePage() {
   }
 
   const handlePhoneChange = (val: string) => {
-    setPhone(val)
+    setPhone(val.replace(/\D/g, ''))
     if (phoneError) setPhoneError(null)
   }
 
@@ -484,6 +484,8 @@ export default function ProfilePage() {
                     </label>
                     <input
                       type="tel"
+                      inputMode="numeric"
+                      pattern="[0-9]*"
                       value={phone}
                       maxLength={15}
                       onChange={(e) => handlePhoneChange(e.target.value)}
