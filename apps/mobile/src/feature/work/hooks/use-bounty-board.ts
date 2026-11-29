@@ -11,7 +11,19 @@ import type {
   ClaimQuestDto,
   QueryAvailableQuestsParams,
   QueryMyClaimsParams,
+  ReviewerQuestClaim,
 } from '@/types/bountyBoardType';
+
+export function isActiveQuestClaim(
+  claim?: ReviewerQuestClaim | null,
+  nowMs = Date.now(),
+): claim is ReviewerQuestClaim {
+  if (!claim || claim.status !== 'CLAIMED' || claim.isExpired) return false;
+  if (typeof claim.remainingSeconds === 'number' && claim.remainingSeconds <= 0) return false;
+  if (!claim.expiresAt) return true;
+  const expiresAtMs = new Date(claim.expiresAt).getTime();
+  return Number.isFinite(expiresAtMs) ? expiresAtMs > nowMs : true;
+}
 
 export const bountyKeys = {
   all: (accountId?: string) => ['bounty-board', accountId] as const,
@@ -65,6 +77,8 @@ export function useClaimBountyQuest() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: bountyKeys.all(session?.account.id) });
+      queryClient.invalidateQueries({ queryKey: ['reviews', session?.account.id] });
+      queryClient.invalidateQueries({ queryKey: ['revalidation-evidence-queue'] });
     },
   });
 }
@@ -80,6 +94,8 @@ export function useAbandonBountyQuest() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: bountyKeys.all(session?.account.id) });
+      queryClient.invalidateQueries({ queryKey: ['reviews', session?.account.id] });
+      queryClient.invalidateQueries({ queryKey: ['revalidation-evidence-queue'] });
     },
   });
 }

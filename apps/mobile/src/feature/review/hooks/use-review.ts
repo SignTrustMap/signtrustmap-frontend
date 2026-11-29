@@ -2,7 +2,7 @@ import { keepPreviousData, skipToken, useMutation, useQuery, useQueryClient } fr
 
 import {
   castVoteOnSignCandidate, getCandidateSignDetails, getMyReviewHistory, getReviewQueue,
-  reportSignCandidate, undoVoteOnCandidate, skipSign, getMyReviewerStats, reportMissingType
+  reportSignCandidate, undoVoteOnCandidate, updateVoteOnCandidate, skipSign, getMyReviewerStats, reportMissingType
 } from '@/api/reviews/review';
 import { getCatalog, CATALOG_TTL_MS } from '@/api/reviews/catalog';
 import { useSession } from '@/context/session-provider';
@@ -10,7 +10,7 @@ import { SIGN_IN_TO_REVIEW_MESSAGE } from '@/constants/message';
 import { selectReviewHistory, selectReviewQueue } from '@/api/reviews/review-workflow';
 import type {
   CandidateReportParams, CandidateSignDetailsParams, CandidateVoteParams,
-  CannotIdentifySignReportParams, MyReviewHistoryParams, ReportDto, ReviewQueueParams, VoteDto,
+  CannotIdentifySignReportParams, MyReviewHistoryParams, ReportDto, ReviewQueueParams, VoteDto, UpdateVoteDto,
   ReviewerStatsResponse, CreateMissingTypeReportDto,
 } from '@/types/reviewsType';
 
@@ -64,12 +64,12 @@ function useReviewMutation<TVariables extends { params: CandidateVoteParams }>(
       if (!session) throw new Error(SIGN_IN_TO_REVIEW_MESSAGE);
       return mutation(variables, session.accessToken);
     },
-    onSuccess: (_data, variables) => {
-      // Refresh the reviewer credit score / stats without invalidating the active review queue prematurely
+    onSuccess: () => {
+      // Refresh stats, bounty claims, and review queues so badges stay accurate across screens
       queryClient.invalidateQueries({ queryKey: reviewKeys.stats(session?.account.id) });
-      if ((variables as any)?.request?.questClaimId) {
-        queryClient.invalidateQueries({ queryKey: ['bounty-board'] });
-      }
+      queryClient.invalidateQueries({ queryKey: ['bounty-board'] });
+      queryClient.invalidateQueries({ queryKey: [...reviewKeys.all(session?.account.id), 'queue'] });
+      queryClient.invalidateQueries({ queryKey: ['my-raw-review-history'] });
     },
   });
 }
@@ -107,6 +107,11 @@ export function useSkipSign() {
 export function useUndoVoteOnCandidate() {
   return useReviewMutation(({ params, signal }: { params: CandidateVoteParams; signal?: AbortSignal }, token) =>
     undoVoteOnCandidate(params, token, signal));
+}
+
+export function useUpdateVoteOnCandidate() {
+  return useReviewMutation(({ params, request, signal }: { params: CandidateVoteParams; request: UpdateVoteDto; signal?: AbortSignal }, token) =>
+    updateVoteOnCandidate(params, request, token, signal));
 }
 
 /** Load unfiltered history in the shape consumed by the review workflow. */

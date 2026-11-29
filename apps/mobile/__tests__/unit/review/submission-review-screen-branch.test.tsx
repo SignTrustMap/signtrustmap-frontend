@@ -234,5 +234,15 @@ describe('SubmissionReviewScreen Branch Coverage', () => {
     await fireEvent.press(screen.getByText('Lịch sử thẩm định'));
     await fireEvent.press(screen.getByText('Trang làm việc'));
     expect(mockReplace).toHaveBeenCalled();
+
+    // Empty queue with 0 history shows claim-first CTA
+    mockWorkflow = { ...mockWorkflow, pendingSubmissions: [], reviewHistory: [] };
+    await screen.rerender(<SubmissionReviewScreen />);
+    expect(screen.getByText('Chưa có nhiệm vụ đã nhận')).toBeTruthy();
+    await fireEvent.press(screen.getByText('Nhận nhiệm vụ'));
+    expect(mockReplace).toHaveBeenCalledWith({
+      pathname: '/work/bounty-board',
+      params: { targetType: 'CANDIDATE_VALIDATION' },
+    });
   });
 });

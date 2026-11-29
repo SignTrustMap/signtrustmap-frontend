@@ -27,7 +27,17 @@ const mockReportCandidate = jest.fn().mockResolvedValue({});
 const mockReportMissingType = jest.fn().mockResolvedValue({});
 const mockSkipSign = jest.fn().mockResolvedValue({});
 const mockUndoVote = jest.fn().mockResolvedValue({});
+const mockUpdateVote = jest.fn().mockResolvedValue({});
 const mockGetCandidateSignDetails = jest.fn();
+let mockActiveClaims: any[] = [];
+
+jest.mock('@/feature/work/hooks/use-bounty-board', () => ({
+  useMyBountyClaims: () => ({
+    data: mockActiveClaims,
+    isLoading: false,
+    refetch: jest.fn().mockImplementation(async () => ({ data: mockActiveClaims })),
+  }),
+}));
 
 jest.mock('@/api/reviews/review', () => ({
   getCandidateSignDetails: (...args: any[]) => mockGetCandidateSignDetails(...args),
@@ -67,6 +77,9 @@ jest.mock('@/feature/review/hooks/use-review', () => ({
   useUndoVoteOnCandidate: () => ({
     mutateAsync: mockUndoVote,
   }),
+  useUpdateVoteOnCandidate: () => ({
+    mutateAsync: mockUpdateVote,
+  }),
 }));
 
 describe('ReviewWorkflowProvider and useReviewWorkflow', () => {
@@ -74,6 +87,7 @@ describe('ReviewWorkflowProvider and useReviewWorkflow', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    mockActiveClaims = [];
     queryClient = new QueryClient({
       defaultOptions: { queries: { retry: false } },
     });
@@ -392,7 +406,7 @@ describe('ReviewWorkflowProvider and useReviewWorkflow', () => {
   });
 
   it('fetches claimed candidate via ensureCandidateInQueue when missing from queue and forwards questClaimId on vote', async () => {
-    mockGetCandidateSignDetails.mockResolvedValue({
+    mockGetCandidateSignDetails.mockResolvedValueOnce({
       candidate: {
         id: 'cand-claimed-99',
         submissionId: 'sub-99',
@@ -444,5 +458,116 @@ describe('ReviewWorkflowProvider and useReviewWorkflow', () => {
         questClaimId: 'claim-cand-99',
       },
     });
+  });
+
+  it('uses PUT updateVote instead of DELETE+POST when editing a vote in recheck mode', async () => {
+    const { result } = await renderHook(() => useReviewWorkflow(), {
+      wrapper: createWrapper(),
+    });
+
+    await act(async () => {
+      await result.current.refresh();
+    });
+    await act(async () => {
+      await result.current.completeCurrentReview('approved');
+    });
+    await act(async () => {
+      result.current.beginSubmissionCheck(0);
+    });
+
+    mockUndoVote.mockClear();
+    await act(async () => {
+      const ok = await result.current.completeCurrentReview('declined', {
+        declineReason: 'Other',
+        declineNote: 'Đổi kết quả',
+      });
+      expect(ok).toBe(true);
+    });
+
+    expect(mockUndoVote).not.toHaveBeenCalled();
+    expect(mockUpdateVote).toHaveBeenCalledWith({
+      params: { candidateId: 'sub-1' },
+      request: {
+        vote: -1,
+        declineReason: 'Other',
+        declineNote: 'Đổi kết quả',
+      },
+    });
+  });
+
+  it('maps BE unclaimed quest 403 error into lastSubmitError', async () => {
+    mockCastVote.mockRejectedValueOnce(
+      new Error('You can only review signs that you have accepted a quest for.'),
+    );
+    const { result } = await renderHook(() => useReviewWorkflow(), {
+      wrapper: createWrapper(),
+    });
+
+    await act(async () => {
+      await result.current.refresh();
+    });
+
+    await act(async () => {
+      const ok = await result.current.completeCurrentReview('approved');
+      expect(ok).toBe(false);
+    });
+
+    expect(result.current.lastSubmitError).toBe(
+      'Bạn cần nhận nhiệm vụ trên bảng nhiệm vụ trước khi thẩm định biển báo này.',
+    );
+  });
+
+  it('hydrates active claimed candidate from my-claims when /reviews/queue returns empty', async () => {
+    mockRefetchQueue.mockResolvedValue({
+      data: { submissions: [], total: 0 },
+    });
+    mockActiveClaims = [
+      {
+        id: 'claim-fallback-1',
+        reviewerId: 'reviewer-1',
+        targetType: 'CANDIDATE_VALIDATION',
+        targetId: 'cand-from-claim-1',
+        status: 'CLAIMED',
+        timeLimitMinutes: 120,
+        claimedAt: new Date().toISOString(),
+        expiresAt: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
+        completedAt: null,
+        baseRewardCredits: 10,
+        escalatedBonusCredits: 0,
+        penaltyApplied: false,
+        penaltyNotes: null,
+        signCode: 'P.102',
+        signName: 'Cấm đi ngược chiều',
+      },
+    ];
+    mockGetCandidateSignDetails.mockResolvedValueOnce({
+      candidate: {
+        id: 'cand-from-claim-1',
+        submissionId: 'sub-claim-1',
+        status: 'PENDING_REVIEW',
+        createdAt: '2026-11-29T10:00:00Z',
+        predictedSignType: {
+          id: 12,
+          signCode: 'P.102',
+          nameVi: 'Cấm đi ngược chiều',
+          nameEn: 'No Entry',
+        },
+      },
+    });
+
+    const { result } = await renderHook(() => useReviewWorkflow(), {
+      wrapper: createWrapper(),
+    });
+
+    await act(async () => {
+      await result.current.refresh();
+    });
+
+    expect(mockGetCandidateSignDetails).toHaveBeenCalledWith(
+      { candidateId: 'cand-from-claim-1' },
+      'valid-reviewer-token',
+    );
+    expect(result.current.pendingSubmissions).toHaveLength(1);
+    expect(result.current.pendingSubmissions[0].id).toBe('cand-from-claim-1');
   });
 });

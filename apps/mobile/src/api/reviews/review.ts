@@ -5,6 +5,7 @@ import {
   ReportDto,
   CandidateVoteParams,
   VoteDto,
+  UpdateVoteDto,
   CannotIdentifySignReportParams,
   ReviewQueueParams,
   ReviewQueueResponse,
@@ -119,6 +120,21 @@ export function undoVoteOnCandidate(
     accessToken,
     signal,
     'DELETE',
+  );
+}
+
+export function updateVoteOnCandidate(
+  params: CandidateVoteParams,
+  request: UpdateVoteDto,
+  accessToken: string,
+  signal?: AbortSignal,
+) {
+  return jsonApiRequest(
+    `${API_PATHS.REVIEWS}/${encodeURIComponent(params.candidateId)}/vote`,
+    request,
+    accessToken,
+    signal,
+    'PUT',
   );
 }
 

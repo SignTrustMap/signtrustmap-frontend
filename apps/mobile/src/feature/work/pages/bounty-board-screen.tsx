@@ -4,17 +4,19 @@ import {
   FlatList,
   Pressable,
   RefreshControl,
+  ScrollView,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 
 import { Fonts, Rounded, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { AppToast } from '@/components/toast';
+import { calculateDistanceMeters, isValidCoordinate } from '@/feature/navigation/utils/geo';
 import { fetchFreshGpsLocation } from '@/feature/navigation/utils/gps';
 import {
   useAbandonBountyQuest,
@@ -33,9 +35,21 @@ type FilterKey = 'ALL' | 'CANDIDATE_VALIDATION' | 'REVALIDATION_TASK';
 export function BountyBoardScreen() {
   const theme = useTheme();
   const router = useRouter();
+  const searchParams =
+    typeof useLocalSearchParams === 'function'
+      ? useLocalSearchParams<{ tab?: string; targetType?: string }>()
+      : {};
 
-  const [activeTab, setActiveTab] = useState<TabKey>('available');
-  const [targetTypeFilter, setTargetTypeFilter] = useState<FilterKey>('ALL');
+  const initialTab: TabKey = searchParams?.tab === 'my-claims' ? 'my-claims' : 'available';
+  const initialFilter: FilterKey =
+    searchParams?.targetType === 'CANDIDATE_VALIDATION' ||
+    searchParams?.targetType === 'REVALIDATION_TASK'
+      ? searchParams.targetType
+      : 'ALL';
+
+  const [activeTab, setActiveTab] = useState<TabKey>(initialTab);
+  const [targetTypeFilter, setTargetTypeFilter] = useState<FilterKey>(initialFilter);
+  const [sortByNearest, setSortByNearest] = useState(false);
   const [selectedQuestToClaim, setSelectedQuestToClaim] = useState<BountyQuestItem | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
@@ -115,6 +129,56 @@ export function BountyBoardScreen() {
     if (!myClaims) return [];
     return myClaims.filter((c) => c.status === 'CLAIMED');
   }, [myClaims]);
+
+  const sortedAvailableQuests = useMemo(() => {
+    const list = availableQuests ?? [];
+    if (!sortByNearest) return list;
+
+    const hasUserCoords =
+      coords.latitude != null &&
+      coords.longitude != null &&
+      isValidCoordinate([coords.longitude, coords.latitude]);
+
+    const resolveDistance = (item: BountyQuestItem): number => {
+      if (typeof item.distanceMeters === 'number' && Number.isFinite(item.distanceMeters)) {
+        return item.distanceMeters;
+      }
+      if (
+        hasUserCoords &&
+        item.latitude != null &&
+        item.longitude != null &&
+        isValidCoordinate([item.longitude, item.latitude])
+      ) {
+        return calculateDistanceMeters(
+          [coords.longitude!, coords.latitude!],
+          [item.longitude, item.latitude],
+        );
+      }
+      return Number.POSITIVE_INFINITY;
+    };
+
+    return list
+      .map((item, index) => {
+        const dist = resolveDistance(item);
+        const enriched =
+          item.distanceMeters == null && Number.isFinite(dist)
+            ? { ...item, distanceMeters: dist }
+            : item;
+        return { item: enriched, dist, index };
+      })
+      .sort((a, b) => (a.dist !== b.dist ? a.dist - b.dist : a.index - b.index))
+      .map((entry) => entry.item);
+  }, [availableQuests, coords.latitude, coords.longitude, sortByNearest]);
+
+  const handleToggleSortByNearest = useCallback(() => {
+    setSortByNearest((prev) => {
+      const next = !prev;
+      if (next) {
+        void refreshLocation();
+      }
+      return next;
+    });
+  }, [refreshLocation]);
 
   // Mutations
   const claimMutation = useClaimBountyQuest();
@@ -232,7 +296,12 @@ export function BountyBoardScreen() {
 
       {/* Sub-filter chips for available tab */}
       {activeTab === 'available' && (
-        <View style={styles.filterRow}>
+        <ScrollView
+          contentContainerStyle={styles.filterRow}
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          style={styles.filterScroll}
+        >
           <Pressable
             onPress={() => setTargetTypeFilter('ALL')}
             style={[
@@ -301,7 +370,37 @@ export function BountyBoardScreen() {
               Biển cần kiểm tra lại
             </Text>
           </Pressable>
-        </View>
+
+          <Pressable
+            accessibilityLabel="Sắp xếp theo vị trí gần bạn nhất"
+            accessibilityRole="button"
+            accessibilityState={{ selected: sortByNearest }}
+            onPress={handleToggleSortByNearest}
+            style={[
+              styles.chip,
+              styles.sortChip,
+              {
+                backgroundColor: sortByNearest ? theme.primary : theme.backgroundElement,
+                borderColor: sortByNearest ? theme.primary : theme.border,
+              },
+            ]}
+            testID="bounty-sort-nearest-chip"
+          >
+            <MaterialCommunityIcons
+              color={sortByNearest ? '#FFFFFF' : theme.primary}
+              name="map-marker-distance"
+              size={14}
+            />
+            <Text
+              style={[
+                styles.chipText,
+                { color: sortByNearest ? '#FFFFFF' : theme.text },
+              ]}
+            >
+              Gần bạn nhất
+            </Text>
+          </Pressable>
+        </ScrollView>
       )}
 
       {/* Content list */}
@@ -316,7 +415,7 @@ export function BountyBoardScreen() {
         ) : (
           <FlatList
             contentContainerStyle={styles.listContent}
-            data={availableQuests ?? []}
+            data={sortedAvailableQuests}
             keyExtractor={(item) => `${item.targetType}-${item.targetId}`}
             ListEmptyComponent={
               <View style={styles.emptyContainer}>
@@ -475,8 +574,12 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: '#FFFFFF',
   },
+  filterScroll: {
+    flexGrow: 0,
+  },
   filterRow: {
     flexDirection: 'row',
+    alignItems: 'center',
     paddingHorizontal: Spacing.three,
     paddingVertical: Spacing.two,
     gap: Spacing.one,
@@ -486,6 +589,11 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
     borderRadius: Rounded.round,
     borderWidth: 1,
+  },
+  sortChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
   },
   chipText: {
     fontFamily: Fonts.sans,

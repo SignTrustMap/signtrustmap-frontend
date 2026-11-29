@@ -171,7 +171,7 @@ describe('RevalidationReviewScreen Branch Coverage', () => {
 
     mockWorkflowValue = { ...mockWorkflowValue, isLoading: false };
     await screen.rerender(<RevalidationReviewScreen />);
-    expect(screen.getByText('Đã đánh giá tất cả minh chứng')).toBeTruthy();
+    expect(screen.getByText('Chưa có nhiệm vụ tái thẩm định')).toBeTruthy();
     await fireEvent.press(screen.getByText('Quay lại công việc'));
     expect(mockReplace).toHaveBeenCalledWith('/work');
 

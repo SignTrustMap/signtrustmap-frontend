@@ -18,9 +18,10 @@ import {
   useReportMissingType,
   useSkipSign,
   useUndoVoteOnCandidate,
+  useUpdateVoteOnCandidate,
 } from '@/feature/review/hooks/use-review';
 import { useSession } from '@/context/session-provider';
-import { getCandidateSignDetails } from '@/api/reviews/review';
+import { getCandidateSignDetails, updateVoteOnCandidate } from '@/api/reviews/review';
 import {
   toSubmission,
   type ReviewDecision,
@@ -28,6 +29,9 @@ import {
 } from '@/api/reviews/review-workflow';
 import type { ReviewHistoryRecord } from '@/feature/review/components/review-history-item-card';
 import type { CreateMissingTypeReportDto } from '@/types/reviewsType';
+import { useMyBountyClaims } from '@/feature/work/hooks/use-bounty-board';
+import { isActiveQuestClaim, mapQuestReviewErrorMessage } from '@/feature/work/utils/quest-display';
+import type { ReviewerQuestClaim } from '@/types/bountyBoardType';
 import {
   REVIEW_WORKFLOW_PROVIDER_REQUIRED_MESSAGE,
   UNABLE_TO_LOAD_REVIEW_SUBMISSIONS_MESSAGE,
@@ -69,6 +73,7 @@ export type ReviewWorkflowContextValue = {
   goToPreviousCheckedReview: () => void;
   isLoading: boolean;
   isSubmittingReview?: boolean;
+  lastSubmitError?: string;
   jumpToSubmissionIndex?: (index: number) => void;
   jumpToSubmissionById?: (id: string) => void;
   keepCurrentReviewAndNext?: () => boolean;
@@ -106,6 +111,8 @@ export function ReviewWorkflowProvider({ children }: { children: ReactNode }) {
   const { mutateAsync: reportMissingTypeMutation } = useReportMissingType();
   const { mutateAsync: skipSign } = useSkipSign();
   const { mutateAsync: undoVote } = useUndoVoteOnCandidate();
+  const updateVoteMutation = useUpdateVoteOnCandidate?.();
+  const [lastSubmitError, setLastSubmitError] = useState<string>();
 
   const [pendingSubmissions, setPendingSubmissions] = useState<ReviewSubmission[]>([]);
   const [initialQueueSubmissions, setInitialQueueSubmissions] = useState<ReviewSubmission[]>([]);
@@ -128,16 +135,131 @@ export function ReviewWorkflowProvider({ children }: { children: ReactNode }) {
   const isReviewActive =
     rawSegments.includes('submission-review') || rawSegments.includes('submission-summary');
 
+  const myClaimsQuery = useMyBountyClaims?.(
+    { status: 'CLAIMED', targetType: 'CANDIDATE_VALIDATION' },
+    Boolean(accessToken && isReviewActive),
+  );
+  const myClaimsData = myClaimsQuery?.data;
+  const myClaimsRefetch = (
+    myClaimsQuery as { refetch?: () => Promise<{ data?: ReviewerQuestClaim[] }> } | undefined
+  )?.refetch;
+  const myClaimsDataRef = useRef(myClaimsData);
+  myClaimsDataRef.current = myClaimsData;
+  const myClaimsRefetchRef = useRef(myClaimsRefetch);
+  myClaimsRefetchRef.current = myClaimsRefetch;
+
+  const buildClaimFallbackSubmission = useCallback((claim: ReviewerQuestClaim): ReviewSubmission => {
+    return toSubmission({
+      id: claim.targetId,
+      submissionId: claim.submissionId ?? claim.targetId,
+      createdAt: claim.claimedAt,
+      signCropUrl: claim.signCropUrl ?? undefined,
+      bestFrameUrl: claim.bestFrameUrl ?? undefined,
+      latitude: claim.latitude ?? undefined,
+      longitude: claim.longitude ?? undefined,
+      status: claim.targetStatus ?? 'PENDING_REVIEW',
+      predictedSignType:
+        claim.signCode || claim.signName
+          ? {
+              id: claim.signTypeId ?? 0,
+              signCode: claim.signCode ?? '',
+              nameVi: claim.signName ?? claim.signCode ?? '',
+              nameEn: claim.signNameEn ?? '',
+            }
+          : undefined,
+      locationContext:
+        claim.displayAddress || claim.nearestLocation || claim.roadName
+          ? {
+              displayLocation:
+                claim.nearestLocation ?? claim.displayAddress ?? claim.roadName ?? undefined,
+              nearbyRoad: claim.roadName ?? undefined,
+              coordinates:
+                claim.latitude != null && claim.longitude != null
+                  ? { latitude: claim.latitude, longitude: claim.longitude }
+                  : undefined,
+            }
+          : undefined,
+    });
+  }, []);
+
+  const hydrateClaimedSubmissions = useCallback(
+    async (
+      baseSubmissions: ReviewSubmission[],
+      claimsList?: ReviewerQuestClaim[],
+    ): Promise<ReviewSubmission[]> => {
+      if (!accessToken) return baseSubmissions;
+
+      const activeClaims = (claimsList ?? []).filter(
+        (c) => c.targetType === 'CANDIDATE_VALIDATION' && isActiveQuestClaim(c),
+      );
+      if (activeClaims.length === 0) return baseSubmissions;
+
+      const existingIds = new Set(baseSubmissions.map((s) => s.id));
+      const missingClaims = activeClaims.filter((c) => !existingIds.has(c.targetId));
+      if (missingClaims.length === 0) return baseSubmissions;
+
+      const hydrated = await Promise.all(
+        missingClaims.map(async (claim) => {
+          try {
+            const res: any = await getCandidateSignDetails(
+              { candidateId: claim.targetId },
+              accessToken,
+            );
+            const candidate = res?.candidate ?? (res?.id ? res : null);
+            if (!candidate?.id) {
+              return buildClaimFallbackSubmission(claim);
+            }
+            if (
+              candidate.status &&
+              candidate.status !== 'PENDING_REVIEW' &&
+              candidate.status !== 'IN_CONSENSUS'
+            ) {
+              return null;
+            }
+            return toSubmission({
+              ...candidate,
+              locationContext: res?.locationContext ?? candidate.locationContext,
+              possibleSigns: res?.possibleSigns ?? candidate.possibleSigns,
+              remedySigns: res?.remedySigns ?? candidate.remedySigns,
+            });
+          } catch {
+            return buildClaimFallbackSubmission(claim);
+          }
+        }),
+      );
+
+      const extras = hydrated.filter((item): item is ReviewSubmission => Boolean(item));
+      return extras.length > 0 ? [...baseSubmissions, ...extras] : baseSubmissions;
+    },
+    [accessToken, buildClaimFallbackSubmission],
+  );
+
   const refetchWorkflow = useCallback(async () => {
-    const [queueResult, historyResult] = await Promise.all([
+    const refetchClaimsFn = myClaimsRefetchRef.current;
+    const [queueResult, historyResult, claimsResult] = await Promise.all([
       refetchQueue({ throwOnError: true }),
       refetchHistory({ throwOnError: true }),
+      refetchClaimsFn ? refetchClaimsFn().catch(() => ({ data: undefined })) : Promise.resolve({ data: undefined }),
     ]);
+
+    const rawSubmissions = queueResult.data?.submissions ?? [];
+    const claimsList = Array.isArray(claimsResult?.data)
+      ? claimsResult.data
+      : Array.isArray(myClaimsDataRef.current)
+        ? myClaimsDataRef.current
+        : [];
+
+    const mergedSubmissions = await hydrateClaimedSubmissions(rawSubmissions, claimsList);
+    const mergedTotal = Math.max(queueResult.data?.total ?? 0, mergedSubmissions.length);
+
     return {
-      queue: queueResult.data,
+      queue: {
+        submissions: mergedSubmissions,
+        total: mergedTotal,
+      },
       history: historyResult.data || [],
     };
-  }, [refetchQueue, refetchHistory]);
+  }, [hydrateClaimedSubmissions, refetchHistory, refetchQueue]);
 
   const refresh = useCallback(async () => {
     if (!accessToken) return;
@@ -146,7 +268,14 @@ export function ReviewWorkflowProvider({ children }: { children: ReactNode }) {
     try {
       const data = await refetchWorkflow();
       if (!data?.queue) return;
-      setPendingSubmissions(data.queue.submissions);
+      setPendingSubmissions((prev) => {
+        if (data.queue.submissions.length > 0) {
+          const incomingIds = new Set(data.queue.submissions.map((s) => s.id));
+          const preserved = prev.filter((s) => !incomingIds.has(s.id));
+          return [...data.queue.submissions, ...preserved];
+        }
+        return prev.length > 0 ? prev : data.queue.submissions;
+      });
       setInitialQueueSubmissions(data.queue.submissions);
       setTotalSubmissions(data.queue.total);
     } catch (cause) {
@@ -163,8 +292,14 @@ export function ReviewWorkflowProvider({ children }: { children: ReactNode }) {
     }
     // Only load initial queue when actively on a review screen, preventing background
     // cache invalidations and calls when browsing other work tabs or app sections
-    if (!isReviewActive) return;
+    if (!isReviewActive) {
+      if (!isRecheckingSubmission && reviewHistory.length === 0) {
+        hasLoadedRef.current = false;
+      }
+      return;
+    }
 
+    if (isRecheckingSubmission) return;
     if (hasLoadedRef.current) return;
     hasLoadedRef.current = true;
 
@@ -173,9 +308,18 @@ export function ReviewWorkflowProvider({ children }: { children: ReactNode }) {
     refetchWorkflow()
       .then((data) => {
         if (!active || !data?.queue) return;
-        setPendingSubmissions(data.queue.submissions);
-        setInitialQueueSubmissions(data.queue.submissions);
-        setTotalSubmissions(data.queue.total);
+        setPendingSubmissions((prev) => {
+          if (data.queue.submissions.length > 0) {
+            const incomingIds = new Set(data.queue.submissions.map((s) => s.id));
+            const preserved = prev.filter((s) => !incomingIds.has(s.id));
+            return [...data.queue.submissions, ...preserved];
+          }
+          return prev;
+        });
+        setInitialQueueSubmissions((prev) =>
+          data.queue.submissions.length > 0 ? data.queue.submissions : prev,
+        );
+        setTotalSubmissions((prev) => Math.max(prev, data.queue.total));
         setError(undefined);
       })
       .catch((cause: unknown) => {
@@ -190,7 +334,51 @@ export function ReviewWorkflowProvider({ children }: { children: ReactNode }) {
     return () => {
       active = false;
     };
-  }, [accessToken, accountId, isReviewActive, refetchWorkflow]);
+  }, [accessToken, accountId, isRecheckingSubmission, isReviewActive, refetchWorkflow, reviewHistory.length]);
+
+  useEffect(() => {
+    if (!accessToken || !isReviewActive || isRecheckingSubmission || isLoading) return;
+    const claimsList = Array.isArray(myClaimsData) ? myClaimsData : [];
+    const activeClaims = claimsList.filter(
+      (c) => c.targetType === 'CANDIDATE_VALIDATION' && isActiveQuestClaim(c),
+    );
+    if (activeClaims.length === 0) return;
+
+    const alreadyTrackedIds = new Set([
+      ...pendingSubmissions.map((s) => s.id),
+      ...reviewHistory.map((h) => h.submission.id),
+    ]);
+    const missing = activeClaims.filter((c) => !alreadyTrackedIds.has(c.targetId));
+    if (missing.length === 0) return;
+
+    let active = true;
+    void hydrateClaimedSubmissions([], missing).then((hydrated) => {
+      if (!active || hydrated.length === 0) return;
+      setPendingSubmissions((prev) => {
+        const existing = new Set(prev.map((s) => s.id));
+        const additions = hydrated.filter((s) => !existing.has(s.id));
+        return additions.length > 0 ? [...prev, ...additions] : prev;
+      });
+      setInitialQueueSubmissions((prev) => {
+        const existing = new Set(prev.map((s) => s.id));
+        const additions = hydrated.filter((s) => !existing.has(s.id));
+        return additions.length > 0 ? [...prev, ...additions] : prev;
+      });
+      setTotalSubmissions((prev) => Math.max(prev, pendingSubmissions.length + hydrated.length));
+    });
+    return () => {
+      active = false;
+    };
+  }, [
+    accessToken,
+    hydrateClaimedSubmissions,
+    isLoading,
+    isRecheckingSubmission,
+    isReviewActive,
+    myClaimsData,
+    pendingSubmissions,
+    reviewHistory,
+  ]);
 
   const jumpToSubmissionIndex = useCallback(
     (targetIndex: number) => {
@@ -304,7 +492,7 @@ export function ReviewWorkflowProvider({ children }: { children: ReactNode }) {
 
       try {
         const res: any = await getCandidateSignDetails({ candidateId }, accessToken);
-        const candidate = res?.candidate;
+        const candidate = res?.candidate ?? (res?.id ? res : null);
         if (!candidate?.id) return false;
 
         if (
@@ -474,6 +662,7 @@ export function ReviewWorkflowProvider({ children }: { children: ReactNode }) {
     inFlightVotesRef.current.add(submission.id);
     setIsSubmittingReview(true);
 
+    setLastSubmitError(undefined);
     const completedRecheckIndex = isRecheckingSubmission ? recheckingReviewIndex : undefined;
 
     const action: ReviewActionType =
@@ -520,15 +709,30 @@ export function ReviewWorkflowProvider({ children }: { children: ReactNode }) {
         await skipSign({
           params,
         });
-      } else {
-        if (completedRecheckIndex !== undefined) {
-          try {
-            await undoVote({ params });
-          } catch (undoErr) {
-            console.warn('[ReviewWorkflow] Non-fatal undo error before recasting vote:', undoErr);
-          }
+      } else if (completedRecheckIndex !== undefined) {
+        const updatePayload = {
+          vote: action === 'approved' ? 1 : -1,
+          ...(suggestedSignTypeId != null
+            ? { suggestedSignTypeId: Number(suggestedSignTypeId) }
+            : {}),
+          ...(reason ? { declineReason: reason } : {}),
+          ...(note ? { declineNote: note } : {}),
+        };
+        if (updateVoteMutation?.mutateAsync) {
+          await updateVoteMutation.mutateAsync({
+            params,
+            request: updatePayload,
+          });
+        } else if (accessToken) {
+          await updateVoteOnCandidate(params, updatePayload, accessToken);
+        } else {
+          await undoVote({ params });
+          await castVote({
+            params,
+            request: updatePayload,
+          });
         }
-
+      } else {
         // Include GPS data if available, omit if GPS is disabled or unavailable
         let gpsCoords: { latitude: number; longitude: number } | null = null;
         try {
@@ -583,6 +787,12 @@ export function ReviewWorkflowProvider({ children }: { children: ReactNode }) {
       return true;
     } catch (err) {
       console.warn('Failed to submit review action:', err);
+      const mapped = mapQuestReviewErrorMessage(err);
+      setLastSubmitError(mapped.message);
+      if (mapped.isClaimStateError) {
+        void queryClient?.invalidateQueries({ queryKey: ['bounty-board'] });
+        void queryClient?.invalidateQueries({ queryKey: reviewKeys.all(accountId) });
+      }
       return false;
     } finally {
       inFlightVotesRef.current.delete(submission.id);
@@ -646,6 +856,7 @@ export function ReviewWorkflowProvider({ children }: { children: ReactNode }) {
         goToPreviousCheckedReview,
         isLoading,
         isSubmittingReview,
+        lastSubmitError,
         jumpToSubmissionIndex,
         jumpToSubmissionById,
         keepCurrentReviewAndNext,

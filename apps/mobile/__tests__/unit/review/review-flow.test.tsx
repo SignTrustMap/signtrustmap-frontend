@@ -792,8 +792,8 @@ describe('Review Flow: Comprehensive Unit Test Suite', () => {
       );
 
       await waitFor(() => {
-        expect(getByText('Hoàn tất thẩm định')).toBeTruthy();
-        expect(getByText('Bạn đã xem xét toàn bộ các biển báo trong hàng đợi.')).toBeTruthy();
+        expect(getByText('Chưa có nhiệm vụ đã nhận')).toBeTruthy();
+        expect(getByText('Bạn chỉ có thể thẩm định các biển báo đã nhận từ bảng nhiệm vụ.')).toBeTruthy();
       });
     });
   });
@@ -1106,7 +1106,7 @@ describe('Review Flow: Comprehensive Unit Test Suite', () => {
 
       await waitFor(() => {
         // Displays empty or complete state gracefully
-        expect(getByText('Hoàn tất thẩm định')).toBeTruthy();
+        expect(getByText('Chưa có nhiệm vụ đã nhận')).toBeTruthy();
       });
     });
 
