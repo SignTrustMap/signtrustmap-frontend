@@ -845,6 +845,24 @@ export const aiopsService = {
     return edgeFetch<ModelVersionItem[]>(API_ENDPOINTS.AIOPS.CLASSIFIER_VERSIONS)
   },
 
+  getActiveSupportShots: async (signCode?: string): Promise<{
+    version_id: number
+    version_tag: string
+    total_shots: number
+    shots: Array<{
+      id: string
+      sign_code: string
+      class_index: number
+      role: string
+      s3_key: string
+      image_url: string | null
+      source: string
+    }>
+  }> => {
+    const query = signCode ? `?sign_code=${encodeURIComponent(signCode)}` : ''
+    return edgeFetch(`${API_ENDPOINTS.AIOPS.CLASSIFIER_ACTIVE_SUPPORT_SHOTS}${query}`)
+  },
+
   /**
    * Read dynamic evaluation metrics of a classifier version
    */
