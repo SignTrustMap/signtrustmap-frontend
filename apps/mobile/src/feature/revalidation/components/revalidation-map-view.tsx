@@ -162,8 +162,7 @@ export function RevalidationMapView({
     <Map
       attribution
       attributionPosition={{ bottom: 8, right: 8 }}
-      compass
-      compassPosition={{ top: 120, right: 16 }}
+      compass={false}
       logo={false}
       mapStyle={openStreetMapStyle}
       onDidFinishLoadingMap={() => {

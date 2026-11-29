@@ -304,7 +304,7 @@ export async function submitRevalidationEvidence(
  * Fetches the queue of revalidation evidence awaiting reviewer consensus.
  */
 export async function getRevalidationEvidenceQueue(
-  params?: { page?: number; pageSize?: number },
+  params?: { page?: number; pageSize?: number; taskId?: string },
   signal?: AbortSignal,
   accessToken?: string,
 ): Promise<RevalidationEvidenceQueueResponse> {
@@ -313,6 +313,9 @@ export async function getRevalidationEvidenceQueue(
     page: String(params?.page ?? 1),
     pageSize: String(params?.pageSize ?? 20),
   });
+  if (params?.taskId) {
+    searchParams.set('taskId', params.taskId);
+  }
 
   try {
     const res = await apiRequest<RevalidationEvidenceQueueResponse>(
@@ -362,6 +365,7 @@ export async function voteOnRevalidationEvidence(
     ...(dto.suggestedSignTypeId !== undefined
       ? { suggestedSignTypeId: dto.suggestedSignTypeId }
       : {}),
+    ...(dto.questClaimId !== undefined ? { questClaimId: dto.questClaimId } : {}),
     ...(dto.note !== undefined ? { note: dto.note } : {}),
   };
 

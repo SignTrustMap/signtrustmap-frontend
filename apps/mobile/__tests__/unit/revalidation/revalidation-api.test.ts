@@ -10,6 +10,7 @@ import {
   getRevalidationTask,
   finalizeRevalidationTask,
   getEvidenceDecisions,
+  getRevalidationEvidenceQueue,
   checkInRevalidationTask,
   getCheckInEligibility,
   requestEvidenceRecapture,
@@ -1019,6 +1020,44 @@ describe('Revalidation API Module', () => {
         'mock-stored-jwt-token',
       );
       expect(res.vote.decision).toBe('CHANGED');
+    });
+
+    it('forwards questClaimId when provided and supports taskId in getRevalidationEvidenceQueue', async () => {
+      (apiClient.apiRequest as jest.Mock).mockResolvedValueOnce({
+        vote: { id: 'vote-2', decision: 'STILL_ACTIVE' },
+        consensus: { evaluated: false },
+      });
+
+      await voteOnRevalidationEvidence('ev-vote-2', {
+        decision: 'STILL_ACTIVE',
+        questClaimId: 'claim-reval-99',
+      });
+
+      expect(apiClient.apiRequest).toHaveBeenCalledWith(
+        '/revalidation/evidence/ev-vote-2/vote',
+        expect.objectContaining({
+          method: 'POST',
+          body: JSON.stringify({
+            decision: 'STILL_ACTIVE',
+            questClaimId: 'claim-reval-99',
+          }),
+        }),
+        'mock-stored-jwt-token',
+      );
+
+      (apiClient.apiRequest as jest.Mock).mockResolvedValueOnce({
+        items: [],
+        total: 0,
+        page: 1,
+        pageSize: 20,
+        totalPages: 0,
+      });
+      await getRevalidationEvidenceQueue({ page: 1, pageSize: 20, taskId: 'task-filter-1' });
+      expect(apiClient.apiRequest).toHaveBeenLastCalledWith(
+        '/revalidation/evidence/queue?page=1&pageSize=20&taskId=task-filter-1',
+        { signal: undefined },
+        'mock-stored-jwt-token',
+      );
     });
   });
 

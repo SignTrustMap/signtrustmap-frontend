@@ -6,6 +6,7 @@ import {
   skipSign,
   castVoteOnSignCandidate,
   undoVoteOnCandidate,
+  updateVoteOnCandidate,
   getReviewQueue,
   getMyReviewerStats,
   reportMissingType,
@@ -141,6 +142,21 @@ describe('Review API Module', () => {
         mockToken,
         undefined,
         'DELETE',
+      );
+    });
+
+    it('sends PUT vote to update vote on candidate', async () => {
+      const updateDto = { vote: -1, declineReason: 'Other', declineNote: 'Updated reason' };
+      (apiClient.jsonApiRequest as jest.Mock).mockResolvedValueOnce({ success: true });
+
+      await updateVoteOnCandidate({ candidateId: 'cand-1' }, updateDto, mockToken);
+
+      expect(apiClient.jsonApiRequest).toHaveBeenCalledWith(
+        '/reviews/cand-1/vote',
+        updateDto,
+        mockToken,
+        undefined,
+        'PUT',
       );
     });
   });

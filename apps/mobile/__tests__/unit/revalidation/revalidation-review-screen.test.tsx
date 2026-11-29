@@ -192,8 +192,8 @@ describe('RevalidationReviewScreen', () => {
 
     const { getByText } = await render(<RevalidationReviewScreen />);
 
-    expect(getByText('Đã đánh giá tất cả minh chứng')).toBeTruthy();
-    expect(getByText('Bạn đã xem xét tất cả các minh chứng tái thẩm định thực địa trong hàng đợi.')).toBeTruthy();
+    expect(getByText('Chưa có nhiệm vụ tái thẩm định')).toBeTruthy();
+    expect(getByText('Bạn chỉ có thể duyệt minh chứng của các nhiệm vụ đã nhận từ bảng nhiệm vụ.')).toBeTruthy();
 
     const returnBtn = getByText('Quay lại công việc');
     await act(async () => {
@@ -606,5 +606,26 @@ describe('RevalidationReviewScreen', () => {
 
     expect(mockEnsureTaskEvidenceInQueue).toHaveBeenCalledWith('task-open-no-ev');
     expect(await findByText('Nhiệm vụ chưa có minh chứng')).toBeTruthy();
+  });
+
+  it('shows claim-quest prompt and navigates to bounty-board when no active tasks exist', async () => {
+    const mockWorkflow = createMockWorkflow({
+      queueItems: [],
+      currentItem: undefined,
+      reviewHistory: [],
+    });
+    (workflowContext.useRevalidationWorkflow as jest.Mock).mockReturnValue(mockWorkflow);
+
+    const { getByText } = await render(<RevalidationReviewScreen />);
+
+    expect(getByText('Chưa có nhiệm vụ tái thẩm định')).toBeTruthy();
+    await act(async () => {
+      fireEvent.press(getByText('Nhận nhiệm vụ'));
+    });
+
+    expect(mockRouter.replace).toHaveBeenCalledWith({
+      pathname: '/work/bounty-board',
+      params: { targetType: 'REVALIDATION_TASK' },
+    });
   });
 });

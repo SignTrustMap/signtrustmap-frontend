@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, fireEvent, waitFor, cleanup } from '@testing-library/react-native';
+import { render, fireEvent, waitFor, cleanup, act } from '@testing-library/react-native';
 import { View } from 'react-native';
 
 // ---------------------------------------------------------------------------
@@ -330,6 +330,47 @@ describe('Work Roles & Component Architecture Test Suite', () => {
         { page: 1, pageSize: 1 },
         false,
       );
+    });
+
+    it('routes to bounty-board when no claimed quests or queue items exist', async () => {
+      mockUseGetReviewQueue.mockReturnValue({
+        data: { total: 0, submissions: [] },
+      });
+      mockUseGetRevalidationEvidenceQueue.mockReturnValue({
+        data: { total: 0, items: [] },
+      });
+
+      const { getByLabelText, getByText } = await render(<ReviewerWork />);
+
+      await act(async () => {
+        fireEvent.press(getByLabelText('Thẩm định các hồ sơ chờ xử lý'));
+      });
+      expect(mockPush).toHaveBeenCalledWith({
+        pathname: '/work/bounty-board',
+        params: { targetType: 'CANDIDATE_VALIDATION' },
+      });
+
+      await act(async () => {
+        fireEvent.press(getByText('Duyệt tái thẩm định'));
+      });
+      expect(mockPush).toHaveBeenCalledWith({
+        pathname: '/work/bounty-board',
+        params: { targetType: 'REVALIDATION_TASK' },
+      });
+    });
+
+    it('renders available quests count badge on Nhận nhiệm vụ thẩm định and navigates to /work/bounty-board', async () => {
+      const { getByText, getByTestId } = await render(
+        <ReviewerWork availableQuestsCount={6} />,
+      );
+
+      expect(getByText('Nhiệm vụ thẩm định')).toBeTruthy();
+      expect(getByText('6')).toBeTruthy();
+
+      await act(async () => {
+        fireEvent.press(getByTestId('reviewer-work-bounty-badge'));
+      });
+      expect(mockPush).toHaveBeenCalledWith('/work/bounty-board');
     });
   });
 

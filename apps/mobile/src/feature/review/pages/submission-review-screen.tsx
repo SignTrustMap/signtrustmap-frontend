@@ -36,6 +36,8 @@ import {
 } from '@/api/reviews/review-workflow';
 import { resolveLocation, formatResolvedLocationTitle } from '@/api/spatial/spatial';
 import { useOptionalSession } from '@/context/session-provider';
+import { useMyBountyClaims } from '@/feature/work/hooks/use-bounty-board';
+import { isActiveQuestClaim } from '@/feature/work/utils/quest-display';
 import { ReviewInstructionModal } from '@/feature/review/components/review-instruction-modal';
 import { checkAndRequireLocationPermission } from '@/services/location-permission';
 import {
@@ -86,6 +88,7 @@ export function SubmissionReviewScreen({ state = 'ready' }: SubmissionReviewScre
     ensureCandidateInQueue,
     isLoading,
     isSubmittingReview = false,
+    lastSubmitError,
     jumpToSubmissionIndex,
     jumpToSubmissionById,
     keepCurrentReviewAndNext,
@@ -147,10 +150,15 @@ export function SubmissionReviewScreen({ state = 'ready' }: SubmissionReviewScre
       return;
     }
 
+    if (isLoading) {
+      handledTargetSubmissionIdRef.current = null;
+      return;
+    }
+
     if (handledTargetSubmissionIdRef.current === targetSubmissionIdParam) return;
     if (queueLoadVersion === 0) return;
 
-    if (!isLoading && claimedCandidateId && ensureCandidateInQueue) {
+    if (claimedCandidateId && ensureCandidateInQueue) {
       handledTargetSubmissionIdRef.current = targetSubmissionIdParam;
       setIsResolvingClaimedCandidate(true);
       void ensureCandidateInQueue(claimedCandidateId)
@@ -443,12 +451,27 @@ export function SubmissionReviewScreen({ state = 'ready' }: SubmissionReviewScre
     return DEFAULT_REMEDY_SIGNS.filter((s) => !isCandidateSign(s)).slice(0, 4);
   }, [catalogSigns, submission]);
 
+  const { data: myClaimsData } = useMyBountyClaims?.(
+    { status: 'CLAIMED', targetType: 'CANDIDATE_VALIDATION' },
+    Boolean(session?.accessToken) && !isRecheckMode,
+  ) ?? { data: undefined };
+
+  const matchedActiveClaim = useMemo(() => {
+    if (!submission || !Array.isArray(myClaimsData)) return undefined;
+    return myClaimsData.find(
+      (c) =>
+        c.targetType === 'CANDIDATE_VALIDATION' &&
+        c.targetId === submission.id &&
+        isActiveQuestClaim(c),
+    );
+  }, [myClaimsData, submission]);
+
   const activeQuestClaimId =
-    questClaimId &&
+    (questClaimId &&
     submission &&
     (!claimedCandidateId || submission.id === claimedCandidateId)
       ? questClaimId
-      : undefined;
+      : undefined) ?? matchedActiveClaim?.id;
 
   const completeReview = useCallback(
     async (
@@ -470,7 +493,7 @@ export function SubmissionReviewScreen({ state = 'ready' }: SubmissionReviewScre
       if (!success) {
         setToast((current) => ({
           id: (current?.id ?? 0) + 1,
-          message: 'Đã xảy ra lỗi, vui lòng thử lại',
+          message: lastSubmitError || 'Đã xảy ra lỗi, vui lòng thử lại',
           tone: 'danger',
         }));
         return;
@@ -499,6 +522,7 @@ export function SubmissionReviewScreen({ state = 'ready' }: SubmissionReviewScre
       completeCurrentReview,
       isRecheckMode,
       isSubmittingReview,
+      lastSubmitError,
       router,
       submission,
     ],
@@ -1163,23 +1187,46 @@ export function SubmissionReviewScreen({ state = 'ready' }: SubmissionReviewScre
           </View>
         ) : (
           <View style={styles.completeState}>
-            <View style={[styles.completeIcon, { backgroundColor: '#E8F7ED' }]}>
-              <MaterialCommunityIcons color="#16803A" name="check" size={36} />
+            <View
+              style={[
+                styles.completeIcon,
+                { backgroundColor: reviewHistory.length === 0 ? '#EFF6FF' : '#E8F7ED' },
+              ]}
+            >
+              <MaterialCommunityIcons
+                color={reviewHistory.length === 0 ? theme.primary : '#16803A'}
+                name={reviewHistory.length === 0 ? 'compass-outline' : 'check'}
+                size={36}
+              />
             </View>
             <Text
               accessibilityLabel="Không còn biển báo nào để thẩm định"
               style={[styles.completeTitle, { color: theme.text }]}
             >
-              Hoàn tất thẩm định
+              {reviewHistory.length === 0 ? 'Chưa có nhiệm vụ đã nhận' : 'Hoàn tất thẩm định'}
             </Text>
             <Text style={[styles.completeCopy, { color: theme.textSecondary }]}>
-              Bạn đã xem xét toàn bộ các biển báo trong hàng đợi.
+              {reviewHistory.length === 0
+                ? 'Bạn chỉ có thể thẩm định các biển báo đã nhận từ bảng nhiệm vụ.'
+                : 'Bạn đã xem xét toàn bộ các biển báo trong hàng đợi.'}
             </Text>
-            <View style={{ flexDirection: 'row', gap: 12, marginTop: 16 }}>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 12, marginTop: 16 }}>
+              {reviewHistory.length === 0 ? (
+                <AppButton
+                  label="Nhận nhiệm vụ"
+                  onPress={() =>
+                    router.replace({
+                      pathname: '/work/bounty-board',
+                      params: { targetType: 'CANDIDATE_VALIDATION' },
+                    })
+                  }
+                  variant="primary"
+                />
+              ) : null}
               <AppButton
                 label="Lịch sử thẩm định"
                 onPress={() => router.replace('/work/reviewer-history')}
-                variant="primary"
+                variant={reviewHistory.length === 0 ? 'surface' : 'primary'}
               />
               <AppButton
                 label="Trang làm việc"

@@ -1,4 +1,67 @@
-import type { QuestTargetType } from '@/types/bountyBoardType';
+import type { QuestTargetType, ReviewerQuestClaim } from '@/types/bountyBoardType';
+
+/**
+ * Returns true when a bounty quest claim is still active and not expired.
+ */
+export function isActiveQuestClaim(
+  claim?: ReviewerQuestClaim | null,
+  nowMs = Date.now(),
+): claim is ReviewerQuestClaim {
+  if (!claim || claim.status !== 'CLAIMED' || claim.isExpired) return false;
+  if (typeof claim.remainingSeconds === 'number' && claim.remainingSeconds <= 0) return false;
+  if (!claim.expiresAt) return true;
+  const expiresAtMs = new Date(claim.expiresAt).getTime();
+  return Number.isFinite(expiresAtMs) ? expiresAtMs > nowMs : true;
+}
+
+/**
+ * Maps backend quest-claim / review errors into clear Vietnamese user-facing messages.
+ */
+export function mapQuestReviewErrorMessage(
+  err: unknown,
+  fallback = 'Đã xảy ra lỗi, vui lòng thử lại',
+): { message: string; isClaimStateError: boolean } {
+  const raw = err instanceof Error ? err.message : typeof err === 'string' ? err : '';
+  const lower = raw.toLowerCase();
+
+  if (lower.includes('accepted a quest for') || lower.includes('must claim')) {
+    return {
+      message: 'Bạn cần nhận nhiệm vụ trên bảng nhiệm vụ trước khi thẩm định biển báo này.',
+      isClaimStateError: true,
+    };
+  }
+  if (lower.includes('claimed by another reviewer')) {
+    return {
+      message: 'Nhiệm vụ này đang được người thẩm định khác nhận.',
+      isClaimStateError: true,
+    };
+  }
+  if (lower.includes('expired') && lower.includes('quest')) {
+    return {
+      message: 'Nhiệm vụ đã hết hạn. Bạn không thể gửi kết quả trễ hạn.',
+      isClaimStateError: true,
+    };
+  }
+  if (lower.includes('already completed') || lower.includes('already abandoned')) {
+    return {
+      message: 'Nhiệm vụ này đã được hoàn tất hoặc hủy trước đó.',
+      isClaimStateError: true,
+    };
+  }
+  if (lower.includes('update window expired') || lower.includes('consensus has already finalized')) {
+    return {
+      message: 'Đã quá thời hạn sửa đánh giá hoặc biển báo đã chốt kết quả.',
+      isClaimStateError: false,
+    };
+  }
+  if (lower.includes('physical on-site verification failed') || lower.includes('physical coordinates')) {
+    return {
+      message: 'Bạn cần có mặt gần vị trí biển báo để xác thực.',
+      isClaimStateError: false,
+    };
+  }
+  return { message: raw || fallback, isClaimStateError: false };
+}
 
 /**
  * Formats a distance in meters into a short, plain Vietnamese label without parentheses.
@@ -15,12 +78,14 @@ export function formatQuestDistance(distanceMeters?: number | null): string | nu
  * Resolves a human-readable location label from enriched quest fields or coordinates.
  */
 export function formatQuestLocation(item: {
+  nearestLocation?: string | null;
   displayAddress?: string | null;
   roadName?: string | null;
   latitude?: number | null;
   longitude?: number | null;
 }): string {
-  const address = item.displayAddress?.trim() || item.roadName?.trim();
+  const address =
+    item.nearestLocation?.trim() || item.displayAddress?.trim() || item.roadName?.trim();
   if (address) return address;
   if (item.latitude != null && item.longitude != null) {
     return `${item.latitude.toFixed(4)}, ${item.longitude.toFixed(4)}`;
