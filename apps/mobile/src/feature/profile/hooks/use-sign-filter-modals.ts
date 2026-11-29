@@ -244,9 +244,8 @@ export function useSignFilterModals({
 
     const categoriesArray = Array.from(selectedCategories);
     if (editingPreset) {
-      const trimmed = presetNameInput.trim() || editingPreset.name;
       await updatePreset(editingPreset.id, {
-        name: trimmed,
+        name: editingPreset.name,
         categories: categoriesArray,
         onlyFixedSigns: true,
       });
@@ -260,7 +259,7 @@ export function useSignFilterModals({
         return;
       }
 
-      const finalName = presetNameInput.trim() || `${startPoint.title} ➔ ${destPoint.title}`;
+      const finalName = `${startPoint.title} ➔ ${destPoint.title}`;
       await createPreset(finalName, categoriesArray, {
         originName: startPoint.title,
         originLatitude: startPoint.latitude,

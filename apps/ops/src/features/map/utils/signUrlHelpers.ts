@@ -116,6 +116,8 @@ export function toRouteSign(sign: VerifiedMapSign): RouteSign {
     actualCropUrl: resolveImageUrl(sign.signCropUrl),
     name,
     signCode,
+    trafficDirection: sign.trafficDirection ?? null,
+    cardinalDirection: sign.cardinalDirection ?? null,
     category: determineSignCategory(signCode),
   }
 }

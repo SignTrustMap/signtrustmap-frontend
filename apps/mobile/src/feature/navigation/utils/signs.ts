@@ -1,6 +1,10 @@
 import type { RouteSign } from '@/api/navigation/navigation';
 import type { VerifiedMapSign } from '@/types/signMapType';
 import { env } from '@/config/env';
+import {
+  degreesToCardinalDirection,
+  normalizeCardinalDirection,
+} from '@/utils/cardinal-direction';
 import { calculateDistanceMeters } from './geo';
 
 const S3_BASE = env.storageUrl;
@@ -91,6 +95,16 @@ export function toRouteSign(sign: any): RouteSign {
   const resolvedFrame = resolveImageUrl(rawFrame);
   const resolvedRepresentative = resolveRepresentativeSignUrl(nameEn, signCode);
 
+  const rawTrafficDirection = sign.trafficDirection ?? sign.traffic_direction;
+  const trafficDirection =
+    rawTrafficDirection != null && Number.isFinite(Number(rawTrafficDirection))
+      ? Number(rawTrafficDirection)
+      : null;
+  const cardinalDirection =
+    normalizeCardinalDirection(sign.cardinalDirection ?? sign.cardinal_direction) ??
+    degreesToCardinalDirection(trafficDirection) ??
+    null;
+
   return {
     coordinate: [sign.longitude ?? sign.coordinate?.[0], sign.latitude ?? sign.coordinate?.[1]],
     id: sign.id,
@@ -103,6 +117,8 @@ export function toRouteSign(sign: any): RouteSign {
     nameVi: nameVi || undefined,
     nameEn: nameEn || undefined,
     signCode: signCode,
+    trafficDirection,
+    cardinalDirection,
     freshnessScore: sign.freshnessScore ?? sign.freshness_score,
     status: sign.status,
     roadName: sign.roadName ?? sign.road_name,

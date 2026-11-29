@@ -3,6 +3,8 @@
  * Single Source of Truth shared between apps and services.
  */
 
+import type { CardinalDirection } from './signs'
+
 export type VehicleModeId = 'DRIVING' | 'BIKE'
 
 export interface VehicleMode {
@@ -42,6 +44,8 @@ export interface VerifiedMapSign {
   id: string
   latitude: number
   longitude: number
+  trafficDirection?: number | null
+  cardinalDirection?: CardinalDirection | null
   signCropUrl: string
   signType: {
     signCode: string
@@ -70,6 +74,8 @@ export interface RouteSign {
   actualCropUrl?: string
   name: string
   signCode: string
+  trafficDirection?: number | null
+  cardinalDirection?: CardinalDirection | null
   category?: 'WARNING' | 'PROHIBITORY' | 'MANDATORY' | 'INFORMATION' | 'TEMPORARY' | 'OTHER'
 }
 

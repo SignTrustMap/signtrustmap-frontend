@@ -8,7 +8,20 @@ import {
 } from '@/constants/message';
 import { getMapLibre } from '@/services/maplibre';
 import type { MapCoordinate } from '@/types/navigationType';
+import {
+  cardinalDirectionToDegrees,
+  degreesToCardinalDirection,
+  getCardinalDirectionLabel,
+  normalizeCardinalDirection,
+} from '@/utils/cardinal-direction';
 import { formatDate } from '@/utils/format-date';
+
+export {
+  cardinalDirectionToDegrees,
+  degreesToCardinalDirection,
+  getCardinalDirectionLabel,
+  normalizeCardinalDirection,
+};
 
 export function isValidCoordinate(coord?: MapCoordinate | null): coord is MapCoordinate {
   if (!coord) return false;
@@ -24,29 +37,33 @@ export function isValidCoordinate(coord?: MapCoordinate | null): coord is MapCoo
   );
 }
 
+const LEGACY_DIRECTION_TAG_REGEX = /\[(?:TrafficDirection|Heading|Bearing):\s*([-\d.]+)°?\]/i;
+const LEGACY_DIRECTION_TAG_STRIP_REGEX = /\n?\[(?:TrafficDirection|Heading|Bearing):\s*[-\d.]+°?\]/gi;
+
+export function stripDirectionTagFromNote(baseNote?: string | null): string {
+  if (!baseNote) return '';
+  return baseNote.trim().replace(LEGACY_DIRECTION_TAG_STRIP_REGEX, '').trim();
+}
+
+export function extractDirectionFromNote(baseNote?: string | null): number | undefined {
+  if (!baseNote) return undefined;
+  const match = baseNote.match(LEGACY_DIRECTION_TAG_REGEX);
+  if (!match) return undefined;
+  const parsed = Number(match[1]);
+  if (!Number.isFinite(parsed)) return undefined;
+  return Math.round(((parsed % 360) + 360) % 360);
+}
+
 export function formatNoteWithDirection(baseNote: string, dir?: number): string {
   const trimmed = baseNote.trim();
   if (dir === undefined || dir === null || isNaN(dir)) {
-    return trimmed.replace(/\n?\[(?:TrafficDirection|Heading|Bearing):\s*[-\d.]+°?\]/gi, '').trim();
+    return stripDirectionTagFromNote(trimmed);
   }
   const dirTag = `[TrafficDirection: ${dir}°]`;
-  if (/\[(?:TrafficDirection|Heading|Bearing):\s*[-\d.]+°?\]/i.test(trimmed)) {
-    return trimmed.replace(/\[(?:TrafficDirection|Heading|Bearing):\s*[-\d.]+°?\]/i, dirTag);
+  if (LEGACY_DIRECTION_TAG_REGEX.test(trimmed)) {
+    return trimmed.replace(LEGACY_DIRECTION_TAG_REGEX, dirTag);
   }
   return trimmed ? `${trimmed}\n${dirTag}` : dirTag;
-}
-
-export function getCardinalDirectionLabel(deg?: number): string {
-  if (deg === undefined || deg === null || isNaN(deg)) return 'Chưa chọn';
-  const normalized = ((deg % 360) + 360) % 360;
-  if (normalized >= 337.5 || normalized < 22.5) return 'Bắc';
-  if (normalized >= 22.5 && normalized < 67.5) return 'Đông Bắc';
-  if (normalized >= 67.5 && normalized < 112.5) return 'Đông';
-  if (normalized >= 112.5 && normalized < 157.5) return 'Đông Nam';
-  if (normalized >= 157.5 && normalized < 202.5) return 'Nam';
-  if (normalized >= 202.5 && normalized < 247.5) return 'Tây Nam';
-  if (normalized >= 247.5 && normalized < 292.5) return 'Tây';
-  return 'Tây Bắc';
 }
 
 export async function getCurrentSurveyCoordinate(): Promise<MapCoordinate> {

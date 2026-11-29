@@ -164,7 +164,12 @@ describe('RouteSearchScreen and useNativeGps branch coverage', () => {
     expect(mockReplace).toHaveBeenCalledWith(
       expect.objectContaining({
         pathname: '/home',
-        params: expect.objectContaining({ savedRouteId: 'sr-1', vehicleMode: 'BIKE' }),
+        params: expect.objectContaining({
+          savedRouteId: 'sr-1',
+          destinationTitle: 'B',
+          startTitle: 'A',
+          vehicleMode: 'BIKE',
+        }),
       }),
     );
 
@@ -209,9 +214,10 @@ describe('RouteSearchScreen and useNativeGps branch coverage', () => {
     const cb = mockAddListener.mock.calls[0][0];
     await act(async () => {
       cb(null);
-      cb({ coords: { latitude: 10.78, longitude: 106.71, accuracy: 5 }, timestamp: 1234 });
+      cb({ coords: { latitude: 10.78, longitude: 106.71, accuracy: 5, heading: 135 }, timestamp: 1234 });
     });
     expect(h1.result.current.userCoordinate).toEqual([106.71, 10.78]);
+    expect(h1.result.current.userHeading).toBe(135);
 
     mockRemoveListener.mockImplementationOnce(() => {
       throw new Error('remove error');

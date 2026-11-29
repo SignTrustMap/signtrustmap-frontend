@@ -217,25 +217,9 @@ describe('SignFiltersScreen Unit Tests', () => {
     expect(mockDeletePreset).toHaveBeenCalledWith('preset-1');
   });
 
-  it('opens rename modal and saves new name', async () => {
-    const { getByLabelText, getByText } = await render(<SignFiltersScreen />);
-
-    const renameBtn = getByLabelText('Đổi tên Tuyến đường đi làm');
-    await act(async () => {
-      fireEvent.press(renameBtn);
-    });
-
-    const input = getByLabelText('Nhập tên lộ trình mới');
-    await act(async () => {
-      fireEvent.changeText(input, 'Đi làm buổi sáng');
-    });
-
-    const saveBtn = getByText('Lưu');
-    await act(async () => {
-      fireEvent.press(saveBtn);
-    });
-
-    expect(mockRenamePreset).toHaveBeenCalledWith('preset-1', 'Đi làm buổi sáng');
+  it('does not show rename action button for saved routes', async () => {
+    const { queryByLabelText } = await render(<SignFiltersScreen />);
+    expect(queryByLabelText('Đổi tên Tuyến đường đi làm')).toBeNull();
   });
 
   it('opens create modal when "+ Thêm mới" is clicked', async () => {
@@ -342,10 +326,9 @@ describe('SignFiltersScreen Unit Tests', () => {
       fireEvent.press(getByText('Ô tô'));
     });
 
-    // Custom preset name
-    await act(async () => {
-      fireEvent.changeText(getByLabelText('Tên lộ trình tùy chọn'), 'Lộ trình mới đi làm');
-    });
+    // Route name input is read-only and auto-generated
+    const nameInput = getByLabelText('Tên lộ trình');
+    expect(nameInput.props.editable).toBe(false);
 
     // Save
     await act(async () => {
@@ -353,7 +336,7 @@ describe('SignFiltersScreen Unit Tests', () => {
     });
 
     expect(mockCreatePreset).toHaveBeenCalledWith(
-      'Lộ trình mới đi làm',
+      'Địa điểm Test ➔ Địa điểm Test',
       expect.any(Array),
       expect.objectContaining({
         originName: 'Địa điểm Test',
@@ -413,23 +396,16 @@ describe('SignFiltersScreen Unit Tests', () => {
     expect(getByText('Danh sách phải bao gồm ít nhất một danh mục biển báo.')).toBeTruthy();
   });
 
-  it('shows error when renaming to an empty string', async () => {
-    const { getByLabelText, getByText } = await render(<SignFiltersScreen />);
+  it('keeps route name input read-only when editing an existing preset', async () => {
+    const { getByLabelText } = await render(<SignFiltersScreen />);
 
     await act(async () => {
-      fireEvent.press(getByLabelText('Đổi tên Tuyến đường đi làm'));
+      fireEvent.press(getByLabelText('Chỉnh sửa bộ lọc cho Tuyến đường đi làm'));
     });
 
-    const input = getByLabelText('Nhập tên lộ trình mới');
-    await act(async () => {
-      fireEvent.changeText(input, '   ');
-    });
-
-    await act(async () => {
-      fireEvent.press(getByText('Lưu'));
-    });
-
-    expect(getByText('Tên danh sách không được để trống.')).toBeTruthy();
+    const nameInput = getByLabelText('Tên lộ trình');
+    expect(nameInput.props.editable).toBe(false);
+    expect(nameInput.props.value).toBe('Tuyến đường đi làm');
     expect(mockRenamePreset).not.toHaveBeenCalled();
   });
 
