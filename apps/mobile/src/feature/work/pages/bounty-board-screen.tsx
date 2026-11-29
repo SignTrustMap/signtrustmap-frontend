@@ -35,10 +35,10 @@ type FilterKey = 'ALL' | 'CANDIDATE_VALIDATION' | 'REVALIDATION_TASK';
 export function BountyBoardScreen() {
   const theme = useTheme();
   const router = useRouter();
-  const searchParams =
-    typeof useLocalSearchParams === 'function'
-      ? useLocalSearchParams<{ tab?: string; targetType?: string }>()
-      : {};
+  let searchParams = useLocalSearchParams<{ tab?: string; targetType?: string }>();
+  if (typeof searchParams !== 'object' || searchParams === null) {
+    searchParams = {};
+  }
 
   const initialTab: TabKey = searchParams?.tab === 'my-claims' ? 'my-claims' : 'available';
   const initialFilter: FilterKey =
@@ -232,9 +232,7 @@ export function BountyBoardScreen() {
           <MaterialCommunityIcons color={theme.text} name="arrow-left" size={24} />
         </Pressable>
 
-        <Text style={[styles.headerTitle, { color: theme.text }]}>
-          Nhiệm vụ thẩm định
-        </Text>
+        <Text style={[styles.headerTitle, { color: theme.text }]}>Nhiệm vụ thẩm định</Text>
 
         <Pressable
           accessibilityLabel="Làm mới vị trí"
@@ -256,7 +254,10 @@ export function BountyBoardScreen() {
           onPress={() => setActiveTab('available')}
           style={[
             styles.tabItem,
-            activeTab === 'available' && [styles.activeTabItem, { borderBottomColor: theme.primary }],
+            activeTab === 'available' && [
+              styles.activeTabItem,
+              { borderBottomColor: theme.primary },
+            ],
           ]}
         >
           <Text
@@ -273,7 +274,10 @@ export function BountyBoardScreen() {
           onPress={() => setActiveTab('my-claims')}
           style={[
             styles.tabItem,
-            activeTab === 'my-claims' && [styles.activeTabItem, { borderBottomColor: theme.primary }],
+            activeTab === 'my-claims' && [
+              styles.activeTabItem,
+              { borderBottomColor: theme.primary },
+            ],
           ]}
         >
           <View style={styles.tabBadgeRow}>
@@ -391,12 +395,7 @@ export function BountyBoardScreen() {
               name="map-marker-distance"
               size={14}
             />
-            <Text
-              style={[
-                styles.chipText,
-                { color: sortByNearest ? '#FFFFFF' : theme.text },
-              ]}
-            >
+            <Text style={[styles.chipText, { color: sortByNearest ? '#FFFFFF' : theme.text }]}>
               Gần bạn nhất
             </Text>
           </Pressable>
@@ -428,7 +427,8 @@ export function BountyBoardScreen() {
                   Không có nhiệm vụ nào gần đây
                 </Text>
                 <Text style={[styles.emptySubtitle, { color: theme.placeholder }]}>
-                  Hiện chưa có biển báo nào cần xác thực trong phạm vi 15 km. Vui lòng kéo xuống để tìm lại.
+                  Hiện chưa có biển báo nào cần xác thực trong phạm vi 15 km. Vui lòng kéo xuống để
+                  tìm lại.
                 </Text>
               </View>
             }
@@ -442,7 +442,9 @@ export function BountyBoardScreen() {
             }
             renderItem={({ item }) => (
               <BountyQuestCard
-                isClaiming={claimMutation.isPending && selectedQuestToClaim?.targetId === item.targetId}
+                isClaiming={
+                  claimMutation.isPending && selectedQuestToClaim?.targetId === item.targetId
+                }
                 onClaim={(q) => setSelectedQuestToClaim(q)}
                 quest={item}
               />
@@ -505,12 +507,7 @@ export function BountyBoardScreen() {
         visible={Boolean(selectedQuestToClaim)}
       />
 
-      {toastMessage && (
-        <AppToast
-          message={toastMessage}
-          onDismiss={() => setToastMessage(null)}
-        />
-      )}
+      {toastMessage && <AppToast message={toastMessage} onDismiss={() => setToastMessage(null)} />}
     </SafeAreaView>
   );
 }
