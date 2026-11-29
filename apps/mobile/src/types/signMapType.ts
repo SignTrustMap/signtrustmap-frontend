@@ -1,3 +1,5 @@
+import type { CardinalDirection } from './surveySubmissionType';
+
 export type FindSignsInBoundsParams = {
     /** Latitude in degrees, from -90 to 90. */
     minLat: number;
@@ -19,6 +21,8 @@ export type CreateVerifiedSignDto = {
     longitude: number;
     /** Direction in degrees, from 0 to 359.999999. */
     trafficDirection?: number | null;
+    /** 8-point cardinal direction of traffic governed by the sign. */
+    cardinalDirection?: CardinalDirection | null;
     /** Length: 1 to 500 characters. */
     signCropUrl: string;
     /** Date-time string. */
@@ -61,6 +65,8 @@ export type VerifiedMapSign = {
     id: string;
     latitude: number;
     longitude: number;
+    trafficDirection?: number | null;
+    cardinalDirection?: CardinalDirection | null;
     signCropUrl: string;
     frameUrl?: string;
     bestFrameUrl?: string;

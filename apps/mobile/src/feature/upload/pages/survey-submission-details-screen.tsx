@@ -37,6 +37,12 @@ import { useReverseGeocode } from '@/feature/upload/hooks/use-reverse-geocode';
 import { readDraftImage } from '@/feature/upload/hooks/use-save-survey-draft';
 import { NavigationMapView } from '@/feature/navigation/components/navigation-map-view';
 import { estimateEndPoint } from '@/feature/upload/utils/video-gps';
+import {
+  cardinalDirectionToDegrees,
+  extractDirectionFromNote,
+  getCardinalDirectionLabel,
+  stripDirectionTagFromNote,
+} from '@/feature/upload/utils/survey-record-details.utils';
 import type { MapCoordinate } from '@/types/navigationType';
 import type {
   SubmissionStatus,
@@ -875,21 +881,54 @@ export function SurveySubmissionDetailsScreen({
                   </>
                 ) : null}
 
-                {submission.note ? (
-                  <View style={styles.metaColumn}>
-                    <Text style={[styles.metaLabel, { color: theme.textSecondary }]}>
-                      Ghi chú khảo sát viên
-                    </Text>
-                    <Text
-                      style={[
-                        styles.noteText,
-                        { color: theme.text, backgroundColor: theme.background },
-                      ]}
-                    >
-                      {submission.note}
-                    </Text>
-                  </View>
-                ) : null}
+                {(() => {
+                  const directionDegrees =
+                    submission.trafficDirectionDegrees ??
+                    cardinalDirectionToDegrees(submission.cardinalDirection) ??
+                    extractDirectionFromNote(submission.note);
+                  const cleanNote = stripDirectionTagFromNote(submission.note);
+                  return (
+                    <>
+                      {submission.cardinalDirection || directionDegrees !== undefined ? (
+                        <View style={styles.metaRow}>
+                          <Text style={[styles.metaLabel, { color: theme.textSecondary }]}>
+                            Hướng biển báo
+                          </Text>
+                          <View style={styles.metaValueContainer}>
+                            <Text
+                              numberOfLines={1}
+                              ellipsizeMode="tail"
+                              style={[styles.metaValue, { color: theme.text }]}
+                            >
+                              {getCardinalDirectionLabel(directionDegrees)}
+                              {submission.cardinalDirection
+                                ? ` (${submission.cardinalDirection})`
+                                : directionDegrees !== undefined
+                                  ? ` (${directionDegrees}°)`
+                                  : ''}
+                            </Text>
+                          </View>
+                        </View>
+                      ) : null}
+
+                      {cleanNote ? (
+                        <View style={styles.metaColumn}>
+                          <Text style={[styles.metaLabel, { color: theme.textSecondary }]}>
+                            Ghi chú khảo sát viên
+                          </Text>
+                          <Text
+                            style={[
+                              styles.noteText,
+                              { color: theme.text, backgroundColor: theme.background },
+                            ]}
+                          >
+                            {cleanNote}
+                          </Text>
+                        </View>
+                      ) : null}
+                    </>
+                  );
+                })()}
               </View>
             </View>
 

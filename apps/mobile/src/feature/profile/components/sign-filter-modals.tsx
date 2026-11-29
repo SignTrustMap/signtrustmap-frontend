@@ -386,12 +386,12 @@ export function SignFilterModals({
               </View>
 
               <Text style={[styles.inputLabel, { color: theme.text, marginTop: Spacing.two }]}>
-                Tên lộ trình (Tùy chọn)
+                Tên lộ trình
               </Text>
               <TextInput
-                accessibilityLabel="Tên lộ trình tùy chọn"
+                accessibilityLabel="Tên lộ trình"
+                editable={false}
                 maxLength={60}
-                onChangeText={onPresetNameChange}
                 placeholder={
                   startPoint && destPoint
                     ? `${startPoint.title} ➔ ${destPoint.title}`
@@ -400,9 +400,20 @@ export function SignFilterModals({
                 placeholderTextColor={theme.placeholder}
                 style={[
                   styles.textInput,
-                  { backgroundColor: theme.background, borderColor: theme.border, color: theme.text },
+                  {
+                    backgroundColor: theme.background,
+                    borderColor: theme.border,
+                    color: theme.textSecondary,
+                    opacity: 0.75,
+                  },
                 ]}
-                value={presetNameInput}
+                value={
+                  editingPreset
+                    ? presetNameInput || editingPreset.name
+                    : startPoint && destPoint
+                      ? `${startPoint.title} ➔ ${destPoint.title}`
+                      : presetNameInput
+                }
               />
 
               <Text style={[styles.inputLabel, { color: theme.text, marginTop: Spacing.two }]}>

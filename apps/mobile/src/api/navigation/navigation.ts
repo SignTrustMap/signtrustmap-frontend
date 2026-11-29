@@ -1,3 +1,4 @@
+import type { CardinalDirection } from "@/types/surveySubmissionType";
 import type {
     CreateAlertProfileDto,
     CustomAlertProfile,
@@ -41,6 +42,8 @@ export type RouteSign = {
     nameVi?: string;
     nameEn?: string;
     signCode: string;
+    trafficDirection?: number | null;
+    cardinalDirection?: CardinalDirection | null;
     freshnessScore?: number;
     status?: string;
     roadName?: string;

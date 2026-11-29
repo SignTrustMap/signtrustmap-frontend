@@ -104,6 +104,17 @@ describe('Sign Map API Module', () => {
         ),
         { signal: undefined },
       );
+
+      await getNearbySignCandidates({
+        latitude: 10.772,
+        longitude: 106.698,
+        cardinalDirection: 'SW',
+      });
+
+      expect(apiClient.apiRequest).toHaveBeenLastCalledWith(
+        '/signs/nearby-candidates?latitude=10.772&longitude=106.698&cardinalDirection=SW',
+        { signal: undefined },
+      );
     });
   });
 

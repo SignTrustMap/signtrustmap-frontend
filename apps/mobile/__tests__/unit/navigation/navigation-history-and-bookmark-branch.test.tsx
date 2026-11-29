@@ -193,13 +193,11 @@ describe('NavigationHistory, BookmarkRouteModal & SignVerifyCard Branch Coverage
 
       const screen = await render(<BookmarkRouteModal {...baseProps} />);
 
-      // Empty title validation error
-      await fireEvent.changeText(screen.getByLabelText('Tên lộ trình'), '   ');
-      await fireEvent.press(screen.getByLabelText('Lưu lộ trình'));
-      expect(screen.getByText('Vui lòng nhập tên cho lộ trình.')).toBeTruthy();
+      // Route name input is read-only and auto-populated
+      const nameInput = screen.getByLabelText('Tên lộ trình');
+      expect(nameInput.props.editable).toBe(false);
+      expect(nameInput.props.value).toBe('Vị trí hiện tại ➔ Chợ');
 
-      // Restore title & create
-      await fireEvent.changeText(screen.getByLabelText('Tên lộ trình'), 'Vị trí hiện tại ➔ Chợ');
       await fireEvent.press(screen.getByLabelText('Lưu lộ trình'));
       expect(mockCreateRoute).toHaveBeenCalled();
       expect(onSaved).toHaveBeenCalledWith('created-1');

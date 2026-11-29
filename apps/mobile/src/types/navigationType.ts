@@ -1,3 +1,5 @@
+import type { CardinalDirection } from './surveySubmissionType';
+
 export type VehicleModeId = "DRIVING" | "MOTORCYCLE" | "BIKE" | "CYCLING" | "WALKING";
 
 export type VehicleType = "CAR" | "MOTORCYCLE" | "TRUCK" | "BUS" | "BICYCLE" | "PEDESTRIAN";
@@ -159,6 +161,7 @@ export type NearbySignsQuery = {
   longitude: number;
   radiusMeters?: number;
   headingDegrees?: number;
+  cardinalDirection?: CardinalDirection;
 };
 
 export type SignReportType = 'MISSING' | 'OUTDATED' | 'WRONG_INFO';

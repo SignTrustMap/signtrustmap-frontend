@@ -90,23 +90,23 @@ describe('BookmarkRouteModal Component', () => {
     cleanup();
   });
 
-  it('validates empty title', async () => {
+  it('keeps route title read-only and prevents unchecking the last category', async () => {
     const { getByPlaceholderText, getByText } = await render(
       <BookmarkRouteModal {...baseProps} />
     );
 
-    const titleInput = getByPlaceholderText('VD: Lộ trình đi làm, Đường về nhà');
-    await act(async () => {
-      fireEvent.changeText(titleInput, '');
-    });
+    const titleInput = getByPlaceholderText('Tên lộ trình tự động');
+    expect(titleInput.props.editable).toBe(false);
+    expect(titleInput.props.value).toBe('Vị trí hiện tại ➔ Chợ Bến Thành');
 
-    const saveBtn = getByText('Lưu');
-    await act(async () => {
-      fireEvent.press(saveBtn);
-    });
+    for (const label of ['Biển báo cấm', 'Biển cảnh báo', 'Biển hiệu lệnh']) {
+      await act(async () => {
+        fireEvent.press(getByText(label));
+      });
+    }
 
     await waitFor(() => {
-      expect(getByText('Vui lòng nhập tên cho lộ trình.')).toBeTruthy();
+      expect(getByText('Chọn ít nhất một danh mục biển báo.')).toBeTruthy();
     });
     expect(mockCreateMutateAsync).not.toHaveBeenCalled();
   });

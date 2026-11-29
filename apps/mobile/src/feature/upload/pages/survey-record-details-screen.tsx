@@ -74,7 +74,11 @@ import {
 } from '@/feature/upload/hooks/use-save-survey-draft';
 import { prepareSurveyImage } from '@/feature/upload/utils/survey-image';
 import { readSubmissionId, readSubmittedStatus } from '@/feature/upload/utils/submission-response';
-import type { CoordinateSource, CreateSubmissionDto } from '@/types/surveySubmissionType';
+import type {
+  CardinalDirection,
+  CoordinateSource,
+  CreateSubmissionDto,
+} from '@/types/surveySubmissionType';
 import { useTheme } from '@/hooks/use-theme';
 import { LocationPickerModal } from '@/feature/upload/components/location-picker-modal';
 import { AppInput } from '@/components/input';
@@ -96,12 +100,16 @@ import {
 import { getMapLibre } from '@/services/maplibre';
 import { styles } from '@/feature/upload/styles/survey-record-details-screen.styles';
 import {
+  cardinalDirectionToDegrees,
+  degreesToCardinalDirection,
+  extractDirectionFromNote,
   formatNoteWithDirection,
   getCardinalDirectionLabel,
   getCurrentSurveyCoordinate,
   isValidCoordinate,
   parseDateToDateObject,
   parseInitialCapturedDate,
+  stripDirectionTagFromNote,
 } from '@/feature/upload/utils/survey-record-details.utils';
 
 export { formatNoteWithDirection, getCardinalDirectionLabel, isValidCoordinate };
@@ -359,6 +367,7 @@ export function SurveyRecordDetailsScreen() {
         setBatchDirections((prev) => ({ ...prev, [currentId]: normalized }));
       }
       setSingleSignDirection(normalized);
+      setIsModified(true);
     },
     [batchIds, currentBatchIndex],
   );
@@ -574,6 +583,7 @@ export function SurveyRecordDetailsScreen() {
     longitude?: number;
     latitude?: number;
     gpxUri?: string;
+    cardinalDirection?: CardinalDirection;
   }>();
   const [isLocationPickerOpen, setIsLocationPickerOpen] = useState(false);
   const hasInitialGps = Boolean(initialStartCoord || imageCoordinate);
@@ -644,8 +654,9 @@ export function SurveyRecordDetailsScreen() {
         await updateSubmission({
           submissionId: currentDraftId,
           request: {
-            note: currentVals.note.trim(),
+            note: stripDirectionTagFromNote(currentVals.note),
             capturedAt: formattedCapturedAt,
+            cardinalDirection: degreesToCardinalDirection(activeSignDirection) ?? null,
             ...(effectiveStart
               ? {
                   latitude: effectiveStart[1],
@@ -737,7 +748,8 @@ export function SurveyRecordDetailsScreen() {
         capturedAt !== initialBaseline!.capturedAt ||
         selectedCoordinate?.[0] !== initialBaseline!.longitude ||
         selectedCoordinate?.[1] !== initialBaseline!.latitude ||
-        activeGpxUri !== initialBaseline!.gpxUri));
+        activeGpxUri !== initialBaseline!.gpxUri ||
+        degreesToCardinalDirection(activeSignDirection) !== initialBaseline!.cardinalDirection));
   const submissionStatus = draftQuery.data?.submission?.status;
   const isEditable =
     !currentDraftId ||
@@ -871,10 +883,19 @@ export function SurveyRecordDetailsScreen() {
         const formattedCapturedTime = draft.capturedAt
           ? formatDate(draft.capturedAt)
           : formatDate(new Date());
+        const cleanDraftNote = stripDirectionTagFromNote(draft.note);
+        const hydratedDirection =
+          draft.trafficDirectionDegrees ??
+          cardinalDirectionToDegrees(draft.cardinalDirection) ??
+          extractDirectionFromNote(draft.note);
         resetForm({
           capturedAt: formattedCapturedTime,
-          note: draft.note ?? '',
+          note: cleanDraftNote,
         });
+        if (hydratedDirection !== undefined) {
+          setSingleSignDirection(hydratedDirection);
+          setBatchDirections((prev) => ({ ...prev, [draft.id]: hydratedDirection }));
+        }
         const lat = draft.latitude ?? local?.startLat;
         const lon = draft.longitude ?? local?.startLon;
         const hasCoordinate = lat != null && lon != null && isValidCoordinate([lon, lat]);
@@ -942,11 +963,12 @@ export function SurveyRecordDetailsScreen() {
 
         hydratedId.current = draft.id;
         setInitialBaseline({
-          note: draft.note ?? '',
+          note: cleanDraftNote,
           capturedAt: formattedCapturedTime,
           longitude: hasCoordinate ? draft.longitude! : undefined,
           latitude: hasCoordinate ? draft.latitude! : undefined,
           gpxUri: local?.gpxUri ?? (draft.id === submissionId ? gpxUri : undefined),
+          cardinalDirection: degreesToCardinalDirection(hydratedDirection),
         });
         setIsDraftLoaded(true);
         setIsModified(false);
@@ -1054,6 +1076,9 @@ export function SurveyRecordDetailsScreen() {
 
         const effectiveEnd = endCoordinate ?? estimateEndPoint(effectiveStart, durationSec);
 
+        const activeCardinalDirection = degreesToCardinalDirection(activeSignDirection);
+        const cleanNote = stripDirectionTagFromNote(note);
+
         let targetSubmissionId =
           currentDraftId && !currentDraftId.startsWith('local-') ? currentDraftId : undefined;
         if (!targetSubmissionId) {
@@ -1063,7 +1088,8 @@ export function SurveyRecordDetailsScreen() {
             coordinateSource: 'FILE_GPX',
             latitude: effectiveStart[1],
             longitude: effectiveStart[0],
-            note: formatNoteWithDirection(note, activeSignDirection),
+            note: cleanNote,
+            ...(activeCardinalDirection ? { cardinalDirection: activeCardinalDirection } : {}),
           };
           const createRes = await createSubmission({ request: createPayload });
           targetSubmissionId = readSubmissionId(createRes);
@@ -1103,7 +1129,8 @@ export function SurveyRecordDetailsScreen() {
             coordinateSource: 'FILE_GPX',
             latitude: effectiveStart[1],
             longitude: effectiveStart[0],
-            note: formatNoteWithDirection(note, activeSignDirection),
+            note: cleanNote,
+            cardinalDirection: activeCardinalDirection ?? null,
           },
         });
         console.log('[Surveyor] Submission metadata updated successfully.');
@@ -1136,6 +1163,7 @@ export function SurveyRecordDetailsScreen() {
             const itemNote =
               i === currentBatchIndex ? note.trim() : (batchNotes[batchIds[i]] ?? '');
             const itemDirection = batchDirections[batchIds[i]] ?? activeSignDirection;
+            const itemCardinalDirection = degreesToCardinalDirection(itemDirection);
             const itemCapturedAt = asset.capturedAt
               ? new Date(asset.capturedAt).toISOString()
               : formattedCapturedAt;
@@ -1146,7 +1174,8 @@ export function SurveyRecordDetailsScreen() {
               coordinateSource: coordinateSource ?? 'IMAGE_EXIF',
               latitude: coord[1],
               longitude: coord[0],
-              note: formatNoteWithDirection(itemNote, itemDirection),
+              note: stripDirectionTagFromNote(itemNote),
+              ...(itemCardinalDirection ? { cardinalDirection: itemCardinalDirection } : {}),
             };
             const createRes = await createSubmission({ request: createPayload });
             const subId = readSubmissionId(createRes);
@@ -1187,6 +1216,8 @@ export function SurveyRecordDetailsScreen() {
           });
         } else {
           // Single Image
+          const singleCardinalDirection = degreesToCardinalDirection(activeSignDirection);
+          const cleanSingleNote = stripDirectionTagFromNote(note);
           let targetSubmissionId =
             currentDraftId && !currentDraftId.startsWith('local-') ? currentDraftId : undefined;
 
@@ -1197,22 +1228,24 @@ export function SurveyRecordDetailsScreen() {
               coordinateSource: coordinateSource ?? 'IMAGE_EXIF',
               latitude: effectiveStart[1],
               longitude: effectiveStart[0],
-              note: formatNoteWithDirection(note, activeSignDirection),
+              note: cleanSingleNote,
+              ...(singleCardinalDirection ? { cardinalDirection: singleCardinalDirection } : {}),
             };
             const createRes = await createSubmission({ request: createPayload });
             targetSubmissionId = readSubmissionId(createRes);
             setActiveSubmissionId(targetSubmissionId);
           } else {
-            const request: CreateSubmissionDto = {
-              submissionType: 'SINGLE_IMAGE',
-              capturedAt: formattedCapturedAt,
-              coordinateSource: coordinateSource ?? 'IMAGE_EXIF',
-              latitude: effectiveStart[1],
-              longitude: effectiveStart[0],
-              note: formatNoteWithDirection(note, activeSignDirection),
-            };
-            const { submissionType: _submissionType, ...updates } = request;
-            await updateSubmission({ submissionId: targetSubmissionId, request: updates });
+            await updateSubmission({
+              submissionId: targetSubmissionId,
+              request: {
+                capturedAt: formattedCapturedAt,
+                coordinateSource: coordinateSource ?? 'IMAGE_EXIF',
+                latitude: effectiveStart[1],
+                longitude: effectiveStart[0],
+                note: cleanSingleNote,
+                cardinalDirection: singleCardinalDirection ?? null,
+              },
+            });
           }
 
           const mediaFiles = (draftQuery.data?.mediaFiles ?? []) as any[];
@@ -1254,13 +1287,19 @@ export function SurveyRecordDetailsScreen() {
             for (const otherId of batchIds) {
               if (otherId === targetSubmissionId) continue;
               const otherCoord = batchCoords[otherId];
-              if (otherCoord) {
+              const otherCardinal = degreesToCardinalDirection(batchDirections[otherId]);
+              if (otherCoord || otherCardinal) {
                 await updateSubmission({
                   submissionId: otherId,
                   request: {
-                    latitude: otherCoord[1],
-                    longitude: otherCoord[0],
-                    coordinateSource: 'IMAGE_EXIF',
+                    ...(otherCoord
+                      ? {
+                          latitude: otherCoord[1],
+                          longitude: otherCoord[0],
+                          coordinateSource: 'IMAGE_EXIF',
+                        }
+                      : {}),
+                    ...(otherCardinal ? { cardinalDirection: otherCardinal } : {}),
                   },
                 });
               }

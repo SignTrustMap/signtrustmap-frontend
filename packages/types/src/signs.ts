@@ -1,3 +1,6 @@
+export const CARDINAL_DIRECTIONS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'] as const
+export type CardinalDirection = (typeof CARDINAL_DIRECTIONS)[number]
+
 export type SignCategoryCode = 'P' | 'R' | 'W' | 'I' | 'S'
 export type SignStatus = 'verified' | 'pending' | 'flagged' | 'revalidating'
 
@@ -9,6 +12,7 @@ export interface SignItem {
   lat: number
   lng: number
   heading?: number
+  cardinalDirection?: CardinalDirection | null
   trustScore?: number
   status: SignStatus | string
   location?: string
@@ -67,6 +71,7 @@ export interface GeoJSONSignProperties {
   nameVi: string
   nameEn: string
   trafficDirection: number | null
+  cardinalDirection?: CardinalDirection | null
   signCropUrl: string | null
   status: string
   freshnessScore: number
@@ -117,6 +122,7 @@ export function mapGeoJSONFeatureToSignItem(feature: GeoJSONSignFeature): SignIt
     lat,
     lng,
     heading: typeof p.trafficDirection === 'number' ? p.trafficDirection : 0,
+    cardinalDirection: p.cardinalDirection ?? null,
     trustScore: Math.round((p.freshnessScore ?? 0.95) * 1000) / 10,
     status: p.status === 'ACTIVE' ? 'verified' : 'pending',
     location: `${lat.toFixed(4)}, ${lng.toFixed(4)}`,
@@ -139,6 +145,7 @@ export function mapGeoJSONFeatureToOpsSignItem(feature: GeoJSONSignFeature): Ops
     category,
     status,
     heading: typeof p.trafficDirection === 'number' ? p.trafficDirection : 0,
+    cardinalDirection: p.cardinalDirection ?? null,
     trustScore: Math.round((p.freshnessScore ?? 0.95) * 1000) / 10,
     location: base.location || `${base.lat.toFixed(4)}, ${base.lng.toFixed(4)}`,
     reviewerVotes: { approve: 12, reject: 1, modify: 0 },

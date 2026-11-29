@@ -284,6 +284,14 @@ describe('SurveyRecordDetailsScreen branch coverage', () => {
     await fireEvent.press(screen.getByText(/Gửi tất cả hồ sơ/));
 
     await waitFor(() => {
+      expect(mockCreateSubmission).toHaveBeenCalledWith(
+        expect.objectContaining({
+          request: expect.objectContaining({
+            note: 'Ghi chú ảnh 1',
+            cardinalDirection: 'E',
+          }),
+        }),
+      );
       expect(mockReplace).toHaveBeenCalledWith(
         expect.objectContaining({ pathname: '/work/submission-complete' }),
       );
@@ -370,6 +378,7 @@ describe('SurveyRecordDetailsScreen branch coverage', () => {
         latitude: 10.775,
         longitude: 106.705,
         coordinateSource: 'MANUAL',
+        cardinalDirection: 'SE',
         note: 'Bản nháp cũ',
       },
       mediaFiles: [{ mediaType: 'IMAGE', fileUrl: 's3://bucket/photo.jpg' }],
@@ -381,13 +390,22 @@ describe('SurveyRecordDetailsScreen branch coverage', () => {
     await waitFor(() => {
       expect(mockReadDraftImage).toHaveBeenCalledWith('acc-1', 'srv-draft-99');
       expect(screen.getByDisplayValue('Bản nháp cũ')).toBeTruthy();
+      expect(screen.getByText('135° (Đông Nam)')).toBeTruthy();
     });
 
     // Submit single image draft with existing backend media (skips re-upload)
     await fireEvent.press(screen.getByText('Gửi hồ sơ'));
 
     await waitFor(() => {
-      expect(mockUpdateSubmission).toHaveBeenCalled();
+      expect(mockUpdateSubmission).toHaveBeenCalledWith(
+        expect.objectContaining({
+          submissionId: 'srv-draft-99',
+          request: expect.objectContaining({
+            note: 'Bản nháp cũ',
+            cardinalDirection: 'SE',
+          }),
+        }),
+      );
       expect(mockSubmitSubmission).toHaveBeenCalledWith({ submissionId: 'srv-draft-99' });
     });
 

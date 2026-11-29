@@ -15,6 +15,7 @@ const mockResetReroute = jest.fn();
 const mockStartGpsListening = jest.fn().mockResolvedValue(undefined);
 const mockSetUserCoordinate = jest.fn();
 const mockInitiateSessionMutate = jest.fn();
+const mockEndSessionMutate = jest.fn().mockResolvedValue({});
 const mockConfirmSignPresence = jest.fn();
 const mockResolveLocation = jest.fn();
 const mockGetNavigationRoute = jest.fn();
@@ -168,6 +169,9 @@ jest.mock('@/feature/navigation/hooks/use-navigation', () => ({
   },
   useInitiateNavigationSession: () => ({
     mutateAsync: mockInitiateSessionMutate,
+  }),
+  useEndNavigationSession: () => ({
+    mutateAsync: mockEndSessionMutate,
   }),
 }));
 
@@ -435,6 +439,11 @@ describe('NavigationMapScreen branch coverage', () => {
     const screen = await render(<NavigationMapScreen />);
     expect(mockSetActivePresetId).toHaveBeenCalledWith('sr-1');
     expect(mockSnapTo).toHaveBeenCalledWith(1);
+    expect(capturedBottomSheetProps.selectedDestination.title).toBe('Điểm B');
+
+    // Floating TTS toggle button is visible above bottom sheet in route preview
+    await fireEvent.press(screen.getByTestId('btn-toggle-tts-preview'));
+    await fireEvent.press(screen.getByTestId('btn-toggle-tts-preview'));
 
     // Filter card toggle mode, manual category toggle, select preset, selectAll
     await act(async () => {
@@ -522,7 +531,7 @@ describe('NavigationMapScreen branch coverage', () => {
     mockUserCoordinate = [106.7005, 10.77];
     mockPlannedSigns = sampleSigns;
     mockActiveSignAlert = { sign: sampleSigns[0], distanceMeters: 40 };
-    mockInitiateSessionMutate.mockResolvedValueOnce({});
+    mockInitiateSessionMutate.mockResolvedValueOnce({ sessionId: 'branch-session-1' });
 
     await screen.rerender(<NavigationMapScreen />);
     await fireEvent.press(screen.getByTestId('bs-begin-nav'));
@@ -578,6 +587,7 @@ describe('NavigationMapScreen branch coverage', () => {
 
     // Close active navigation -> stops nav, then close route returns to reviewer
     await fireEvent.press(screen.getByTestId('bs-close-route'));
+    expect(mockEndSessionMutate).toHaveBeenCalledWith('branch-session-1');
     await fireEvent.press(screen.getByTestId('bs-close-route'));
     expect(mockReplace).toHaveBeenCalledWith({
       pathname: '/work/revalidation-review',
@@ -655,5 +665,48 @@ describe('NavigationMapScreen branch coverage', () => {
     });
     expect(capturedMapProps.routeSigns.map((s: any) => s.id)).toContain('swapped-planned-sign');
     expect(capturedMapProps.routeSigns.map((s: any) => s.id)).not.toContain('saved-corridor-sign');
+  });
+
+  it('ends navigation session and shows NavigationCompleteModal when arriving at destination', async () => {
+    mockSavedRouteSignsData = null;
+    mockWalletBalance = 20;
+    mockUserCoordinate = [106.7, 10.77];
+    mockParams = {
+      destinationId: 'dest-arrive',
+      destinationLat: '10.77',
+      destinationLng: '106.705',
+      destinationTitle: 'Đích Hoàn Thành',
+      startLat: '10.77',
+      startLng: '106.7',
+      startTitle: 'Điểm đầu',
+    };
+    mockRouteMap = {
+      DRIVING: { data: sampleRoute, isLoading: false, error: null },
+    };
+    mockInitiateSessionMutate.mockResolvedValueOnce({ sessionId: 'session-arrive-1' });
+
+    const screen = await render(<NavigationMapScreen />);
+    await fireEvent.press(screen.getByTestId('bs-begin-nav'));
+
+    await waitFor(() => {
+      expect(mockInitiateSessionMutate).toHaveBeenCalledTimes(1);
+      expect(capturedCompleteModalProps.visible).toBe(false);
+    });
+
+    // Move GPS within 35m of destination [106.705, 10.77]
+    mockUserCoordinate = [106.705, 10.7701];
+    await screen.rerender(<NavigationMapScreen />);
+
+    await waitFor(() => {
+      expect(mockEndSessionMutate).toHaveBeenCalledTimes(1);
+      expect(mockEndSessionMutate).toHaveBeenCalledWith('session-arrive-1');
+      expect(capturedCompleteModalProps.visible).toBe(true);
+      expect(capturedCompleteModalProps.destinationTitle).toBe('Đích Hoàn Thành');
+    });
+
+    await act(async () => {
+      capturedCompleteModalProps.onDismiss();
+    });
+    expect(mockReplace).toHaveBeenCalledWith('/home');
   });
 });

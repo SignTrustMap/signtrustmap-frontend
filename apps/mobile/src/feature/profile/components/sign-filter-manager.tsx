@@ -252,18 +252,6 @@ export function SignFilterManager() {
                 <View style={[styles.actionDivider, { backgroundColor: theme.border }]} />
 
                 <AppButton
-                  accessibilityLabel={`Đổi tên ${preset.name}`}
-                  onPress={() => handleOpenRename(preset)}
-                  style={styles.actionBtn}
-                  variant="ghost"
-                >
-                  <MaterialCommunityIcons color={theme.primary} name="pencil-outline" size={14} />
-                  <Text style={[styles.actionBtnText, { color: theme.primary }]}>Đổi tên</Text>
-                </AppButton>
-
-                <View style={[styles.actionDivider, { backgroundColor: theme.border }]} />
-
-                <AppButton
                   accessibilityLabel={`Xóa ${preset.name}`}
                   onPress={() => handleDeletePress(preset)}
                   style={styles.actionBtn}
