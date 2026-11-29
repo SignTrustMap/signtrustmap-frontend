@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
-import { useParams, useSearchParams, useNavigate } from 'react-router-dom'
+import { useParams, useSearchParams, useNavigate, useLocation } from 'react-router-dom'
+import { ArrowsLeftRight } from '@phosphor-icons/react'
 import { useToast } from '@/context/ToastContext'
 import CustomSelect, { type OptionItem } from '@/components/common/CustomSelect'
 import { ModalPortal } from '@/components/common/ModalPortal'
@@ -44,7 +45,13 @@ export default function ClassifierVersionDetailPage() {
   const { versionId } = useParams<{ versionId: string }>()
   const [searchParams, setSearchParams] = useSearchParams()
   const navigate = useNavigate()
+  const location = useLocation()
   const toast = useToast()
+  const toastRef = useRef(toast)
+  toastRef.current = toast
+
+  const basePortalRoute = location.pathname.startsWith('/aiops') ? '/aiops' : '/mlops'
+  const baseVersionRoute = `${basePortalRoute}/classifier/versions`
 
   const parsedVersionId = Number(versionId)
   const isValidVersionId = Number.isInteger(parsedVersionId) && parsedVersionId > 0
@@ -82,6 +89,10 @@ export default function ClassifierVersionDetailPage() {
   const [samplePageSize, setSamplePageSize] = useState(12)
   const userPickedFilterRef = useRef(false)
   const samplesSectionRef = useRef<HTMLDivElement | null>(null)
+  const metaReqIdRef = useRef(0)
+  const breakdownReqIdRef = useRef(0)
+  const supportReqIdRef = useRef(0)
+  const samplesReqIdRef = useRef(0)
 
   // Deploy confirmation state
   const [isDeploying, setIsDeploying] = useState(false)
@@ -89,9 +100,17 @@ export default function ClassifierVersionDetailPage() {
 
   useEffect(() => {
     if (!isValidVersionId) {
-      toast.error('Mã phiên bản không hợp lệ', 'Lỗi phiên bản')
+      toastRef.current.error('Mã phiên bản không hợp lệ', 'Lỗi phiên bản')
     }
-  }, [isValidVersionId, toast])
+  }, [isValidVersionId])
+
+  useEffect(() => {
+    userPickedFilterRef.current = false
+    setTrueClassFilter(null)
+    setPredClassFilter(null)
+    setChangeType('improved')
+    setSamplePage(1)
+  }, [parsedVersionId])
 
   const updateUrlParams = useCallback(
     (updates: { tab?: DetailTab; split?: EvalSplit; compareTo?: number | null }) => {
@@ -121,30 +140,49 @@ export default function ClassifierVersionDetailPage() {
       setMetaLoading(false)
       return
     }
+    const reqId = ++metaReqIdRef.current
     setMetaLoading(true)
     try {
-      const [allVersions, evaluation] = await Promise.all([
+      const [versionsResult, evaluationResult] = await Promise.allSettled([
         AiopsService.getClassifierVersions(),
         AiopsService.getClassifierEvaluation(parsedVersionId),
       ])
-      setVersions(allVersions)
-      setEvalMeta(evaluation)
-      if (allVersions.length < 2) {
-        toast.info('Cần ít nhất 2 phiên bản Classifier để so sánh', 'Chưa đủ dữ liệu')
+      if (reqId !== metaReqIdRef.current) return
+
+      if (versionsResult.status === 'fulfilled') {
+        setVersions(versionsResult.value)
+        if (versionsResult.value.length < 2) {
+          toastRef.current.info('Cần ít nhất 2 phiên bản Classifier để so sánh', 'Chưa đủ dữ liệu')
+        }
       }
-    } catch (err: any) {
-      setVersions([])
-      setEvalMeta(null)
-      toast.error(
-        extractErrorMessage(err, 'Không thể tải thông tin phiên bản'),
-        'Lỗi tải dữ liệu',
-        6000,
-        { label: 'Thử lại', onClick: () => fetchVersionMeta() }
-      )
+
+      if (evaluationResult.status === 'fulfilled') {
+        setEvalMeta(evaluationResult.value)
+      } else {
+        setEvalMeta(null)
+        const err = evaluationResult.reason
+        toastRef.current.error(
+          extractErrorMessage(err, 'Không thể tải thông tin phiên bản'),
+          'Lỗi tải dữ liệu',
+          6000,
+          { label: 'Thử lại', onClick: () => fetchVersionMeta() }
+        )
+      }
+
+      if (versionsResult.status === 'rejected' && evaluationResult.status === 'fulfilled') {
+        toastRef.current.error(
+          extractErrorMessage(versionsResult.reason, 'Không thể tải danh sách phiên bản'),
+          'Lỗi tải dữ liệu',
+          6000,
+          { label: 'Thử lại', onClick: () => fetchVersionMeta() }
+        )
+      }
     } finally {
-      setMetaLoading(false)
+      if (reqId === metaReqIdRef.current) {
+        setMetaLoading(false)
+      }
     }
-  }, [isValidVersionId, parsedVersionId, toast])
+  }, [isValidVersionId, parsedVersionId])
 
   useEffect(() => {
     fetchVersionMeta()
@@ -171,6 +209,15 @@ export default function ClassifierVersionDetailPage() {
     return activeOther ? activeOther.id : otherVersions[0]?.id
   }, [canCompare, compareToId, otherVersions])
 
+  const targetSelectOptions: OptionItem[] = useMemo(
+    () =>
+      versions.map((v) => ({
+        value: String(v.id),
+        label: v.is_active ? `${v.version_tag} · Active` : v.version_tag,
+      })),
+    [versions]
+  )
+
   const compareSelectOptions: OptionItem[] = useMemo(
     () =>
       otherVersions.map((v) => ({
@@ -189,6 +236,7 @@ export default function ClassifierVersionDetailPage() {
   // Fetch Breakdown
   const fetchBreakdown = useCallback(async () => {
     if (!isValidVersionId || !canCompare) return
+    const reqId = ++breakdownReqIdRef.current
     setBreakdownLoading(true)
     try {
       const res = await AiopsService.getClassifierEvaluationBreakdown(
@@ -196,19 +244,23 @@ export default function ClassifierVersionDetailPage() {
         effectiveCompareToId,
         splitParam
       )
+      if (reqId !== breakdownReqIdRef.current) return
       setBreakdown(res)
     } catch (err: any) {
+      if (reqId !== breakdownReqIdRef.current) return
       setBreakdown(null)
-      toast.error(
+      toastRef.current.error(
         extractErrorMessage(err, 'Không thể tải dữ liệu Evaluation Breakdown'),
         'Evaluation Breakdown',
         6000,
         { label: 'Thử lại', onClick: () => fetchBreakdown() }
       )
     } finally {
-      setBreakdownLoading(false)
+      if (reqId === breakdownReqIdRef.current) {
+        setBreakdownLoading(false)
+      }
     }
-  }, [isValidVersionId, canCompare, parsedVersionId, effectiveCompareToId, splitParam, toast])
+  }, [isValidVersionId, canCompare, parsedVersionId, effectiveCompareToId, splitParam])
 
   useEffect(() => {
     if (!metaLoading && canCompare) {
@@ -219,22 +271,27 @@ export default function ClassifierVersionDetailPage() {
   // Fetch Support Diff when Support tab is opened
   const fetchSupportDiff = useCallback(async () => {
     if (!isValidVersionId || !canCompare) return
+    const reqId = ++supportReqIdRef.current
     setSupportLoading(true)
     try {
       const res = await AiopsService.getClassifierSupportDiff(parsedVersionId, effectiveCompareToId)
+      if (reqId !== supportReqIdRef.current) return
       setSupportDiff(res)
     } catch (err: any) {
+      if (reqId !== supportReqIdRef.current) return
       setSupportDiff(null)
-      toast.error(
+      toastRef.current.error(
         extractErrorMessage(err, 'Không thể tải dữ liệu Support Set'),
         'Support Set',
         6000,
         { label: 'Thử lại', onClick: () => fetchSupportDiff() }
       )
     } finally {
-      setSupportLoading(false)
+      if (reqId === supportReqIdRef.current) {
+        setSupportLoading(false)
+      }
     }
-  }, [isValidVersionId, canCompare, parsedVersionId, effectiveCompareToId, toast])
+  }, [isValidVersionId, canCompare, parsedVersionId, effectiveCompareToId])
 
   useEffect(() => {
     if (!metaLoading && canCompare && tabParam === 'support') {
@@ -245,6 +302,7 @@ export default function ClassifierVersionDetailPage() {
   // Fetch Samples
   const fetchSamples = useCallback(async () => {
     if (!isValidVersionId || !canCompare) return
+    const reqId = ++samplesReqIdRef.current
     setSamplesLoading(true)
     try {
       const res = await AiopsService.getClassifierEvaluationSamples(parsedVersionId, {
@@ -256,6 +314,7 @@ export default function ClassifierVersionDetailPage() {
         limit: samplePageSize,
         offset: (samplePage - 1) * samplePageSize,
       })
+      if (reqId !== samplesReqIdRef.current) return
       setSamplesData(res)
 
       if (
@@ -269,15 +328,18 @@ export default function ClassifierVersionDetailPage() {
         setSamplePage(1)
       }
     } catch (err: any) {
+      if (reqId !== samplesReqIdRef.current) return
       setSamplesData(null)
-      toast.error(
+      toastRef.current.error(
         extractErrorMessage(err, 'Không thể tải danh sách Eval Samples'),
         'Eval Samples',
         6000,
         { label: 'Thử lại', onClick: () => fetchSamples() }
       )
     } finally {
-      setSamplesLoading(false)
+      if (reqId === samplesReqIdRef.current) {
+        setSamplesLoading(false)
+      }
     }
   }, [
     isValidVersionId,
@@ -290,7 +352,6 @@ export default function ClassifierVersionDetailPage() {
     predClassFilter,
     samplePageSize,
     samplePage,
-    toast,
   ])
 
   useEffect(() => {
@@ -350,6 +411,36 @@ export default function ClassifierVersionDetailPage() {
     setSamplePage(1)
   }
 
+  const navigateToVersion = (nextVersionId: number, nextCompareToId?: number) => {
+    const nextParams = new URLSearchParams(searchParams)
+    if (nextCompareToId !== undefined && nextCompareToId !== nextVersionId) {
+      nextParams.set('compareTo', String(nextCompareToId))
+    } else {
+      nextParams.delete('compareTo')
+    }
+    userPickedFilterRef.current = false
+    setTrueClassFilter(null)
+    setPredClassFilter(null)
+    setChangeType('improved')
+    setSamplePage(1)
+    const query = nextParams.toString()
+    navigate(`${baseVersionRoute}/${nextVersionId}${query ? `?${query}` : ''}`)
+  }
+
+  const handleTargetVersionChange = (val: string) => {
+    const nextId = Number(val)
+    if (!Number.isInteger(nextId) || nextId <= 0 || nextId === parsedVersionId) return
+    const nextCompare = nextId === effectiveCompareToId ? parsedVersionId : effectiveCompareToId
+    navigateToVersion(nextId, nextCompare)
+  }
+
+  const handleSwapComparison = () => {
+    if (!canCompare || effectiveCompareToId === undefined || effectiveCompareToId === parsedVersionId) {
+      return
+    }
+    navigateToVersion(effectiveCompareToId, parsedVersionId)
+  }
+
   const handleCompareChange = (val: string) => {
     const nextId = Number(val)
     userPickedFilterRef.current = false
@@ -378,11 +469,11 @@ export default function ClassifierVersionDetailPage() {
     setIsDeploying(true)
     try {
       const res = await AiopsService.deployClassifier(parsedVersionId)
-      toast.success(res.message || `Đã deploy ${res.version_tag}`, 'Deploy')
+      toastRef.current.success(res.message || `Đã deploy ${res.version_tag}`, 'Deploy')
       setShowDeployConfirm(false)
       await fetchVersionMeta()
     } catch (err: any) {
-      toast.error(extractErrorMessage(err, 'Không thể deploy phiên bản'), 'Lỗi Deploy')
+      toastRef.current.error(extractErrorMessage(err, 'Không thể deploy phiên bản'), 'Lỗi Deploy')
     } finally {
       setIsDeploying(false)
     }
@@ -394,7 +485,6 @@ export default function ClassifierVersionDetailPage() {
     evalMeta?.version_tag ||
     currentVersion?.version_tag ||
     (isValidVersionId ? `Version #${parsedVersionId}` : 'Classifier Version')
-  const displayNote = currentVersion?.note
   const displayCreatedAt = evalMeta?.created_at || currentVersion?.created_at
 
   return (
@@ -406,15 +496,29 @@ export default function ClassifierVersionDetailPage() {
           <div className="flex flex-wrap items-center gap-2.5 min-w-0">
             <button
               type="button"
-              onClick={() => navigate('/mlops?tab=versions')}
+              onClick={() => navigate(`${basePortalRoute}?tab=versions`)}
               className="px-2.5 py-1 rounded-lg border border-gray-200 dark:border-white/10 hover:bg-gray-50 dark:hover:bg-white/5 text-xs font-mono font-bold text-gray-700 dark:text-gray-300 transition-colors cursor-pointer"
             >
               ← Quay lại
             </button>
 
-            <h1 className="text-base sm:text-lg font-extrabold font-mono text-gray-900 dark:text-white truncate">
-              {displayTag}
-            </h1>
+            {targetSelectOptions.length > 0 ? (
+              <CustomSelect
+                options={targetSelectOptions}
+                value={String(parsedVersionId)}
+                onChange={handleTargetVersionChange}
+                placeholder={displayTag}
+                size="sm"
+                direction="down"
+                portal
+                className="w-48 sm:w-56"
+                buttonClassName="font-mono font-bold text-gray-900 dark:text-white"
+              />
+            ) : (
+              <h1 className="text-base sm:text-lg font-extrabold font-mono text-gray-900 dark:text-white truncate">
+                {displayTag}
+              </h1>
+            )}
 
             {!metaLoading && hasVersionData && (
               <span
@@ -427,24 +531,32 @@ export default function ClassifierVersionDetailPage() {
                 {isActiveVersion ? 'Active' : 'Archived'}
               </span>
             )}
-
-            {displayNote && (
-              <span className="text-xs font-mono text-gray-400 truncate max-w-sm hidden xl:inline">
-                · {displayNote}
-              </span>
-            )}
           </div>
 
           <div className="flex flex-wrap items-center gap-2 shrink-0">
             {canCompare && effectiveCompareToId !== undefined && (
-              <CustomSelect
-                options={compareSelectOptions}
-                value={String(effectiveCompareToId)}
-                onChange={handleCompareChange}
-                prefixLabel="Baseline"
-                size="sm"
-                className="w-52 sm:w-60"
-              />
+              <>
+                <button
+                  type="button"
+                  onClick={handleSwapComparison}
+                  title="Đổi chiều so sánh (Target ↔ Baseline)"
+                  aria-label="Đổi chiều so sánh"
+                  className="p-1.5 rounded-xl border border-gray-200/80 dark:border-white/10 bg-white dark:bg-[#071317] hover:bg-gray-50 dark:hover:bg-white/5 hover:border-[#00c4de]/50 text-gray-600 dark:text-gray-300 hover:text-[#007b8b] dark:hover:text-[#00c4de] transition-colors shadow-2xs cursor-pointer"
+                >
+                  <ArrowsLeftRight size={15} weight="bold" />
+                </button>
+
+                <CustomSelect
+                  options={compareSelectOptions}
+                  value={String(effectiveCompareToId)}
+                  onChange={handleCompareChange}
+                  prefixLabel="Baseline"
+                  size="sm"
+                  direction="down"
+                  portal
+                  className="w-52 sm:w-60"
+                />
+              </>
             )}
 
             <div className="inline-flex items-center p-0.5 rounded-lg bg-gray-100 dark:bg-white/5 border border-gray-200/80 dark:border-white/10 text-xs font-mono">
