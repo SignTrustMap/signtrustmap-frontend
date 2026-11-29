@@ -33,6 +33,8 @@ import {
   useVoteOnRevalidationEvidence,
 } from '../hooks/use-revalidation';
 import { useSession } from '@/context/session-provider';
+import { useMyBountyClaims } from '@/feature/work/hooks/use-bounty-board';
+import { isActiveQuestClaim, mapQuestReviewErrorMessage } from '@/feature/work/utils/quest-display';
 import { extractCoordinateFromCandidate, resolveS3Url } from '@/api/reviews/review-workflow';
 import { useInvalidateWalletAndStats } from '@/feature/credits/hooks/use-wallet';
 import type { CatalogSign } from '@/api/reviews/catalog';
@@ -252,12 +254,27 @@ export function RevalidationReviewScreen() {
     [currentItem, requestRecaptureMutation, session?.accessToken, workflowSkip],
   );
 
+  const { data: myClaimsData } = useMyBountyClaims?.(
+    { status: 'CLAIMED', targetType: 'REVALIDATION_TASK' },
+    Boolean(session?.accessToken) && !isRecheckMode,
+  ) ?? { data: undefined };
+
+  const matchedActiveClaim = useMemo(() => {
+    if (!currentItem || !Array.isArray(myClaimsData)) return undefined;
+    return myClaimsData.find(
+      (c) =>
+        c.targetType === 'REVALIDATION_TASK' &&
+        c.targetId === currentItem.taskId &&
+        isActiveQuestClaim(c),
+    );
+  }, [currentItem, myClaimsData]);
+
   const activeQuestClaimId =
-    questClaimId &&
+    (questClaimId &&
       currentItem &&
       (!claimedTaskId || currentItem.taskId === claimedTaskId)
       ? questClaimId
-      : undefined;
+      : undefined) ?? matchedActiveClaim?.id;
 
   // ---------------------------------------------------------------------------
   // Action Handler: calls workflow vote API upon swipe or action confirmation
@@ -292,7 +309,7 @@ export function RevalidationReviewScreen() {
       } catch (err) {
         setToast({
           id: Date.now(),
-          message: 'Đã xảy ra lỗi, vui lòng thử lại',
+          message: mapQuestReviewErrorMessage(err).message,
           tone: 'danger',
         });
       }
@@ -333,7 +350,7 @@ export function RevalidationReviewScreen() {
     } catch (err) {
       setToast({
         id: Date.now(),
-        message: 'Đã xảy ra lỗi, vui lòng thử lại',
+        message: mapQuestReviewErrorMessage(err).message,
         tone: 'danger',
       });
     }
@@ -970,12 +987,30 @@ export function RevalidationReviewScreen() {
             <View
               style={[
                 styles.completeIcon,
-                { backgroundColor: claimMissingReason ? '#FEF3C7' : '#E8F7ED' },
+                {
+                  backgroundColor: claimMissingReason
+                    ? '#FEF3C7'
+                    : history.length === 0
+                      ? '#EFF6FF'
+                      : '#E8F7ED',
+                },
               ]}
             >
               <MaterialCommunityIcons
-                color={claimMissingReason ? '#D97706' : '#16803A'}
-                name={claimMissingReason ? 'alert-circle-outline' : 'check'}
+                color={
+                  claimMissingReason
+                    ? '#D97706'
+                    : history.length === 0
+                      ? theme.primary
+                      : '#16803A'
+                }
+                name={
+                  claimMissingReason
+                    ? 'alert-circle-outline'
+                    : history.length === 0
+                      ? 'compass-outline'
+                      : 'check'
+                }
                 size={36}
               />
             </View>
@@ -984,20 +1019,40 @@ export function RevalidationReviewScreen() {
                 ? 'Nhiệm vụ chưa có minh chứng'
                 : claimMissingReason === 'not_found'
                   ? 'Không tìm thấy minh chứng'
-                  : 'Đã đánh giá tất cả minh chứng'}
+                  : history.length === 0
+                    ? 'Chưa có nhiệm vụ tái thẩm định'
+                    : 'Đã đánh giá tất cả minh chứng'}
             </Text>
             <Text style={[styles.completeCopy, { color: theme.textSecondary }]}>
               {claimMissingReason === 'no_evidence'
                 ? 'Biển báo này chưa có ảnh minh chứng thực địa để duyệt.'
                 : claimMissingReason === 'not_found'
                   ? 'Nhiệm vụ tái thẩm định này hiện không còn minh chứng khả dụng.'
-                  : 'Bạn đã xem xét tất cả các minh chứng tái thẩm định thực địa trong hàng đợi.'}
+                  : history.length === 0
+                    ? 'Bạn chỉ có thể duyệt minh chứng của các nhiệm vụ đã nhận từ bảng nhiệm vụ.'
+                    : 'Bạn đã xem xét tất cả các minh chứng tái thẩm định thực địa trong hàng đợi.'}
             </Text>
-            <AppButton
-              label="Quay lại công việc"
-              onPress={() => router.replace(reviewerWorkRoute)}
-              style={styles.completeSummaryButton}
-            />
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 12 }}>
+              {!claimMissingReason && history.length === 0 ? (
+                <AppButton
+                  label="Nhận nhiệm vụ"
+                  onPress={() =>
+                    router.replace({
+                      pathname: '/work/bounty-board',
+                      params: { targetType: 'REVALIDATION_TASK' },
+                    })
+                  }
+                  style={styles.completeSummaryButton}
+                  variant="primary"
+                />
+              ) : null}
+              <AppButton
+                label="Quay lại công việc"
+                onPress={() => router.replace(reviewerWorkRoute)}
+                style={styles.completeSummaryButton}
+                variant={!claimMissingReason && history.length === 0 ? 'surface' : 'primary'}
+              />
+            </View>
           </View>
         )}
       </SafeAreaView>

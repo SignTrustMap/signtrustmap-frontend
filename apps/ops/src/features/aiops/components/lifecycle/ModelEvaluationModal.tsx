@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { ModalPortal } from '@/components/common/ModalPortal'
 import {
   AiopsService,
@@ -6,6 +7,7 @@ import {
   type ModelVersionItem,
 } from '@/api/services/aiops.service'
 import { DynamicMetricsRenderer } from './DynamicMetricsRenderer'
+import { RebuildPipelineStepper } from './RebuildPipelineStepper'
 
 interface ModelEvaluationModalProps {
   version: ModelVersionItem | null
@@ -20,6 +22,7 @@ export function ModelEvaluationModal({
   onClose,
   onSwitch,
 }: ModelEvaluationModalProps) {
+  const navigate = useNavigate()
   const [data, setData] = useState<EvaluationMetricsResponse | null>(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -127,7 +130,14 @@ export function ModelEvaluationModal({
                 {error}
               </div>
             ) : data && data.metrics ? (
-              <DynamicMetricsRenderer metrics={data.metrics} />
+              <div className="space-y-4">
+                <DynamicMetricsRenderer metrics={data.metrics} />
+                {modelType === 'CLASSIFIER' && (data.phases || version.phases)?.length ? (
+                  <div className="pt-3 border-t border-gray-100 dark:border-white/5">
+                    <RebuildPipelineStepper phases={data.phases || version.phases} compact />
+                  </div>
+                ) : null}
+              </div>
             ) : (
               <div className="p-4 text-center text-xs font-mono text-gray-400 border border-gray-200 dark:border-white/10 rounded-lg">
                 Không tìm thấy dữ liệu evaluation cho phiên bản này
@@ -137,8 +147,20 @@ export function ModelEvaluationModal({
         </div>
 
         {/* Footer */}
-        <div className="px-5 py-3 bg-gray-50/50 dark:bg-white/[0.02] border-t border-gray-200 dark:border-white/10 flex items-center justify-between">
-          <div>
+        <div className="px-5 py-3 bg-gray-50/50 dark:bg-white/[0.02] border-t border-gray-200 dark:border-white/10 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            {modelType === 'CLASSIFIER' && (
+              <button
+                type="button"
+                onClick={() => {
+                  onClose()
+                  navigate(`/mlops/classifier/versions/${version.id}`)
+                }}
+                className="px-3.5 py-1.5 text-xs font-bold font-mono border border-gray-200 dark:border-white/10 hover:bg-gray-100 dark:hover:bg-white/5 text-gray-700 dark:text-gray-300 rounded-lg transition-colors cursor-pointer"
+              >
+                So sánh
+              </button>
+            )}
             {!version.is_active && onSwitch && (
               <button
                 type="button"

@@ -12,6 +12,7 @@ export interface BountyQuestItem {
   bestFrameUrl?: string | null;
   roadName?: string | null;
   displayAddress?: string | null;
+  nearestLocation?: string | null;
   latitude: number | null;
   longitude: number | null;
   distanceMeters: number | null;
@@ -55,6 +56,7 @@ export interface ReviewerQuestClaim {
   distanceMeters?: number | null;
   roadName?: string | null;
   displayAddress?: string | null;
+  nearestLocation?: string | null;
   targetStatus?: string | null;
   votesCount?: number;
   isPromoted?: boolean;

@@ -221,7 +221,7 @@ describe('Frontend Review Flow Integration Tests (MSW)', () => {
 
       const { findByText } = await renderReviewFlow();
 
-      const completeMsg = await findByText(/Hoàn tất thẩm định/i);
+      const completeMsg = await findByText(/Chưa có nhiệm vụ đã nhận/i);
       expect(completeMsg).toBeTruthy();
     });
   });

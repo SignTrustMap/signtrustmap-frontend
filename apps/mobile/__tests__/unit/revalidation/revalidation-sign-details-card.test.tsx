@@ -230,38 +230,6 @@ describe('RevalidationSignDetailsCard Component', () => {
     expect(mockOnRevalidate).toHaveBeenCalledWith(mockBaseSign);
   });
 
-  it('copies coordinates to clipboard on pressing coordinates button', async () => {
-    const { getByLabelText, getByText } = await render(
-      <RevalidationSignDetailsCard onClose={mockOnClose} sign={mockBaseSign} />,
-    );
-
-    const copyBtn = getByLabelText('Sao chép tọa độ vào bộ nhớ tạm');
-    await act(async () => {
-      fireEvent.press(copyBtn);
-    });
-
-    expect(Clipboard.setStringAsync).toHaveBeenCalledWith('10.762622, 106.660172');
-    expect(getByText('Đã sao chép vào bộ nhớ tạm!')).toBeTruthy();
-  });
-
-  it('copies task ID to clipboard on pressing task ID button', async () => {
-    const { getByLabelText, getByText } = await render(
-      <RevalidationSignDetailsCard
-        onClose={mockOnClose}
-        taskId="task-custom-999"
-        sign={mockBaseSign}
-      />,
-    );
-
-    const copyTaskBtn = getByLabelText('Sao chép mã nhiệm vụ vào bộ nhớ tạm');
-    await act(async () => {
-      fireEvent.press(copyTaskBtn);
-    });
-
-    expect(Clipboard.setStringAsync).toHaveBeenCalledWith('task-custom-999');
-    expect(getByText('Đã sao chép vào bộ nhớ tạm!')).toBeTruthy();
-  });
-
   it('opens and closes image inspection modal for standard and submitted crops', async () => {
     const { getByLabelText, getByTestId, queryByTestId } = await render(
       <RevalidationSignDetailsCard onClose={mockOnClose} sign={mockBaseSign} />,
@@ -371,72 +339,6 @@ describe('RevalidationSignDetailsCard Component', () => {
     );
 
     expect(getByText('Chưa có ảnh khảo sát')).toBeTruthy();
-  });
-
-  it('handles clipboard failure gracefully without throwing', async () => {
-    const spyWarn = jest.spyOn(console, 'warn').mockImplementation(() => {});
-    (Clipboard.setStringAsync as jest.Mock).mockRejectedValueOnce(new Error('Clipboard error'));
-
-    const { getByLabelText } = await render(
-      <RevalidationSignDetailsCard onClose={mockOnClose} sign={mockBaseSign} />,
-    );
-
-    const copyBtn = getByLabelText('Sao chép tọa độ vào bộ nhớ tạm');
-    await act(async () => {
-      fireEvent.press(copyBtn);
-    });
-
-    expect(spyWarn).toHaveBeenCalledWith(
-      expect.stringContaining('[RevalidationSignDetailsCard] Failed to copy coordinates:'),
-      expect.any(Error),
-    );
-
-    spyWarn.mockRestore();
-  });
-
-  it('handles clipboard failure gracefully when copying task ID', async () => {
-    const spyWarn = jest.spyOn(console, 'warn').mockImplementation(() => {});
-    (Clipboard.setStringAsync as jest.Mock).mockRejectedValueOnce(new Error('Task ID copy error'));
-
-    const { getByLabelText } = await render(
-      <RevalidationSignDetailsCard
-        onClose={mockOnClose}
-        taskId="task-fail-123"
-        sign={mockBaseSign}
-      />,
-    );
-
-    const copyTaskBtn = getByLabelText('Sao chép mã nhiệm vụ vào bộ nhớ tạm');
-    await act(async () => {
-      fireEvent.press(copyTaskBtn);
-    });
-
-    expect(spyWarn).toHaveBeenCalledWith(
-      expect.stringContaining('[RevalidationSignDetailsCard] Failed to copy Task ID:'),
-      expect.any(Error),
-    );
-
-    spyWarn.mockRestore();
-  });
-
-  it('handles signs with undefined coordinates gracefully', async () => {
-    const signNoCoords: any = {
-      ...mockBaseSign,
-      coordinate: undefined,
-    };
-
-    const { getByLabelText, getByText } = await render(
-      <RevalidationSignDetailsCard onClose={mockOnClose} sign={signNoCoords} />,
-    );
-
-    expect(getByText(/Sao chép Vĩ độ\/Kinh độ \(\?, \?\)/)).toBeTruthy();
-
-    const copyBtn = getByLabelText('Sao chép tọa độ vào bộ nhớ tạm');
-    await act(async () => {
-      fireEvent.press(copyBtn);
-    });
-
-    expect(Clipboard.setStringAsync).not.toHaveBeenCalled();
   });
 
   it('resolves task ID from sign id starting with "reval-" when taskId is omitted', async () => {

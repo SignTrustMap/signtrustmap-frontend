@@ -12,7 +12,8 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useSegments } from 'expo-router';
 
 import { useSession } from '@/context/session-provider';
-import { getRevalidationTask } from '@/api/revalidation/revalidation';
+import { getRevalidationEvidenceQueue, getRevalidationTask } from '@/api/revalidation/revalidation';
+import { mapQuestReviewErrorMessage } from '@/feature/work/utils/quest-display';
 import { useInvalidateWalletAndStats } from '@/feature/credits/hooks/use-wallet';
 import {
   useGetRevalidationEvidenceQueue,
@@ -110,13 +111,22 @@ export function RevalidationWorkflowProvider({ children }: { children: ReactNode
   // Sync with incoming queue response initially
   useEffect(() => {
     if (!isQueryEnabled) {
-      hasInitializedRef.current = false;
+      if (reviewHistory.length === 0) {
+        hasInitializedRef.current = false;
+      }
       return;
     }
 
     if (queueResponse?.items && !hasInitializedRef.current && reviewHistory.length === 0) {
-      setQueueItems(queueResponse.items);
-      setTotalCount(queueResponse.total || queueResponse.items.length);
+      setQueueItems((prev) => {
+        if (queueResponse.items.length > 0) {
+          const incomingIds = new Set(queueResponse.items.map((it) => it.evidenceId));
+          const preserved = prev.filter((it) => !incomingIds.has(it.evidenceId));
+          return [...queueResponse.items, ...preserved];
+        }
+        return prev;
+      });
+      setTotalCount((prev) => Math.max(prev, queueResponse.total || queueResponse.items.length));
       hasInitializedRef.current = true;
     }
   }, [isQueryEnabled, queueResponse, reviewHistory.length]);
@@ -226,6 +236,11 @@ export function RevalidationWorkflowProvider({ children }: { children: ReactNode
         return completesQueue;
       } catch (err) {
         console.warn('[RevalidationWorkflow] vote mutation error:', err);
+        const mapped = mapQuestReviewErrorMessage(err);
+        if (mapped.isClaimStateError) {
+          void queryClient.invalidateQueries({ queryKey: ['bounty-board'] });
+          void queryClient.invalidateQueries({ queryKey: ['revalidation-evidence-queue'] });
+        }
         throw err;
       } finally {
         inFlightVotesRef.current.delete(itemToVote.evidenceId);
@@ -352,6 +367,28 @@ export function RevalidationWorkflowProvider({ children }: { children: ReactNode
       if (!session?.accessToken) return 'not_found';
 
       try {
+        const filteredQueue = await getRevalidationEvidenceQueue(
+          { page: 1, pageSize: 20, taskId },
+          undefined,
+          session.accessToken,
+        ).catch(() => null);
+
+        if (filteredQueue?.items && filteredQueue.items.length > 0) {
+          const targetItem = filteredQueue.items[0];
+          setQueueItems((prev) => {
+            if (prev.some((it) => it.evidenceId === targetItem.evidenceId)) {
+              const idx = prev.findIndex((it) => it.evidenceId === targetItem.evidenceId);
+              return idx > 0 ? [prev[idx], ...prev.slice(0, idx), ...prev.slice(idx + 1)] : prev;
+            }
+            return [targetItem, ...prev];
+          });
+          setTotalCount((prev) => Math.max(prev, queueItems.length + 1));
+          setIsCheckingEvidence(false);
+          setRecheckingIndex(undefined);
+          setRecheckingPreviousReview(undefined);
+          return 'found';
+        }
+
         const task = await getRevalidationTask(taskId, undefined, session.accessToken);
         if (!task) return 'not_found';
 

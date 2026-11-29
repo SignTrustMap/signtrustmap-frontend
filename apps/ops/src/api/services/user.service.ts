@@ -119,6 +119,56 @@ export interface GetLowReliabilityUsersQuery {
   pageSize?: number
 }
 
+export interface PlatformUsersSummary {
+  totalUsers: number
+  usersByStatus: {
+    active: number
+    suspended: number
+    banned: number
+  }
+  usersByRole: {
+    surveyor: number
+    reviewer: number
+    driver: number
+    staff: number
+    admin: number
+  }
+  reviewsSummary: {
+    totalVotesCast: number
+    totalCorrectVotes: number
+    totalFalseVotes: number
+    totalPendingConsensus: number
+    platformAccuracyRate: number
+    activeReviewers30d: number
+    reviewersSuspended: number
+  }
+  surveysSummary: {
+    totalSubmissions: number
+    acceptedSubmissions: number
+    rejectedSubmissions: number
+    failedSubmissions: number
+    noSignsDetectedSubmissions: number
+    pendingSubmissions: number
+    platformAcceptanceRate: number
+    totalCandidatesDetected: number
+    totalVerifiedSignsGenerated: number
+    activeSurveyors30d: number
+  }
+  hazardsSummary: {
+    totalReported: number
+    confirmed: number
+    dismissed: number
+    unconfirmed: number
+    platformConfirmedRatio: number
+  }
+  navigationSummary: {
+    totalSessions: number
+    completedSessions: number
+    cancelledSessions: number
+    activeSessions: number
+  }
+}
+
 export interface BanWaveDto {
   reliabilityThreshold: number
   minReviews?: number
@@ -243,6 +293,13 @@ export const userService = {
    */
   getLowReliabilityUsers: async (query?: GetLowReliabilityUsersQuery): Promise<LowReliabilityUsersResponse> => {
     return http.get<LowReliabilityUsersResponse>(API_ENDPOINTS.USERS.LOW_RELIABILITY, { params: query })
+  },
+
+  /**
+   * Retrieve platform-wide user, review, survey, hazard, and navigation summary statistics
+   */
+  getUsersSummary: async (): Promise<PlatformUsersSummary> => {
+    return http.get<PlatformUsersSummary>(API_ENDPOINTS.USERS.STATISTICS_SUMMARY)
   },
 
   /**

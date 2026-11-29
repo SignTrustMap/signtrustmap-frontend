@@ -1,7 +1,9 @@
 import { useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { ModalPortal } from '@/components/common/ModalPortal'
 import type { ClassifierRebuildResponse, MetricItem } from '@/api/services/aiops.service'
 import { DynamicMetricsRenderer } from './DynamicMetricsRenderer'
+import { RebuildPipelineStepper } from './RebuildPipelineStepper'
 
 interface RebuildResultCardProps {
   result: ClassifierRebuildResponse
@@ -14,6 +16,7 @@ export function RebuildResultCard({
   onDeploy,
   onDismiss,
 }: RebuildResultCardProps) {
+  const navigate = useNavigate()
   const [isDeploying, setIsDeploying] = useState(false)
   const [showWarningModal, setShowWarningModal] = useState(false)
 
@@ -98,13 +101,29 @@ export function RebuildResultCard({
         sampleCount={evalMetrics?.sample_count}
       />
 
+      {/* Pipeline Phases */}
+      {result.phases && result.phases.length > 0 && (
+        <div className="pt-3 border-t border-gray-100 dark:border-white/5">
+          <RebuildPipelineStepper phases={result.phases} />
+        </div>
+      )}
+
       {/* Action Buttons */}
       <div className="pt-2 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-t border-gray-100 dark:border-white/5 font-mono text-xs">
         <span className="text-gray-500 text-[11px]">
           Phiên bản mới đang ở trạng thái chờ. Bạn có thể deploy ngay hoặc lưu trữ để kiểm tra thêm.
         </span>
 
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={() => navigate(`/mlops/classifier/versions/${newModel.version_id}`)}
+            disabled={isDeploying}
+            className="px-3 py-1.5 rounded-lg border border-gray-200 dark:border-white/10 hover:bg-gray-50 dark:hover:bg-white/5 font-bold transition-colors cursor-pointer text-gray-700 dark:text-gray-300"
+          >
+            So sánh
+          </button>
+
           <button
             type="button"
             onClick={onDismiss}

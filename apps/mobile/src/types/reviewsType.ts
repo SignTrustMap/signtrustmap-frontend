@@ -8,13 +8,21 @@ export type ReportDto = {
 }
 
 export type VoteDto = {
-    vote: Vote;
+    vote: Vote | number;
     suggestedSignTypeId?: string | number;
     declineReason?: string;
     declineNote?: string;
     latitude?: number;
     longitude?: number;
+    accuracyMeters?: number;
     questClaimId?: string;
+}
+
+export type UpdateVoteDto = {
+    vote: Vote | number;
+    suggestedSignTypeId?: number;
+    declineReason?: string;
+    declineNote?: string;
 }
 
 export type CreateMissingTypeReportDto = {

@@ -27,6 +27,7 @@ const AdminEscalationsPage = lazy(() => import('@/features/escalations/AdminEsca
 const CreditRulesPage = lazy(() => import('@/features/economy/CreditRulesPage'))
 const CreditsApprovalPage = lazy(() => import('@/features/credits/CreditsApprovalPage'))
 const AiopsPage = lazy(() => import('@/features/aiops/AiopsPage'))
+const ClassifierVersionDetailPage = lazy(() => import('@/features/aiops/ClassifierVersionDetailPage'))
 const SpatialDataExportPage = lazy(() => import('@/features/exports/SpatialDataExportPage'))
 const SystemSettingsPage = lazy(() => import('@/features/settings/SystemSettingsPage'))
 const AuditLogsPage = lazy(() => import('@/features/audit/AuditLogsPage'))
@@ -141,10 +142,26 @@ function ProtectedLayout() {
             }
           />
           <Route
+            path="/aiops/classifier/versions/:versionId"
+            element={
+              <AdminGuard>
+                <ClassifierVersionDetailPage />
+              </AdminGuard>
+            }
+          />
+          <Route
             path="/mlops"
             element={
               <AdminGuard>
                 <AiopsPage />
+              </AdminGuard>
+            }
+          />
+          <Route
+            path="/mlops/classifier/versions/:versionId"
+            element={
+              <AdminGuard>
+                <ClassifierVersionDetailPage />
               </AdminGuard>
             }
           />

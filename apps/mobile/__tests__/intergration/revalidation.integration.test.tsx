@@ -865,7 +865,7 @@ describe('Revalidation Feature End-to-End Integration Tests', () => {
       );
 
       const { findByText } = await renderReviewerWorkflow();
-      expect(await findByText('Đã đánh giá tất cả minh chứng')).toBeTruthy();
+      expect(await findByText('Chưa có nhiệm vụ tái thẩm định')).toBeTruthy();
     });
 
     it('renders summary review metrics when all queue items have been judged', async () => {

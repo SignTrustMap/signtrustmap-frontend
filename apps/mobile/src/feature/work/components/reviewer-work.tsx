@@ -7,6 +7,8 @@ import { useSession } from '@/context/session-provider';
 import { useTheme } from '@/hooks/use-theme';
 import { useGetMyReviewerStats, useGetReviewQueue } from '@/feature/review/hooks/use-review';
 import { useGetRevalidationEvidenceQueue } from '@/feature/revalidation/hooks/use-revalidation';
+import { useAvailableBountyQuests, useMyBountyClaims } from '@/feature/work/hooks/use-bounty-board';
+import { isActiveQuestClaim } from '@/feature/work/utils/quest-display';
 import {
   getFallbackMissionsForRole,
   isTaskForRole,
@@ -17,6 +19,7 @@ import { WorkActionBadge } from './work-action-badge';
 import { ActiveQuestBanner } from './active-quest-banner';
 
 export interface ReviewerWorkProps {
+  availableQuestsCount?: number;
   reviewQueueTotal?: number;
   revalEvidenceCount?: number;
   reviewerStats?: ReviewerStatsResponse | null;
@@ -24,6 +27,7 @@ export interface ReviewerWorkProps {
 }
 
 export function ReviewerWork({
+  availableQuestsCount: propAvailableQuestsCount,
   reviewQueueTotal: propReviewQueueTotal,
   revalEvidenceCount: propRevalEvidenceCount,
   reviewerStats: propReviewerStats,
@@ -42,10 +46,76 @@ export function ReviewerWork({
     { page: 1, pageSize: 1 },
     isReviewer,
   );
+  const availableQuestsResult = useAvailableBountyQuests?.(
+    { radiusKm: 15 },
+    isReviewer && propAvailableQuestsCount === undefined,
+  );
+  const myClaimsResult = useMyBountyClaims?.({ status: 'CLAIMED' }, isReviewer);
+  const activeClaims = useMemo(
+    () => (Array.isArray(myClaimsResult?.data) ? myClaimsResult.data.filter((c) => isActiveQuestClaim(c)) : []),
+    [myClaimsResult?.data],
+  );
+  const activeCandidateClaims = useMemo(
+    () => activeClaims.filter((c) => c.targetType === 'CANDIDATE_VALIDATION'),
+    [activeClaims],
+  );
+  const activeRevalClaims = useMemo(
+    () => activeClaims.filter((c) => c.targetType === 'REVALIDATION_TASK'),
+    [activeClaims],
+  );
 
   const reviewerStats = propReviewerStats ?? reviewerStatsData;
-  const reviewQueueTotal = propReviewQueueTotal ?? reviewQueueData?.total ?? 0;
-  const revalEvidenceCount = propRevalEvidenceCount ?? revalEvidenceQueueData?.total ?? 0;
+  const availableQuestsCount =
+    propAvailableQuestsCount ??
+    (Array.isArray(availableQuestsResult?.data) ? availableQuestsResult.data.length : 0);
+  const reviewQueueTotal =
+    propReviewQueueTotal ?? Math.max(reviewQueueData?.total ?? 0, activeCandidateClaims.length);
+  const revalEvidenceCount =
+    propRevalEvidenceCount ?? Math.max(revalEvidenceQueueData?.total ?? 0, activeRevalClaims.length);
+
+  const handleOpenCandidateReview = () => {
+    if (reviewQueueTotal <= 0 && activeCandidateClaims.length === 0) {
+      router.push({
+        pathname: '/work/bounty-board',
+        params: { targetType: 'CANDIDATE_VALIDATION' },
+      });
+      return;
+    }
+    if (activeCandidateClaims.length === 1) {
+      const claim = activeCandidateClaims[0];
+      router.push({
+        pathname: '/work/submission-review',
+        params: {
+          candidateId: claim.targetId,
+          questClaimId: claim.id,
+        },
+      });
+      return;
+    }
+    router.push('/work/submission-review');
+  };
+
+  const handleOpenRevalidationReview = () => {
+    if (revalEvidenceCount <= 0 && activeRevalClaims.length === 0) {
+      router.push({
+        pathname: '/work/bounty-board',
+        params: { targetType: 'REVALIDATION_TASK' },
+      });
+      return;
+    }
+    if (activeRevalClaims.length === 1) {
+      const claim = activeRevalClaims[0];
+      router.push({
+        pathname: '/work/revalidation-review',
+        params: {
+          taskId: claim.targetId,
+          questClaimId: claim.id,
+        },
+      });
+      return;
+    }
+    router.push('/work/revalidation-review');
+  };
 
   const { data: completionsData } = useGetMyTaskCompletions(
     undefined,
@@ -73,9 +143,11 @@ export function ReviewerWork({
           <WorkActionBadge
             accessibilityLabel="Nhận nhiệm vụ thẩm định tại chỗ"
             accentColor={theme.primary}
+            count={availableQuestsCount}
             icon="compass-outline"
             label="Nhiệm vụ thẩm định"
             onPress={() => router.push('/work/bounty-board')}
+            testID="reviewer-work-bounty-badge"
           />
 
           {/* Standout Action for Reviewer: Pending Reviews */}
@@ -86,7 +158,7 @@ export function ReviewerWork({
             count={reviewQueueTotal}
             icon="shield-check"
             label="Duyệt khảo sát"
-            onPress={() => router.push('/work/submission-review')}
+            onPress={handleOpenCandidateReview}
           />
 
           {/* Action Badge: Pending Revalidation Evidence */}
@@ -95,7 +167,7 @@ export function ReviewerWork({
             count={revalEvidenceCount}
             icon="clipboard-check-outline"
             label="Duyệt tái thẩm định"
-            onPress={() => router.push('/work/revalidation-review')}
+            onPress={handleOpenRevalidationReview}
           />
 
           {/* Action Badge: Review History & Edit Votes */}

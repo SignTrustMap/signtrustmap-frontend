@@ -1,4 +1,5 @@
 import { useState, useMemo } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { ModalPortal } from '@/components/common/ModalPortal'
 import { Pagination } from '@/components/common/Pagination'
 import CustomSelect, { type OptionItem } from '@/components/common/CustomSelect'
@@ -31,6 +32,7 @@ export function ModelVersionsTable({
   onSwitch,
   onRefresh,
 }: ModelVersionsTableProps) {
+  const navigate = useNavigate()
   const [selectedVersionForEval, setSelectedVersionForEval] = useState<ModelVersionItem | null>(null)
   const [confirmRollbackModal, setConfirmRollbackModal] = useState(false)
   const [confirmSwitchId, setConfirmSwitchId] = useState<number | null>(null)
@@ -228,6 +230,16 @@ export function ModelVersionsTable({
 
                   <td className="py-3 px-4 text-right">
                     <div className="flex items-center justify-end gap-1.5">
+                      {modelType === 'CLASSIFIER' && (
+                        <button
+                          type="button"
+                          onClick={() => navigate(`/mlops/classifier/versions/${ver.id}`)}
+                          className="px-2.5 py-1 rounded border border-gray-200 dark:border-white/10 hover:bg-gray-100 dark:hover:bg-white/10 text-[11px] font-bold text-gray-700 dark:text-gray-300 transition-colors cursor-pointer"
+                        >
+                          So sánh
+                        </button>
+                      )}
+
                       <button
                         type="button"
                         onClick={() => setSelectedVersionForEval(ver)}

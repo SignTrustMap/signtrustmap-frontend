@@ -205,7 +205,7 @@ export function RevalidationMapView({
     });
     mapRef.current = map;
 
-    map.addControl(new NavigationControl({ showCompass: true }), 'top-right');
+    map.addControl(new NavigationControl({ showCompass: false }), 'top-right');
 
     const handleMapClick = () => {
       onMapPressRef.current?.();

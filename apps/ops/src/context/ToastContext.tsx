@@ -87,7 +87,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
 
   const value = useMemo(
     () => ({
-      toasts,
+      toasts: [] as ToastItem[],
       showToast,
       removeToast,
       success,
@@ -95,7 +95,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
       warning,
       info,
     }),
-    [toasts, showToast, removeToast, success, error, warning, info]
+    [showToast, removeToast, success, error, warning, info]
   )
 
   return (

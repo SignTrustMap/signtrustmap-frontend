@@ -32,6 +32,7 @@ export const API_ENDPOINTS = {
     UPDATE_STATUS: (userId: string) => `/api/v1/admin/users/${userId}/status`,
     LOW_RELIABILITY: '/api/v1/admin/users/low-reliability',
     BAN_WAVE: '/api/v1/admin/users/ban-wave',
+    STATISTICS_SUMMARY: '/api/v1/admin/users/statistics/summary',
   },
 
   ROLES: {
@@ -170,6 +171,7 @@ export const API_ENDPOINTS = {
   // ── Revalidation Field Tasks & Evidence Verification ──────────────
   REVALIDATION: {
     TASKS: '/api/v1/revalidation/tasks',
+    TASKS_SUMMARY: '/api/v1/revalidation/tasks/summary',
     TASK_DETAIL: (id: string) => `/api/v1/revalidation/tasks/${id}`,
     TASK_MAP: '/api/v1/revalidation/tasks/map',
     TASK_CHECK_IN: (id: string) => `/api/v1/revalidation/tasks/${id}/check-in`,
@@ -209,6 +211,11 @@ export const API_ENDPOINTS = {
     STREAM: `${AIOPS_BASE_URL}/api/v1/system/stream`,
     MODELS: '/api/v1/models',
     STRATEGIES: '/api/v1/active-learning/strategies',
+    AL_BENCHMARK: '/api/v1/active-learning/benchmark',
+    AL_BENCHMARK_RUN_STATUS: (runId: string, logOffset: number = 0) =>
+      `/api/v1/active-learning/benchmark/runs/${encodeURIComponent(runId)}?log_offset=${encodeURIComponent(logOffset)}`,
+    AL_BENCHMARK_RUN_STREAM: (runId: string) =>
+      `/api/v1/active-learning/benchmark/runs/${encodeURIComponent(runId)}/stream`,
     CLASSES: '/api/v1/classes',
     CONFIG: '/api/v1/config',
     CONFIG_GROUP: (groupName: string) => `/api/v1/config/${encodeURIComponent(groupName)}`,
@@ -226,8 +233,58 @@ export const API_ENDPOINTS = {
 
     // Classifier Lifecycle
     CLASSIFIER_REBUILD: '/api/v1/classifier/rebuild',
+    CLASSIFIER_ACTIVE_SUPPORT_SHOTS: '/api/v1/classifier/active/support-shots',
     CLASSIFIER_VERSIONS: '/api/v1/classifier/versions',
     CLASSIFIER_EVALUATION: (versionId: number | string) => `/api/v1/classifier/versions/${versionId}/evaluation`,
+    CLASSIFIER_SUPPORT_DIFF: (versionId: number | string, compareTo?: number | string | null) => {
+      const q =
+        compareTo !== undefined && compareTo !== null && compareTo !== ''
+          ? `?compare_to=${encodeURIComponent(compareTo)}`
+          : ''
+      return `/api/v1/classifier/versions/${versionId}/support-diff${q}`
+    },
+    CLASSIFIER_EVALUATION_BREAKDOWN: (
+      versionId: number | string,
+      compareTo?: number | string | null,
+      split: string = 'TEST'
+    ) => {
+      const params = new URLSearchParams()
+      if (compareTo !== undefined && compareTo !== null && compareTo !== '') {
+        params.set('compare_to', String(compareTo))
+      }
+      if (split) params.set('split', split)
+      const q = params.toString()
+      return `/api/v1/classifier/versions/${versionId}/evaluation/breakdown${q ? `?${q}` : ''}`
+    },
+    CLASSIFIER_EVALUATION_SAMPLES: (
+      versionId: number | string,
+      options: {
+        compare_to?: number | string | null
+        split?: string
+        change_type?: string
+        true_class_index?: number
+        pred_class_index?: number
+        limit?: number
+        offset?: number
+      } = {}
+    ) => {
+      const params = new URLSearchParams()
+      if (options.compare_to !== undefined && options.compare_to !== null && options.compare_to !== '') {
+        params.set('compare_to', String(options.compare_to))
+      }
+      if (options.split) params.set('split', options.split)
+      if (options.change_type) params.set('change_type', options.change_type)
+      if (options.true_class_index !== undefined && options.true_class_index !== null) {
+        params.set('true_class_index', String(options.true_class_index))
+      }
+      if (options.pred_class_index !== undefined && options.pred_class_index !== null) {
+        params.set('pred_class_index', String(options.pred_class_index))
+      }
+      if (options.limit !== undefined) params.set('limit', String(options.limit))
+      if (options.offset !== undefined) params.set('offset', String(options.offset))
+      const q = params.toString()
+      return `/api/v1/classifier/versions/${versionId}/evaluation/samples${q ? `?${q}` : ''}`
+    },
     CLASSIFIER_DEPLOY: (versionId: number | string) => `/api/v1/classifier/versions/${versionId}/deploy`,
     CLASSIFIER_ROLLBACK: '/api/v1/classifier/rollback',
     CLASSIFIER_SWITCH: (versionId: number | string) => `/api/v1/classifier/switch/${versionId}`,

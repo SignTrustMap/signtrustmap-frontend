@@ -4,6 +4,7 @@ import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react
 const mockBack = jest.fn();
 jest.mock('expo-router', () => ({
   useRouter: () => ({ back: mockBack, push: jest.fn() }),
+  useLocalSearchParams: () => ({}),
 }));
 
 jest.mock('react-native-safe-area-context', () => {
@@ -229,5 +230,79 @@ describe('BountyBoardScreen branch coverage', () => {
     mockAbandonMutate.mockResolvedValueOnce({});
     await fireEvent.press(screen.getByTestId('claim-card-cl1'));
     expect(screen.getByText('Đã hủy nhiệm vụ')).toBeTruthy();
+  });
+
+  it('sorts FlatList quests by nearest current position when "Gần bạn nhất" chip is toggled', async () => {
+    mockFetchFreshGpsLocation.mockResolvedValue({ latitude: 10.77, longitude: 106.7 });
+    mockAvailableData = [
+      {
+        targetType: 'CANDIDATE_VALIDATION',
+        targetId: 'q-far',
+        signName: 'Biển xa',
+        distanceMeters: 2400,
+        latitude: 10.8,
+        longitude: 106.75,
+      },
+      {
+        targetType: 'CANDIDATE_VALIDATION',
+        targetId: 'q-no-coord',
+        signName: 'Biển chưa rõ vị trí',
+        distanceMeters: null,
+        latitude: null,
+        longitude: null,
+      },
+      {
+        targetType: 'REVALIDATION_TASK',
+        targetId: 'q-near-coord',
+        signName: 'Biển gần qua tọa độ',
+        distanceMeters: null,
+        latitude: 10.7705,
+        longitude: 106.7005,
+      },
+      {
+        targetType: 'CANDIDATE_VALIDATION',
+        targetId: 'q-mid',
+        signName: 'Biển trung bình',
+        distanceMeters: 450,
+        latitude: 10.774,
+        longitude: 106.702,
+      },
+    ];
+
+    const screen = await render(<BountyBoardScreen />);
+    await waitFor(() => expect(screen.getByTestId('quest-card-q-far')).toBeTruthy());
+
+    const getRenderedOrder = () =>
+      screen.getAllByTestId(/^quest-card-/).map((node) => node.props.testID);
+
+    // Initial server order
+    expect(getRenderedOrder()).toEqual([
+      'quest-card-q-far',
+      'quest-card-q-no-coord',
+      'quest-card-q-near-coord',
+      'quest-card-q-mid',
+    ]);
+
+    // Toggle "Gần bạn nhất" chip on -> sorts nearest first (coords fallback + distanceMeters), unknown last
+    await fireEvent.press(screen.getByText('Gần bạn nhất'));
+    await waitFor(() => {
+      expect(getRenderedOrder()).toEqual([
+        'quest-card-q-near-coord',
+        'quest-card-q-mid',
+        'quest-card-q-far',
+        'quest-card-q-no-coord',
+      ]);
+    });
+
+    // Toggle off -> restores original order
+    await fireEvent.press(screen.getByText('Gần bạn nhất'));
+    await waitFor(() => {
+      expect(getRenderedOrder()).toEqual([
+        'quest-card-q-far',
+        'quest-card-q-no-coord',
+        'quest-card-q-near-coord',
+        'quest-card-q-mid',
+      ]);
+    });
   });
 });
