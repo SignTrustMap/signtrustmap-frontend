@@ -147,25 +147,9 @@ describe('SignFilterManager Component', () => {
     });
   });
 
-  it('opens rename modal and updates preset name', async () => {
-    const { getAllByText, getByPlaceholderText, getByText } = await render(<SignFilterManager />);
-
-    const renameButtons = getAllByText('Đổi tên');
-    await act(async () => {
-      fireEvent.press(renameButtons[0]);
-    });
-
-    const input = getByPlaceholderText('Tên lộ trình');
-    await act(async () => {
-      fireEvent.changeText(input, 'Đi làm buổi sáng');
-    });
-
-    const saveBtn = getByText('Lưu');
-    await act(async () => {
-      fireEvent.press(saveBtn);
-    });
-
-    expect(mockRenamePreset).toHaveBeenCalledWith('preset-1', 'Đi làm buổi sáng');
+  it('does not allow renaming saved routes from the card actions', async () => {
+    const { queryByText } = await render(<SignFilterManager />);
+    expect(queryByText('Đổi tên')).toBeNull();
   });
 
   it('prompts confirmation and deletes preset', async () => {
@@ -194,11 +178,11 @@ describe('SignFilterManager Component', () => {
     expect(getByText('Lộ trình & bộ lọc mới')).toBeTruthy();
 
     const nameInput = getByPlaceholderText('Tự động tạo: [Điểm xuất phát] ➔ [Điểm đến]');
+    expect(nameInput.props.editable).toBe(false);
     const carMode = getByText('Ô tô');
     const saveButton = getByLabelText('Lưu danh sách lọc');
 
     await act(async () => {
-      fireEvent.changeText(nameInput, 'Tuyến mới');
       fireEvent.press(carMode);
       fireEvent.press(saveButton);
     });
@@ -266,25 +250,17 @@ describe('SignFilterManager Component', () => {
     );
   });
 
-  it('shows error when renaming preset to empty string', async () => {
-    const { getAllByText, getByPlaceholderText, getByText } = await render(<SignFilterManager />);
+  it('keeps saved route name read-only when editing an existing preset', async () => {
+    const { getAllByText, getByLabelText } = await render(<SignFilterManager />);
 
-    const renameButtons = getAllByText('Đổi tên');
+    const editButtons = getAllByText('Bộ lọc');
     await act(async () => {
-      fireEvent.press(renameButtons[0]);
+      fireEvent.press(editButtons[0]);
     });
 
-    const input = getByPlaceholderText('Tên lộ trình');
-    await act(async () => {
-      fireEvent.changeText(input, '   ');
-    });
-
-    const saveBtn = getByText('Lưu');
-    await act(async () => {
-      fireEvent.press(saveBtn);
-    });
-
-    expect(getByText('Tên danh sách không được để trống.')).toBeTruthy();
+    const nameInput = getByLabelText('Tên lộ trình');
+    expect(nameInput.props.editable).toBe(false);
+    expect(nameInput.props.value).toBe('Đi làm');
     expect(mockRenamePreset).not.toHaveBeenCalled();
   });
 

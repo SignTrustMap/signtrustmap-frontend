@@ -2,7 +2,12 @@ import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import type { RouteSign } from '@/api/navigation/navigation';
 import type { MapCoordinate } from '@/types/navigationType';
 import { speechService } from '@/services/speech';
-import { calculateDistanceMeters } from '../utils/geo';
+import { resolveSignHeadingDegrees } from '@/utils/cardinal-direction';
+import {
+  calculateDistanceMeters,
+  getRouteForwardBearing,
+  getSmallestAngleDiffDegrees,
+} from '../utils/geo';
 
 export type SignProximityAlert = {
   sign: RouteSign;
@@ -18,6 +23,12 @@ type UseSignProximityAlertOptions = {
   signs?: RouteSign[];
   /** Current user coordinate [longitude, latitude]. */
   userCoordinate?: MapCoordinate;
+  /** Current travel heading in degrees [0, 360) for directional sign filtering. */
+  userHeading?: number;
+  /** Active route geometry for fallback forward bearing when GPS heading is unavailable. */
+  routeCoordinates?: MapCoordinate[];
+  /** Maximum angular difference in degrees between travel heading and sign direction. Defaults to 60. */
+  headingToleranceDegrees?: number;
   /** Optional language code for TTS (e.g., 'en-US', 'vi-VN'). */
   speechLanguage?: string;
   /** Whether TTS voice announcement is enabled. Defaults to true. */
@@ -29,6 +40,9 @@ export function useSignProximityAlert({
   isNavigating,
   signs = [],
   userCoordinate,
+  userHeading,
+  routeCoordinates,
+  headingToleranceDegrees = 60,
   speechLanguage,
   ttsEnabled = true,
 }: UseSignProximityAlertOptions) {
@@ -41,10 +55,26 @@ export function useSignProximityAlert({
       return null;
     }
 
+    const effectiveHeading =
+      userHeading != null && Number.isFinite(userHeading)
+        ? ((userHeading % 360) + 360) % 360
+        : routeCoordinates && routeCoordinates.length >= 2
+          ? getRouteForwardBearing(userCoordinate, routeCoordinates)
+          : undefined;
+
     let nearestSign: RouteSign | null = null;
     let minDistance = Number.POSITIVE_INFINITY;
 
     for (const sign of signs) {
+      const signHeading = resolveSignHeadingDegrees(sign.trafficDirection, sign.cardinalDirection);
+      if (
+        signHeading !== undefined &&
+        effectiveHeading !== undefined &&
+        getSmallestAngleDiffDegrees(effectiveHeading, signHeading) > headingToleranceDegrees
+      ) {
+        continue;
+      }
+
       const distance = calculateDistanceMeters(userCoordinate, sign.coordinate);
       if (distance <= alertDistanceMeters) {
         if (distance < minDistance) {
@@ -62,7 +92,15 @@ export function useSignProximityAlert({
     }
 
     return null;
-  }, [alertDistanceMeters, isNavigating, signs, userCoordinate]);
+  }, [
+    alertDistanceMeters,
+    headingToleranceDegrees,
+    isNavigating,
+    routeCoordinates,
+    signs,
+    userCoordinate,
+    userHeading,
+  ]);
 
   // Pre-warm native TTS engine as soon as navigation starts so alerts trigger without cold-start delay
   useEffect(() => {

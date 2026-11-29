@@ -300,6 +300,32 @@ describe('Sign Proximity Alert & Banner Unit Test Suite', () => {
       await unmount();
       expect(speechService.stop).toHaveBeenCalled();
     });
+
+    it('filters out opposite-direction signs when userHeading is provided and alerts matching cardinalDirection', async () => {
+      const nearCoord: MapCoordinate = [106.7005, 10.7727];
+      const oppositeSign: RouteSign = {
+        ...mockSign1,
+        id: 'sign-opposite',
+        cardinalDirection: 'S',
+      };
+      const alignedSign: RouteSign = {
+        ...mockSign2,
+        id: 'sign-aligned',
+        coordinate: [106.7005, 10.7726],
+        cardinalDirection: 'N',
+      };
+
+      const { result } = await renderHook(() =>
+        useSignProximityAlert({
+          isNavigating: true,
+          signs: [oppositeSign, alignedSign],
+          userCoordinate: nearCoord,
+          userHeading: 10,
+        }),
+      );
+
+      expect(result.current.activeAlert?.sign.id).toBe('sign-aligned');
+    });
   });
 
   // =========================================================================

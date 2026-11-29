@@ -2,6 +2,16 @@ import {
   formatNoteWithDirection,
   getCardinalDirectionLabel,
 } from '@/feature/upload/pages/survey-record-details-screen';
+import {
+  cardinalDirectionToDegrees,
+  degreesToCardinalDirection,
+  extractDirectionFromNote,
+  stripDirectionTagFromNote,
+} from '@/feature/upload/utils/survey-record-details.utils';
+import {
+  normalizeCardinalDirection,
+  resolveSignHeadingDegrees,
+} from '@/utils/cardinal-direction';
 
 describe('Sign Direction (Hướng biển báo) Utilities', () => {
   describe('getCardinalDirectionLabel', () => {
@@ -63,6 +73,36 @@ describe('Sign Direction (Hướng biển báo) Utilities', () => {
       const initial = 'Biển báo\n[Heading: 100°]';
       const updated = formatNoteWithDirection(initial, 0);
       expect(updated).toBe('Biển báo\n[TrafficDirection: 0°]');
+    });
+  });
+
+  describe('cardinal direction conversion & note parsing', () => {
+    it('maps degrees to 8 canonical cardinal directions matching backend sectors', () => {
+      expect(degreesToCardinalDirection(0)).toBe('N');
+      expect(degreesToCardinalDirection(350)).toBe('N');
+      expect(degreesToCardinalDirection(45)).toBe('NE');
+      expect(degreesToCardinalDirection(90)).toBe('E');
+      expect(degreesToCardinalDirection(135)).toBe('SE');
+      expect(degreesToCardinalDirection(180)).toBe('S');
+      expect(degreesToCardinalDirection(225)).toBe('SW');
+      expect(degreesToCardinalDirection(-90)).toBe('W');
+      expect(degreesToCardinalDirection(315)).toBe('NW');
+      expect(degreesToCardinalDirection(undefined)).toBeUndefined();
+    });
+
+    it('normalizes cardinal codes and maps back to degrees', () => {
+      expect(normalizeCardinalDirection(' ne ')).toBe('NE');
+      expect(normalizeCardinalDirection('INVALID')).toBeNull();
+      expect(cardinalDirectionToDegrees('SW')).toBe(225);
+      expect(cardinalDirectionToDegrees('INVALID')).toBeUndefined();
+      expect(resolveSignHeadingDegrees(null, 'E')).toBe(90);
+      expect(resolveSignHeadingDegrees(275, 'N')).toBe(275);
+    });
+
+    it('extracts and strips legacy direction tags from notes', () => {
+      expect(extractDirectionFromNote('Ghi chú\n[TrafficDirection: 135°]')).toBe(135);
+      expect(extractDirectionFromNote('Không có tag')).toBeUndefined();
+      expect(stripDirectionTagFromNote('Ghi chú\n[TrafficDirection: 135°]')).toBe('Ghi chú');
     });
   });
 });

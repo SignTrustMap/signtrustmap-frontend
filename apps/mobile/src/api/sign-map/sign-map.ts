@@ -1,6 +1,7 @@
 import { API_PATHS } from '@/api/api';
 import { apiRequest, jsonApiRequest } from '@/api/api-client';
 import type { ConfirmSignDto, ConfirmSignResponse } from '@/types/navigationType';
+import type { CardinalDirection } from '@/types/surveySubmissionType';
 import type { SignHistoryResponse } from '@/types/revalidationType';
 import type {
     CreateVerifiedSignDto,
@@ -79,6 +80,7 @@ export function getNearbySignCandidates(
         longitude: number;
         radiusMeters?: number;
         headingDegrees?: number;
+        cardinalDirection?: CardinalDirection;
     },
     signal?: AbortSignal,
 ): Promise<FindSignsInBoundsResponse> {
@@ -87,6 +89,7 @@ export function getNearbySignCandidates(
         longitude: String(params.longitude),
         ...(params.radiusMeters != null ? { radiusMeters: String(params.radiusMeters) } : {}),
         ...(params.headingDegrees != null ? { headingDegrees: String(params.headingDegrees) } : {}),
+        ...(params.cardinalDirection != null ? { cardinalDirection: params.cardinalDirection } : {}),
     });
     return apiRequest<FindSignsInBoundsResponse>(
         `${API_PATHS.SIGNS_NEARBY_CANDIDATES}?${searchParams}`,

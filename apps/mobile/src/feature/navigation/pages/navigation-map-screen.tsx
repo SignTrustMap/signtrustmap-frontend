@@ -30,7 +30,12 @@ import {
   type RouteSign,
 } from '@/api/navigation/navigation';
 import { resolveLocation, formatResolvedLocationTitle } from '@/api/spatial/spatial';
-import { useGetNavigationRoute, useInitiateNavigationSession } from '../hooks/use-navigation';
+import {
+  useEndNavigationSession,
+  useGetNavigationRoute,
+  useInitiateNavigationSession,
+} from '../hooks/use-navigation';
+import { calculateDistanceMeters } from '../utils/geo';
 import { useGetSignsAlongRoute, useGetSignsInBounds } from '../hooks/use-signs';
 import { confirmSignPresence } from '@/api/sign-map/sign-map';
 import { useSignProximityAlert } from '../hooks/use-sign-proximity-alert';
@@ -76,6 +81,8 @@ import { useAutoReroute } from '../hooks/use-auto-reroute';
 import { useNavigationSheetGesture } from '../hooks/use-navigation-sheet-gesture';
 
 export { SIGN_CATEGORIES, type SignCategory, getSignCategory };
+
+const DESTINATION_ARRIVAL_RADIUS_METERS = 35;
 
 export function NavigationMapScreen() {
   const router = useRouter();
@@ -207,7 +214,7 @@ export function NavigationMapScreen() {
         ] as MapCoordinate,
         id: savedRouteData.id,
         subtitle: savedRouteData.destinationName,
-        title: savedRouteData.title || savedRouteData.destinationName,
+        title: savedRouteData.destinationName || savedRouteData.title,
       };
     }
     return undefined;
@@ -228,7 +235,7 @@ export function NavigationMapScreen() {
     [startLat, startLng],
   );
 
-  const { userCoordinate, setUserCoordinate, startGpsListening } =
+  const { userCoordinate, userHeading, setUserCoordinate, startGpsListening } =
     useNativeGps(fallbackCurrentLocation);
 
   const [initialGpsOrigin, setInitialGpsOrigin] = useState<MapCoordinate | undefined>(
@@ -295,6 +302,21 @@ export function NavigationMapScreen() {
   }, [paramVehicleMode]);
   const isMotorcycleMode = vehicleMode === 'MOTORCYCLE' || vehicleMode === 'BIKE';
   const initiateSessionMutation = useInitiateNavigationSession(session?.accessToken);
+  const endSessionMutation = useEndNavigationSession(session?.accessToken);
+  const endedSessionIdsRef = useRef<Set<string>>(new Set());
+
+  const concludeBackendSession = useCallback(
+    (sessionId?: string) => {
+      if (!sessionId || endedSessionIdsRef.current.has(sessionId)) {
+        return;
+      }
+      endedSessionIdsRef.current.add(sessionId);
+      void endSessionMutation.mutateAsync(sessionId).catch((error) => {
+        console.warn('[NavigationMapScreen] Failed to end navigation session:', error);
+      });
+    },
+    [endSessionMutation],
+  );
 
   useEffect(() => {
     if (isCustomStart || startTitle || savedRouteData || !plannedRouteOrigin) {
@@ -325,6 +347,7 @@ export function NavigationMapScreen() {
     hasLiveLocation: boolean;
     destinationId: string;
     vehicleMode: string;
+    sessionId?: string;
   }>();
 
   const isNavigating = Boolean(
@@ -933,6 +956,8 @@ export function NavigationMapScreen() {
     isNavigating,
     signs: filteredSigns,
     userCoordinate: userCoordinate ?? plannedRouteOrigin,
+    userHeading,
+    routeCoordinates,
     speechLanguage: 'vi-VN',
     ttsEnabled: isTtsEnabled,
   });
@@ -1027,9 +1052,10 @@ export function NavigationMapScreen() {
         return;
       }
 
+      let initiatedSessionId: string | undefined;
       if (session?.accessToken && !isFreeReviewerNavigation) {
         try {
-          await initiateSessionMutation.mutateAsync({
+          const sessionRes = await initiateSessionMutation.mutateAsync({
             origin: {
               latitude: plannedRouteOrigin[1],
               longitude: plannedRouteOrigin[0],
@@ -1040,6 +1066,10 @@ export function NavigationMapScreen() {
             },
             vehicleType: vehicleMode,
           });
+          initiatedSessionId = sessionRes?.sessionId ?? sessionRes?.id;
+          if (initiatedSessionId) {
+            endedSessionIdsRef.current.delete(initiatedSessionId);
+          }
         } catch (apiError: any) {
           console.error('[Navigation] Failed to initiate navigation session:', apiError);
           const isInsufficient =
@@ -1077,6 +1107,7 @@ export function NavigationMapScreen() {
         hasLiveLocation: true,
         destinationId: selectedDestination.id,
         vehicleMode,
+        sessionId: initiatedSessionId,
       });
       setFilterViewMode('categories');
       if (activeCategories && activeCategories.size > 0 && activePresetId !== null) {
@@ -1165,6 +1196,7 @@ export function NavigationMapScreen() {
     setSwappedRoute(null);
     setRerouteOrigin(undefined);
     if (isNavigating) {
+      concludeBackendSession(navigationSession?.sessionId);
       setLastNavigatedDestinationTitle(selectedDestination?.title);
       setNavigationSession(undefined);
       resetReroute();
@@ -1189,6 +1221,34 @@ export function NavigationMapScreen() {
     }
     router.replace('/home');
   };
+
+  useEffect(() => {
+    if (!isNavigating || isCompleteModalVisible || !userCoordinate || !selectedDestination) {
+      return;
+    }
+
+    const distanceToDestination = calculateDistanceMeters(
+      userCoordinate,
+      selectedDestination.coordinate,
+    );
+    if (distanceToDestination <= DESTINATION_ARRIVAL_RADIUS_METERS) {
+      concludeBackendSession(navigationSession?.sessionId);
+      setSwappedRoute(null);
+      setRerouteOrigin(undefined);
+      setLastNavigatedDestinationTitle(selectedDestination.title);
+      setNavigationSession(undefined);
+      resetReroute();
+      setIsCompleteModalVisible(true);
+    }
+  }, [
+    concludeBackendSession,
+    isCompleteModalVisible,
+    isNavigating,
+    navigationSession?.sessionId,
+    resetReroute,
+    selectedDestination,
+    userCoordinate,
+  ]);
 
   const handleChangeDestination = () => {
     setSwappedRoute(null);
@@ -1386,6 +1446,19 @@ export function NavigationMapScreen() {
               <Text style={[styles.navRecenterText, { color: theme.primary }]}>Căn giữa</Text>
             </Pressable>
             {renderTtsToggleButton('btn-toggle-tts-nav')}
+          </Animated.View>
+        ) : selectedDestination ? (
+          <Animated.View
+            pointerEvents="box-none"
+            style={{
+              position: 'absolute',
+              right: 16,
+              bottom: floatingButtonBottom,
+              opacity: floatingButtonOpacity,
+              zIndex: 20,
+            }}
+          >
+            {renderTtsToggleButton('btn-toggle-tts-preview')}
           </Animated.View>
         ) : null}
 

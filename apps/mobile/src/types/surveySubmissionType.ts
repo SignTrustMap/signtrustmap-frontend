@@ -3,6 +3,8 @@
 // retain the last documented local backend contract. Dates are JSON strings.
 export type SubmissionType = 'VIDEO_GPX' | 'SINGLE_IMAGE';
 export type CoordinateSource = 'IMAGE_EXIF' | 'DEVICE_GPS' | 'FILE_GPX' | 'MANUAL';
+export const CARDINAL_DIRECTIONS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'] as const;
+export type CardinalDirection = (typeof CARDINAL_DIRECTIONS)[number];
 
 export type CreateSubmissionDto = {
   submissionType: SubmissionType;
@@ -14,9 +16,15 @@ export type CreateSubmissionDto = {
   latitude?: number;
   /** Range: -180 to 180. */
   longitude?: number;
+  /** 8-point cardinal direction of traffic governed by the sign. */
+  cardinalDirection?: CardinalDirection;
 };
 
-export type UpdateSubmissionDto = Partial<Omit<CreateSubmissionDto, 'submissionType'>>;
+export type UpdateSubmissionDto = Partial<
+  Omit<CreateSubmissionDto, 'submissionType' | 'cardinalDirection'>
+> & {
+  cardinalDirection?: CardinalDirection | null;
+};
 export type CreateSubmissionResponse = unknown;
 export type UpdateSubmissionResponse = unknown;
 export type SubmitSubmissionResponse = unknown;
@@ -136,6 +144,8 @@ export type SurveySubmission = {
   coordinateSource?: CoordinateSource;
   latitude?: number | null;
   longitude?: number | null;
+  cardinalDirection?: CardinalDirection | null;
+  trafficDirectionDegrees?: number | null;
   note?: string | null;
   id: string;
   surveyorId: string;

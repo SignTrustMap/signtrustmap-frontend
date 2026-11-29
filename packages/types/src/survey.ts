@@ -3,6 +3,8 @@
  * @description Domain contracts, DTOs, and API response types for Survey Submissions and Chunked Uploads.
  */
 
+import type { CardinalDirection } from './signs';
+
 export type SubmissionType = 'VIDEO_GPX' | 'SINGLE_IMAGE' | 'LIVE_TRIP';
 
 export type CoordinateSource = 'FILE GPX' | 'DEVICE_GPS' | 'IMAGE EXIF' | 'MANUAL';
@@ -48,9 +50,12 @@ export interface CreateSubmissionDto {
   note?: string;
   latitude?: number;
   longitude?: number;
+  cardinalDirection?: CardinalDirection;
 }
 
-export type UpdateSubmissionDto = Partial<Omit<CreateSubmissionDto, 'submissionType'>>;
+export type UpdateSubmissionDto = Partial<Omit<CreateSubmissionDto, 'submissionType' | 'cardinalDirection'>> & {
+  cardinalDirection?: CardinalDirection | null;
+};
 
 export interface InitializeUploadDto {
   originalFilename: string;
@@ -110,6 +115,8 @@ export interface SurveySubmission {
   totalCandidatesExtracted: number;
   latitude?: number | null;
   longitude?: number | null;
+  cardinalDirection?: CardinalDirection | null;
+  trafficDirectionDegrees?: number | null;
   coordinateSource?: CoordinateSource;
   capturedAt?: string;
   note?: string | null;

@@ -104,11 +104,8 @@ export function BookmarkRouteModal({
   ]);
 
   const handleSave = useCallback(async () => {
-    const trimmed = bookmarkTitleInput.trim();
-    if (!trimmed) {
-      setBookmarkError("Vui lòng nhập tên cho lộ trình.");
-      return;
-    }
+    const fallbackTitle = `${routeStartTitle || "Điểm xuất phát"} ➔ ${selectedDestination?.title || "Điểm đến"}`;
+    const trimmed = bookmarkTitleInput.trim() || fallbackTitle;
     if (bookmarkCategories.size === 0) {
       setBookmarkError("Chọn ít nhất một danh mục biển báo.");
       return;
@@ -146,16 +143,11 @@ export function BookmarkRouteModal({
         } catch {}
       }
 
-      const finalTitle =
-        trimmed.startsWith("Vị trí hiện tại ➔") && effectiveOrigin !== "Vị trí hiện tại"
-          ? trimmed.replace("Vị trí hiện tại ➔", `${effectiveOrigin} ➔`)
-          : trimmed;
-
       if (activeSavedRouteId && savedRouteData) {
         await updateSavedRouteMutation.mutateAsync({
           id: activeSavedRouteId,
           dto: {
-            title: finalTitle,
+            title: savedRouteData.title || trimmed,
             vehicleMode: targetVehicleMode,
             filterRules: {
               onlyFixedSigns: true,
@@ -167,6 +159,7 @@ export function BookmarkRouteModal({
         onShowToast("Đã cập nhật lộ trình đã lưu!");
         onSaved(activeSavedRouteId);
       } else if (plannedRouteOrigin && selectedDestination) {
+        const finalTitle = `${effectiveOrigin} ➔ ${selectedDestination.title}`;
         const created = await createSavedRouteMutation.mutateAsync({
           title: finalTitle,
           vehicleMode: targetVehicleMode,
@@ -249,23 +242,17 @@ export function BookmarkRouteModal({
             <Text style={[styles.inputLabel, { color: theme.text }]}>Tên lộ trình</Text>
             <TextInput
               accessibilityLabel="Tên lộ trình"
-              autoFocus
+              editable={false}
               maxLength={60}
-              onChangeText={(t) => {
-                setBookmarkTitleInput(t);
-                setBookmarkError("");
-              }}
-              placeholder="VD: Lộ trình đi làm, Đường về nhà"
+              placeholder="Tên lộ trình tự động"
               placeholderTextColor={theme.placeholder}
               style={[
                 styles.textInput,
                 {
                   backgroundColor: theme.background,
-                  borderColor:
-                    bookmarkError && !bookmarkTitleInput.trim()
-                      ? theme.danger
-                      : theme.border,
-                  color: theme.text,
+                  borderColor: theme.border,
+                  color: theme.textSecondary,
+                  opacity: 0.75,
                 },
               ]}
               value={bookmarkTitleInput}

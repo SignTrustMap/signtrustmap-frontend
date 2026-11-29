@@ -69,6 +69,7 @@ describe('Navigation Signs, Formatters & Geo Branch Coverage', () => {
         crop_url: 'crops/s1.jpg',
         best_frame_url: 'frames/f1.jpg',
         freshness_score: 0.9,
+        traffic_direction: 92,
         road_name: 'Lê Lợi',
         display_address: 'Q1, HCM',
         last_verified_at: '2026-01-01T00:00:00Z',
@@ -77,6 +78,8 @@ describe('Navigation Signs, Formatters & Geo Branch Coverage', () => {
       expect(snake.signCode).toBe('P.102');
       expect(snake.name).toBe('Cấm đi ngược chiều');
       expect(snake.allowedVehicles).toEqual(['CAR']);
+      expect(snake.trafficDirection).toBe(92);
+      expect(snake.cardinalDirection).toBe('E');
       expect(snake.imageUrl).toContain('P.102.svg');
 
       const minimal = toRouteSign({

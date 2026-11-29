@@ -91,10 +91,14 @@ jest.mock('@tanstack/react-query', () => {
 
 // 4. Mock navigation hooks & wallet
 const mockInitiateSession = jest.fn().mockResolvedValue({ sessionId: 'mock-session-1' });
+const mockEndSession = jest.fn().mockResolvedValue({});
 jest.mock('@/feature/navigation/hooks/use-navigation', () => ({
   useGetNavigationRoute: jest.fn(),
   useInitiateNavigationSession: jest.fn(() => ({
     mutateAsync: mockInitiateSession,
+  })),
+  useEndNavigationSession: jest.fn(() => ({
+    mutateAsync: mockEndSession,
   })),
 }));
 
@@ -546,6 +550,7 @@ describe('Navigation Flow: Destination Selection and GPS Start Route', () => {
       });
 
       await waitFor(() => {
+        expect(mockEndSession).toHaveBeenCalledWith('mock-session-1');
         expect(queryByTestId('btn-stop-navigation')).toBeNull();
         expect(getByTestId('btn-start-navigation')).toBeTruthy();
       });
