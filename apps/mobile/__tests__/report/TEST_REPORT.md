@@ -1,8 +1,8 @@
 # Automated Test & Coverage Report
 
-> **Generated:** 2026-11-30 05:36:00 UTC  
+> **Generated:** 2026-11-30 06:09:57 UTC  
 > **Overall Status:** ✅ PASSED  
-> **Execution Duration:** 6.97s  
+> **Execution Duration:** 7.15s  
 > **Target Package:** `apps/mobile`  
 
 ---
@@ -12,7 +12,7 @@
 | Category | Total | Passed | Failed | Skipped | Pass Rate |
 | :--- | :---: | :---: | :---: | :---: | :---: |
 | **Test Suites** | 4 | 4 | 0 | 0 | 100.0% |
-| **Tests** | 41 | 41 | 0 | 0 | 100.0% |
+| **Tests** | 59 | 59 | 0 | 0 | 100.0% |
 
 ## 2. Code Coverage Overview
 
@@ -264,8 +264,8 @@
 
 | Test Suite | Tests | Duration | Status |
 | :--- | :---: | :---: | :---: |
-| `apps/mobile/__tests__/unit/upload/survey-submission-api.test.ts` | 19 / 19 | 1.09s | ✅ Pass |
-| `apps/mobile/__tests__/unit/upload/survey-draft-and-hooks-branch.test.tsx` | 2 / 2 | 2.58s | ✅ Pass |
-| `apps/mobile/__tests__/unit/work/returned-submission-item-branch.test.tsx` | 2 / 2 | 4.28s | ✅ Pass |
-| `apps/mobile/__tests__/unit/work/returned-submission-item-screen.test.tsx` | 18 / 18 | 5.18s | ✅ Pass |
+| `apps/mobile/__tests__/unit/upload/survey-record-details-branch.test.tsx` | 3 / 3 | 3.30s | ✅ Pass |
+| `apps/mobile/__tests__/unit/upload/survey-sign-direction.test.ts` | 12 / 12 | 4.66s | ✅ Pass |
+| `apps/mobile/__tests__/unit/upload/survey-details-route-navigation.test.tsx` | 13 / 13 | 4.76s | ✅ Pass |
+| `apps/mobile/__tests__/unit/upload/upload-flow.test.tsx` | 31 / 31 | 5.32s | ✅ Pass |
 

@@ -34,6 +34,10 @@ import {
 import { SIGN_CATEGORIES, getSignCategory, type SignCategory } from '@/constants/sign-categories';
 import { Fonts } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import {
+  isReturnedSubmissionExpired,
+  isReturnedSubmissionSubmitted,
+} from '@/feature/work/utils/returned-submission-status';
 import { styles } from '@/feature/work/styles/returned-submission-item-screen.styles';
 
 export interface BoundingBox {
@@ -695,8 +699,28 @@ export function ReturnedSubmissionItemScreen({
     });
   }, [activeBoxId]);
 
+  const isAlreadySubmitted = isReturnedSubmissionSubmitted(statusData?.submission);
+  const isExpired = !isAlreadySubmitted && isReturnedSubmissionExpired(statusData?.submission);
+  const isConfirmBlocked = isAlreadySubmitted || isExpired;
+
   // Handle OK / confirmation action
   const handleConfirm = useCallback(() => {
+    if (isAlreadySubmitted) {
+      Alert.alert(
+        'Đã gửi duyệt',
+        'Hồ sơ này đã được gửi xác nhận trước đó và không thể gửi lại.',
+      );
+      return;
+    }
+
+    if (isExpired) {
+      Alert.alert(
+        'Đã hết hạn',
+        'Hồ sơ này đã quá hạn 72 giờ kể từ lúc được trả về nên không thể gửi xác nhận.',
+      );
+      return;
+    }
+
     if (boxes.length === 0) {
       Alert.alert(
         'Chưa có biển báo',
@@ -751,6 +775,8 @@ export function ReturnedSubmissionItemScreen({
     boxes,
     id,
     imageLayout,
+    isAlreadySubmitted,
+    isExpired,
     resubmitMutation,
     router,
     statusData?.submission?.status,
@@ -1081,11 +1107,12 @@ export function ReturnedSubmissionItemScreen({
           {/* Bottom Button (Span hết container): Confirm (Xác nhận) */}
           <AppButton
             accessibilityLabel="Xác nhận vị trí biển báo"
-            disabled={boxes.length === 0 || resubmitMutation.isPending}
+            disabled={isConfirmBlocked || boxes.length === 0 || resubmitMutation.isPending}
             onPress={handleConfirm}
             style={[
               styles.confirmBtnFullWidth,
-              (boxes.length === 0 || resubmitMutation.isPending) && styles.btnDisabled,
+              (isConfirmBlocked || boxes.length === 0 || resubmitMutation.isPending) &&
+                styles.btnDisabled,
             ]}
             testID="confirm-btn"
             variant="primary"
@@ -1096,7 +1123,13 @@ export function ReturnedSubmissionItemScreen({
               <MaterialCommunityIcons color="#FFFFFF" name="check" size={20} />
             )}
             <Text style={styles.confirmBtnText}>
-              {resubmitMutation.isPending ? 'Đang gửi duyệt lại...' : 'Xác nhận'}
+              {isAlreadySubmitted
+                ? 'Đã gửi duyệt'
+                : isExpired
+                  ? 'Đã hết hạn (72h)'
+                  : resubmitMutation.isPending
+                    ? 'Đang gửi duyệt lại...'
+                    : 'Xác nhận'}
             </Text>
           </AppButton>
 

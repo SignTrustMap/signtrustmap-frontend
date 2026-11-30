@@ -728,6 +728,76 @@ describe('SurveyRecordDetailsScreen - Map Zoom Behavior for Video with GPX vs Im
       });
     });
 
+    it('keeps sign direction independent per image in a batch and hides direction when unset', async () => {
+      const nowIso = new Date().toISOString();
+      mockSearchParams = {
+        startLat: '10.7769',
+        startLon: '106.7009',
+        assetsJson: JSON.stringify([
+          {
+            uri: 'file:///cache/photo1.jpg',
+            fileName: 'photo1.jpg',
+            capturedAt: nowIso,
+            gps: { latitude: 10.7769, longitude: 106.7009 },
+          },
+          {
+            uri: 'file:///cache/photo2.jpg',
+            fileName: 'photo2.jpg',
+            capturedAt: nowIso,
+            gps: { latitude: 10.7785, longitude: 106.7025 },
+          },
+        ]),
+      };
+      mockSubmissionStatusData = null;
+
+      const { getByText, getByLabelText, queryByText } = await render(
+        <SurveyRecordDetailsScreen />,
+      );
+
+      await waitFor(() => {
+        expect(getByText(/Bộ ảnh \(1\/2\)/)).toBeTruthy();
+      });
+
+      // Initially image 1 has no direction selected
+      expect(getByLabelText('Bản đồ chọn hướng biển báo: chưa chọn hướng')).toBeTruthy();
+      expect(queryByText(/Đông/)).toBeTruthy(); // Quick chip label exists, badge does not
+      expect(queryByText('90° Đông')).toBeNull();
+
+      // Choose East (90°) for image 1
+      await act(async () => {
+        fireEvent.press(getByLabelText('Chọn hướng Đông (90°)'));
+      });
+      expect(getByText('90° (Đông)')).toBeTruthy();
+      expect(getByText('90° Đông')).toBeTruthy();
+
+      // Switch to image 2: must NOT inherit image 1's direction
+      await act(async () => {
+        fireEvent.press(getByLabelText('Chọn ảnh 2'));
+      });
+      await waitFor(() => {
+        expect(getByText(/Bộ ảnh \(2\/2\)/)).toBeTruthy();
+      });
+      expect(queryByText('90° (Đông)')).toBeNull();
+      expect(queryByText('90° Đông')).toBeNull();
+      expect(getByLabelText('Bản đồ chọn hướng biển báo: chưa chọn hướng')).toBeTruthy();
+
+      // Submit batch: image 1 includes cardinalDirection 'E', image 2 omits cardinalDirection
+      await act(async () => {
+        fireEvent.press(getByText(/Gửi tất cả hồ sơ/));
+      });
+
+      await waitFor(() => {
+        expect(mockCreateSubmission).toHaveBeenCalledTimes(2);
+      });
+      expect(mockCreateSubmission).toHaveBeenNthCalledWith(1, {
+        request: expect.objectContaining({
+          cardinalDirection: 'E',
+        }),
+      });
+      const secondPayload = mockCreateSubmission.mock.calls[1][0].request;
+      expect(secondPayload.cardinalDirection).toBeUndefined();
+    });
+
     it('interacts with date picker to update captured date', async () => {
       mockSearchParams = {
         imageUri: 'file:///cache/photo.jpg',

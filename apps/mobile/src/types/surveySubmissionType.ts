@@ -177,6 +177,8 @@ export type SurveySubmission = {
   status: SubmissionStatus;
   failureReason: string | null;
   totalCandidatesExtracted: number;
+  hasManualAnnotation?: boolean;
+  manualAnnotationStatus?: string | null;
   createdAt: string;
   updatedAt: string;
 };

@@ -471,7 +471,7 @@ describe('Batch 5 small utils, APIs, cards, and returned list branches', () => {
           id: 's1',
           status: 'PENDING_CORRECTION',
           submissionType: 'SINGLE_IMAGE',
-          createdAt: '2026-04-01T10:00:00Z',
+          createdAt: new Date().toISOString(),
           signCount: 2,
           locationAddress: 'Đường Lê Lợi',
         },

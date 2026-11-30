@@ -237,6 +237,8 @@ export function SurveyRecordDetailsScreen() {
     return [];
   }, [batchSubmissionIds, submissionId, parsedAssets]);
 
+  const isBatchMode = batchIds.length > 1 || parsedAssets.length > 1;
+
   const [activeBatchIndex, setActiveBatchIndex] = useState(0);
 
   const currentBatchIndex = useMemo(() => {
@@ -330,8 +332,9 @@ export function SurveyRecordDetailsScreen() {
         const next = { ...prev };
         parsedAssets.forEach((asset, idx) => {
           const id = batchIds[idx] ?? `local-${idx}`;
+          if (id in next) return;
           const h = asset.gps?.heading;
-          if (h != null && Number.isFinite(h) && next[id] === undefined) {
+          if (h != null && Number.isFinite(h)) {
             next[id] = Math.round(((h % 360) + 360) % 360);
             changed = true;
           }
@@ -339,22 +342,28 @@ export function SurveyRecordDetailsScreen() {
         return changed ? next : prev;
       });
     }
-    if (initialDefaultHeading !== undefined) {
+    if (!isBatchMode && initialDefaultHeading !== undefined) {
       setSingleSignDirection((prev) => (prev === undefined ? initialDefaultHeading : prev));
     }
-  }, [parsedAssets, batchIds, initialDefaultHeading]);
+  }, [parsedAssets, batchIds, initialDefaultHeading, isBatchMode]);
 
   const activeSignDirection = useMemo<number | undefined>(() => {
     const currentId = batchIds[currentBatchIndex];
-    if (currentId && batchDirections[currentId] !== undefined) {
+    if (isBatchMode) {
+      if (currentId && currentId in batchDirections) {
+        return batchDirections[currentId];
+      }
+      const assetHeading = parsedAssets[currentBatchIndex]?.gps?.heading;
+      if (assetHeading != null && Number.isFinite(assetHeading)) {
+        return Math.round(((assetHeading % 360) + 360) % 360);
+      }
+      return undefined;
+    }
+    if (currentId && currentId in batchDirections) {
       return batchDirections[currentId];
     }
-    const assetHeading = parsedAssets[currentBatchIndex]?.gps?.heading;
-    if (assetHeading != null && Number.isFinite(assetHeading)) {
-      return Math.round(((assetHeading % 360) + 360) % 360);
-    }
     return singleSignDirection;
-  }, [batchIds, currentBatchIndex, batchDirections, parsedAssets, singleSignDirection]);
+  }, [batchIds, currentBatchIndex, batchDirections, parsedAssets, singleSignDirection, isBatchMode]);
 
   const setSignDirection = useCallback(
     (degrees: number | undefined) => {
@@ -366,10 +375,12 @@ export function SurveyRecordDetailsScreen() {
       if (currentId) {
         setBatchDirections((prev) => ({ ...prev, [currentId]: normalized }));
       }
-      setSingleSignDirection(normalized);
+      if (!isBatchMode) {
+        setSingleSignDirection(normalized);
+      }
       setIsModified(true);
     },
-    [batchIds, currentBatchIndex],
+    [batchIds, currentBatchIndex, isBatchMode],
   );
 
   useEffect(() => {
@@ -892,9 +903,9 @@ export function SurveyRecordDetailsScreen() {
           capturedAt: formattedCapturedTime,
           note: cleanDraftNote,
         });
-        if (hydratedDirection !== undefined) {
+        setBatchDirections((prev) => ({ ...prev, [draft.id]: hydratedDirection }));
+        if (!isBatchMode && hydratedDirection !== undefined) {
           setSingleSignDirection(hydratedDirection);
-          setBatchDirections((prev) => ({ ...prev, [draft.id]: hydratedDirection }));
         }
         const lat = draft.latitude ?? local?.startLat;
         const lon = draft.longitude ?? local?.startLon;
@@ -1160,9 +1171,15 @@ export function SurveyRecordDetailsScreen() {
                 ? effectiveStart
                 : (batchCoords[batchIds[i]] ??
                   (asset.gps ? [asset.gps.longitude, asset.gps.latitude] : effectiveStart));
+            const itemId = batchIds[i] ?? `local-${i}`;
             const itemNote =
-              i === currentBatchIndex ? note.trim() : (batchNotes[batchIds[i]] ?? '');
-            const itemDirection = batchDirections[batchIds[i]] ?? activeSignDirection;
+              i === currentBatchIndex ? note.trim() : (batchNotes[itemId] ?? '');
+            const itemDirection =
+              itemId in batchDirections
+                ? batchDirections[itemId]
+                : asset.gps?.heading != null && Number.isFinite(asset.gps.heading)
+                  ? Math.round(((asset.gps.heading % 360) + 360) % 360)
+                  : undefined;
             const itemCardinalDirection = degreesToCardinalDirection(itemDirection);
             const itemCapturedAt = asset.capturedAt
               ? new Date(asset.capturedAt).toISOString()
@@ -1287,8 +1304,9 @@ export function SurveyRecordDetailsScreen() {
             for (const otherId of batchIds) {
               if (otherId === targetSubmissionId) continue;
               const otherCoord = batchCoords[otherId];
+              const hasOtherDirection = otherId in batchDirections;
               const otherCardinal = degreesToCardinalDirection(batchDirections[otherId]);
-              if (otherCoord || otherCardinal) {
+              if (otherCoord || hasOtherDirection) {
                 await updateSubmission({
                   submissionId: otherId,
                   request: {
@@ -1299,7 +1317,7 @@ export function SurveyRecordDetailsScreen() {
                           coordinateSource: 'IMAGE_EXIF',
                         }
                       : {}),
-                    ...(otherCardinal ? { cardinalDirection: otherCardinal } : {}),
+                    ...(hasOtherDirection ? { cardinalDirection: otherCardinal ?? null } : {}),
                   },
                 });
               }
@@ -2148,8 +2166,14 @@ export function SurveyRecordDetailsScreen() {
                   <Pressable
                     accessibilityLabel="Đặt lại hướng mặc định"
                     onPress={() => {
-                      const defaultH =
-                        parsedAssets[currentBatchIndex]?.gps?.heading ?? initialDefaultHeading;
+                      const rawHeading = parsedAssets[currentBatchIndex]?.gps?.heading;
+                      const assetDefaultH =
+                        rawHeading != null && Number.isFinite(rawHeading)
+                          ? Math.round(((rawHeading % 360) + 360) % 360)
+                          : undefined;
+                      const defaultH = isBatchMode
+                        ? assetDefaultH
+                        : (assetDefaultH ?? initialDefaultHeading);
                       setSignDirection(defaultH);
                     }}
                     style={[styles.stepBtn, { borderColor: theme.border, backgroundColor: theme.backgroundElement }]}

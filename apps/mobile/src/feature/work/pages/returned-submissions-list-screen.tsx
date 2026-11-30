@@ -12,11 +12,26 @@ import { useGetMySubmissions } from '@/feature/upload/hooks/use-survey-submissio
 import { useBackButton } from '@/hooks/use-back-button';
 import { useTheme } from '@/hooks/use-theme';
 import { useWorkRoute } from '@/hooks/use-work-route';
+import {
+  getReturnedSubmissionExpiryTime,
+  getSubmittedAnnotationBadge,
+  isReturnedSubmissionExpired,
+  isReturnedSubmissionSubmitted,
+  RETURNED_SUBMISSION_EXPIRY_HOURS,
+} from '@/feature/work/utils/returned-submission-status';
 import type {
   SubmissionStatus,
   SubmissionType,
   SurveySubmission,
 } from '@/types/surveySubmissionType';
+
+export {
+  getReturnedSubmissionExpiryTime,
+  getSubmittedAnnotationBadge,
+  isReturnedSubmissionExpired,
+  isReturnedSubmissionSubmitted,
+  RETURNED_SUBMISSION_EXPIRY_HOURS,
+};
 
 const SUBMISSION_TYPE_LABELS: Record<SubmissionType, string> = {
   SINGLE_IMAGE: 'Khảo sát hình ảnh',
@@ -104,20 +119,32 @@ export function ReturnedSubmissionsListScreen() {
       };
 
       const isVideo = item.submissionType === 'VIDEO_GPX';
+      const isSubmitted = isReturnedSubmissionSubmitted(item);
+      const isExpired = !isSubmitted && isReturnedSubmissionExpired(item);
+      const isActionDisabled = isSubmitted || isExpired;
+      const submittedMeta = isSubmitted ? getSubmittedAnnotationBadge(item) : null;
 
       return (
         <Pressable
-          accessibilityHint="Chạm để xem chi tiết lý do và xử lý bản ghi khảo sát"
-          accessibilityLabel={`Bản ghi ${SUBMISSION_TYPE_LABELS[item.submissionType] ?? 'Khảo sát'}, trạng thái ${statusMeta.label}`}
+          accessibilityHint={
+            isSubmitted
+              ? 'Hồ sơ này đã được gửi và đang chờ xử lý'
+              : isExpired
+                ? 'Hồ sơ này đã quá hạn 72 giờ kể từ lúc được trả về'
+                : 'Chạm để xem chi tiết lý do và xử lý bản ghi khảo sát'
+          }
+          accessibilityLabel={`Bản ghi ${SUBMISSION_TYPE_LABELS[item.submissionType] ?? 'Khảo sát'}, trạng thái ${submittedMeta ? submittedMeta.label : isExpired ? 'Đã hết hạn' : statusMeta.label}`}
           accessibilityRole="button"
-          onPress={() => handleOpenItem(item.id)}
+          accessibilityState={{ disabled: isActionDisabled }}
+          disabled={isActionDisabled}
+          onPress={isActionDisabled ? undefined : () => handleOpenItem(item.id)}
           style={({ pressed }) => [
             styles.card,
             {
               backgroundColor: theme.backgroundElement,
               borderColor: theme.border,
             },
-            pressed && styles.cardPressed,
+            !isActionDisabled && pressed && styles.cardPressed,
           ]}
           testID={`returned-submission-card-${item.id}`}
         >
@@ -136,10 +163,35 @@ export function ReturnedSubmissionsListScreen() {
                   {SUBMISSION_TYPE_LABELS[item.submissionType] ?? 'Khảo sát'}
                 </Text>
 
-                <View style={[styles.statusBadge, { backgroundColor: statusMeta.bg }]}>
-                  <Text style={[styles.statusBadgeText, { color: statusMeta.color }]}>
-                    {statusMeta.label}
-                  </Text>
+                <View style={styles.badgeGroup}>
+                  <View style={[styles.statusBadge, { backgroundColor: statusMeta.bg }]}>
+                    <Text style={[styles.statusBadgeText, { color: statusMeta.color }]}>
+                      {statusMeta.label}
+                    </Text>
+                  </View>
+
+                  {submittedMeta ? (
+                    <View
+                      style={[styles.statusBadge, { backgroundColor: submittedMeta.bg }]}
+                      testID={`returned-submission-submitted-badge-${item.id}`}
+                    >
+                      <Text style={[styles.statusBadgeText, { color: submittedMeta.color }]}>
+                        {submittedMeta.label}
+                      </Text>
+                    </View>
+                  ) : isExpired ? (
+                    <View
+                      style={[
+                        styles.statusBadge,
+                        { backgroundColor: 'rgba(220, 38, 38, 0.12)' },
+                      ]}
+                      testID={`returned-submission-expired-badge-${item.id}`}
+                    >
+                      <Text style={[styles.statusBadgeText, { color: '#DC2626' }]}>
+                        Đã hết hạn
+                      </Text>
+                    </View>
+                  ) : null}
                 </View>
               </View>
 
@@ -166,15 +218,47 @@ export function ReturnedSubmissionsListScreen() {
 
           {/* Action button using AppButton */}
           <View style={styles.cardFooter}>
-            <AppButton
-              accessibilityLabel="Xem và khoanh vùng biển báo"
-              onPress={() => handleOpenItem(item.id)}
-              style={styles.cardActionBtn}
-              variant="primary"
-            >
-              <Text style={styles.cardActionBtnText}>Xem & Khoanh vùng</Text>
-              <MaterialCommunityIcons color="#FFFFFF" name="chevron-right" size={16} />
-            </AppButton>
+            {submittedMeta ? (
+              <AppButton
+                accessibilityLabel={submittedMeta.label}
+                disabled
+                style={[styles.cardActionBtn, styles.cardSubmittedBtn]}
+                testID={`returned-submission-submitted-btn-${item.id}`}
+                variant="surface"
+              >
+                <MaterialCommunityIcons
+                  color={submittedMeta.color}
+                  name={submittedMeta.icon}
+                  size={16}
+                />
+                <Text style={[styles.cardSubmittedBtnText, { color: submittedMeta.color }]}>
+                  {submittedMeta.label}
+                </Text>
+              </AppButton>
+            ) : isExpired ? (
+              <AppButton
+                accessibilityLabel="Xem và khoanh vùng biển báo (Đã hết hạn)"
+                disabled
+                style={[styles.cardActionBtn, styles.cardExpiredBtn]}
+                testID={`returned-submission-expired-btn-${item.id}`}
+                variant="surface"
+              >
+                <MaterialCommunityIcons color="#DC2626" name="clock-alert-outline" size={16} />
+                <Text style={[styles.cardSubmittedBtnText, { color: '#DC2626' }]}>
+                  Đã hết hạn (72h)
+                </Text>
+              </AppButton>
+            ) : (
+              <AppButton
+                accessibilityLabel="Xem và khoanh vùng biển báo"
+                onPress={() => handleOpenItem(item.id)}
+                style={styles.cardActionBtn}
+                variant="primary"
+              >
+                <Text style={styles.cardActionBtnText}>Xem & Khoanh vùng</Text>
+                <MaterialCommunityIcons color="#FFFFFF" name="chevron-right" size={16} />
+              </AppButton>
+            )}
           </View>
         </Pressable>
       );
@@ -444,6 +528,12 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     gap: 6,
   },
+  badgeGroup: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 6,
+  },
   statusBadge: {
     paddingHorizontal: 8,
     paddingVertical: 2,
@@ -494,6 +584,17 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '700',
     color: '#FFFFFF',
+  },
+  cardSubmittedBtn: {
+    opacity: 0.85,
+  },
+  cardExpiredBtn: {
+    opacity: 0.7,
+  },
+  cardSubmittedBtnText: {
+    fontFamily: Fonts.body,
+    fontSize: 13,
+    fontWeight: '700',
   },
   centerContainer: {
     flex: 1,

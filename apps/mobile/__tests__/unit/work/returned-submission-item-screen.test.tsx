@@ -423,6 +423,54 @@ describe('ReturnedSubmissionItemScreen', () => {
     );
   });
 
+  it('disables confirmation and blocks resubmission when submission was already submitted', async () => {
+    mockStatusData = {
+      submission: {
+        id: '166a6356-9fae-4854-83c1-956f23dccd7d',
+        status: 'NO_SIGN_DETECTED',
+        hasManualAnnotation: true,
+        manualAnnotationStatus: 'PENDING_STAFF',
+      },
+      mediaFiles: [],
+      sessions: [],
+    };
+
+    const { getByTestId, getByText } = await render(
+      <ReturnedSubmissionItemScreen id="166a6356-9fae-4854-83c1-956f23dccd7d" />
+    );
+
+    expect(getByText('Đã gửi duyệt')).toBeTruthy();
+    expect(getByTestId('confirm-btn').props.accessibilityState?.disabled ?? true).toBe(true);
+    await act(async () => {
+      fireEvent.press(getByTestId('confirm-btn'));
+    });
+    expect(mockMutateAsync).not.toHaveBeenCalled();
+  });
+
+  it('disables confirmation when submission has expired (>72h since return)', async () => {
+    mockStatusData = {
+      submission: {
+        id: '166a6356-9fae-4854-83c1-956f23dccd7d',
+        status: 'NO_SIGN_DETECTED',
+        createdAt: new Date(Date.now() - 80 * 3600 * 1000).toISOString(),
+        updatedAt: new Date(Date.now() - 73 * 3600 * 1000).toISOString(),
+      },
+      mediaFiles: [],
+      sessions: [],
+    };
+
+    const { getByTestId, getByText } = await render(
+      <ReturnedSubmissionItemScreen id="166a6356-9fae-4854-83c1-956f23dccd7d" />
+    );
+
+    expect(getByText('Đã hết hạn (72h)')).toBeTruthy();
+    expect(getByTestId('confirm-btn').props.accessibilityState?.disabled ?? true).toBe(true);
+    await act(async () => {
+      fireEvent.press(getByTestId('confirm-btn'));
+    });
+    expect(mockMutateAsync).not.toHaveBeenCalled();
+  });
+
   it('renders loading overlay when status is loading', async () => {
     mockIsStatusLoading = true;
     const { getByText } = await render(
