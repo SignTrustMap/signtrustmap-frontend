@@ -18,12 +18,12 @@ let mockIsStatusLoading = false;
 let mockSession: any = { accessToken: 'tok-returned', account: { id: 'usr-1' } };
 
 const TEST_CATALOG_SIGNS = [
-  { signCode: 'W.244', nameVi: 'Đoạn đường hay xảy ra tai nạn', category: { nameVi: 'Biển cảnh báo' } },
-  { signCode: 'I.445g', nameVi: 'Đoạn đường hay xảy ra tai nạn', category: { nameVi: 'Biển chỉ dẫn' } },
-  { signCode: 'P.101', nameVi: 'Đường cấm', category: { nameVi: 'Biển báo cấm' } },
-  { signCode: 'W.201a', nameVi: 'Chỗ ngoặt nguy hiểm vòng bên trái', category: { nameVi: 'Biển cảnh báo' } },
-  { signCode: 'R.301a', nameVi: 'Hướng đi phải theo - Đi thẳng', category: { nameVi: 'Biển hiệu lệnh' } },
-  { signCode: 'T.501', nameVi: 'Công trường đang thi công', category: { nameVi: 'Biển tạm thời' } },
+  { id: 244, signCode: 'W.244', nameVi: 'Đoạn đường hay xảy ra tai nạn', category: { nameVi: 'Biển cảnh báo' } },
+  { id: 445, signCode: 'I.445g', nameVi: 'Đoạn đường hay xảy ra tai nạn', category: { nameVi: 'Biển chỉ dẫn' } },
+  { id: 101, signCode: 'P.101', nameVi: 'Đường cấm', category: { nameVi: 'Biển báo cấm' } },
+  { id: 201, signCode: 'W.201a', nameVi: 'Chỗ ngoặt nguy hiểm vòng bên trái', category: { nameVi: 'Biển cảnh báo' } },
+  { id: 301, signCode: 'R.301a', nameVi: 'Hướng đi phải theo - Đi thẳng', category: { nameVi: 'Biển hiệu lệnh' } },
+  { id: 501, signCode: 'T.501', nameVi: 'Công trường đang thi công', category: { nameVi: 'Biển tạm thời' } },
 ];
 
 const mockLoadCatalogFromStorage = jest.fn();
@@ -340,6 +340,86 @@ describe('ReturnedSubmissionItemScreen', () => {
     expect(Alert.alert).toHaveBeenCalledWith(
       'Lỗi gửi duyệt lại',
       'Network submission error'
+    );
+  });
+
+  it('allows submitting NO_SIGN_DETECTED with optional catalog sign selection and forwards mediaFileId', async () => {
+    mockStatusData = {
+      submission: {
+        id: '166a6356-9fae-4854-83c1-956f23dccd7d',
+        status: 'NO_SIGN_DETECTED',
+      },
+      mediaFiles: [
+        {
+          id: 'media-img-1',
+          mediaType: 'IMAGE',
+          fileUrl: 'https://cdn.example.com/survey.jpg',
+        },
+      ],
+      sessions: [],
+    };
+
+    const { getByTestId } = await render(
+      <ReturnedSubmissionItemScreen id="166a6356-9fae-4854-83c1-956f23dccd7d" />
+    );
+
+    // Box 1: without choosing a catalog sign (optional)
+    await act(async () => {
+      fireEvent.press(getByTestId('add-box-btn'));
+    });
+
+    await act(async () => {
+      fireEvent.press(getByTestId('confirm-btn'));
+    });
+
+    const firstConfirmButtons = (Alert.alert as jest.Mock).mock.calls.at(-1)?.[2];
+    const firstConfirmAction = firstConfirmButtons?.find((b: any) => b.text === 'Đồng ý');
+    await act(async () => {
+      await firstConfirmAction?.onPress?.();
+    });
+
+    expect(mockMutateAsync).toHaveBeenCalledWith(
+      expect.objectContaining({
+        submissionId: '166a6356-9fae-4854-83c1-956f23dccd7d',
+        submissionStatus: 'NO_SIGN_DETECTED',
+        mediaFileId: 'media-img-1',
+        boxes: [
+          expect.objectContaining({
+            id: expect.any(String),
+          }),
+        ],
+      }),
+    );
+
+    // Now pick W.201a (signTypeId: 201) from catalog and confirm again
+    await act(async () => {
+      fireEvent.press(getByTestId('box-catalog-trigger-0'));
+    });
+    await act(async () => {
+      fireEvent.press(getByTestId('catalog-sign-item-W.201a'));
+    });
+    await act(async () => {
+      fireEvent.press(getByTestId('confirm-btn'));
+    });
+
+    const secondConfirmButtons = (Alert.alert as jest.Mock).mock.calls.at(-1)?.[2];
+    const secondConfirmAction = secondConfirmButtons?.find((b: any) => b.text === 'Đồng ý');
+    await act(async () => {
+      await secondConfirmAction?.onPress?.();
+    });
+
+    expect(mockMutateAsync).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        submissionId: '166a6356-9fae-4854-83c1-956f23dccd7d',
+        submissionStatus: 'NO_SIGN_DETECTED',
+        mediaFileId: 'media-img-1',
+        boxes: [
+          expect.objectContaining({
+            signTypeId: 201,
+            signCode: 'W.201a',
+          }),
+        ],
+      }),
     );
   });
 

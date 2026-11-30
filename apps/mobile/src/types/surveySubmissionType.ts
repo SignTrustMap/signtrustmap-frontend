@@ -29,6 +29,30 @@ export type CreateSubmissionResponse = unknown;
 export type UpdateSubmissionResponse = unknown;
 export type SubmitSubmissionResponse = unknown;
 
+export type ManualAnnotationBoundingBoxDto = {
+  xmin: number;
+  ymin: number;
+  xmax: number;
+  ymax: number;
+  imgWidth?: number;
+  imgHeight?: number;
+};
+
+export type SubmitManualAnnotationDto = {
+  mediaFileId: string;
+  signTypeId?: number;
+  boundingBox: ManualAnnotationBoundingBoxDto;
+  /** Maximum length: 500 characters. */
+  notes?: string;
+};
+
+export type SubmitManualAnnotationResponse = {
+  candidateId: string;
+  caseId: string | null;
+  status: string;
+  message: string;
+};
+
 export type SurveyMediaType = 'VIDEO' | 'GPX' | 'IMAGE';
 
 export type UploadStatus =

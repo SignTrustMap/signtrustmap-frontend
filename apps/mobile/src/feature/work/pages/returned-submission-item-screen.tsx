@@ -43,11 +43,13 @@ export interface BoundingBox {
   width: number;
   height: number;
   category?: SignCategory | string;
+  signTypeId?: number;
   signCode?: string;
   signName?: string;
 }
 
 export interface CatalogSignItem {
+  id?: number;
   code: string;
   name: string;
   description?: string;
@@ -74,6 +76,7 @@ export const FILTER_TABS = [
 
 function mapCatalogSignsToItems(signs: CatalogSign[]): CatalogSignItem[] {
   return signs.map((s) => ({
+    id: s.id,
     code: s.signCode,
     name: s.nameVi || s.nameEn,
     description: s.description || s.signCode,
@@ -463,15 +466,23 @@ export function ReturnedSubmissionItemScreen({
   const { data: statusData, isLoading: isStatusLoading } = useGetSurveySubmissionStatus(id);
   const resubmitMutation = useResubmitFalseNegativeMutation();
 
+  const targetImageFile = useMemo(() => {
+    if (!Array.isArray(statusData?.mediaFiles) || statusData.mediaFiles.length === 0) {
+      return undefined;
+    }
+    return (
+      statusData.mediaFiles.find(
+        (m: any) => (m.mediaType || m.media_type || '').toUpperCase() === 'IMAGE',
+      ) || statusData.mediaFiles[0]
+    );
+  }, [statusData?.mediaFiles]);
+
   const imageUrl = useMemo(() => {
     if (initialImageUrl) return initialImageUrl;
     if (params.imageUrl) return params.imageUrl;
 
-    if (Array.isArray(statusData?.mediaFiles) && statusData.mediaFiles.length > 0) {
-      const imgFile: any =
-        statusData.mediaFiles.find(
-          (m: any) => (m.mediaType || m.media_type || '').toUpperCase() === 'IMAGE',
-        ) || statusData.mediaFiles[0];
+    if (targetImageFile) {
+      const imgFile: any = targetImageFile;
       const rawUrl =
         (imgFile?.fileUrl as string | undefined) ||
         (imgFile?.file_url as string | undefined) ||
@@ -494,7 +505,7 @@ export function ReturnedSubmissionItemScreen({
     }
 
     return '';
-  }, [initialImageUrl, params.imageUrl, statusData]);
+  }, [initialImageUrl, params.imageUrl, statusData?.sessions, targetImageFile]);
 
   const [isZoomed, setIsZoomed] = useState(false);
   const [boxes, setBoxes] = useState<BoundingBox[]>([]);
@@ -583,6 +594,7 @@ export function ReturnedSubmissionItemScreen({
           b.id === activePickerBoxId
             ? {
                 ...b,
+                signTypeId: sign.id,
                 signCode: sign.code,
                 signName: sign.name,
                 category,
@@ -693,6 +705,8 @@ export function ReturnedSubmissionItemScreen({
       return;
     }
 
+    const submissionStatus = statusData?.submission?.status;
+
     Alert.alert(
       'Bạn chắc chắn chứ?',
       `Bạn đang xác nhận ${boxes.length} vị trí khoanh vùng có biển báo giao thông hợp lệ.`,
@@ -710,6 +724,8 @@ export function ReturnedSubmissionItemScreen({
                 submissionId: id,
                 boxes,
                 imageDimensions: imageLayout,
+                submissionStatus,
+                mediaFileId: targetImageFile?.id,
               });
               Alert.alert(
                 'Thành công',
@@ -731,7 +747,15 @@ export function ReturnedSubmissionItemScreen({
         },
       ],
     );
-  }, [boxes, id, imageLayout, resubmitMutation, router]);
+  }, [
+    boxes,
+    id,
+    imageLayout,
+    resubmitMutation,
+    router,
+    statusData?.submission?.status,
+    targetImageFile?.id,
+  ]);
 
   const activeBox =
     boxes.find((b) => b.id === activeBoxId) || (boxes.length > 0 ? boxes[boxes.length - 1] : null);
@@ -794,7 +818,7 @@ export function ReturnedSubmissionItemScreen({
             <MaterialCommunityIcons color={theme.primary} name="gesture-tap" size={20} />
             <Text style={[styles.instructionText, { color: theme.text }]}>
               Kéo hình tròn góc phải bên dưới để điều chỉnh kích thước. Kéo tự do trong thân box để
-              di chuyển. Tối đa {MAX_BOXES} box.
+              di chuyển. Tối đa {MAX_BOXES} box. Mỗi box là 1 biển báo.
             </Text>
           </View>
 

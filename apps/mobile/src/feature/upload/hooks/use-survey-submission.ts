@@ -9,10 +9,12 @@ import {
   getMyPendingSubmissions,
   getMySubmissions,
   getMySurveyStats,
+  getSubmissionMediaFiles,
   getSurveySubmissionStatus,
   getSurveyUploadSession,
   initializeSurveyUpload,
   isUuid,
+  submitManualAnnotation,
   uploadSurveyChunk,
 } from '@/api/survey-submission/survey-submission';
 import { useSession } from '@/context/session-provider';
@@ -27,6 +29,8 @@ import type {
   CreateSubmissionDto,
   UpdateSubmissionDto,
   ListMySubmissionsParams,
+  SubmissionMediaItem,
+  SubmissionStatus,
   SubmissionStatusResponse,
   UploadChunkRequest,
 } from '@/types/surveySubmissionType';
@@ -113,6 +117,7 @@ export type FalseNegativeBoundingBox = {
   y: number;
   width: number;
   height: number;
+  signTypeId?: number;
   signCode?: string;
   signName?: string;
   category?: string;
@@ -122,9 +127,55 @@ export type ResubmitFalseNegativeVariables = {
   submissionId: string;
   boxes: FalseNegativeBoundingBox[];
   imageDimensions: { width: number; height: number };
+  submissionStatus?: SubmissionStatus;
+  mediaFileId?: string;
   note?: string;
   signal?: AbortSignal;
 };
+
+const EDITABLE_SUBMISSION_STATUSES: ReadonlySet<SubmissionStatus> = new Set([
+  'DRAFT',
+  'PENDING_CORRECTION',
+  'FAILED',
+]);
+
+function clampUnit(value: number): number {
+  return Math.max(0, Math.min(1, Number(value.toFixed(4))));
+}
+
+function pickImageMediaFileId(mediaFiles?: SubmissionMediaItem[]): string | undefined {
+  if (!Array.isArray(mediaFiles) || mediaFiles.length === 0) return undefined;
+  const imageFile =
+    mediaFiles.find((m) => (m.mediaType || m.media_type || '').toUpperCase() === 'IMAGE') ||
+    mediaFiles[0];
+  return imageFile?.id;
+}
+
+function toManualAnnotationBox(
+  box: FalseNegativeBoundingBox,
+  imageDimensions: { width: number; height: number },
+) {
+  const hasDimensions = imageDimensions.width > 0 && imageDimensions.height > 0;
+  const xmin = hasDimensions ? clampUnit(box.x / imageDimensions.width) : 0;
+  const ymin = hasDimensions ? clampUnit(box.y / imageDimensions.height) : 0;
+  const rawXmax = hasDimensions ? clampUnit((box.x + box.width) / imageDimensions.width) : 0;
+  const rawYmax = hasDimensions ? clampUnit((box.y + box.height) / imageDimensions.height) : 0;
+  const xmax = rawXmax > xmin ? rawXmax : clampUnit(xmin + 0.0001);
+  const ymax = rawYmax > ymin ? rawYmax : clampUnit(ymin + 0.0001);
+
+  return {
+    xmin,
+    ymin,
+    xmax,
+    ymax,
+    ...(hasDimensions
+      ? {
+          imgWidth: Math.round(imageDimensions.width),
+          imgHeight: Math.round(imageDimensions.height),
+        }
+      : {}),
+  };
+}
 
 export function useResubmitFalseNegativeMutation() {
   const { session } = useSession();
@@ -135,10 +186,84 @@ export function useResubmitFalseNegativeMutation() {
       submissionId,
       boxes,
       imageDimensions,
+      submissionStatus,
+      mediaFileId,
       note,
       signal,
     }: ResubmitFalseNegativeVariables) => {
       if (!session) throw new Error(SIGN_IN_TO_UPDATE_SURVEY_MESSAGE);
+
+      if (!isUuid(submissionId)) {
+        return {
+          submissionId,
+          status: 'SUBMITTED' as const,
+          message: 'Đã gửi lại khảo sát thành công (Mock)',
+        };
+      }
+
+      let resolvedStatus = submissionStatus;
+      let resolvedMediaFileId = mediaFileId;
+
+      if (resolvedStatus === undefined) {
+        const statusRes = await getSurveySubmissionStatus(
+          submissionId,
+          session.accessToken,
+          signal,
+        );
+        resolvedStatus = statusRes?.submission?.status;
+        if (!resolvedMediaFileId) {
+          resolvedMediaFileId = pickImageMediaFileId(statusRes?.mediaFiles);
+        }
+      }
+
+      if (resolvedStatus === 'NO_SIGN_DETECTED') {
+        if (!resolvedMediaFileId) {
+          const mediaFiles = await getSubmissionMediaFiles(
+            submissionId,
+            session.accessToken,
+            signal,
+          );
+          resolvedMediaFileId = pickImageMediaFileId(mediaFiles);
+        }
+
+        if (!resolvedMediaFileId) {
+          throw new Error('Không tìm thấy tệp ảnh khảo sát để gửi chú thích thủ công.');
+        }
+
+        const trimmedNote = note?.trim();
+        const notes = trimmedNote ? trimmedNote.slice(0, 500) : undefined;
+        const results = [];
+
+        // Submit sequentially so backend status updates on the submission row do not race.
+        for (const box of boxes) {
+          const hasSignTypeId =
+            typeof box.signTypeId === 'number' && Number.isInteger(box.signTypeId);
+          const res = await submitManualAnnotation(
+            submissionId,
+            {
+              mediaFileId: resolvedMediaFileId,
+              ...(hasSignTypeId ? { signTypeId: box.signTypeId } : {}),
+              boundingBox: toManualAnnotationBox(box, imageDimensions),
+              ...(notes ? { notes } : {}),
+            },
+            session.accessToken,
+            signal,
+          );
+          results.push(res);
+        }
+
+        return {
+          submissionId,
+          status: results[results.length - 1]?.status ?? 'SUBMITTED_FOR_STAFF_VERIFICATION',
+          results,
+        };
+      }
+
+      if (resolvedStatus !== undefined && !EDITABLE_SUBMISSION_STATUSES.has(resolvedStatus)) {
+        throw new Error(
+          `Hồ sơ ở trạng thái ${resolvedStatus} không hỗ trợ chỉnh sửa hoặc gửi duyệt lại.`,
+        );
+      }
 
       const normalizedBoxes = boxes.map((box, index) => {
         const xNorm =
@@ -191,14 +316,6 @@ export function useResubmitFalseNegativeMutation() {
         .filter(Boolean)
         .join(', ');
       const updateNote = `[Khoanh vùng bổ sung ${boxes.length} biển báo: ${signNamesSummary || 'Chưa phân loại'}] ${JSON.stringify(annotationPayload)}`;
-
-      if (!isUuid(submissionId)) {
-        return {
-          submissionId,
-          status: 'SUBMITTED' as const,
-          message: 'Đã gửi lại khảo sát thành công (Mock)',
-        };
-      }
 
       // 1. Update submission note with bounding box metadata
       await updateSurveySubmission(
