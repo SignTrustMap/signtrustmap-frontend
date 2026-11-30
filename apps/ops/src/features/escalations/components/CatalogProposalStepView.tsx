@@ -505,8 +505,8 @@ export function CatalogProposalStepView({
 
       success(
         isEn
-          ? `Sign type ${fullCode} approved!`
-          : `Đã tạo biển ${fullCode} và phê duyệt ca!`
+          ? `Sign type ${fullCode} created and queued for GPS verification.`
+          : `Đã tạo biển ${fullCode} và đưa lên Bounty Board chờ xác thực GPS.`
       )
 
       onSuccess()

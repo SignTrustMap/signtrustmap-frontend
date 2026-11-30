@@ -1,8 +1,13 @@
 import {
+  buildAutoMissingSignReportPayload,
+  isCandidateReviewableStatus,
+  isGpsOnlySubmission,
+  resolveCatalogSignImageUrl,
   resolveS3Url,
   resolveCdnUrl,
   selectReviewQueue,
   selectReviewHistory,
+  toSubmission,
 } from '@/api/reviews/review-workflow';
 
 describe('Review Workflow API & Transformation Module', () => {
@@ -138,6 +143,81 @@ describe('Review Workflow API & Transformation Module', () => {
       expect(history[0].submission.title).toBe('Đường cấm (P.101)');
       expect(history[1].action).toBe('declined');
       expect(history[1].submission.title).toBe('Curve ahead');
+    });
+  });
+
+  describe('Flow 4 helpers', () => {
+    it('builds distinct proposedName and description per candidate without parentheses', () => {
+      const first = buildAutoMissingSignReportPayload({
+        candidateId: 'abcdef12-3456-7890',
+        address: 'Đường Lê Lợi, Quận 1',
+        latitude: 10.7721,
+        longitude: 106.6983,
+        aiTitle: 'Cấm đi ngược chiều (P.102)',
+      });
+      const second = buildAutoMissingSignReportPayload({
+        candidateId: '99887766-1122-3344',
+        address: 'Đường Lê Lợi, Quận 1',
+        latitude: 10.7721,
+        longitude: 106.6983,
+        aiTitle: 'Cấm đi ngược chiều (P.102)',
+      });
+
+      expect(first.proposedName).toBe('Biển mới tại Đường Lê Lợi, Quận 1');
+      expect(second.proposedName).toBe('Biển mới tại Đường Lê Lợi, Quận 1');
+      expect(first.proposedName).not.toContain('P.102');
+      expect(first.proposedName).not.toContain('#');
+      expect(first.proposedName).not.toContain('(');
+      expect(first.description).toBe(
+        'Reviewer báo cáo biển báo chưa có trong danh mục tại Đường Lê Lợi, Quận 1. AI nhận diện: P.102 - Cấm đi ngược chiều. Mã Candidate #ABCDEF.'
+      );
+      expect(second.description).toBe(
+        'Reviewer báo cáo biển báo chưa có trong danh mục tại Đường Lê Lợi, Quận 1. AI nhận diện: P.102 - Cấm đi ngược chiều. Mã Candidate #998877.'
+      );
+      expect(first.description).not.toBe(second.description);
+      expect(first.description).not.toContain('(');
+    });
+
+    it('maps WAITING_FOR_GPS candidates using selectedSignType and GPS_ONLY metadata', () => {
+      const sub = toSubmission({
+        id: 'cand-wfg',
+        submissionId: 'sub-wfg',
+        createdAt: '2026-11-30T10:00:00.000Z',
+        status: 'WAITING_FOR_GPS',
+        selectedSignType: {
+          id: 99,
+          signCode: 'P.999',
+          nameVi: 'Biển mới duyệt',
+          nameEn: 'Approved New Sign',
+        },
+        predictedSignType: {
+          id: 1,
+          signCode: 'P.102',
+          nameVi: 'Biển cũ',
+          nameEn: 'Old Sign',
+        },
+        votesCount: 1,
+      });
+
+      expect(sub.predictedSignTypeId).toBe(99);
+      expect(sub.title).toContain('Biển mới duyệt');
+      expect(sub.verificationMode).toBe('GPS_ONLY');
+      expect(sub.requiresClassVote).toBe(false);
+      expect(sub.requiredGpsVerifications).toBe(3);
+      expect(isCandidateReviewableStatus('WAITING_FOR_GPS')).toBe(true);
+      expect(isGpsOnlySubmission(sub)).toBe(true);
+    });
+
+    it('normalizes catalog representative URLs identically to Ops and Web', () => {
+      expect(resolveCatalogSignImageUrl('representative/p128.svg', 'P.128')).toBe(
+        'https://s3.signmap.site/stm-catalog-images/representative/P.128.svg',
+      );
+      expect(resolveCatalogSignImageUrl('https://s3.signmap.site/stm-catalog-images/svg/old.svg', 'p128')).toBe(
+        'https://s3.signmap.site/stm-catalog-images/representative/P.128.svg',
+      );
+      expect(resolveCatalogSignImageUrl(null, 'P.128')).toBe(
+        'https://s3.signmap.site/stm-catalog-images/representative/P.128.svg',
+      );
     });
   });
 });

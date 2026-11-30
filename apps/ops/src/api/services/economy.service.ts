@@ -62,6 +62,16 @@ export interface TopupPackageAdminItem {
   priceVnd: string | number
   creditAmount: number
   isActive: boolean
+  orderCount?: number
+  settledOrderCount?: number
+}
+
+export interface TopupPackagesPaginatedResponse {
+  items: TopupPackageAdminItem[]
+  total: number
+  page: number
+  pageSize: number
+  totalPages: number
 }
 
 export interface CreateTopupPackageInput {
@@ -215,8 +225,18 @@ export const economyService = {
   // ── Top-up Packages (Admin CRUD) ─────────────────────────────────
   getTopupPackages: async (): Promise<{ items: TopupPackageAdminItem[]; readOnlyFallback: boolean }> => {
     try {
-      const res = await http.get<TopupPackageAdminItem[]>(API_ENDPOINTS.ECONOMY.TOPUP_PACKAGES)
-      return { items: Array.isArray(res) ? res : [], readOnlyFallback: false }
+      const res = await http.get<TopupPackageAdminItem[] | TopupPackagesPaginatedResponse>(
+        API_ENDPOINTS.ECONOMY.TOPUP_PACKAGES,
+        {
+          params: {
+            page: 1,
+            pageSize: 100,
+            excludeCustom: 'true',
+          },
+        }
+      )
+      const items = Array.isArray(res) ? res : Array.isArray(res?.items) ? res.items : []
+      return { items, readOnlyFallback: false }
     } catch (err: any) {
       const status = err?.statusCode ?? err?.response?.status
       if (status === 404) {
@@ -244,9 +264,13 @@ export const economyService = {
     return http.patch<TopupPackageAdminItem>(API_ENDPOINTS.ECONOMY.TOPUP_PACKAGE_TOGGLE(id))
   },
 
-  deleteTopupPackage: async (id: number): Promise<{ deleted: boolean; id: number }> => {
-    return http.delete<{ deleted: boolean; id: number }>(
-      API_ENDPOINTS.ECONOMY.TOPUP_PACKAGE_DETAIL(id)
+  deleteTopupPackage: async (
+    id: number,
+    hard = true
+  ): Promise<{ deleted: boolean; hardDeleted?: boolean; id: number; isActive?: boolean }> => {
+    return http.delete<{ deleted: boolean; hardDeleted?: boolean; id: number; isActive?: boolean }>(
+      API_ENDPOINTS.ECONOMY.TOPUP_PACKAGE_DETAIL(id),
+      { params: { hard: hard ? 'true' : 'false' } }
     )
   },
 }

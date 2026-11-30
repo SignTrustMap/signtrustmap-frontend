@@ -47,6 +47,12 @@ function getStatusBadgeConfig(status?: string) {
         badgeClass: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400 border-emerald-200 dark:border-emerald-500/30',
         textColor: 'text-emerald-600 dark:text-emerald-400',
       }
+    case 'WAITING_FOR_GPS':
+      return {
+        label: 'Chờ xác thực GPS',
+        badgeClass: 'bg-violet-50 text-violet-700 dark:bg-violet-500/15 dark:text-violet-300 border-violet-200 dark:border-violet-500/30',
+        textColor: 'text-violet-600 dark:text-violet-300',
+      }
     case 'IN_CONSENSUS':
       return {
         label: 'Đang thẩm định',
@@ -159,10 +165,13 @@ export function CandidateInspectionModal({
   const hasBothImages = Boolean(cropUrl && bestFrameUrl)
 
   // Sign Type
-  const signType = candidate?.predictedSignType
+  const signType = candidate?.selectedSignType || candidate?.predictedSignType
   const signCode = signType?.signCode || '—'
   const signName = signType?.nameVi || signType?.nameEn || 'Biển báo giao thông'
   const signGraphicEntry = signCode !== '—' ? { code: signCode, nameVi: signName } : null
+  const isWaitingForGps = candidate?.status === 'WAITING_FOR_GPS'
+  const gpsVotesCount = candidate?.votesCount ?? data?.voteCount ?? 0
+  const requiredGpsCount = data?.requiredGpsVerifications ?? candidate?.requiredGpsVerifications ?? 3
 
   // Confidence
   const rawScore = candidate?.confidenceScore ?? 0.85
@@ -547,17 +556,23 @@ export function CandidateInspectionModal({
                     <div className="flex items-center justify-between text-xs font-bold text-gray-900 dark:text-white">
                       <div className="flex items-center gap-1.5">
                         <Clock size={14} className="text-[#007b8b] dark:text-[#00c4de]" />
-                        <span>Tiến trình thẩm định cộng đồng</span>
+                        <span>
+                          {isWaitingForGps ? 'Tiến độ xác thực GPS' : 'Tiến trình thẩm định cộng đồng'}
+                        </span>
                       </div>
                       <span className="text-xs font-mono font-bold text-gray-600 dark:text-gray-300">
-                        {data?.voteCount || 0} phiếu đã biểu quyết
+                        {isWaitingForGps
+                          ? `${gpsVotesCount} / ${requiredGpsCount} lượt`
+                          : `${data?.voteCount || 0} phiếu đã biểu quyết`}
                       </span>
                     </div>
 
                     <div className="p-2 rounded-lg bg-white dark:bg-black/20 text-xs text-gray-600 dark:text-gray-300 flex items-start gap-2">
                       <CheckCircle size={14} className="text-blue-500 shrink-0 mt-0.5" />
                       <p className="text-[11px] text-gray-500 dark:text-gray-400 leading-relaxed">
-                        Ứng viên đang trong hàng đợi thẩm định cộng đồng. Hệ thống cần đạt ngưỡng đồng thuận để tự động xuất bản lên bản đồ số.
+                        {isWaitingForGps
+                          ? 'Loại biển đã được duyệt. Đang chờ cộng đồng xác thực vị trí GPS thực tế để đưa lên bản đồ.'
+                          : 'Ứng viên đang trong hàng đợi thẩm định cộng đồng. Hệ thống cần đạt ngưỡng đồng thuận để tự động xuất bản lên bản đồ số.'}
                       </p>
                     </div>
 

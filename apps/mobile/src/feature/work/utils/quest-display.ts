@@ -1,4 +1,8 @@
-import type { QuestTargetType, ReviewerQuestClaim } from '@/types/bountyBoardType';
+import type {
+  QuestTargetType,
+  QuestVerificationMode,
+  ReviewerQuestClaim,
+} from '@/types/bountyBoardType';
 
 /**
  * Returns true when a bounty quest claim is still active and not expired.
@@ -94,8 +98,30 @@ export function formatQuestLocation(item: {
 }
 
 /**
- * Maps a quest target type to a simple Vietnamese label.
+ * Maps a quest target type and optional verification mode to a simple Vietnamese label.
  */
-export function getQuestTypeLabel(targetType: QuestTargetType): string {
+export function getQuestTypeLabel(
+  targetType: QuestTargetType,
+  verificationMode?: QuestVerificationMode | string | null,
+  targetStatus?: string | null,
+): string {
+  if (verificationMode === 'GPS_ONLY' || targetStatus === 'WAITING_FOR_GPS') {
+    return 'Xác thực GPS';
+  }
   return targetType === 'CANDIDATE_VALIDATION' ? 'Biển báo mới' : 'Biển cần kiểm tra lại';
+}
+
+/**
+ * Formats GPS verification progress for WAITING_FOR_GPS quests without parentheses.
+ */
+export function formatGpsQuestProgress(
+  votesCount?: number | null,
+  requiredGpsVerifications?: number | null,
+): string {
+  const current = typeof votesCount === 'number' && Number.isFinite(votesCount) ? votesCount : 0;
+  const total =
+    typeof requiredGpsVerifications === 'number' && requiredGpsVerifications > 0
+      ? requiredGpsVerifications
+      : 3;
+  return `${current}/${total} lượt`;
 }

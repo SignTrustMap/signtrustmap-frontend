@@ -446,4 +446,58 @@ describe('Bounty Board API, hooks, cards, banner, and modal branch coverage', ()
     );
     expect(sNull.getByText('Biển báo giao thông')).toBeTruthy();
   });
+
+  it('renders GPS_ONLY quest badges and x/n progress on BountyQuestCard and ActiveQuestItemCard without parentheses', async () => {
+    const gpsQuest: BountyQuestItem = {
+      targetType: 'CANDIDATE_VALIDATION',
+      targetId: 'cand-gps-1',
+      targetStatus: 'WAITING_FOR_GPS',
+      verificationMode: 'GPS_ONLY',
+      requiresClassVote: false,
+      requiredGpsVerifications: 3,
+      title: 'Verify GPS',
+      signCode: 'P.999',
+      signName: 'Biển cấm mới',
+      signCropUrl: null,
+      latitude: 10.77,
+      longitude: 106.7,
+      distanceMeters: 45,
+      votesCount: 1,
+      isPromoted: true,
+      baseRewardCredits: 15,
+      escalatedBonusCredits: 0,
+      totalRewardCredits: 15,
+    };
+
+    const qScreen = await render(<BountyQuestCard quest={gpsQuest} onClaim={jest.fn()} />);
+    expect(qScreen.getByText('Xác thực GPS')).toBeTruthy();
+    expect(qScreen.getByText('Cách 45 m • 1/3 lượt')).toBeTruthy();
+
+    const gpsClaim: ReviewerQuestClaim = {
+      id: 'claim-gps-1',
+      reviewerId: 'rev-1',
+      targetType: 'CANDIDATE_VALIDATION',
+      targetId: 'cand-gps-1',
+      status: 'CLAIMED',
+      timeLimitMinutes: 120,
+      claimedAt: new Date().toISOString(),
+      expiresAt: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
+      completedAt: null,
+      baseRewardCredits: 15,
+      escalatedBonusCredits: 0,
+      penaltyApplied: false,
+      penaltyNotes: null,
+      verificationMode: 'GPS_ONLY',
+      requiresClassVote: false,
+      requiredGpsVerifications: 3,
+      votesCount: 2,
+      signCode: 'P.999',
+      signName: 'Biển cấm mới',
+      distanceMeters: 30,
+    };
+
+    const cScreen = await render(<ActiveQuestItemCard claim={gpsClaim} onAbandon={jest.fn()} />);
+    expect(cScreen.getByText('Xác thực GPS')).toBeTruthy();
+    expect(cScreen.getByText('2/3 lượt')).toBeTruthy();
+  });
 });

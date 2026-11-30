@@ -72,12 +72,12 @@ export function TopupPackageModal({
       setValidationError('Vui lòng nhập tên gói.')
       return
     }
-    if (!Number.isFinite(parsedPrice) || parsedPrice <= 0) {
-      setValidationError('Mệnh giá phải lớn hơn 0.')
+    if (!Number.isFinite(parsedPrice) || parsedPrice < 1000 || parsedPrice > 999999999) {
+      setValidationError('Giá phải từ 1.000 đến 999.999.999 ₫.')
       return
     }
-    if (!Number.isInteger(parsedCredits) || parsedCredits <= 0) {
-      setValidationError('Số credit phải là số nguyên lớn hơn 0.')
+    if (!Number.isInteger(parsedCredits) || parsedCredits < 1 || parsedCredits > 1000000) {
+      setValidationError('Số credit phải là số nguyên từ 1 đến 1.000.000.')
       return
     }
 
@@ -131,7 +131,8 @@ export function TopupPackageModal({
               <div className="relative">
                 <input
                   type="number"
-                  min={1}
+                  min={1000}
+                  max={999999999}
                   step={1}
                   value={priceVnd}
                   onChange={(e) => setPriceVnd(e.target.value)}
@@ -151,6 +152,7 @@ export function TopupPackageModal({
               <input
                 type="number"
                 min={1}
+                max={1000000}
                 step={1}
                 value={creditAmount}
                 onChange={(e) => setCreditAmount(e.target.value)}

@@ -2,10 +2,17 @@ export type QuestTargetType = 'CANDIDATE_VALIDATION' | 'REVALIDATION_TASK';
 
 export type QuestClaimStatus = 'CLAIMED' | 'COMPLETED' | 'EXPIRED' | 'ABANDONED';
 
+export type QuestVerificationMode = 'GPS_ONLY' | 'CLASS_AND_GPS' | 'REVALIDATION';
+
 export interface BountyQuestItem {
   targetType: QuestTargetType;
   targetId: string;
+  targetStatus?: string | null;
+  verificationMode?: QuestVerificationMode;
+  requiresClassVote?: boolean;
+  requiredGpsVerifications?: number | null;
   title: string;
+  signTypeId?: number | null;
   signCode: string | null;
   signName: string | null;
   signCropUrl: string | null;
@@ -39,6 +46,9 @@ export interface ReviewerQuestClaim {
   penaltyNotes: string | null;
   // Enriched metadata returned by /reviews/bounty-board/my-claims
   title?: string;
+  verificationMode?: QuestVerificationMode;
+  requiresClassVote?: boolean;
+  requiredGpsVerifications?: number | null;
   totalRewardCredits?: number;
   remainingSeconds?: number;
   isExpired?: boolean;
@@ -92,6 +102,9 @@ export interface CandidateCheckInResponse {
   canVote: boolean;
   candidateId: string;
   candidateStatus: string;
+  verificationMode?: QuestVerificationMode | string;
+  requiresClassVote?: boolean;
+  gpsEnforced?: boolean;
   distanceMeters: number | null;
   maxGeofenceRadius: number | null;
   isWithinProximity: boolean;

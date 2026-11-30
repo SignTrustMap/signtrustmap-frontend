@@ -54,10 +54,33 @@ jest.mock('@/api/reviews/review', () => ({
   getCandidateSignDetails: (...args: any[]) => mockGetCandidateDetails(...args),
 }));
 
-jest.mock('@/api/reviews/review-workflow', () => ({
-  extractCoordinateFromCandidate: (c: any) =>
-    c?.latitude != null ? { latitude: c.latitude, longitude: c.longitude } : { latitude: null, longitude: null },
-  resolveS3Url: (k?: string) => (k ? `https://s3.mock/${k}` : ''),
+jest.mock('@/api/reviews/review-workflow', () => {
+  const actual = jest.requireActual('@/api/reviews/review-workflow');
+  return {
+    ...actual,
+    extractCoordinateFromCandidate: (c: any) =>
+      c?.latitude != null ? { latitude: c.latitude, longitude: c.longitude } : { latitude: null, longitude: null },
+    resolveS3Url: (k?: string) => (k ? `https://s3.mock/${k}` : ''),
+  };
+});
+
+const mockCheckInMutateAsync = jest.fn();
+jest.mock('@/feature/work/hooks/use-bounty-board', () => ({
+  bountyKeys: {
+    all: (accountId?: string) => ['bounty-board', accountId],
+    available: (accountId: string | undefined, params: any) => ['bounty-board', accountId, 'available', params],
+    myClaims: (accountId?: string) => ['bounty-board', accountId, 'my-claims'],
+  },
+  useMyBountyClaims: () => ({ data: [], isLoading: false }),
+  useAvailableBountyQuests: () => ({ data: [], isLoading: false }),
+  useClaimBountyQuest: () => ({ mutateAsync: jest.fn(), isPending: false }),
+  useAbandonBountyQuest: () => ({ mutateAsync: jest.fn(), isPending: false }),
+  useCheckInCandidate: () => ({ mutateAsync: mockCheckInMutateAsync, isPending: false }),
+}));
+
+const mockFetchFreshGps = jest.fn().mockResolvedValue(null);
+jest.mock('@/feature/navigation/utils/gps', () => ({
+  fetchFreshGpsLocation: (...args: any[]) => mockFetchFreshGps(...args),
 }));
 
 jest.mock('@/feature/review/hooks/use-review', () => ({
@@ -243,6 +266,99 @@ describe('SubmissionReviewScreen Branch Coverage', () => {
     expect(mockReplace).toHaveBeenCalledWith({
       pathname: '/work/bounty-board',
       params: { targetType: 'CANDIDATE_VALIDATION' },
+    });
+  });
+
+  it('enforces 50m GPS check-in bar and handles GPS_ONLY mode without catalog class re-voting', async () => {
+    mockFetchFreshGps.mockResolvedValue({ latitude: 10.77, longitude: 106.7, accuracy: 8 });
+    mockCheckInMutateAsync.mockResolvedValue({
+      eligible: false,
+      canVote: false,
+      candidateId: 'cand-gps-1',
+      candidateStatus: 'WAITING_FOR_GPS',
+      verificationMode: 'GPS_ONLY',
+      requiresClassVote: false,
+      gpsEnforced: true,
+      distanceMeters: 120,
+      maxGeofenceRadius: 50,
+      isWithinProximity: false,
+      remainingDistanceMeters: 70,
+      message: 'Ngoài phạm vi 50m',
+    });
+
+    mockWorkflow = {
+      beginSubmissionCheck: jest.fn(),
+      cancelSubmissionCheck: jest.fn(),
+      completeCurrentReview: jest.fn().mockResolvedValue(true),
+      ensureCandidateInQueue: jest.fn().mockResolvedValue(true),
+      isLoading: false,
+      isSubmittingReview: false,
+      jumpToSubmissionIndex: jest.fn(),
+      jumpToSubmissionById: jest.fn(),
+      keepCurrentReviewAndNext: jest.fn().mockReturnValue(true),
+      pendingSubmissions: [
+        {
+          id: 'cand-gps-1',
+          title: 'Biển cấm mới',
+          captured: '10:30 AM',
+          location: 'Đường Lê Lợi, Q1',
+          surveyorId: 's-1',
+          image: { uri: 'https://s3.mock/crop.jpg' },
+          status: 'WAITING_FOR_GPS',
+          verificationMode: 'GPS_ONLY',
+          requiresClassVote: false,
+        },
+      ],
+      queueLoadVersion: 1,
+      recheckingSubmission: false,
+      reviewHistory: [{ action: 'approved', submission: { id: 'old-1' } }],
+      totalSubmissions: 1,
+      undoLastReview: jest.fn(),
+    };
+
+    const screen = await render(<SubmissionReviewScreen />);
+
+    await waitFor(() => {
+      expect(screen.getByText('Chưa đủ điều kiện vị trí')).toBeTruthy();
+      expect(screen.getByText('Xác nhận GPS')).toBeTruthy();
+      expect(screen.getByText('Không thấy')).toBeTruthy();
+    });
+
+    // Blocked when outside 50m
+    await fireEvent.press(screen.getByLabelText('Approve submission'));
+    expect(mockWorkflow.completeCurrentReview).not.toHaveBeenCalled();
+
+    // Move within 50m and refresh GPS check-in
+    mockCheckInMutateAsync.mockResolvedValue({
+      eligible: true,
+      canVote: true,
+      candidateId: 'cand-gps-1',
+      candidateStatus: 'WAITING_FOR_GPS',
+      verificationMode: 'GPS_ONLY',
+      requiresClassVote: false,
+      gpsEnforced: true,
+      distanceMeters: 18,
+      maxGeofenceRadius: 50,
+      isWithinProximity: true,
+      remainingDistanceMeters: 0,
+      message: 'Vị trí hợp lệ',
+    });
+    await fireEvent.press(screen.getByLabelText('Lấy lại vị trí'));
+
+    await waitFor(() => {
+      expect(screen.getByText('Vị trí hợp lệ · 18m')).toBeTruthy();
+    });
+
+    // Pressing Decline in GPS_ONLY submits Sign Not Found directly without opening catalog sheet
+    await fireEvent.press(screen.getByLabelText('Decline submission'));
+    await waitFor(() => {
+      expect(mockWorkflow.completeCurrentReview).toHaveBeenCalledWith(
+        'declined',
+        expect.objectContaining({
+          declineReason: 'Sign Not Found',
+          gpsCoords: { latitude: 10.77, longitude: 106.7, accuracyMeters: 8 },
+        }),
+      );
     });
   });
 });

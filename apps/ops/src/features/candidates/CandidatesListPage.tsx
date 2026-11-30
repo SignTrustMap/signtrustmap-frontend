@@ -22,6 +22,8 @@ export interface CandidateTableItem {
   confidenceScore: number
   status: string
   statusTagVi?: string
+  votesCount?: number
+  requiredGpsVerifications?: number | null
   cropImageUrl?: string
   bestFrameUrl?: string
   location: string
@@ -42,7 +44,24 @@ function formatDate(dateStr?: string): string {
   return `${hours}:${minutes} • ${day}/${month}/${year}`
 }
 
-function getStatusDisplay(status: string, statusTagVi?: string) {
+function getStatusDisplay(
+  status: string,
+  statusTagVi?: string,
+  votesCount?: number,
+  requiredGpsVerifications?: number | null,
+) {
+  if (status === 'WAITING_FOR_GPS') {
+    const requiredTotal = requiredGpsVerifications ?? 3
+    const progressSuffix =
+      typeof votesCount === 'number' ? ` · ${votesCount}/${requiredTotal} lượt` : ''
+    return {
+      label: `Chờ xác thực GPS${progressSuffix}`,
+      badgeClass:
+        'bg-violet-50 text-violet-700 dark:bg-violet-500/15 dark:text-violet-300 border-violet-200 dark:border-violet-500/30',
+      dotClass: 'bg-violet-500',
+    }
+  }
+
   if (statusTagVi) {
     if (status === 'RESOLVED' || status === 'VERIFIED') {
       return {
@@ -168,10 +187,15 @@ export default function CandidatesListPage() {
 
       if (Array.isArray(items)) {
         const mapped: CandidateTableItem[] = items.map((item: any) => {
-          const signCode = item.predictedSignType?.signCode || item.signCode || '—'
+          const resolvedSignType =
+            item.selectedSignType ??
+            item.candidate?.selectedSignType ??
+            item.predictedSignType ??
+            item.candidate?.predictedSignType
+          const signCode = resolvedSignType?.signCode || item.signCode || '—'
           const signName =
-            item.predictedSignType?.nameVi ||
-            item.predictedSignType?.nameEn ||
+            resolvedSignType?.nameVi ||
+            resolvedSignType?.nameEn ||
             item.signName ||
             'Biển báo giao thông'
 
@@ -202,13 +226,29 @@ export default function CandidatesListPage() {
               ? `#${String(item.submission?.surveyor_id || item.submission?.surveyorId || item.surveyorId).slice(0, 8)}`
               : 'Khảo sát viên ẩn danh')
 
+          const rawLifecycleStatus = item.lifecycleStatus || item.candidate?.status || item.status
+          const resolvedStatus =
+            rawLifecycleStatus === 'WAITING_FOR_GPS'
+              ? 'WAITING_FOR_GPS'
+              : item.statusTag || item.status || 'PENDING_REVIEW'
+          const resolvedVotesCount =
+            typeof item.votesCount === 'number'
+              ? item.votesCount
+              : typeof item.candidate?.votesCount === 'number'
+                ? item.candidate.votesCount
+                : undefined
+          const resolvedRequiredGps =
+            item.requiredGpsVerifications ?? item.candidate?.requiredGpsVerifications ?? null
+
           return {
             id: String(item.id),
             signCode,
             signName,
             confidenceScore,
-            status: item.statusTag || item.status || 'PENDING_REVIEW',
-            statusTagVi: item.statusTagVi,
+            status: resolvedStatus,
+            statusTagVi: resolvedStatus === 'WAITING_FOR_GPS' ? undefined : item.statusTagVi,
+            votesCount: resolvedVotesCount,
+            requiredGpsVerifications: resolvedRequiredGps,
             cropImageUrl: item.signCropUrl ? resolveImageUrl(item.signCropUrl) : undefined,
             bestFrameUrl: item.bestFrameUrl ? resolveImageUrl(item.bestFrameUrl) : undefined,
             location,
@@ -249,6 +289,7 @@ export default function CandidatesListPage() {
     { value: 'all', label: 'Tất cả trạng thái' },
     { value: 'PENDING_REVIEW', label: 'Chưa xử lý' },
     { value: 'IN_CONSENSUS', label: 'Đang xem xét' },
+    { value: 'WAITING_FOR_GPS', label: 'Chờ xác thực GPS' },
     { value: 'RESOLVED', label: 'Đã giải quyết' },
   ]
 
@@ -375,7 +416,12 @@ export default function CandidatesListPage() {
                   </tr>
                 ) : (
                   candidates.map((c) => {
-                    const status = getStatusDisplay(c.status, c.statusTagVi)
+                    const status = getStatusDisplay(
+                      c.status,
+                      c.statusTagVi,
+                      c.votesCount,
+                      c.requiredGpsVerifications,
+                    )
                     const signEntry = c.signCode !== '—' ? { code: c.signCode, nameVi: c.signName } : null
                     const hasImgError = failedImages[c.id] || !c.cropImageUrl
 

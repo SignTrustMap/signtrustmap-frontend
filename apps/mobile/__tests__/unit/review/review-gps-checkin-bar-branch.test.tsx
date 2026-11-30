@@ -68,7 +68,7 @@ describe('ReviewGpsCheckInBar branch coverage', () => {
         onRefreshLocation={onRefresh}
       />,
     );
-    expect(screen.getByText('Đang kiểm tra vị trí hiện tại...')).toBeTruthy();
+    expect(screen.getByText('Đang kiểm tra vị trí...')).toBeTruthy();
 
     // 2. Expired claim status
     await screen.rerender(
@@ -104,9 +104,8 @@ describe('ReviewGpsCheckInBar branch coverage', () => {
     await act(async () => {
       jest.advanceTimersByTime(1100);
     });
-    expect(screen.getByText('Vị trí hợp lệ để đánh giá')).toBeTruthy();
-    expect(screen.getByText('Bạn đang cách biển báo 22 mét.')).toBeTruthy();
-    expect(screen.getByText(/Thời gian còn lại:/)).toBeTruthy();
+    expect(screen.getByText('Vị trí hợp lệ · 22m')).toBeTruthy();
+    expect(screen.getByText(/^\d{2}:\d{2}:\d{2}$/)).toBeTruthy();
 
     // 5. Not eligible with remaining distance + navigate button
     await screen.rerender(
@@ -118,7 +117,7 @@ describe('ReviewGpsCheckInBar branch coverage', () => {
       />,
     );
     expect(screen.getByText('Chưa đủ điều kiện vị trí')).toBeTruthy();
-    expect(screen.getByText(/di chuyển lại gần thêm 70 mét/)).toBeTruthy();
+    expect(screen.getByText(/Cần lại gần thêm 70m/)).toBeTruthy();
 
     await fireEvent.press(screen.getByLabelText('Chỉ đường tới biển báo'));
     expect(onNavigate).toHaveBeenCalled();
@@ -133,7 +132,7 @@ describe('ReviewGpsCheckInBar branch coverage', () => {
         onRefreshLocation={onRefresh}
       />,
     );
-    expect(screen.getByText(/trong phạm vi 50 mét/)).toBeTruthy();
+    expect(screen.getByText(/phạm vi 50m/)).toBeTruthy();
 
     await screen.rerender(
       <ReviewGpsCheckInBar
@@ -142,7 +141,7 @@ describe('ReviewGpsCheckInBar branch coverage', () => {
         onRefreshLocation={onRefresh}
       />,
     );
-    expect(screen.getByText('Vị trí hợp lệ để đánh giá')).toBeTruthy();
+    expect(screen.getByText('Vị trí hợp lệ')).toBeTruthy();
 
     jest.useRealTimers();
   });

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { ArrowsClockwise, CircleNotch, Plus } from '@phosphor-icons/react'
 import PageHeader from '@/components/common/PageHeader'
@@ -17,6 +18,7 @@ import { RewardRuleModal } from './components/RewardRuleModal'
 import { TopupPackageModal } from './components/TopupPackageModal'
 
 const FEE_ACTIVITY_TYPES = new Set(['NAVIGATION_FEE', 'CUSTOM_PROFILE_SPEND'])
+type EconomyTab = 'rules' | 'packages'
 
 function formatVnd(amount: string | number): string {
   const num = Math.round(Number(amount) || 0)
@@ -26,6 +28,22 @@ function formatVnd(amount: string | number): string {
 export default function CreditRulesPage() {
   const { t } = useTranslation('ops')
   const toast = useToast()
+  const [searchParams, setSearchParams] = useSearchParams()
+
+  const activeTab: EconomyTab = searchParams.get('tab') === 'packages' ? 'packages' : 'rules'
+  const setActiveTab = useCallback(
+    (tab: EconomyTab) => {
+      setSearchParams(
+        (prev) => {
+          const next = new URLSearchParams(prev)
+          next.set('tab', tab)
+          return next
+        },
+        { replace: true }
+      )
+    },
+    [setSearchParams]
+  )
 
   const [rules, setRules] = useState<RewardRuleItem[]>([])
   const [packages, setPackages] = useState<TopupPackageAdminItem[]>([])
@@ -171,8 +189,14 @@ export default function CreditRulesPage() {
   const handleDeletePackage = async (pkg: TopupPackageAdminItem) => {
     setIsSavingPkg(true)
     try {
-      await economyService.deleteTopupPackage(pkg.id)
-      setPackages((prev) => prev.filter((p) => p.id !== pkg.id))
+      const res = await economyService.deleteTopupPackage(pkg.id, true)
+      if (res?.hardDeleted === false) {
+        setPackages((prev) =>
+          prev.map((p) => (p.id === pkg.id ? { ...p, isActive: false } : p))
+        )
+      } else {
+        setPackages((prev) => prev.filter((p) => p.id !== pkg.id))
+      }
       toast.success(t('economy.toast_pkg_deleted'))
       setIsPkgModalOpen(false)
       setEditingPackage(null)
@@ -189,7 +213,7 @@ export default function CreditRulesPage() {
   }
 
   return (
-    <div className="p-6 sm:p-8 max-w-7xl mx-auto space-y-6 w-full text-left">
+    <div className="p-6 sm:p-8 max-w-7xl mx-auto space-y-5 w-full text-left animate-in fade-in duration-200">
       <PageHeader
         title={t('economy.title')}
         actions={
@@ -198,230 +222,255 @@ export default function CreditRulesPage() {
             onClick={() => void fetchAll(true)}
             disabled={isLoading || isRefreshing}
             title={t('economy.btn_refresh')}
-            className="inline-flex items-center gap-2 h-10 px-4 rounded-xl border border-[#E8E4E3] dark:border-white/15 bg-white dark:bg-[#0A171C] text-sm font-medium text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-white/5 transition-colors disabled:opacity-60"
+            className="p-2 border border-neutral-200 dark:border-white/15 bg-white dark:bg-white/5 hover:bg-neutral-50 dark:hover:bg-white/10 text-neutral-700 dark:text-neutral-200 rounded-xl transition-colors cursor-pointer shrink-0 disabled:opacity-50"
           >
-            <ArrowsClockwise className={`h-4 w-4 ${isRefreshing ? 'animate-spin' : ''}`} />
-            <span>{t('economy.btn_refresh')}</span>
+            <ArrowsClockwise size={16} weight="bold" className={isRefreshing ? 'animate-spin' : ''} />
           </button>
         }
       />
 
-      {/* Section 1: Credit Rates by Activity */}
-      <section className="rounded-2xl border border-[#E8E4E3] dark:border-white/10 bg-white dark:bg-[#0A171C] shadow-xs overflow-hidden">
-        <div className="flex items-center justify-between gap-3 px-6 py-4 border-b border-[#E8E4E3] dark:border-white/10">
-          <h2 className="text-base font-semibold text-gray-900 dark:text-white">
-            {t('economy.sec_rules')}
-          </h2>
+      {/* Segmented Tab Bar (/settings pattern) + Contextual Primary Action */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="p-1 bg-neutral-100 dark:bg-neutral-900/80 border border-neutral-200/80 dark:border-white/10 rounded-xl inline-flex items-center gap-1 shadow-2xs max-w-full overflow-x-auto flex-nowrap scrollbar-none">
+          <button
+            type="button"
+            onClick={() => setActiveTab('rules')}
+            className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors duration-150 whitespace-nowrap flex items-center gap-1.5 cursor-pointer shrink-0 ${
+              activeTab === 'rules'
+                ? 'bg-white dark:bg-[#0A171C] text-neutral-900 dark:text-white shadow-xs border border-neutral-200/60 dark:border-white/10'
+                : 'text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-white hover:bg-white/40 dark:hover:bg-white/5 border border-transparent'
+            }`}
+          >
+            <span>{t('economy.sec_rules')}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveTab('packages')}
+            className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors duration-150 whitespace-nowrap flex items-center gap-1.5 cursor-pointer shrink-0 ${
+              activeTab === 'packages'
+                ? 'bg-white dark:bg-[#0A171C] text-neutral-900 dark:text-white shadow-xs border border-neutral-200/60 dark:border-white/10'
+                : 'text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-white hover:bg-white/40 dark:hover:bg-white/5 border border-transparent'
+            }`}
+          >
+            <span>{t('economy.sec_topup')}</span>
+          </button>
+        </div>
+
+        {activeTab === 'rules' ? (
           <button
             type="button"
             onClick={() => {
               setEditingRule(null)
               setIsRuleModalOpen(true)
             }}
-            className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#007b8b] hover:bg-[#006977] px-4 py-2 text-sm font-medium text-white transition-colors shrink-0"
+            className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#007b8b] hover:bg-[#006977] px-3.5 py-2 text-xs font-semibold text-white transition-colors cursor-pointer shrink-0"
           >
-            <Plus className="h-4 w-4" />
+            <Plus size={14} weight="bold" />
             <span>{t('economy.btn_add_rule')}</span>
           </button>
-        </div>
-
-        {isLoading ? (
-          <div className="flex items-center justify-center py-12 text-gray-500 dark:text-gray-400">
-            <CircleNotch className="h-5 w-5 animate-spin text-[#007b8b]" />
-          </div>
-        ) : rulesError ? (
-          <div className="px-6 py-8 text-sm text-red-600 dark:text-red-400">{rulesError}</div>
-        ) : sortedRules.length === 0 ? (
-          <div className="px-6 py-10 text-center text-sm text-gray-500 dark:text-gray-400">
-            {t('economy.empty_rules')}
-          </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse">
-              <thead>
-                <tr className="border-b border-[#E8E4E3] dark:border-white/10 bg-gray-50/70 dark:bg-white/[0.02] text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
-                  <th className="px-6 py-3">{t('economy.lbl_activity_type')}</th>
-                  <th className="px-4 py-3">{t('economy.lbl_rule_category')}</th>
-                  <th className="px-4 py-3 text-right">{t('economy.lbl_base_amount')}</th>
-                  <th className="px-4 py-3 text-right">{t('economy.lbl_daily_limit')}</th>
-                  <th className="px-6 py-3 text-right">{t('economy.lbl_status')}</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-gray-100 dark:divide-white/5 text-sm">
-                {sortedRules.map((rule) => {
-                  const isFee = FEE_ACTIVITY_TYPES.has(rule.activityType)
-                  const activityTitle = t(`economy.activities.${rule.activityType}`, {
-                    defaultValue: rule.activityType,
-                  })
-                  const isToggling = togglingRuleId === rule.id
-
-                  return (
-                    <tr
-                      key={rule.id}
-                      onClick={() => {
-                        setEditingRule(rule)
-                        setIsRuleModalOpen(true)
-                      }}
-                      className="cursor-pointer hover:bg-[#007b8b]/[0.04] dark:hover:bg-[#00c4de]/[0.05] transition-colors"
-                    >
-                      <td className="px-6 py-3.5 font-medium text-gray-900 dark:text-white">
-                        {activityTitle}
-                      </td>
-                      <td className="px-4 py-3.5 whitespace-nowrap">
-                        <span
-                          className={`inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium ${
-                            isFee
-                              ? 'bg-[#007b8b]/10 text-[#007b8b] dark:bg-[#00c4de]/15 dark:text-[#00c4de]'
-                              : 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300'
-                          }`}
-                        >
-                          {isFee ? t('economy.cat_fee') : t('economy.cat_reward')}
-                        </span>
-                      </td>
-                      <td className="px-4 py-3.5 whitespace-nowrap text-right font-semibold tabular-nums text-gray-900 dark:text-white">
-                        {rule.baseAmount.toLocaleString('vi-VN')}
-                      </td>
-                      <td className="px-4 py-3.5 whitespace-nowrap text-right tabular-nums text-gray-600 dark:text-gray-300">
-                        {rule.dailyLimit.toLocaleString('vi-VN')}
-                      </td>
-                      <td
-                        className="px-6 py-3.5 whitespace-nowrap text-right"
-                        onClick={(e) => e.stopPropagation()}
-                      >
-                        <button
-                          type="button"
-                          disabled={isToggling}
-                          onClick={() => void handleToggleRule(rule)}
-                          className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium transition-opacity hover:opacity-80 disabled:opacity-50 ${
-                            rule.isActive
-                              ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300'
-                              : 'bg-gray-100 text-gray-600 dark:bg-white/10 dark:text-gray-400'
-                          }`}
-                        >
-                          {rule.isActive ? t('economy.status_active') : t('economy.status_inactive')}
-                        </button>
-                      </td>
-                    </tr>
-                  )
-                })}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </section>
-
-      {/* Section 2: Credit Packages */}
-      <section className="rounded-2xl border border-[#E8E4E3] dark:border-white/10 bg-white dark:bg-[#0A171C] shadow-xs overflow-hidden">
-        <div className="flex items-center justify-between gap-3 px-6 py-4 border-b border-[#E8E4E3] dark:border-white/10">
-          <h2 className="text-base font-semibold text-gray-900 dark:text-white">
-            {t('economy.sec_topup')}
-          </h2>
-          {!packagesReadOnly && (
+          !packagesReadOnly && (
             <button
               type="button"
               onClick={() => {
                 setEditingPackage(null)
                 setIsPkgModalOpen(true)
               }}
-              className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#007b8b] hover:bg-[#006977] px-4 py-2 text-sm font-medium text-white transition-colors shrink-0"
+              className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#007b8b] hover:bg-[#006977] px-3.5 py-2 text-xs font-semibold text-white transition-colors cursor-pointer shrink-0"
             >
-              <Plus className="h-4 w-4" />
+              <Plus size={14} weight="bold" />
               <span>{t('economy.btn_add_package')}</span>
             </button>
+          )
+        )}
+      </div>
+
+      {/* Tab Content */}
+      {activeTab === 'rules' ? (
+        <div className="bg-white dark:bg-[#0A171C] border border-[#E8E4E3] dark:border-white/10 rounded-2xl shadow-xs overflow-hidden">
+          {isLoading ? (
+            <div className="py-12 text-center">
+              <CircleNotch size={18} className="animate-spin text-[#007b8b] dark:text-[#00c4de] mx-auto" />
+            </div>
+          ) : rulesError ? (
+            <div className="px-6 py-8 text-xs font-medium text-red-600 dark:text-red-400">
+              {rulesError}
+            </div>
+          ) : sortedRules.length === 0 ? (
+            <div className="py-12 text-center text-xs font-medium text-gray-500 dark:text-gray-400">
+              {t('economy.empty_rules')}
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead className="bg-gray-50/80 dark:bg-white/5 text-gray-500 dark:text-gray-400 font-mono border-b border-gray-200 dark:border-white/10">
+                  <tr>
+                    <th className="py-3 px-5 font-semibold">{t('economy.lbl_activity_type')}</th>
+                    <th className="py-3 px-4 font-semibold">{t('economy.lbl_rule_category')}</th>
+                    <th className="py-3 px-4 font-semibold text-right">{t('economy.lbl_base_amount')}</th>
+                    <th className="py-3 px-4 font-semibold text-right">{t('economy.lbl_daily_limit')}</th>
+                    <th className="py-3 px-5 font-semibold text-right">{t('economy.lbl_status')}</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-gray-100 dark:divide-white/5">
+                  {sortedRules.map((rule) => {
+                    const isFee = FEE_ACTIVITY_TYPES.has(rule.activityType)
+                    const activityTitle = t(`economy.activities.${rule.activityType}`, {
+                      defaultValue: rule.activityType,
+                    })
+                    const isToggling = togglingRuleId === rule.id
+
+                    return (
+                      <tr
+                        key={rule.id}
+                        onClick={() => {
+                          setEditingRule(rule)
+                          setIsRuleModalOpen(true)
+                        }}
+                        className="hover:bg-neutral-50/80 dark:hover:bg-white/[0.03] transition-colors cursor-pointer group"
+                      >
+                        <td className="py-3.5 px-5 font-medium text-gray-900 dark:text-gray-100 group-hover:text-[#007b8b] dark:group-hover:text-[#00c4de] group-hover:underline">
+                          {activityTitle}
+                        </td>
+                        <td className="py-3.5 px-4 whitespace-nowrap text-gray-600 dark:text-gray-300">
+                          {isFee ? t('economy.cat_fee') : t('economy.cat_reward')}
+                        </td>
+                        <td className="py-3.5 px-4 whitespace-nowrap text-right font-mono font-semibold tabular-nums text-gray-900 dark:text-white">
+                          {rule.baseAmount.toLocaleString('vi-VN')}
+                        </td>
+                        <td className="py-3.5 px-4 whitespace-nowrap text-right font-mono tabular-nums text-gray-500 dark:text-gray-400">
+                          {rule.dailyLimit.toLocaleString('vi-VN')}
+                        </td>
+                        <td
+                          className="py-3.5 px-5 whitespace-nowrap text-right"
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          <button
+                            type="button"
+                            disabled={isToggling}
+                            onClick={() => void handleToggleRule(rule)}
+                            className={`font-medium transition-opacity hover:opacity-75 disabled:opacity-50 cursor-pointer ${
+                              rule.isActive
+                                ? 'text-emerald-600 dark:text-emerald-400'
+                                : 'text-gray-400 dark:text-gray-500'
+                            }`}
+                          >
+                            {rule.isActive ? t('economy.status_active') : t('economy.status_inactive')}
+                          </button>
+                        </td>
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              </table>
+            </div>
           )}
         </div>
+      ) : (
+        <div className="bg-white dark:bg-[#0A171C] border border-[#E8E4E3] dark:border-white/10 rounded-2xl shadow-xs overflow-hidden">
+          {packagesReadOnly && (
+            <div className="px-5 py-3 border-b border-amber-200/70 dark:border-amber-500/20 bg-amber-50/70 dark:bg-amber-500/10 text-xs font-medium text-amber-800 dark:text-amber-200">
+              {t('economy.warn_packages_readonly')}
+            </div>
+          )}
 
-        {packagesReadOnly && (
-          <div className="px-6 py-3 border-b border-amber-200/70 dark:border-amber-500/20 bg-amber-50/70 dark:bg-amber-500/10 text-xs font-medium text-amber-800 dark:text-amber-200">
-            {t('economy.warn_packages_readonly')}
-          </div>
-        )}
+          {isLoading ? (
+            <div className="py-12 text-center">
+              <CircleNotch size={18} className="animate-spin text-[#007b8b] dark:text-[#00c4de] mx-auto" />
+            </div>
+          ) : packagesError ? (
+            <div className="px-6 py-8 text-xs font-medium text-red-600 dark:text-red-400">
+              {packagesError}
+            </div>
+          ) : packages.length === 0 ? (
+            <div className="py-12 text-center text-xs font-medium text-gray-500 dark:text-gray-400">
+              {t('economy.empty_packages')}
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead className="bg-gray-50/80 dark:bg-white/5 text-gray-500 dark:text-gray-400 font-mono border-b border-gray-200 dark:border-white/10">
+                  <tr>
+                    <th className="py-3 px-5 font-semibold">{t('economy.lbl_pkg_name')}</th>
+                    <th className="py-3 px-4 font-semibold text-right">{t('economy.lbl_price_vnd')}</th>
+                    <th className="py-3 px-4 font-semibold text-right">{t('economy.lbl_credit_amount')}</th>
+                    <th className="py-3 px-4 font-semibold text-right">{t('economy.lbl_unit_rate')}</th>
+                    <th className="py-3 px-5 font-semibold text-right">{t('economy.lbl_status')}</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-gray-100 dark:divide-white/5">
+                  {packages.map((pkg) => {
+                    const unitRate =
+                      pkg.creditAmount > 0
+                        ? Math.round(Number(pkg.priceVnd) / pkg.creditAmount)
+                        : 0
+                    const isToggling = togglingPkgId === pkg.id
 
-        {isLoading ? (
-          <div className="flex items-center justify-center py-12 text-gray-500 dark:text-gray-400">
-            <CircleNotch className="h-5 w-5 animate-spin text-[#007b8b]" />
-          </div>
-        ) : packagesError ? (
-          <div className="px-6 py-8 text-sm text-red-600 dark:text-red-400">{packagesError}</div>
-        ) : packages.length === 0 ? (
-          <div className="px-6 py-10 text-center text-sm text-gray-500 dark:text-gray-400">
-            {t('economy.empty_packages')}
-          </div>
-        ) : (
-          <div className="overflow-x-auto max-h-[380px] overflow-y-auto">
-            <table className="w-full text-left border-collapse">
-              <thead className="sticky top-0 z-10 bg-gray-50 dark:bg-[#0D1E25]">
-                <tr className="border-b border-[#E8E4E3] dark:border-white/10 text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
-                  <th className="px-6 py-3">{t('economy.lbl_pkg_name')}</th>
-                  <th className="px-4 py-3 text-right">{t('economy.lbl_price_vnd')}</th>
-                  <th className="px-4 py-3 text-right">{t('economy.lbl_credit_amount')}</th>
-                  <th className="px-4 py-3 text-right">{t('economy.lbl_unit_rate')}</th>
-                  <th className="px-6 py-3 text-right">{t('economy.lbl_status')}</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-gray-100 dark:divide-white/5 text-sm">
-                {packages.map((pkg) => {
-                  const unitRate =
-                    pkg.creditAmount > 0
-                      ? Math.round(Number(pkg.priceVnd) / pkg.creditAmount)
-                      : 0
-                  const isToggling = togglingPkgId === pkg.id
-
-                  return (
-                    <tr
-                      key={pkg.id}
-                      onClick={() => {
-                        if (packagesReadOnly) return
-                        setEditingPackage(pkg)
-                        setIsPkgModalOpen(true)
-                      }}
-                      className={`transition-colors ${
-                        packagesReadOnly
-                          ? ''
-                          : 'cursor-pointer hover:bg-[#007b8b]/[0.04] dark:hover:bg-[#00c4de]/[0.05]'
-                      }`}
-                    >
-                      <td className="px-6 py-3.5 font-medium text-gray-900 dark:text-white">
-                        {pkg.packageName}
-                      </td>
-                      <td className="px-4 py-3.5 whitespace-nowrap text-right font-semibold tabular-nums text-gray-900 dark:text-white">
-                        {formatVnd(pkg.priceVnd)}
-                      </td>
-                      <td className="px-4 py-3.5 whitespace-nowrap text-right font-semibold tabular-nums text-[#007b8b] dark:text-[#00c4de]">
-                        {pkg.creditAmount.toLocaleString('vi-VN')}
-                      </td>
-                      <td className="px-4 py-3.5 whitespace-nowrap text-right tabular-nums text-gray-600 dark:text-gray-300">
-                        {formatVnd(unitRate)}
-                      </td>
-                      <td
-                        className="px-6 py-3.5 whitespace-nowrap text-right"
-                        onClick={(e) => e.stopPropagation()}
+                    return (
+                      <tr
+                        key={pkg.id}
+                        onClick={() => {
+                          if (packagesReadOnly) return
+                          setEditingPackage(pkg)
+                          setIsPkgModalOpen(true)
+                        }}
+                        className={`transition-colors group ${
+                          packagesReadOnly
+                            ? ''
+                            : 'hover:bg-neutral-50/80 dark:hover:bg-white/[0.03] cursor-pointer'
+                        }`}
                       >
-                        <button
-                          type="button"
-                          disabled={packagesReadOnly || isToggling}
-                          onClick={() => void handleTogglePackage(pkg)}
-                          className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium transition-opacity ${
-                            packagesReadOnly ? 'cursor-default' : 'hover:opacity-80'
-                          } disabled:opacity-70 ${
-                            pkg.isActive
-                              ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300'
-                              : 'bg-gray-100 text-gray-600 dark:bg-white/10 dark:text-gray-400'
+                        <td
+                          className={`py-3.5 px-5 font-medium text-gray-900 dark:text-gray-100 ${
+                            packagesReadOnly
+                              ? ''
+                              : 'group-hover:text-[#007b8b] dark:group-hover:text-[#00c4de] group-hover:underline'
                           }`}
                         >
-                          {pkg.isActive
-                            ? t('economy.status_pkg_active')
-                            : t('economy.status_pkg_inactive')}
-                        </button>
-                      </td>
-                    </tr>
-                  )
-                })}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </section>
+                          {pkg.packageName}
+                        </td>
+                        <td className="py-3.5 px-4 whitespace-nowrap text-right font-mono font-semibold tabular-nums text-gray-900 dark:text-white">
+                          {formatVnd(pkg.priceVnd)}
+                        </td>
+                        <td className="py-3.5 px-4 whitespace-nowrap text-right font-mono font-semibold tabular-nums text-[#007b8b] dark:text-[#00c4de]">
+                          {pkg.creditAmount.toLocaleString('vi-VN')}
+                        </td>
+                        <td className="py-3.5 px-4 whitespace-nowrap text-right font-mono tabular-nums text-gray-500 dark:text-gray-400">
+                          {formatVnd(unitRate)}
+                        </td>
+                        <td
+                          className="py-3.5 px-5 whitespace-nowrap text-right"
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          <button
+                            type="button"
+                            disabled={packagesReadOnly || isToggling}
+                            onClick={() => void handleTogglePackage(pkg)}
+                            className={`font-medium transition-opacity ${
+                              packagesReadOnly
+                                ? 'cursor-default'
+                                : 'hover:opacity-75 cursor-pointer'
+                            } disabled:opacity-60 ${
+                              pkg.isActive
+                                ? 'text-emerald-600 dark:text-emerald-400'
+                                : 'text-gray-400 dark:text-gray-500'
+                            }`}
+                          >
+                            {pkg.isActive
+                              ? t('economy.status_pkg_active')
+                              : t('economy.status_pkg_inactive')}
+                          </button>
+                        </td>
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      )}
 
       <RewardRuleModal
         isOpen={isRuleModalOpen}

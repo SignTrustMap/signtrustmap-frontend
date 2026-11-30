@@ -93,6 +93,13 @@ export type ReviewCandidate = {
         nameVi: string;
         signCode: string;
     };
+    selectedSignTypeId?: number | null;
+    selectedSignType?: {
+        id: number;
+        nameEn: string;
+        nameVi: string;
+        signCode: string;
+    } | null;
     remedySigns?: RemedySignDto[];
     signCropUrl?: string;
     submission?: {
@@ -114,6 +121,11 @@ export type ReviewCandidate = {
     latitude?: number | null;
     longitude?: number | null;
     status?: string;
+    targetStatus?: string;
+    verificationMode?: 'GPS_ONLY' | 'CLASS_AND_GPS' | 'REVALIDATION';
+    requiresClassVote?: boolean;
+    requiredGpsVerifications?: number | null;
+    votesCount?: number;
 };
 
 export type ReviewQueueResponse = {

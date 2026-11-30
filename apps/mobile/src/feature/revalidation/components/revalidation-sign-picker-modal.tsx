@@ -1,6 +1,6 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
@@ -17,10 +17,10 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import type { CatalogCategory, CatalogSign } from '@/api/reviews/catalog';
-import { resolveS3Url } from '@/api/reviews/review-workflow';
+import { resolveCatalogSignImageUrl, resolveS3Url } from '@/api/reviews/review-workflow';
 import { AppButton } from '@/components/button';
 import { Fonts, Rounded, Spacing } from '@/constants/theme';
-import { useGetCatalog } from '@/feature/review/hooks/use-review';
+import { useGetCatalog, useRefreshCatalog } from '@/feature/review/hooks/use-review';
 import { useTheme } from '@/hooks/use-theme';
 
 export interface RevalidationSignPickerModalProps {
@@ -69,19 +69,38 @@ export function RevalidationSignPickerModal({
   const [selectedCategory, setSelectedCategory] = useState<'all' | number>('all');
 
   const { data: catalog, isPending: isLoading } = useGetCatalog(visible);
+  const refreshCatalogMutation = useRefreshCatalog?.();
+  const refreshCatalogFn = refreshCatalogMutation?.mutateAsync;
+  const didSyncVisibleRef = useRef(false);
   const categories: CatalogCategory[] = useMemo(() => catalog?.categories ?? [], [catalog]);
-  const catalogSigns: CatalogSign[] = useMemo(() => catalog?.signs ?? [], [catalog]);
+  const catalogSigns: CatalogSign[] = useMemo(
+    () => (catalog?.signs ?? []).filter((s) => s.isActive !== false),
+    [catalog],
+  );
+
+  useEffect(() => {
+    if (!visible) {
+      didSyncVisibleRef.current = false;
+      return;
+    }
+    if (!didSyncVisibleRef.current && refreshCatalogFn) {
+      didSyncVisibleRef.current = true;
+      void Promise.resolve(refreshCatalogFn()).catch(() => {});
+    }
+  }, [visible, refreshCatalogFn]);
 
   const filteredSigns = useMemo(() => {
     const query = normalizeSearch(search);
-    return catalogSigns.filter((sign) => {
-      const matchesCategory =
-        selectedCategory === 'all' || sign.categoryId === selectedCategory;
-      const searchableText = normalizeSearch(
-        `${sign.nameVi ?? ''} ${sign.nameEn ?? ''} ${sign.signCode ?? ''} ${(sign.category as any)?.nameVi ?? ''} ${sign.category?.nameEn ?? ''} ${sign.description ?? ''}`,
-      );
-      return matchesCategory && (!query || searchableText.includes(query));
-    });
+    return catalogSigns
+      .filter((sign) => {
+        const matchesCategory =
+          selectedCategory === 'all' || sign.categoryId === selectedCategory;
+        const searchableText = normalizeSearch(
+          `${sign.signCode ?? ''} ${sign.nameVi ?? ''} ${sign.nameEn ?? ''} ${sign.description ?? ''}`,
+        );
+        return matchesCategory && (!query || searchableText.includes(query));
+      })
+      .sort((a, b) => (a.signCode || '').localeCompare(b.signCode || ''));
   }, [catalogSigns, search, selectedCategory]);
 
   const handleClose = () => {
@@ -93,9 +112,10 @@ export function RevalidationSignPickerModal({
   const renderSignItem = ({ item }: { item: CatalogSign }) => {
     const isSelected = selectedSignId === item.id;
     const colors = categoryBadgeColor(item.category?.code || item.signCode);
-    const imageUrl = item.representativeImageKey
-      ? resolveS3Url(item.representativeImageKey)
-      : '';
+    const imageUrl =
+      typeof resolveCatalogSignImageUrl === 'function'
+        ? resolveCatalogSignImageUrl(item.representativeImageKey, item.signCode)
+        : resolveS3Url(item.representativeImageKey);
 
     return (
       <Pressable
@@ -120,6 +140,7 @@ export function RevalidationSignPickerModal({
           {imageUrl ? (
             <Image
               contentFit="contain"
+              recyclingKey={`${item.id}:${imageUrl}`}
               source={{ uri: imageUrl }}
               style={styles.signCardImage}
               transition={120}

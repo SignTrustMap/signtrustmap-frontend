@@ -1,7 +1,7 @@
 import { Image } from 'expo-image';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Pressable,
   RefreshControl,
@@ -20,6 +20,10 @@ import { Fonts, Rounded, Spacing } from '@/constants/theme';
 import { useGetCatalog, useRefreshCatalog } from '@/feature/review/hooks/use-review';
 import { ReviewBottomTabs } from '@/feature/review/components/review-bottom-tabs';
 import { type CatalogSign } from '@/api/reviews/catalog';
+import {
+  getCanonicalSignFallbackUrl,
+  resolveCatalogSignImageUrl,
+} from '@/api/reviews/review-workflow';
 import { useBackButton } from '@/hooks/use-back-button';
 import { useTheme } from '@/hooks/use-theme';
 import { useWorkRoute } from '@/hooks/use-work-route';
@@ -56,23 +60,42 @@ function SignCard({
   onInspect?: (url: string, title: string, subtitle?: string) => void;
 }) {
   const theme = useTheme();
-  const colors = categoryColor(sign.category.code);
+  const colors = categoryColor(sign.category?.code || sign.signCode || '');
   const [imageError, setImageError] = useState(false);
+  const [triedFallback, setTriedFallback] = useState(false);
 
-  const hasValidUrl =
-    sign.representativeImageKey &&
-    !sign.representativeImageKey.includes('signtrustmap.vn') &&
-    !imageError;
+  const primaryUrl = resolveCatalogSignImageUrl(sign.representativeImageKey, sign.signCode);
+  const fallbackUrl = getCanonicalSignFallbackUrl(sign.signCode);
+  const activeUrl = triedFallback ? fallbackUrl : primaryUrl;
+  const hasValidUrl = Boolean(activeUrl) && !imageError;
+
+  useEffect(() => {
+    setImageError(false);
+    setTriedFallback(false);
+  }, [sign.id, sign.representativeImageKey, sign.signCode]);
+
+  const handleImageError = () => {
+    if (!triedFallback && fallbackUrl && primaryUrl !== fallbackUrl) {
+      setTriedFallback(true);
+    } else {
+      setImageError(true);
+    }
+  };
 
   const handlePress = () => {
     if (hasValidUrl && onInspect) {
       onInspect(
-        sign.representativeImageKey!,
+        activeUrl,
         sign.nameVi || sign.nameEn,
-        sign.description || sign.signCode,
+        [sign.signCode, sign.nameEn || sign.description].filter(Boolean).join(' · '),
       );
     }
   };
+
+  const secondaryText =
+    (sign.nameEn && sign.nameEn !== sign.nameVi ? sign.nameEn : '') ||
+    sign.description ||
+    sign.signCode;
 
   return (
     <Pressable
@@ -86,23 +109,31 @@ function SignCard({
           <Image
             accessibilityLabel={`${sign.nameVi || sign.nameEn} ví dụ`}
             contentFit="contain"
-            onError={() => setImageError(true)}
-            source={{ uri: sign.representativeImageKey! }}
+            onError={handleImageError}
+            recyclingKey={`${sign.id}:${activeUrl}`}
+            source={{ uri: activeUrl }}
             style={styles.signImage}
           />
         ) : null}
       </View>
       <View style={styles.cardCopy}>
-        <View style={[styles.categoryBadge, { backgroundColor: colors.background }]}>
-          <Text style={[styles.categoryBadgeLabel, { color: colors.text }]}>
-            {((sign.category as any).nameVi || sign.category.nameEn).toUpperCase()}
-          </Text>
+        <View style={styles.badgeRow}>
+          {sign.signCode ? (
+            <View style={styles.codeBadge}>
+              <Text style={styles.codeBadgeLabel}>{sign.signCode}</Text>
+            </View>
+          ) : null}
+          <View style={[styles.categoryBadge, { backgroundColor: colors.background }]}>
+            <Text style={[styles.categoryBadgeLabel, { color: colors.text }]} numberOfLines={1}>
+              {((sign.category as any)?.nameVi || sign.category?.nameEn || '').toUpperCase()}
+            </Text>
+          </View>
         </View>
-        <Text numberOfLines={1} style={[styles.signName, { color: theme.text }]}>
+        <Text numberOfLines={2} style={[styles.signName, { color: theme.text }]}>
           {sign.nameVi || sign.nameEn}
         </Text>
-        <Text numberOfLines={3} style={[styles.signDescription, { color: theme.textSecondary }]}>
-          {sign.description || sign.signCode}
+        <Text numberOfLines={2} style={[styles.signDescription, { color: theme.textSecondary }]}>
+          {secondaryText}
         </Text>
       </View>
     </Pressable>
@@ -126,9 +157,19 @@ export function SignCatalogScreen() {
   } | null>(null);
   const { data: catalog, isPending: isLoading, error: catalogError } = useGetCatalog();
   const { mutateAsync: refreshCatalog, isPending: isRefreshing } = useRefreshCatalog();
+  const didSyncOnMountRef = useRef(false);
   const categories = catalog?.categories ?? [];
-  const catalogSigns = useMemo(() => catalog?.signs ?? [], [catalog]);
+  const catalogSigns = useMemo(
+    () => (catalog?.signs ?? []).filter((s) => s.isActive !== false),
+    [catalog],
+  );
   const error = catalogError?.message;
+
+  useEffect(() => {
+    if (didSyncOnMountRef.current || !refreshCatalog) return;
+    didSyncOnMountRef.current = true;
+    void Promise.resolve(refreshCatalog()).catch(() => {});
+  }, [refreshCatalog]);
 
   const handleRefresh = async () => {
     try {
@@ -141,14 +182,16 @@ export function SignCatalogScreen() {
   const filteredSigns = useMemo(() => {
     const query = normalizeSearch(search);
 
-    return catalogSigns.filter((sign) => {
-      const matchesCategory = activeCategory === 'all' || sign.categoryId === activeCategory;
-      const searchableText = normalizeSearch(
-        `${sign.nameVi ?? ''} ${sign.nameEn ?? ''} ${sign.signCode ?? ''} ${(sign.category as any).nameVi ?? ''} ${sign.category.nameEn ?? ''} ${sign.description ?? ''}`,
-      );
+    return catalogSigns
+      .filter((sign) => {
+        const matchesCategory = activeCategory === 'all' || sign.categoryId === activeCategory;
+        const searchableText = normalizeSearch(
+          `${sign.signCode ?? ''} ${sign.nameVi ?? ''} ${sign.nameEn ?? ''} ${sign.description ?? ''}`,
+        );
 
-      return matchesCategory && (!query || searchableText.includes(query));
-    });
+        return matchesCategory && (!query || searchableText.includes(query));
+      })
+      .sort((a, b) => (a.signCode || '').localeCompare(b.signCode || ''));
   }, [activeCategory, catalogSigns, search]);
 
   return (
@@ -376,11 +419,30 @@ const styles = StyleSheet.create({
   },
   signImage: { width: '100%', height: '100%' },
   cardCopy: { gap: Spacing.half, paddingTop: Spacing.one },
+  badgeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 4,
+  },
+  codeBadge: {
+    borderRadius: Rounded.sm,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    backgroundColor: '#FEE2E2',
+  },
+  codeBadgeLabel: {
+    fontFamily: Fonts.body,
+    fontSize: 9,
+    fontWeight: 900,
+    color: '#B91C1C',
+  },
   categoryBadge: {
     alignSelf: 'flex-start',
     borderRadius: Rounded.sm,
     paddingHorizontal: 5,
     paddingVertical: 2,
+    flexShrink: 1,
   },
   categoryBadgeLabel: { fontFamily: Fonts.body, fontSize: 8, fontWeight: 900, letterSpacing: 0.35 },
   signName: { fontFamily: Fonts.body, fontSize: 15, fontWeight: 800, lineHeight: 20 },

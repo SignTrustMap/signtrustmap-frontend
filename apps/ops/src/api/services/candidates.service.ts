@@ -47,6 +47,11 @@ export interface ReviewCandidateDto {
   signCropUrl?: string
   spatialConfidence?: 'HIGH' | 'LOW' | string
   status?: string
+  votesCount?: number
+  selectedSignTypeId?: number | null
+  selectedSignType?: PredictedSignTypeDto | null
+  verificationMode?: string
+  requiredGpsVerifications?: number | null
   createdAt?: string
   activeLearningPriority?: number
   possibleSigns?: any[]
@@ -64,6 +69,10 @@ export interface CandidateDetailResponse {
   candidate: ReviewCandidateDto
   submission?: CandidateSubmissionDto | null
   voteCount?: number
+  targetStatus?: string
+  verificationMode?: string
+  requiresClassVote?: boolean
+  requiredGpsVerifications?: number | null
   locationContext?: CandidateLocationContextDto | null
   possibleSigns?: any[]
   top5?: any[]
