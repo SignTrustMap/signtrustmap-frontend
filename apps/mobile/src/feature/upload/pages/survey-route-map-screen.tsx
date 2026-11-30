@@ -291,7 +291,7 @@ export function SurveyRouteMapScreen() {
                 </View>
                 <View style={styles.pointInfo}>
                   <Text style={[styles.pointLabel, { color: theme.textSecondary }]}>
-                    Điểm xuất phát (S)
+                    Điểm xuất phát
                   </Text>
                   <Text numberOfLines={1} style={[styles.pointAddress, { color: theme.text }]}>
                     {startAddress}
@@ -316,7 +316,7 @@ export function SurveyRouteMapScreen() {
                 </View>
                 <View style={styles.pointInfo}>
                   <Text style={[styles.pointLabel, { color: theme.textSecondary }]}>
-                    Điểm kết thúc (D)
+                    Điểm kết thúc
                   </Text>
                   <Text numberOfLines={1} style={[styles.pointAddress, { color: theme.text }]}>
                     {endAddress}
