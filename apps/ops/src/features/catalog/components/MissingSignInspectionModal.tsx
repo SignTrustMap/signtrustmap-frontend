@@ -34,15 +34,6 @@ import CustomSelect from '@/components/common/CustomSelect'
 import { type MissingSignTypeReport, candidateRecaptureCache } from '@/data'
 import type { RecaptureReasonCode, MissingRejectReasonKey } from './index'
 
-export const REASON_TEXT_MAP: Record<string, string> = {
-  BLURRY: 'Ảnh mờ hoặc rung tay',
-  POOR_LIGHTING: 'Ngược sáng hoặc thiếu sáng',
-  WRONG_ANGLE: 'Góc chụp quá nghiêng',
-  OCCLUDED: 'Bị vật cản che khuất',
-  MISSING_CONTEXT: 'Thiếu ảnh toàn cảnh',
-  OTHER: 'Lý do khác',
-}
-
 const REJECT_REASON_OPTIONS = [
   { value: 'reason_not_sign', label: 'Không phải biển báo giao thông' },
   { value: 'reason_blurred', label: 'Hình ảnh không đạt tiêu chuẩn' },
@@ -51,12 +42,11 @@ const REJECT_REASON_OPTIONS = [
 
 interface MissingSignInspectionModalProps {
   report: MissingSignTypeReport
-  isAdmin?: boolean
+  isHidden?: boolean
   onClose: () => void
   onOpenMerge: (note?: string) => void
   onOpenEscalate?: () => void
   onOpenReject?: () => void
-  onOpenApprove?: () => void
   onOpenIncomplete?: () => void
   onDirectEscalate?: (note?: string) => Promise<void> | void
   onDirectReject?: (reasonKey?: MissingRejectReasonKey) => Promise<void> | void
@@ -132,7 +122,7 @@ function getDecisionConfig(status: MissingSignTypeReport['status'], mergedIntoId
         icon: CheckCircle,
         cardClass: 'border-emerald-500/25 bg-emerald-50/60 dark:bg-emerald-950/20',
         titleClass: 'text-emerald-700 dark:text-emerald-400',
-        badgeClass: 'bg-emerald-100 dark:bg-emerald-900/50 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/60',
+        badgeClass: 'text-emerald-600 dark:text-emerald-400',
         iconClass: 'text-emerald-600 dark:text-emerald-400',
         defaultNote: 'Đã phê duyệt và ban hành vào Catalog.',
       }
@@ -142,7 +132,7 @@ function getDecisionConfig(status: MissingSignTypeReport['status'], mergedIntoId
         icon: XCircle,
         cardClass: 'border-red-500/25 bg-red-50/50 dark:bg-red-950/20',
         titleClass: 'text-red-700 dark:text-red-400',
-        badgeClass: 'bg-red-100 dark:bg-red-900/50 text-red-800 dark:text-red-300 border border-red-200 dark:border-red-800/60',
+        badgeClass: 'text-red-600 dark:text-red-400',
         iconClass: 'text-red-600 dark:text-red-400',
         defaultNote: 'Đề xuất đã bị từ chối.',
       }
@@ -152,7 +142,7 @@ function getDecisionConfig(status: MissingSignTypeReport['status'], mergedIntoId
         icon: CheckCircle,
         cardClass: 'border-purple-500/25 bg-purple-50/60 dark:bg-purple-950/20',
         titleClass: 'text-purple-700 dark:text-purple-400',
-        badgeClass: 'bg-purple-100 dark:bg-purple-900/50 text-purple-800 dark:text-purple-300 border border-purple-200 dark:border-purple-800/60',
+        badgeClass: 'text-purple-600 dark:text-purple-400',
         iconClass: 'text-purple-600 dark:text-purple-400',
         defaultNote: mergedIntoId ? `Đã gộp vào biển báo #${mergedIntoId} trong Catalog chuẩn.` : 'Đề xuất đã được gộp vào Catalog chuẩn.',
       }
@@ -162,7 +152,7 @@ function getDecisionConfig(status: MissingSignTypeReport['status'], mergedIntoId
         icon: Camera,
         cardClass: 'border-amber-500/25 bg-amber-50/50 dark:bg-amber-950/20',
         titleClass: 'text-amber-700 dark:text-amber-400',
-        badgeClass: 'bg-amber-100 dark:bg-amber-900/50 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800/60',
+        badgeClass: 'text-amber-600 dark:text-amber-400',
         iconClass: 'text-amber-600 dark:text-amber-400',
         defaultNote: 'Đang chờ Surveyor chụp lại ảnh hiện trường mới.',
       }
@@ -172,23 +162,22 @@ function getDecisionConfig(status: MissingSignTypeReport['status'], mergedIntoId
         icon: CheckCircle,
         cardClass: 'border-gray-200 dark:border-white/10 bg-gray-50/50 dark:bg-white/[0.02]',
         titleClass: 'text-gray-700 dark:text-gray-300',
-        badgeClass: 'bg-gray-100 text-gray-700 border border-gray-200',
+        badgeClass: 'text-gray-600 dark:text-gray-300',
         iconClass: 'text-gray-500',
         defaultNote: 'Hồ sơ đang trong quy trình đánh giá.',
       }
   }
 }
 
-type ActionType = 'APPROVE' | 'MERGE' | 'ESCALATE' | 'RECAPTURE' | 'REJECT'
+type ActionType = 'MERGE' | 'ESCALATE' | 'RECAPTURE' | 'REJECT'
 
 export function MissingSignInspectionModal({
   report,
-  isAdmin = false,
+  isHidden = false,
   onClose,
   onOpenMerge,
   onOpenEscalate,
   onOpenReject,
-  onOpenApprove,
   onOpenIncomplete,
   onDirectEscalate,
   onDirectReject,
@@ -202,8 +191,7 @@ export function MissingSignInspectionModal({
 
   // Action decision form state (Exactly like /escalations)
   const [actionType, setActionType] = useState<ActionType>(() => {
-    if (isAdmin && report.status === 'Escalated' && onOpenApprove) return 'APPROVE'
-    if (!isAdmin && report.status === 'Open') return 'ESCALATE'
+    if (report.status === 'Open') return 'ESCALATE'
     return 'MERGE'
   })
 
@@ -307,11 +295,6 @@ export function MissingSignInspectionModal({
   const DecisionIcon = decisionConfig.icon
 
   const handleConfirmAction = async () => {
-    if (actionType === 'APPROVE') {
-      if (onOpenApprove) onOpenApprove()
-      return
-    }
-
     if (actionType === 'MERGE') {
       onOpenMerge(mergeNotes.trim())
       return
@@ -367,8 +350,7 @@ export function MissingSignInspectionModal({
   if (actionType === 'RECAPTURE' && !recaptureNote.trim()) isSubmitDisabled = true
 
   let actionButtonText = 'Xác nhận xử lý'
-  if (actionType === 'APPROVE') actionButtonText = 'Tiếp tục'
-  else if (actionType === 'MERGE') actionButtonText = 'Tiếp tục'
+  if (actionType === 'MERGE') actionButtonText = 'Tiếp tục'
   else if (actionType === 'ESCALATE') actionButtonText = 'Xác nhận chuyển Admin'
   else if (actionType === 'RECAPTURE') actionButtonText = 'Gửi yêu cầu chụp lại'
   else if (actionType === 'REJECT') actionButtonText = 'Xác nhận từ chối'
@@ -376,11 +358,11 @@ export function MissingSignInspectionModal({
   return (
     <ModalPortal>
       <div
-        className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-5 bg-black/60 backdrop-blur-xs animate-in fade-in duration-200 overflow-y-auto"
+        className={`fixed inset-0 z-[100] ${isHidden ? 'hidden' : 'flex'} items-center justify-center p-3 sm:p-5 bg-black/60 backdrop-blur-xs overflow-y-auto`}
         onClick={onClose}
       >
         <div
-          className="bg-white dark:bg-[#0A171C] border border-gray-200 dark:border-white/15 rounded-2xl shadow-2xl max-w-[980px] w-full max-h-[92vh] flex flex-col overflow-hidden animate-in zoom-in-95 my-auto text-xs text-gray-800 dark:text-gray-200"
+          className="bg-white dark:bg-[#0A171C] border border-gray-200 dark:border-white/15 rounded-2xl shadow-2xl max-w-[980px] w-full max-h-[92vh] flex flex-col overflow-hidden my-auto text-xs text-gray-800 dark:text-gray-200"
           onClick={(e) => e.stopPropagation()}
         >
           {/* ─── MODAL HEADER ─────────────────────────────────────────── */}
@@ -643,8 +625,9 @@ export function MissingSignInspectionModal({
 
                     {report.staffNotes && !isResolvedOrClosed && (
                       <div>
-                        <span className="text-[10px] font-semibold text-gray-500 dark:text-gray-400 block mb-1">
-                          Ghi chú của Staff:
+                        <span className="text-[10px] font-semibold text-gray-500 dark:text-gray-400 flex items-center gap-1 mb-1">
+                          <ChatText size={12} className="text-gray-400 shrink-0" />
+                          <span>Ghi chú của Staff:</span>
                         </span>
                         <div className="px-2.5 py-1.5 rounded-lg border border-gray-200/80 dark:border-white/10 bg-gray-50/70 dark:bg-white/[0.02] text-gray-800 dark:text-gray-200 text-xs leading-relaxed">
                           {report.staffNotes}
@@ -654,8 +637,8 @@ export function MissingSignInspectionModal({
                   </div>
                 )}
 
-                {/* Adjudication / Action Decision Form (If Open or Escalated for Admin) */}
-                {(report.status === 'Open' || (report.status === 'Escalated' && isAdmin)) && (
+                {/* Adjudication / Action Decision Form (Open reports handled by Staff) */}
+                {report.status === 'Open' && (
                   <div className="p-2.5 sm:p-3 rounded-xl border border-gray-200 dark:border-white/10 bg-gray-50/50 dark:bg-white/[0.02] space-y-2">
                     <div className="flex items-center gap-1.5 text-xs font-bold text-gray-900 dark:text-white">
                       <ShieldCheck size={15} weight="bold" className="text-[#007b8b] dark:text-[#00c4de]" />
@@ -664,19 +647,6 @@ export function MissingSignInspectionModal({
 
                     {/* Action Choice Pills (Clean, simple, text-only, exactly like /escalations) */}
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
-                      {isAdmin && report.status === 'Escalated' && onOpenApprove && (
-                        <button
-                          type="button"
-                          onClick={() => setActionType('APPROVE')}
-                          className={`py-2 px-2 rounded-lg border text-[11px] sm:text-xs font-bold transition-all cursor-pointer text-center whitespace-nowrap ${actionType === 'APPROVE'
-                              ? 'bg-[#007b8b] text-white border-[#007b8b] dark:bg-[#00c4de] dark:text-black dark:border-[#00c4de] shadow-xs'
-                              : 'bg-white dark:bg-black/30 border-gray-200 dark:border-white/10 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-white/5'
-                            }`}
-                        >
-                          Phê chuẩn
-                        </button>
-                      )}
-
                       <button
                         type="button"
                         onClick={() => setActionType('MERGE')}
@@ -688,7 +658,7 @@ export function MissingSignInspectionModal({
                         Gộp Catalog
                       </button>
 
-                      {report.status === 'Open' && !isAdmin && (
+                      {report.status === 'Open' && (
                         <button
                           type="button"
                           onClick={() => setActionType('ESCALATE')}
@@ -727,12 +697,6 @@ export function MissingSignInspectionModal({
                     </div>
 
                     {/* Contextual Notes / Action Form Inputs */}
-                    {actionType === 'APPROVE' && (
-                      <p className="text-[11px] text-gray-500 dark:text-gray-400 py-0.5 leading-relaxed">
-                        Phê duyệt báo cáo đề xuất biển mới. Bạn sẽ tiến hành hiệu chỉnh thông số kỹ thuật và ban hành biển vào Catalog chuẩn ở bước tiếp theo.
-                      </p>
-                    )}
-
                     {actionType === 'MERGE' && (
                       <div className="space-y-1">
                         <label className="text-[11px] font-bold text-gray-700 dark:text-gray-300 block">
@@ -798,23 +762,23 @@ export function MissingSignInspectionModal({
                   </div>
                 )}
 
-                {/* Resolved / Closed State View - Clean, direct, no parentheses or quotation marks */}
+                {/* Resolved / Closed State View */}
                 {isResolvedOrClosed && (
-                  <div className={`p-3 rounded-xl border ${decisionConfig.cardClass} space-y-2`}>
-                    <div className="flex items-center justify-between text-xs">
-                      <div className="flex items-center gap-2 font-bold">
-                        <div className={`flex items-center gap-1.5 ${decisionConfig.titleClass}`}>
-                          <DecisionIcon size={15} weight="fill" className={decisionConfig.iconClass} />
-                          <span>Kết quả xử lý</span>
-                        </div>
-                        <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${decisionConfig.badgeClass}`}>
+                  <div>
+                    <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        <DecisionIcon size={13} weight="fill" className={`${decisionConfig.iconClass} shrink-0`} />
+                        <span className="text-[10px] font-semibold text-gray-500 dark:text-gray-400">
+                          Kết quả xử lý:
+                        </span>
+                        <span className={`text-[10px] font-bold ${decisionConfig.badgeClass}`}>
                           {decisionConfig.label}
                         </span>
                       </div>
                       {(report.status === 'Incomplete'
                         ? recaptureDetails?.createdAt
                         : (report.resolvedAt || report.updatedAt)) && (
-                          <span className="font-mono text-[11px] text-gray-500 dark:text-gray-400">
+                          <span className="font-mono text-[10px] text-gray-500 dark:text-gray-400 shrink-0">
                             {formatDate(
                               report.status === 'Incomplete'
                                 ? recaptureDetails?.createdAt
@@ -824,35 +788,19 @@ export function MissingSignInspectionModal({
                         )}
                     </div>
 
-                    {report.status === 'Incomplete' ? (
-                      isLoadingRecapture ? (
-                        <div className="space-y-2 py-1 animate-pulse">
-                          <div className="h-3.5 bg-amber-200/50 dark:bg-amber-800/30 rounded w-1/3" />
-                          <div className="h-3.5 bg-amber-200/40 dark:bg-amber-800/20 rounded w-2/3" />
+                    <div className="px-2.5 py-1.5 rounded-lg border border-gray-200/80 dark:border-white/10 bg-gray-50/70 dark:bg-white/[0.02] text-gray-800 dark:text-gray-200 text-xs leading-relaxed">
+                      {report.status === 'Incomplete' && isLoadingRecapture ? (
+                        <div className="py-0.5 animate-pulse">
+                          <div className="h-3.5 bg-gray-200 dark:bg-white/10 rounded w-2/3" />
                         </div>
                       ) : (
-                        <div className="text-xs text-gray-800 dark:text-gray-200 space-y-1.5 pt-0.5">
-                          {recaptureDetails?.reason && (
-                            <div className="flex items-baseline gap-2">
-                              <span className="text-gray-500 dark:text-gray-400 shrink-0 font-medium">Lý do:</span>
-                              <span className="font-semibold text-amber-700 dark:text-amber-400">
-                                {REASON_TEXT_MAP[recaptureDetails.reason] || recaptureDetails.reason}
-                              </span>
-                            </div>
-                          )}
-                          <div className="flex items-baseline gap-2">
-                            <span className="text-gray-500 dark:text-gray-400 shrink-0 font-medium">Ghi chú:</span>
-                            <span className="leading-relaxed">
-                              {recaptureDetails?.note || report.staffNotes || decisionConfig.defaultNote}
-                            </span>
-                          </div>
-                        </div>
-                      )
-                    ) : (
-                      <p className="text-xs text-gray-800 dark:text-gray-200 leading-relaxed">
-                        {report.staffNotes || decisionConfig.defaultNote}
-                      </p>
-                    )}
+                        <p className="leading-relaxed">
+                          {(report.status === 'Incomplete' ? recaptureDetails?.note : null) ||
+                            report.staffNotes ||
+                            decisionConfig.defaultNote}
+                        </p>
+                      )}
+                    </div>
                   </div>
                 )}
               </div>
@@ -869,7 +817,7 @@ export function MissingSignInspectionModal({
               {t('missing_signs.btn_cancel', 'Hủy')}
             </button>
 
-            {(report.status === 'Open' || (report.status === 'Escalated' && isAdmin)) && (
+            {report.status === 'Open' && (
               <button
                 type="button"
                 onClick={handleConfirmAction}

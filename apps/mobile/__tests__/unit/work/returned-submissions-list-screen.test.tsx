@@ -102,4 +102,173 @@ describe('ReturnedSubmissionsListScreen', () => {
       params: { id: 'sub-real-fn-001' },
     });
   });
+
+  it('displays submitted state and prevents re-submitting for already submitted items', async () => {
+    const submittedItem: SurveySubmission = {
+      id: 'sub-submitted-001',
+      surveyorId: 'surveyor-123',
+      submissionType: 'SINGLE_IMAGE',
+      status: 'NO_SIGN_DETECTED',
+      failureReason: null,
+      totalCandidatesExtracted: 0,
+      hasManualAnnotation: true,
+      manualAnnotationStatus: 'PENDING_STAFF',
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    };
+    const approvedItem: SurveySubmission = {
+      id: 'sub-approved-002',
+      surveyorId: 'surveyor-123',
+      submissionType: 'SINGLE_IMAGE',
+      status: 'NO_SIGN_DETECTED',
+      failureReason: null,
+      totalCandidatesExtracted: 0,
+      hasManualAnnotation: true,
+      manualAnnotationStatus: 'APPROVED',
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    };
+    const rejectedItem: SurveySubmission = {
+      id: 'sub-rejected-003',
+      surveyorId: 'surveyor-123',
+      submissionType: 'SINGLE_IMAGE',
+      status: 'NO_SIGN_DETECTED',
+      failureReason: null,
+      totalCandidatesExtracted: 0,
+      hasManualAnnotation: true,
+      manualAnnotationStatus: 'REJECTED',
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    };
+    const confirmedNegativeItem: SurveySubmission = {
+      id: 'sub-negative-004',
+      surveyorId: 'surveyor-123',
+      submissionType: 'SINGLE_IMAGE',
+      status: 'NO_SIGN_DETECTED',
+      failureReason: null,
+      totalCandidatesExtracted: 0,
+      hasManualAnnotation: false,
+      manualAnnotationStatus: 'CONFIRMED_NEGATIVE',
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    };
+
+    mockSubmissionsData = {
+      items: [submittedItem, approvedItem, rejectedItem, confirmedNegativeItem],
+    };
+
+    const { getByTestId, queryByText } = await render(<ReturnedSubmissionsListScreen />);
+
+    expect(queryByText('Xem & Khoanh vùng')).toBeNull();
+
+    expect(getByTestId('returned-submission-submitted-badge-sub-submitted-001')).toBeTruthy();
+    expect(getByTestId('returned-submission-submitted-btn-sub-submitted-001')).toBeTruthy();
+    expect(getByTestId('returned-submission-submitted-badge-sub-approved-002')).toBeTruthy();
+    expect(getByTestId('returned-submission-submitted-badge-sub-rejected-003')).toBeTruthy();
+    expect(getByTestId('returned-submission-submitted-badge-sub-negative-004')).toBeTruthy();
+
+    fireEvent.press(getByTestId('returned-submission-card-sub-submitted-001'));
+    fireEvent.press(getByTestId('returned-submission-submitted-btn-sub-submitted-001'));
+    expect(mockPush).not.toHaveBeenCalled();
+  });
+
+  it('disables open action and shows expired state after 72h from return timestamp', async () => {
+    const expiredItem: SurveySubmission = {
+      id: 'sub-expired-001',
+      surveyorId: 'surveyor-123',
+      submissionType: 'SINGLE_IMAGE',
+      status: 'NO_SIGN_DETECTED',
+      failureReason: null,
+      totalCandidatesExtracted: 0,
+      createdAt: new Date(Date.now() - 80 * 3600 * 1000).toISOString(),
+      updatedAt: new Date(Date.now() - 73 * 3600 * 1000).toISOString(),
+    };
+    const withinWindowItem: SurveySubmission = {
+      id: 'sub-active-002',
+      surveyorId: 'surveyor-123',
+      submissionType: 'SINGLE_IMAGE',
+      status: 'NO_SIGN_DETECTED',
+      failureReason: null,
+      totalCandidatesExtracted: 0,
+      createdAt: new Date(Date.now() - 90 * 3600 * 1000).toISOString(),
+      updatedAt: new Date(Date.now() - 71 * 3600 * 1000).toISOString(),
+    };
+
+    mockSubmissionsData = { items: [expiredItem, withinWindowItem] };
+
+    const { getByTestId, getByText } = await render(<ReturnedSubmissionsListScreen />);
+
+    expect(getByText('1 hồ sơ cần cập nhật hoặc khoanh vùng lại')).toBeTruthy();
+    expect(getByTestId('returned-submission-expired-badge-sub-expired-001')).toBeTruthy();
+    expect(getByTestId('returned-submission-expired-btn-sub-expired-001')).toBeTruthy();
+    expect(getByText('Đã hết hạn (72h)')).toBeTruthy();
+
+    fireEvent.press(getByTestId('returned-submission-card-sub-expired-001'));
+    fireEvent.press(getByTestId('returned-submission-expired-btn-sub-expired-001'));
+    expect(mockPush).not.toHaveBeenCalled();
+
+    // Item returned 71h ago (< 72h) is still actionable
+    fireEvent.press(getByText('Xem & Khoanh vùng'));
+    expect(mockPush).toHaveBeenCalledWith({
+      pathname: '/work/returned-submission-item',
+      params: { id: 'sub-active-002' },
+    });
+  });
+
+  it('filters out non-annotatable items (VIDEO_GPX and non-NO_SIGN_DETECTED statuses) and excludes submitted items from count', async () => {
+    const nowIso = new Date().toISOString();
+    const items: SurveySubmission[] = [
+      {
+        id: 'sub-img-active',
+        surveyorId: 'surveyor-123',
+        submissionType: 'SINGLE_IMAGE',
+        status: 'NO_SIGN_DETECTED',
+        failureReason: null,
+        totalCandidatesExtracted: 0,
+        createdAt: nowIso,
+        updatedAt: nowIso,
+      },
+      {
+        id: 'sub-img-submitted',
+        surveyorId: 'surveyor-123',
+        submissionType: 'SINGLE_IMAGE',
+        status: 'NO_SIGN_DETECTED',
+        failureReason: null,
+        totalCandidatesExtracted: 0,
+        hasManualAnnotation: true,
+        manualAnnotationStatus: 'PENDING_STAFF',
+        createdAt: nowIso,
+        updatedAt: nowIso,
+      },
+      {
+        id: 'sub-video-nsd',
+        surveyorId: 'surveyor-123',
+        submissionType: 'VIDEO_GPX',
+        status: 'NO_SIGN_DETECTED',
+        failureReason: null,
+        totalCandidatesExtracted: 0,
+        createdAt: nowIso,
+        updatedAt: nowIso,
+      },
+      {
+        id: 'sub-img-failed',
+        surveyorId: 'surveyor-123',
+        submissionType: 'SINGLE_IMAGE',
+        status: 'FAILED',
+        failureReason: 'Lỗi xử lý',
+        totalCandidatesExtracted: 0,
+        createdAt: nowIso,
+        updatedAt: nowIso,
+      },
+    ];
+    mockSubmissionsData = { items };
+
+    const { getByText, queryByTestId } = await render(<ReturnedSubmissionsListScreen />);
+
+    expect(getByText('1 hồ sơ cần cập nhật hoặc khoanh vùng lại')).toBeTruthy();
+    expect(queryByTestId('returned-submission-card-sub-img-active')).toBeTruthy();
+    expect(queryByTestId('returned-submission-card-sub-img-submitted')).toBeTruthy();
+    expect(queryByTestId('returned-submission-card-sub-video-nsd')).toBeNull();
+    expect(queryByTestId('returned-submission-card-sub-img-failed')).toBeNull();
+  });
 });

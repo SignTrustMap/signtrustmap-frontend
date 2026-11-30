@@ -7,6 +7,7 @@ import {
   getMyClaims,
 } from '@/api/reviews/bounty-board';
 import { useSession } from '@/context/session-provider';
+import { fetchFreshGpsLocation } from '@/feature/navigation/utils/gps';
 import type {
   ClaimQuestDto,
   QueryAvailableQuestsParams,
@@ -27,11 +28,30 @@ export function isActiveQuestClaim(
 
 export const bountyKeys = {
   all: (accountId?: string) => ['bounty-board', accountId] as const,
+  coords: () => ['bounty-board', 'device-coords'] as const,
   available: (accountId: string | undefined, params: QueryAvailableQuestsParams) =>
     [...bountyKeys.all(accountId), 'available', params] as const,
   myClaims: (accountId?: string, params?: QueryMyClaimsParams) =>
     [...bountyKeys.all(accountId), 'my-claims', params] as const,
 };
+
+export function useBountyBoardCoords(enabled = true) {
+  return useQuery({
+    queryKey: bountyKeys.coords(),
+    queryFn: async () => {
+      try {
+        const loc = await fetchFreshGpsLocation(3500);
+        return loc ? { latitude: loc.latitude, longitude: loc.longitude } : null;
+      } catch {
+        return null;
+      }
+    },
+    enabled,
+    staleTime: 30_000,
+    gcTime: 60_000,
+    retry: false,
+  });
+}
 
 export function useAvailableBountyQuests(
   params: QueryAvailableQuestsParams,

@@ -8,6 +8,7 @@ import { AppButton } from '@/components/button';
 import { Fonts, Rounded, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import {
+  formatGpsQuestProgress,
   formatQuestDistance,
   formatQuestLocation,
   getQuestTypeLabel,
@@ -81,10 +82,17 @@ export function ActiveQuestItemCard({ claim, onAbandon, isAbandoning = false }: 
   const totalReward =
     claim.totalRewardCredits ?? claim.baseRewardCredits + (claim.escalatedBonusCredits || 0);
   const imageUrl = resolveS3Url(claim.signCropUrl || claim.bestFrameUrl);
+  const isGpsOnly =
+    claim.verificationMode === 'GPS_ONLY' ||
+    claim.targetStatus === 'WAITING_FOR_GPS' ||
+    claim.requiresClassVote === false;
   const signTitle = claim.signName?.trim() || claim.signCode?.trim() || 'Biển báo giao thông';
-  const typeLabel = getQuestTypeLabel(claim.targetType);
+  const typeLabel = getQuestTypeLabel(claim.targetType, claim.verificationMode, claim.targetStatus);
   const locationText = formatQuestLocation(claim);
   const distanceText = formatQuestDistance(claim.distanceMeters);
+  const gpsProgressText = isGpsOnly
+    ? formatGpsQuestProgress(claim.votesCount, claim.requiredGpsVerifications)
+    : null;
 
   return (
     <View
@@ -157,6 +165,14 @@ export function ActiveQuestItemCard({ claim, onAbandon, isAbandoning = false }: 
               <>
                 <Text style={[styles.distanceText, { color: theme.placeholder }]}>
                   {distanceText}
+                </Text>
+                <Text style={[styles.dotSeparator, { color: theme.placeholder }]}>•</Text>
+              </>
+            ) : null}
+            {gpsProgressText ? (
+              <>
+                <Text style={[styles.distanceText, { color: theme.placeholder }]}>
+                  {gpsProgressText}
                 </Text>
                 <Text style={[styles.dotSeparator, { color: theme.placeholder }]}>•</Text>
               </>

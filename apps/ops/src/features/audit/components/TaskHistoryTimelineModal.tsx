@@ -223,45 +223,59 @@ export function TaskHistoryTimelineModal({
                 <div className="space-y-2.5">
                   <h4 className="text-xs font-bold text-gray-900 dark:text-white uppercase tracking-wide flex items-center gap-1.5">
                     <Clock size={14} className="text-[#007b8b] dark:text-[#00c4de]" />
-                    <span>{isEn ? 'Activity timeline' : 'Diễn biến theo thời gian'}</span>
+                    <span>{isEn ? 'Timeline' : 'Diễn biến'}</span>
                   </h4>
 
                   {detail.timeline?.length ? (
-                    <div className="space-y-2 border-l-2 border-gray-200 dark:border-white/10 pl-4 ml-1.5">
-                      {detail.timeline.map((ev) => (
-                        <div
-                          key={ev.eventId}
-                          className="relative p-3 rounded-xl border border-gray-200/80 dark:border-white/10 bg-white dark:bg-white/[0.02] space-y-1"
-                        >
-                          <span className="w-2.5 h-2.5 rounded-full bg-[#007b8b] dark:bg-[#00c4de] absolute -left-[22px] top-3.5 ring-4 ring-white dark:ring-[#0A171C]" />
-                          <div className="flex flex-wrap items-center justify-between gap-2">
-                            <span className="font-bold text-gray-900 dark:text-white">
-                              {getEventTypeLabel(ev.eventType, isEn)}
-                            </span>
-                            <span className="text-[11px] font-mono text-gray-500 dark:text-gray-400">
-                              {formatDateTime(ev.timestamp)}
-                            </span>
-                          </div>
-
-                          <div className="flex flex-wrap items-center gap-2 text-[11px]">
-                            <span className="font-semibold text-[#007b8b] dark:text-[#00c4de]">
-                              {ev.actor?.fullName || (isEn ? 'System' : 'Hệ thống')}
-                            </span>
-                            <span className="px-1.5 py-0.5 rounded bg-gray-100 dark:bg-white/10 text-gray-600 dark:text-gray-300 text-[10px] font-medium">
-                              {getActorRoleLabel(ev.actorRole || ev.actor?.role, isEn)}
-                            </span>
-                            {ev.actor?.email && (
-                              <span className="text-gray-400 font-mono">{ev.actor.email}</span>
+                    <div>
+                      {detail.timeline.map((ev, idx) => {
+                        const isLast = idx === detail.timeline.length - 1
+                        return (
+                          <div key={ev.eventId} className="relative pl-7 pb-2.5 last:pb-0">
+                            {!isLast && (
+                              <span
+                                aria-hidden="true"
+                                className="absolute left-[9px] top-[22px] bottom-[-22px] w-0.5 bg-gray-200 dark:bg-white/15"
+                              />
                             )}
-                          </div>
+                            <span
+                              aria-hidden="true"
+                              className="absolute left-0 top-[12px] z-10 w-5 h-5 rounded-full bg-white dark:bg-[#0A171C] border border-[#007b8b]/30 dark:border-[#00c4de]/40 flex items-center justify-center shadow-2xs"
+                            >
+                              <span className="w-2 h-2 rounded-full bg-[#007b8b] dark:bg-[#00c4de]" />
+                            </span>
 
-                          {ev.description && (
-                            <p className="text-xs text-gray-600 dark:text-gray-300 pt-0.5">
-                              {ev.description}
-                            </p>
-                          )}
-                        </div>
-                      ))}
+                            <div className="p-3 rounded-xl border border-gray-200/80 dark:border-white/10 bg-white dark:bg-white/[0.02] space-y-1">
+                              <div className="flex flex-wrap items-center justify-between gap-2">
+                                <span className="font-bold text-gray-900 dark:text-white">
+                                  {getEventTypeLabel(ev.eventType, isEn)}
+                                </span>
+                                <span className="text-[11px] font-mono text-gray-500 dark:text-gray-400">
+                                  {formatDateTime(ev.timestamp)}
+                                </span>
+                              </div>
+
+                              <div className="flex flex-wrap items-center gap-2 text-[11px]">
+                                <span className="font-semibold text-[#007b8b] dark:text-[#00c4de]">
+                                  {ev.actor?.fullName || (isEn ? 'System' : 'Hệ thống')}
+                                </span>
+                                <span className="px-1.5 py-0.5 rounded bg-gray-100 dark:bg-white/10 text-gray-600 dark:text-gray-300 text-[10px] font-medium">
+                                  {getActorRoleLabel(ev.actorRole || ev.actor?.role, isEn)}
+                                </span>
+                                {ev.actor?.email && (
+                                  <span className="text-gray-400 font-mono">{ev.actor.email}</span>
+                                )}
+                              </div>
+
+                              {ev.description && (
+                                <p className="text-xs text-gray-600 dark:text-gray-300 pt-0.5">
+                                  {ev.description}
+                                </p>
+                              )}
+                            </div>
+                          </div>
+                        )
+                      })}
                     </div>
                   ) : (
                     <p className="text-xs text-gray-500 dark:text-gray-400">
@@ -326,12 +340,11 @@ export function TaskHistoryTimelineModal({
                               )}
                             </div>
 
-                            {(req.reason || req.note) && (
+                            {req.note && String(req.note).replace(/\s*\[ASSIGNED_SURVEYORS:[^\]]*\]/g, '').trim() && (
                               <p className="text-xs text-gray-700 dark:text-gray-300 flex items-start gap-1.5">
                                 <ChatText size={13} className="text-gray-400 shrink-0 mt-0.5" />
                                 <span>
-                                  {req.reason ? `${req.reason}: ` : ''}
-                                  {req.note || ''}
+                                  {String(req.note).replace(/\s*\[ASSIGNED_SURVEYORS:[^\]]*\]/g, '').trim()}
                                 </span>
                               </p>
                             )}
@@ -418,17 +431,6 @@ export function TaskHistoryTimelineModal({
                 )}
               </>
             ) : null}
-          </div>
-
-          {/* Footer */}
-          <div className="px-5 py-3 border-t border-gray-200 dark:border-white/10 bg-gray-50/60 dark:bg-white/[0.02] flex justify-end shrink-0">
-            <button
-              type="button"
-              onClick={onClose}
-              className="px-5 py-2 rounded-xl bg-gray-900 dark:bg-white text-white dark:text-gray-900 text-xs font-bold hover:opacity-90 transition-opacity cursor-pointer"
-            >
-              {isEn ? 'Close' : 'Đóng'}
-            </button>
           </div>
         </div>
       </div>

@@ -21,6 +21,7 @@ import { fetchFreshGpsLocation } from '@/feature/navigation/utils/gps';
 import {
   useAbandonBountyQuest,
   useAvailableBountyQuests,
+  useBountyBoardCoords,
   useClaimBountyQuest,
   useMyBountyClaims,
 } from '@/feature/work/hooks/use-bounty-board';
@@ -53,45 +54,58 @@ export function BountyBoardScreen() {
   const [selectedQuestToClaim, setSelectedQuestToClaim] = useState<BountyQuestItem | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
-  const [coords, setCoords] = useState<{ latitude?: number; longitude?: number }>({});
-  const [isLocating, setIsLocating] = useState(false);
+  const coordsQuery = useBountyBoardCoords?.();
+  const [manualCoords, setManualCoords] = useState<{ latitude?: number; longitude?: number }>();
+  const [isManualLocating, setIsManualLocating] = useState(false);
+
+  const coords = useMemo(
+    () => manualCoords ?? coordsQuery?.data ?? {},
+    [manualCoords, coordsQuery?.data],
+  );
+  const isLocating = isManualLocating || Boolean(coordsQuery?.isFetching);
+  const isCoordsReady = manualCoords !== undefined || !coordsQuery || coordsQuery.isFetched;
 
   // Fetch fresh location
   const refreshLocation = useCallback(async () => {
-    setIsLocating(true);
+    setIsManualLocating(true);
     try {
       const loc = await fetchFreshGpsLocation(3500);
       if (loc) {
-        setCoords({ latitude: loc.latitude, longitude: loc.longitude });
+        setManualCoords({ latitude: loc.latitude, longitude: loc.longitude });
+      }
+      if (coordsQuery?.refetch) {
+        await coordsQuery.refetch();
       }
     } catch {
       // ignore
     } finally {
-      setIsLocating(false);
+      setIsManualLocating(false);
     }
-  }, []);
+  }, [coordsQuery]);
 
   useEffect(() => {
+    // Only run local GPS fetch when shared useBountyBoardCoords hook isn't active (e.g. unit test mocks)
+    if (coordsQuery) return;
     let active = true;
     void (async () => {
-      setIsLocating(true);
+      setIsManualLocating(true);
       try {
         const loc = await fetchFreshGpsLocation(3500);
         if (active && loc) {
-          setCoords({ latitude: loc.latitude, longitude: loc.longitude });
+          setManualCoords({ latitude: loc.latitude, longitude: loc.longitude });
         }
       } catch {
         // ignore
       } finally {
         if (active) {
-          setIsLocating(false);
+          setIsManualLocating(false);
         }
       }
     })();
     return () => {
       active = false;
     };
-  }, []);
+  }, [coordsQuery]);
 
   // Available quests query
   const availableParams = useMemo(() => {
@@ -108,7 +122,7 @@ export function BountyBoardScreen() {
     isLoading: isLoadingAvailable,
     isRefetching: isRefetchingAvailable,
     refetch: refetchAvailable,
-  } = useAvailableBountyQuests(availableParams);
+  } = useAvailableBountyQuests(availableParams, isCoordsReady);
 
   // My claims query
   const myClaimsParams = useMemo(() => {

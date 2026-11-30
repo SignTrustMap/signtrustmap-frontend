@@ -1,135 +1,198 @@
 import { useState, useMemo, useEffect, useCallback } from 'react'
+import { Link, useLocation, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import {
-  TrafficSignal,
   Plus,
   WarningCircle,
   ArrowsClockwise,
   CircleNotch,
 } from '@phosphor-icons/react'
-import { useToast } from '@/context/ToastContext'
 import { Pagination } from '@/components/common/Pagination'
 import { DataFilterBar } from '@/components/common/DataFilterBar'
 import PageHeader from '@/components/common/PageHeader'
 import { useAuth } from '@/features/auth/AuthContext'
-import type {
-  CatalogEntry,
-  CatalogCategory,
-} from '@/data/catalogData'
+import type { CatalogEntry } from '@/data/catalogData'
 import {
   catalogService,
-  type CatalogSignTypeItem,
   type SignCategoryItem,
 } from '@/api/services/catalog.service'
-import { CatalogDetailModal, type CategoryMeta } from './components/CatalogDetailModal'
-import { CreateSignModal } from './components/CreateSignModal'
 import { CatalogGridView } from './components/CatalogGridView'
-import { resolveImageUrl } from '@/features/map/utils/signUrlHelpers'
+import {
+  CATALOG_RETURN_STORAGE_KEY,
+  getCatalogMemoryCache,
+  getCatalogSignPath,
+  mapBackendSignTypeToEntry,
+  setCatalogMemoryCache,
+  type CategoryMeta,
+} from './catalogUtils'
 
-/**
- * Maps NestJS backend CatalogSignType entity to UI-consumable CatalogEntry.
- */
-function mapBackendSignTypeToEntry(s: CatalogSignTypeItem): CatalogEntry {
-  const catCode = s.category?.code?.toUpperCase() || ''
-  let category: CatalogCategory = 'prohibitory'
-  if (catCode.includes('WARN')) category = 'warning'
-  else if (catCode.includes('MANDAT') || catCode.includes('ORDER')) category = 'mandatory'
-  else if (catCode.includes('GUIDE') || catCode.includes('INFO')) category = 'guide'
-  else if (catCode.includes('SPEED')) category = 'speed_limit'
-  else if (catCode.includes('TEMP')) category = 'temporary'
-  else if (catCode.includes('ADD')) category = 'additional'
-  else if (s.category?.code) category = s.category.code.toLowerCase()
+const PAGE_SIZE_OPTIONS = [6, 12, 24]
 
-  return {
-    id: `CAT-${s.id}`,
-    code: s.signCode,
-    name: s.nameVi || s.nameEn || s.signCode,
-    nameVi: s.nameVi || s.signCode,
-    nameEn: s.nameEn || s.nameVi || s.signCode,
-    categoryId: s.categoryId,
-    category,
-    shape: (s.shape as any) || 'Circle',
-    color: s.colorScheme || 'Red-White',
-    description: s.description || 'Mô tả quy chuẩn kỹ thuật theo QCVN 41:2019/BGTVT.',
-    descriptionVi: s.description || 'Mô tả quy chuẩn kỹ thuật theo QCVN 41:2019/BGTVT.',
-    descriptionEn: s.description || 'Standard technical traffic regulation definition.',
-    aiPrompt: s.aiLabelPrompt || `${(s.shape || 'circle').toLowerCase()} road traffic sign for ${s.signCode}`,
-    clipPrompt: s.aiLabelPrompt || `${(s.shape || 'circle').toLowerCase()} road traffic sign for ${s.signCode}`,
-    osmMapping: s.osmMapping || `traffic_sign=VN:${s.signCode}`,
-    standardRef: 'QCVN 41:2019/BGTVT',
-    status: s.isActive ? 'Active' : 'Deprecated',
-    version: 'v2.5',
-    imageUrl: resolveImageUrl(s.representativeImageKey, s.signCode) || undefined,
-    representativeImageKey: resolveImageUrl(s.representativeImageKey, s.signCode) || undefined,
-    allowedVehicles: (s.allowedVehicles || (s as any).allowed_vehicles || undefined) as any,
-  }
+function parsePositiveInt(raw: string | null, fallback: number): number {
+  if (!raw) return fallback
+  const n = Number(raw)
+  return Number.isInteger(n) && n >= 1 ? n : fallback
+}
+
+function parsePageSize(raw: string | null): number {
+  const n = parsePositiveInt(raw, 6)
+  return PAGE_SIZE_OPTIONS.includes(n) ? n : 6
 }
 
 /**
- * Traffic Sign Catalog Management Page (Ops Command Center).
- * Aligned with the Web application: uses getAllSignTypes() and getCategories()
- * with dynamic category filtering and instant client-side search.
+ * Traffic Sign Catalog Management Page.
+ * Syncs search, category, sort, and pagination state to URL query parameters.
  */
 export default function CatalogPage() {
   const { t, i18n } = useTranslation('ops')
   const { user } = useAuth()
   const isAdmin = user?.role === 'admin'
-  const toast = useToast()
   const isEnglish = i18n.language.startsWith('en')
 
-  const [catalog, setCatalog] = useState<CatalogEntry[]>([])
-  const [categories, setCategories] = useState<SignCategoryItem[]>([])
-  const [totalCount, setTotalCount] = useState<number>(0)
-  const [isLoading, setIsLoading] = useState<boolean>(true)
+  const [searchParams, setSearchParams] = useSearchParams()
+  const location = useLocation()
+
+  // URL-derived filter and pagination state so reloads and shared links stay consistent
+  const selectedCategory = searchParams.get('category') || 'all'
+  const debouncedSearch = (searchParams.get('q') || '').trim()
+  const sortBy: 'code' | 'name' = searchParams.get('sort') === 'name' ? 'name' : 'code'
+  const currentPage = parsePositiveInt(searchParams.get('page'), 1)
+  const pageSize = parsePageSize(searchParams.get('size'))
+
+  const initialCache = getCatalogMemoryCache()
+  const [catalog, setCatalog] = useState<CatalogEntry[]>(() => initialCache?.items || [])
+  const [categories, setCategories] = useState<SignCategoryItem[]>(() => initialCache?.categories || [])
+  const [totalCount, setTotalCount] = useState<number>(() => initialCache?.totalCount || 0)
+  const [isLoading, setIsLoading] = useState<boolean>(() => !initialCache)
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
 
-  const [selectedCategory, setSelectedCategory] = useState<string>('all')
-  const [searchQuery, setSearchQuery] = useState('')
-  const [debouncedSearch, setDebouncedSearch] = useState('')
+  const [searchQuery, setSearchQuery] = useState(() => searchParams.get('q') || '')
   const [isDebouncing, setIsDebouncing] = useState(false)
-  const [sortBy, setSortBy] = useState<'code' | 'name'>('code')
 
-  const [currentPage, setCurrentPage] = useState(1)
-  const [pageSize, setPageSize] = useState(6)
+  // Keep input synchronized if URL changes externally via browser Back/Forward or sidebar click
+  useEffect(() => {
+    const urlQuery = searchParams.get('q') || ''
+    setSearchQuery((prev) => (prev.trim() === urlQuery.trim() ? prev : urlQuery))
+    setIsDebouncing(false)
+  }, [searchParams])
 
-  const [selectedSign, setSelectedSign] = useState<CatalogEntry | null>(null)
-  const [showCreateModal, setShowCreateModal] = useState(false)
+  // Persist current filtered list URL so detail/create pages return to exact filter state
+  const currentListUrl = `${location.pathname}${location.search}`
+  useEffect(() => {
+    try {
+      sessionStorage.setItem(CATALOG_RETURN_STORAGE_KEY, currentListUrl)
+    } catch {
+      // Ignore storage failures in restricted browser modes
+    }
+  }, [currentListUrl])
 
-  // Debounce search query to prevent jarring empty-state flicker during typing (especially with Vietnamese IME)
+  const updateQueryParams = useCallback(
+    (
+      updates: {
+        q?: string
+        category?: string
+        sort?: 'code' | 'name'
+        page?: number
+        size?: number
+      },
+      options?: { replace?: boolean }
+    ) => {
+      setSearchParams(
+        (prev) => {
+          const next = new URLSearchParams(prev)
+
+          if (updates.q !== undefined) {
+            const trimmed = updates.q.trim()
+            if (trimmed) next.set('q', trimmed)
+            else next.delete('q')
+          }
+
+          if (updates.category !== undefined) {
+            if (updates.category && updates.category !== 'all') next.set('category', updates.category)
+            else next.delete('category')
+          }
+
+          if (updates.sort !== undefined) {
+            if (updates.sort !== 'code') next.set('sort', updates.sort)
+            else next.delete('sort')
+          }
+
+          if (updates.page !== undefined) {
+            if (updates.page > 1) next.set('page', String(updates.page))
+            else next.delete('page')
+          }
+
+          if (updates.size !== undefined) {
+            if (updates.size !== 6 && PAGE_SIZE_OPTIONS.includes(updates.size)) {
+              next.set('size', String(updates.size))
+            } else {
+              next.delete('size')
+            }
+          }
+
+          return next
+        },
+        { replace: options?.replace ?? false }
+      )
+    },
+    [setSearchParams]
+  )
+
+  // Debounce typing before updating URL ?q= while preserving ?page= on initial reload
   useEffect(() => {
     const trimmed = searchQuery.trim()
-    if (!trimmed) {
-      setDebouncedSearch('')
+    if (trimmed === debouncedSearch) {
       setIsDebouncing(false)
       return
     }
+
+    if (!trimmed) {
+      setIsDebouncing(false)
+      updateQueryParams({ q: '', page: 1 }, { replace: true })
+      return
+    }
+
     setIsDebouncing(true)
     const timer = setTimeout(() => {
-      setDebouncedSearch(trimmed)
       setIsDebouncing(false)
-      setCurrentPage(1)
+      updateQueryParams({ q: trimmed, page: 1 }, { replace: true })
     }, 300)
-    return () => clearTimeout(timer)
-  }, [searchQuery])
 
-  /**
-   * Fetch official categories and all signs concurrently from backend API.
-   * Exactly matches the web portal architecture to ensure all signs (including T.404) are accessible.
-   */
-  const fetchCatalogData = useCallback(async () => {
+    return () => clearTimeout(timer)
+  }, [searchQuery, debouncedSearch, updateQueryParams])
+
+  const fetchCatalogData = useCallback(async (force = false) => {
+    const cached = getCatalogMemoryCache()
+    if (!force && cached) {
+      setCategories(cached.categories)
+      setCatalog(cached.items)
+      setTotalCount(cached.totalCount)
+      setIsLoading(false)
+      setErrorMsg(null)
+      return
+    }
+
     setIsLoading(true)
     setErrorMsg(null)
     try {
       const [catsRes, signsRes] = await Promise.all([
-        catalogService.getCategories(),
+        catalogService.getCategories(force),
         catalogService.getAllSignTypes(),
       ])
 
-      setCategories(catsRes || [])
+      const nextCategories = catsRes || []
       const rawSigns = signsRes?.items || []
       const mapped = rawSigns.map(mapBackendSignTypeToEntry)
+      const nextTotal = signsRes?.total ?? mapped.length
+
+      setCategories(nextCategories)
       setCatalog(mapped)
-      setTotalCount(signsRes?.total ?? mapped.length)
+      setTotalCount(nextTotal)
+      setCatalogMemoryCache({
+        items: mapped,
+        categories: nextCategories,
+        totalCount: nextTotal,
+      })
     } catch (err: any) {
       console.error('[CatalogPage] Failed to fetch catalog data:', err)
       setErrorMsg(err?.message || 'Không thể tải danh mục biển báo từ máy chủ')
@@ -142,24 +205,9 @@ export default function CatalogPage() {
   }, [])
 
   useEffect(() => {
-    fetchCatalogData()
+    fetchCatalogData(false)
   }, [fetchCatalogData])
 
-  // Close modals on Escape key
-  useEffect(() => {
-    function handleKeyDown(e: KeyboardEvent) {
-      if (e.key === 'Escape') {
-        if (selectedSign) setSelectedSign(null)
-        if (showCreateModal) setShowCreateModal(false)
-      }
-    }
-    window.addEventListener('keydown', handleKeyDown)
-    return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [selectedSign, showCreateModal])
-
-  /**
-   * Resolves the primary localized sign name based on active locale.
-   */
   const getSignPrimaryName = useCallback(
     (sign: CatalogEntry): string => {
       if (isEnglish) return sign.nameEn || sign.nameVi || sign.name
@@ -168,9 +216,6 @@ export default function CatalogPage() {
     [isEnglish]
   )
 
-  /**
-   * Resolves the secondary/subtitle sign name in alternate language.
-   */
   const getSignSecondaryName = useCallback(
     (sign: CatalogEntry): string => {
       if (isEnglish) return sign.nameVi || sign.name
@@ -179,25 +224,11 @@ export default function CatalogPage() {
     [isEnglish]
   )
 
-  /**
-   * Resolves primary localized sign description.
-   */
   const getSignPrimaryDesc = (sign: CatalogEntry): string => {
     if (isEnglish) return sign.descriptionEn || sign.descriptionVi || sign.description
     return sign.descriptionVi || sign.description
   }
 
-  /**
-   * Resolves secondary sign description.
-   */
-  const getSignSecondaryDesc = (sign: CatalogEntry): string => {
-    if (isEnglish) return sign.descriptionVi || sign.description
-    return sign.descriptionEn || sign.description
-  }
-
-  /**
-   * Translates geometric shape into localized label.
-   */
   const getShapeLabel = (shape: string): string => {
     switch (shape) {
       case 'Circle':
@@ -215,15 +246,11 @@ export default function CatalogPage() {
     }
   }
 
-  /**
-   * Resolves visual metadata and badge styling for standard and custom categories.
-   */
   const getCategoryMeta = useCallback(
     (catOrCode: string): CategoryMeta => {
       const raw = (catOrCode || '').trim()
       const upper = raw.toUpperCase()
 
-      // Look up matching category entity from backend
       const foundCat = categories.find(
         (c) =>
           String(c.id) === raw ||
@@ -298,9 +325,6 @@ export default function CatalogPage() {
     [categories, isEnglish]
   )
 
-  /**
-   * Dynamic filter options generated from backend categories with live counts.
-   */
   const filterCategories = useMemo(() => {
     const list = [
       {
@@ -321,9 +345,6 @@ export default function CatalogPage() {
     return list
   }, [categories, catalog, isEnglish, t])
 
-  /**
-   * Filter and sort catalog entries client-side, exactly like web application.
-   */
   const filteredCatalog = useMemo(() => {
     const q = debouncedSearch.toLowerCase().trim()
     const list = catalog.filter((item) => {
@@ -356,120 +377,16 @@ export default function CatalogPage() {
     })
   }, [catalog, selectedCategory, debouncedSearch, sortBy, getSignPrimaryName])
 
+  const effectivePage = useMemo(() => {
+    const totalPages = Math.max(1, Math.ceil(filteredCatalog.length / pageSize))
+    return Math.min(currentPage, totalPages)
+  }, [currentPage, filteredCatalog.length, pageSize])
+
   const paginatedCatalog = useMemo(() => {
-    const start = (currentPage - 1) * pageSize
+    const start = (effectivePage - 1) * pageSize
     return filteredCatalog.slice(start, start + pageSize)
-  }, [filteredCatalog, currentPage, pageSize])
+  }, [filteredCatalog, effectivePage, pageSize])
 
-  /**
-   * Toggles operational sign status between Active and Deprecated via backend API.
-   */
-  const handleToggleStatus = async (signId: string) => {
-    const target = catalog.find((c) => c.id === signId)
-    const nextStatus: 'Active' | 'Deprecated' = target?.status === 'Active' ? 'Deprecated' : 'Active'
-    const numId = parseInt(signId.replace(/\D/g, ''), 10)
-
-    try {
-      if (!isNaN(numId)) {
-        await catalogService.updateSignType(numId, { isActive: nextStatus === 'Active' })
-      }
-      setCatalog((prev) =>
-        prev.map((item) => {
-          if (item.id === signId) {
-            return { ...item, status: nextStatus }
-          }
-          return item
-        })
-      )
-      if (selectedSign && selectedSign.id === signId) {
-        setSelectedSign((prev) => (prev ? { ...prev, status: nextStatus } : null))
-      }
-      const currentCode = selectedSign?.code || signId
-      toast.success(t('catalog.toast_status_updated', { code: currentCode, status: nextStatus }))
-    } catch (err: any) {
-      console.error('Failed to toggle sign status:', err)
-      toast.error(err?.message || 'Không thể cập nhật trạng thái biển trên máy chủ')
-    }
-  }
-
-  /**
-   * Adds newly published sign to catalog state and backend API.
-   */
-  const handleCreateEntry = async (newEntry: CatalogEntry, file?: File) => {
-    try {
-      const catMap: Record<string, number> = {
-        prohibitory: 1,
-        warning: 2,
-        mandatory: 3,
-        guide: 4,
-        speed_limit: 1,
-        additional: 5,
-        temporary: 6,
-      }
-      const matchedCategory = categories.find((c) => {
-        const cUpper = (c.code || '').toUpperCase()
-        if (newEntry.category === 'prohibitory' && (cUpper.includes('PROHIB') || cUpper === 'P')) return true
-        if (newEntry.category === 'warning' && (cUpper.includes('WARN') || cUpper === 'W')) return true
-        if (newEntry.category === 'mandatory' && (cUpper.includes('MANDAT') || cUpper === 'R')) return true
-        if (newEntry.category === 'guide' && (cUpper.includes('GUIDE') || cUpper.includes('INFO') || cUpper === 'I')) return true
-        if (newEntry.category === 'additional' && (cUpper.includes('ADD') || cUpper === 'S')) return true
-        return false
-      })
-      const categoryId = newEntry.categoryId || matchedCategory?.id || catMap[newEntry.category] || categories[0]?.id || 1
-
-      let created: CatalogSignTypeItem | undefined
-      if (file) {
-        const formData = new FormData()
-        formData.append('categoryId', String(categoryId))
-        formData.append('signCode', newEntry.code)
-        formData.append('nameVi', newEntry.nameVi)
-        formData.append('nameEn', newEntry.nameEn)
-        if (newEntry.descriptionVi) formData.append('description', newEntry.descriptionVi)
-        if (newEntry.shape) formData.append('shape', newEntry.shape)
-        if (newEntry.color) formData.append('colorScheme', newEntry.color)
-        if (newEntry.aiPrompt) formData.append('aiLabelPrompt', newEntry.aiPrompt)
-        if (newEntry.osmMapping) formData.append('osmMapping', newEntry.osmMapping)
-        if (newEntry.allowedVehicles?.length) formData.append('allowedVehicles', JSON.stringify(newEntry.allowedVehicles))
-        formData.append('isActive', 'true')
-        formData.append('file', file)
-        created = await catalogService.createSignType(formData)
-      } else {
-        created = await catalogService.createSignType({
-          categoryId,
-          signCode: newEntry.code,
-          nameVi: newEntry.nameVi,
-          nameEn: newEntry.nameEn,
-          description: newEntry.descriptionVi,
-          shape: newEntry.shape,
-          colorScheme: newEntry.color,
-          aiLabelPrompt: newEntry.aiPrompt,
-          osmMapping: newEntry.osmMapping,
-          allowedVehicles: newEntry.allowedVehicles,
-          representativeImageKey: newEntry.representativeImageKey || newEntry.imageUrl,
-          isActive: true,
-        } as any)
-      }
-
-      const mappedEntry = created ? mapBackendSignTypeToEntry(created) : newEntry
-      setCatalog((prev) => [mappedEntry, ...prev])
-      setTotalCount((prev) => prev + 1)
-      toast.success(t('catalog.toast_published'))
-      setCurrentPage(1)
-    } catch (err: any) {
-      console.error('Failed to publish sign to server:', err)
-      const errorMsg = err?.response?.data?.message || err?.message || 'Không thể thêm biển báo lên máy chủ'
-      toast.error(Array.isArray(errorMsg) ? errorMsg.join(', ') : String(errorMsg))
-    }
-  }
-
-  const handleSignUpdated = (updated: CatalogEntry) => {
-    setCatalog((prev) => prev.map((s) => (s.id === updated.id ? updated : s)))
-    setSelectedSign(updated)
-  }
-
-  /**
-   * Renders color swatch pill for technical specs display.
-   */
   const renderColorPill = (color: string) => {
     switch (color) {
       case 'Red-White':
@@ -526,7 +443,7 @@ export default function CatalogPage() {
             <button
               type="button"
               disabled={isLoading}
-              onClick={fetchCatalogData}
+              onClick={() => fetchCatalogData(true)}
               className="h-10 w-10 flex items-center justify-center border border-neutral-200 dark:border-white/15 bg-white dark:bg-white/5 hover:bg-neutral-50 dark:hover:bg-white/10 text-neutral-700 dark:text-neutral-200 rounded-xl transition-colors cursor-pointer shrink-0 disabled:opacity-50"
               title="Làm mới danh mục"
             >
@@ -546,14 +463,14 @@ export default function CatalogPage() {
             </div>
 
             {isAdmin && (
-              <button
-                type="button"
-                onClick={() => setShowCreateModal(true)}
+              <Link
+                to="/catalog/new"
+                state={{ backTo: currentListUrl }}
                 className="h-10 inline-flex items-center gap-2 px-4 rounded-xl text-xs sm:text-sm font-bold bg-[#007b8b] hover:bg-[#00606d] text-white shadow-xs transition-all cursor-pointer active:scale-95 shrink-0"
               >
                 <Plus size={16} weight="bold" />
                 <span>{t('catalog.btn_add_sign', 'Thêm biển mới')}</span>
-              </button>
+              </Link>
             )}
           </div>
         }
@@ -574,8 +491,7 @@ export default function CatalogPage() {
         }))}
         selectedCategory={selectedCategory}
         onSelectCategory={(id) => {
-          setSelectedCategory(id)
-          setCurrentPage(1)
+          updateQueryParams({ category: id, page: 1 })
         }}
         sortOptions={[
           { id: 'code', label: t('catalog.sort_code', 'Mã biển') },
@@ -583,8 +499,7 @@ export default function CatalogPage() {
         ]}
         selectedSort={sortBy}
         onSelectSort={(val) => {
-          setSortBy(val as 'code' | 'name')
-          setCurrentPage(1)
+          updateQueryParams({ sort: val as 'code' | 'name', page: 1 })
         }}
       />
 
@@ -604,7 +519,7 @@ export default function CatalogPage() {
           </p>
           <button
             type="button"
-            onClick={fetchCatalogData}
+            onClick={() => fetchCatalogData(true)}
             className="inline-flex items-center gap-2 px-5 py-2 rounded-xl text-xs font-bold bg-[#007b8b] text-white dark:bg-[#00c4de] dark:text-black hover:opacity-90 transition-opacity cursor-pointer shadow-md mt-2"
           >
             <ArrowsClockwise size={15} weight="bold" />
@@ -617,34 +532,28 @@ export default function CatalogPage() {
           <p className="text-xs text-neutral-500 font-medium">Đang tìm kiếm biển báo...</p>
         </div>
       ) : filteredCatalog.length === 0 ? (
-        <div className="py-16 px-6 text-center space-y-3 rounded-2xl border border-gray-200 dark:border-white/10 bg-white dark:bg-[#0A171C] shadow-xs">
-          <div className="w-14 h-14 rounded-full bg-gray-100 dark:bg-white/5 flex items-center justify-center mx-auto text-gray-400">
-            <TrafficSignal size={28} />
-          </div>
-          <h3 className="text-base font-extrabold text-gray-900 dark:text-white">
-            {t('catalog.no_results_title', 'Không tìm thấy biển báo nào')}
-          </h3>
-          <p className="text-xs text-gray-500 dark:text-gray-400 max-w-sm mx-auto leading-relaxed">
-            {t('catalog.no_results_desc', 'Không có biển báo nào phù hợp với điều kiện tìm kiếm và bộ lọc hiện tại.')}
+        <div className="py-12 px-6 text-center rounded-2xl border border-[#E8E4E3] dark:border-white/10 bg-white dark:bg-[#0A171C] shadow-xs">
+          <p className="text-sm font-medium text-gray-700 dark:text-gray-200">
+            {t('catalog.no_results_title', 'Không tìm thấy biển báo phù hợp')}
           </p>
           <button
             type="button"
             onClick={() => {
-              setSelectedCategory('all')
               setSearchQuery('')
-              setDebouncedSearch('')
-              setCurrentPage(1)
+              setIsDebouncing(false)
+              setSearchParams({}, { replace: false })
             }}
-            className="px-4 py-2 rounded-xl text-xs font-bold bg-[#007b8b] text-white hover:bg-[#00606d] transition-colors cursor-pointer inline-block mt-2"
+            className="mt-3 px-4 py-2 rounded-xl text-xs font-semibold border border-[#E8E4E3] dark:border-white/15 text-[#007b8b] dark:text-[#00c4de] hover:bg-[#007b8b]/5 dark:hover:bg-[#00c4de]/10 transition-colors cursor-pointer"
           >
-            {t('catalog.reset_search', 'Đặt lại bộ lọc')}
+            {t('catalog.reset_search', 'Xóa bộ lọc')}
           </button>
         </div>
       ) : (
         <div className="space-y-6">
           <CatalogGridView
             signs={paginatedCatalog}
-            onSelectSign={setSelectedSign}
+            getSignHref={getCatalogSignPath}
+            linkState={{ backTo: currentListUrl }}
             getCategoryMeta={getCategoryMeta}
             getSignPrimaryName={getSignPrimaryName}
             getSignSecondaryName={getSignSecondaryName}
@@ -655,44 +564,17 @@ export default function CatalogPage() {
 
           <div className="bg-white dark:bg-[#0A171C] border border-[#E8E4E3] dark:border-white/10 rounded-2xl p-4 sm:px-6 shadow-xs">
             <Pagination
-              currentPage={currentPage}
+              currentPage={effectivePage}
               totalItems={filteredCatalog.length}
               pageSize={pageSize}
-              onPageChange={setCurrentPage}
-              onPageSizeChange={(sz) => {
-                setPageSize(sz)
-                setCurrentPage(1)
-              }}
-              pageSizeOptions={[6, 12, 24]}
+              onPageChange={(page) => updateQueryParams({ page })}
+              onPageSizeChange={(sz) => updateQueryParams({ size: sz, page: 1 })}
+              pageSizeOptions={PAGE_SIZE_OPTIONS}
               itemLabel={t('catalog.unit_signs', 'biển')}
             />
           </div>
         </div>
       )}
-
-      <CatalogDetailModal
-        sign={selectedSign}
-        onClose={() => setSelectedSign(null)}
-        onToggleStatus={handleToggleStatus}
-        getCategoryMeta={getCategoryMeta}
-        getSignPrimaryName={getSignPrimaryName}
-        getSignSecondaryName={getSignSecondaryName}
-        getSignPrimaryDesc={getSignPrimaryDesc}
-        getSignSecondaryDesc={getSignSecondaryDesc}
-        getShapeLabel={getShapeLabel}
-        renderColorPill={renderColorPill}
-        onSignUpdated={handleSignUpdated}
-      />
-
-      {isAdmin && (
-        <CreateSignModal
-          isOpen={showCreateModal}
-          onClose={() => setShowCreateModal(false)}
-          onCreate={handleCreateEntry}
-          existingCodes={catalog.map((c) => c?.code || '').filter(Boolean)}
-        />
-      )}
     </div>
   )
 }
-

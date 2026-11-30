@@ -1,5 +1,6 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
+import { useState } from 'react';
 import {
   KeyboardAvoidingView,
   Modal,
@@ -137,6 +138,33 @@ export function ReviewBottomSheet({
   const isDecline = type === 'decline';
   const isMissingType = reportIssueType === 'missing_type';
   const isReportOther = reportIssueType === 'other';
+  const [failedImageKeys, setFailedImageKeys] = useState<Record<string, true>>({});
+
+  const getValidImageUri = (imageUrl?: string | null, cacheKey?: string): string | null => {
+    if (!imageUrl || imageUrl.includes('signtrustmap.vn')) return null;
+    if (cacheKey && failedImageKeys[cacheKey]) return null;
+    const resolved = resolveS3Url(imageUrl);
+    return resolved || null;
+  };
+
+  const renderRemedyImage = (sign: RemedySign, cacheKey: string) => {
+    const uri = getValidImageUri(sign.imageUrl, cacheKey);
+    return uri ? (
+      <Image
+        accessibilityLabel={sign.signCode}
+        contentFit="contain"
+        onError={() => setFailedImageKeys((prev) => ({ ...prev, [cacheKey]: true }))}
+        source={{ uri }}
+        style={styles.remedyImage}
+      />
+    ) : (
+      <MaterialCommunityIcons
+        color={theme.placeholder}
+        name="traffic-light"
+        size={32}
+      />
+    );
+  };
 
   const canConfirm =
     !isSubmitting &&
@@ -212,19 +240,9 @@ export function ReviewBottomSheet({
                     ]}
                   >
                     <View style={[styles.remedyImageWrapper, { backgroundColor: theme.neutral }]}>
-                      {selectedRemedySign.imageUrl ? (
-                        <Image
-                          accessibilityLabel={selectedRemedySign.signCode}
-                          contentFit="contain"
-                          source={{ uri: resolveS3Url(selectedRemedySign.imageUrl) }}
-                          style={styles.remedyImage}
-                        />
-                      ) : (
-                        <MaterialCommunityIcons
-                          color={theme.placeholder}
-                          name="traffic-light"
-                          size={32}
-                        />
+                      {renderRemedyImage(
+                        selectedRemedySign,
+                        `selected-${selectedRemedySign.id}-${selectedRemedySign.imageUrl ?? ''}`,
                       )}
                       <View style={[styles.remedyCheckBadge, { backgroundColor: theme.primary }]}>
                         <MaterialCommunityIcons color="#FFFFFF" name="check" size={12} />
@@ -285,20 +303,7 @@ export function ReviewBottomSheet({
                         ]}
                       >
                         <View style={[styles.remedyImageWrapper, { backgroundColor: theme.neutral }]}>
-                          {sign.imageUrl ? (
-                            <Image
-                              accessibilityLabel={sign.signCode}
-                              contentFit="contain"
-                              source={{ uri: resolveS3Url(sign.imageUrl) }}
-                              style={styles.remedyImage}
-                            />
-                          ) : (
-                            <MaterialCommunityIcons
-                              color={theme.placeholder}
-                              name="traffic-light"
-                              size={32}
-                            />
-                          )}
+                          {renderRemedyImage(sign, `remedy-${sign.id}-${sign.imageUrl ?? ''}`)}
                           {selected ? (
                             <View style={[styles.remedyCheckBadge, { backgroundColor: theme.primary }]}>
                               <MaterialCommunityIcons color="#FFFFFF" name="check" size={12} />

@@ -8,6 +8,7 @@ import {
   MagnifyingGlass,
   CircleNotch,
   Tag,
+  Check,
 } from '@phosphor-icons/react'
 import {
   catalogService,
@@ -23,7 +24,7 @@ export interface MissingSignMergeModalProps {
   initialNote?: string
   onClose: () => void
   onSelectCatalogCode?: (code: string, signTypeId?: number) => void
-  onSubmit?: (overrideCode?: string, overrideSignTypeId?: number, note?: string) => void
+  onSubmit?: (overrideCode?: string, overrideSignTypeId?: number, note?: string) => Promise<void> | void
   // Optional backward compatibility props
   catalogSearch?: string
   filteredCatalogSigns?: AvailableSignOption[]
@@ -45,6 +46,8 @@ export function MissingSignMergeModal({
   const [isDebouncing, setIsDebouncing] = useState(false)
   const [selectedCatId, setSelectedCatId] = useState<number | 'all'>('all')
   const [note, setNote] = useState(initialNote)
+  const [selectedSign, setSelectedSign] = useState<CatalogSignTypeItem | null>(null)
+  const [isSubmitting, setIsSubmitting] = useState(false)
 
   useEffect(() => {
     const trimmed = search.trim()
@@ -64,8 +67,10 @@ export function MissingSignMergeModal({
   useEffect(() => {
     if (isOpen) {
       setNote(initialNote || '')
+      setSelectedSign(null)
+      setIsSubmitting(false)
     }
-  }, [isOpen, initialNote])
+  }, [isOpen, initialNote, selectedReport?.id])
 
   // Live Catalog State from Backend API (100% Real API, zero mock data)
   const [signTypes, setSignTypes] = useState<CatalogSignTypeItem[]>([])
@@ -157,8 +162,23 @@ export function MissingSignMergeModal({
   }, [signTypes, selectedCatId, debouncedSearch])
 
   const handleSelectSign = (sign: CatalogSignTypeItem) => {
-    onSelectCatalogCode?.(sign.signCode, sign.id)
-    onSubmit?.(sign.signCode, sign.id, note.trim())
+    setSelectedSign((prev) => {
+      const next = prev?.id === sign.id ? null : sign
+      if (next) {
+        onSelectCatalogCode?.(next.signCode, next.id)
+      }
+      return next
+    })
+  }
+
+  const handleConfirmMerge = async () => {
+    if (!selectedSign || isSubmitting) return
+    setIsSubmitting(true)
+    try {
+      await onSubmit?.(selectedSign.signCode, selectedSign.id, note.trim())
+    } finally {
+      setIsSubmitting(false)
+    }
   }
 
   if (!isOpen || !selectedReport) return null
@@ -166,31 +186,26 @@ export function MissingSignMergeModal({
   return (
     <ModalPortal>
       <div
-        className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-5 bg-black/60 backdrop-blur-xs animate-in fade-in duration-200"
+        className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-5 bg-black/60 backdrop-blur-xs"
         onClick={onClose}
       >
         <div
-          className="bg-white dark:bg-[#071317] border border-gray-200 dark:border-white/10 rounded-2xl shadow-2xl max-w-4xl w-full max-h-[88vh] flex flex-col overflow-hidden animate-in zoom-in-95 duration-200 text-gray-800 dark:text-gray-200"
+          className="bg-white dark:bg-[#071317] border border-gray-200 dark:border-white/10 rounded-2xl shadow-2xl max-w-4xl w-full h-[84vh] max-h-[88vh] flex flex-col overflow-hidden text-gray-800 dark:text-gray-200"
           onClick={(e) => e.stopPropagation()}
         >
           {/* ─── MODAL HEADER (Y hệt trang /review web) ────────────────── */}
-          <div className="p-5 sm:p-6 border-b border-gray-200 dark:border-white/10 flex items-center justify-between shrink-0">
-            <div className="flex items-center gap-3">
+          <div className="px-5 py-4 sm:px-6 border-b border-gray-200 dark:border-white/10 flex items-center justify-between shrink-0">
+            <div className="flex items-center gap-3 min-w-0">
               <div className="w-10 h-10 rounded-xl bg-[#007b8b]/10 dark:bg-[#00c4de]/15 text-[#007b8b] dark:text-[#00c4de] flex items-center justify-center shrink-0">
                 <BookOpen size={22} weight="bold" />
               </div>
-              <div>
-                <div className="flex items-center gap-2">
-                  <h3 className="font-extrabold text-base sm:text-lg text-gray-900 dark:text-white">
-                    {t('reviewer.modal_catalog_title', 'Chọn đúng loại biển từ Danh mục')}
-                  </h3>
-                  <span className="text-[11px] font-mono font-bold px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
-                    {signTypes.length} {t('reviewer.catalog_signs_count', 'biển báo')}
-                  </span>
-                </div>
-                <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
-                  Chọn đúng loại biển báo theo quy chuẩn QCVN 41:2019 để gộp đề xuất &ldquo;{selectedReport.tempLabel}&rdquo; (#{selectedReport.id.slice(0, 8)})
-                </p>
+              <div className="flex items-center gap-2 flex-wrap min-w-0">
+                <h3 className="font-extrabold text-base sm:text-lg text-gray-900 dark:text-white">
+                  {t('reviewer.modal_catalog_title', 'Chọn đúng loại biển từ Danh mục')}
+                </h3>
+                <span className="text-[11px] font-mono font-bold px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+                  {signTypes.length} {t('reviewer.catalog_signs_count', 'biển báo')}
+                </span>
               </div>
             </div>
 
@@ -265,13 +280,18 @@ export function MissingSignMergeModal({
               <div className="space-y-1.5">
                 {filteredSigns.map((sign) => {
                   const categoryName = sign.category?.nameVi || ''
+                  const isSelected = selectedSign?.id === sign.id
 
                   return (
                     <div
                       key={sign.id}
                       title={`${sign.signCode} - ${sign.nameVi}${categoryName ? ` (${categoryName})` : ''}`}
                       onClick={() => handleSelectSign(sign)}
-                      className="py-2 px-3 sm:px-3.5 rounded-xl border transition-all cursor-pointer group flex items-center justify-between gap-3 bg-white dark:bg-white/[0.02] border-gray-100 dark:border-white/5 hover:bg-gray-50/80 dark:hover:bg-white/[0.06] hover:border-[#007b8b]/40 dark:hover:border-[#00c4de]/40 shadow-2xs"
+                      className={`py-2 px-3 sm:px-3.5 rounded-xl border transition-all cursor-pointer group flex items-center justify-between gap-3 shadow-2xs ${
+                        isSelected
+                          ? 'bg-[#007b8b]/5 dark:bg-[#00c4de]/10 border-[#007b8b] dark:border-[#00c4de] ring-1 ring-[#007b8b]/25 dark:ring-[#00c4de]/25'
+                          : 'bg-white dark:bg-white/[0.02] border-gray-100 dark:border-white/5 hover:bg-gray-50/80 dark:hover:bg-white/[0.06] hover:border-[#007b8b]/40 dark:hover:border-[#00c4de]/40'
+                      }`}
                     >
                       {/* Left: Sign Visual Graphic & Essential Info */}
                       <div className="flex items-center gap-3 min-w-0 flex-1">
@@ -305,10 +325,21 @@ export function MissingSignMergeModal({
                         </div>
                       </div>
 
-                      {/* Right: Select & Approve Action Button */}
+                      {/* Right: Select / Selected Pill */}
                       <div className="shrink-0 flex items-center">
-                        <span className="inline-flex items-center px-3 py-1.5 rounded-lg text-xs font-bold transition-all bg-[#007b8b]/10 dark:bg-[#00c4de]/15 text-[#007b8b] dark:text-[#00c4de] group-hover:bg-[#007b8b] group-hover:text-white dark:group-hover:bg-[#00c4de] dark:group-hover:text-black">
-                          {t('reviewer.btn_select_approve', 'Chọn mã này')}
+                        <span
+                          className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
+                            isSelected
+                              ? 'bg-[#007b8b] text-white dark:bg-[#00c4de] dark:text-black shadow-xs'
+                              : 'bg-[#007b8b]/10 dark:bg-[#00c4de]/15 text-[#007b8b] dark:text-[#00c4de] group-hover:bg-[#007b8b] group-hover:text-white dark:group-hover:bg-[#00c4de] dark:group-hover:text-black'
+                          }`}
+                        >
+                          {isSelected && <Check size={13} weight="bold" />}
+                          <span>
+                            {isSelected
+                              ? 'Đã chọn'
+                              : t('reviewer.btn_select_approve', 'Chọn mã này')}
+                          </span>
                         </span>
                       </div>
                     </div>
@@ -368,10 +399,22 @@ export function MissingSignMergeModal({
 
             <button
               type="button"
-              onClick={onClose}
-              className="px-4 py-2 rounded-xl text-xs font-semibold text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-white/5 transition-colors cursor-pointer shrink-0 ml-auto"
+              disabled={!selectedSign || isSubmitting}
+              onClick={handleConfirmMerge}
+              className={`inline-flex items-center justify-center px-5 py-2 rounded-xl text-xs font-bold transition-all shrink-0 ml-auto shadow-xs ${
+                selectedSign && !isSubmitting
+                  ? 'bg-[#007b8b] hover:bg-[#006471] dark:bg-[#00c4de] dark:hover:bg-[#00b2c9] text-white dark:text-black shadow-[#007b8b]/20 cursor-pointer'
+                  : 'bg-gray-200 dark:bg-white/10 text-gray-400 cursor-not-allowed'
+              }`}
             >
-              {t('common.cancel', 'Đóng')}
+              {isSubmitting ? (
+                <span className="inline-flex items-center gap-1.5">
+                  <CircleNotch size={14} className="animate-spin" />
+                  <span>Đang gộp...</span>
+                </span>
+              ) : (
+                <span>Gộp Catalog</span>
+              )}
             </button>
           </div>
         </div>

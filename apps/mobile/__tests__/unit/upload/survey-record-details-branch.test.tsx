@@ -337,12 +337,17 @@ describe('SurveyRecordDetailsScreen branch coverage', () => {
     });
     await fireEvent.press(screen.getByText('Chọn tệp GPX (.gpx)'));
 
-    // Clear GPX back to auto GPS & fetch live GPS
-    await waitFor(() => expect(screen.getByText('Dùng GPS tự động')).toBeTruthy());
-    await fireEvent.press(screen.getByText('Dùng GPS tự động'));
-    await fireEvent.press(screen.getByLabelText('Sử dụng vị trí hiện tại cho điểm bắt đầu'));
+    // Once GPX is detected, source shows Tệp GPX, route editing is locked, and Lấy vị trí is disabled
+    await waitFor(() => expect(screen.getByTestId('video-gps-source-label').props.children.join('')).toContain('Tệp GPX'));
+    expect(screen.queryByText('Chọn tệp GPX (.gpx)')).toBeNull();
+    expect(screen.getByText(/Tuyến đường đã được khóa/)).toBeTruthy();
 
-    // Open fullscreen route map
+    const getLocationBtn = screen.getByLabelText('Sử dụng vị trí hiện tại cho điểm bắt đầu');
+    expect(getLocationBtn.props.accessibilityState?.disabled ?? true).toBe(true);
+    await fireEvent.press(getLocationBtn);
+    expect(mockGetCurrentSurveyCoordinate).not.toHaveBeenCalled();
+
+    // Open fullscreen route map via transparent Pressable overlay
     await fireEvent.press(screen.getByLabelText('Mở toàn màn hình xem lộ trình'));
     expect(mockPush).toHaveBeenCalledWith(
       expect.objectContaining({ pathname: '/work/new-survey/route-map' }),
@@ -365,6 +370,34 @@ describe('SurveyRecordDetailsScreen branch coverage', () => {
         expect.objectContaining({ pathname: '/work/submission-complete' }),
       );
     });
+  });
+
+  it('locks video route and disables location button when GPS metadata is already detected', async () => {
+    mockParams = {
+      imageUri: 'file:///survey-meta.mp4',
+      imageName: 'survey-meta.mp4',
+      imageMimeType: 'video/mp4',
+      startLat: '10.7769',
+      startLon: '106.7009',
+      duration: '60',
+      capturedAt: recentIso,
+    };
+    mockDraftQueryData = undefined;
+
+    const screen = await render(<SurveyRecordDetailsScreen />);
+
+    expect(screen.getByTestId('video-gps-source-label').props.children.join('')).toContain(
+      'Metadata video',
+    );
+    const getLocationBtn = screen.getByLabelText('Sử dụng vị trí hiện tại cho điểm bắt đầu');
+    expect(getLocationBtn.props.accessibilityState?.disabled ?? true).toBe(true);
+
+    await fireEvent.press(screen.getByText('Nâng cao: Đính kèm tệp GPX ngoài'));
+    expect(screen.queryByText('Chọn tệp GPX (.gpx)')).toBeNull();
+    expect(screen.getByText(/Tuyến đường đã được khóa/)).toBeTruthy();
+
+    const overlay = screen.getByLabelText('Mở toàn màn hình xem lộ trình');
+    expect(overlay.props.style?.backgroundColor).toBeUndefined();
   });
 
   it('covers draft hydration from backend status, missing media button, expired session guard, and single-image submit', async () => {
@@ -391,6 +424,17 @@ describe('SurveyRecordDetailsScreen branch coverage', () => {
       expect(mockReadDraftImage).toHaveBeenCalledWith('acc-1', 'srv-draft-99');
       expect(screen.getByDisplayValue('Bản nháp cũ')).toBeTruthy();
       expect(screen.getByText('135° (Đông Nam)')).toBeTruthy();
+      const cone = screen.getByTestId('direction-arrow-cone');
+      const head = screen.getByTestId('direction-arrow-head');
+      expect(cone.props.style).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ justifyContent: 'flex-end' }),
+          expect.objectContaining({ transform: [{ rotate: '135deg' }] }),
+        ]),
+      );
+      expect(head.props.style).not.toEqual(
+        expect.objectContaining({ transform: [{ rotate: '180deg' }] }),
+      );
     });
 
     // Submit single image draft with existing backend media (skips re-upload)

@@ -257,10 +257,11 @@ describe('Work Feature Components and Pages', () => {
   });
 
   describe('SurveyorFab', () => {
-    it('renders centered plus button and navigates to /work/new-survey on press', async () => {
-      const { getByLabelText } = await render(<SurveyorFab />);
+    it('renders centered plus button with HOT! indicator and navigates to /work/new-survey on press', async () => {
+      const { getByLabelText, getByText } = await render(<SurveyorFab />);
       const fabBtn = getByLabelText('Tạo bản ghi khảo sát mới');
       expect(fabBtn).toBeTruthy();
+      expect(getByText('HOT!')).toBeTruthy();
 
       await act(async () => {
         fireEvent.press(fabBtn);

@@ -7,7 +7,11 @@ import { useSession } from '@/context/session-provider';
 import { useTheme } from '@/hooks/use-theme';
 import { useGetMyReviewerStats, useGetReviewQueue } from '@/feature/review/hooks/use-review';
 import { useGetRevalidationEvidenceQueue } from '@/feature/revalidation/hooks/use-revalidation';
-import { useAvailableBountyQuests, useMyBountyClaims } from '@/feature/work/hooks/use-bounty-board';
+import {
+  useAvailableBountyQuests,
+  useBountyBoardCoords,
+  useMyBountyClaims,
+} from '@/feature/work/hooks/use-bounty-board';
 import { isActiveQuestClaim } from '@/feature/work/utils/quest-display';
 import {
   getFallbackMissionsForRole,
@@ -46,9 +50,21 @@ export function ReviewerWork({
     { page: 1, pageSize: 1 },
     isReviewer,
   );
+  const shouldLoadAvailableCount = isReviewer && propAvailableQuestsCount === undefined;
+  const coordsQuery = useBountyBoardCoords?.(shouldLoadAvailableCount);
+  const isCoordsReady = !shouldLoadAvailableCount || !coordsQuery || coordsQuery.isFetched;
+  const availableQuestsParams = useMemo(
+    () => ({
+      ...(coordsQuery?.data
+        ? { latitude: coordsQuery.data.latitude, longitude: coordsQuery.data.longitude }
+        : {}),
+      radiusKm: 15,
+    }),
+    [coordsQuery?.data],
+  );
   const availableQuestsResult = useAvailableBountyQuests?.(
-    { radiusKm: 15 },
-    isReviewer && propAvailableQuestsCount === undefined,
+    availableQuestsParams,
+    shouldLoadAvailableCount && isCoordsReady,
   );
   const myClaimsResult = useMyBountyClaims?.({ status: 'CLAIMED' }, isReviewer);
   const activeClaims = useMemo(

@@ -23,6 +23,9 @@ import {
 import { useSession } from '@/context/session-provider';
 import { getCandidateSignDetails, updateVoteOnCandidate } from '@/api/reviews/review';
 import {
+  buildAutoMissingSignReportPayload,
+  isCandidateReviewableStatus,
+  isGpsOnlySubmission,
   toSubmission,
   type ReviewDecision,
   type ReviewSubmission,
@@ -64,6 +67,7 @@ export type ReviewWorkflowContextValue = {
       suggestedSignTypeId?: number | string;
       newSignReport?: CreateMissingTypeReportDto;
       questClaimId?: string;
+      gpsCoords?: { latitude: number; longitude: number; accuracyMeters?: number };
     },
   ) => Promise<boolean>;
   ensureCandidateInQueue?: (candidateId: string) => Promise<boolean>;
@@ -162,6 +166,11 @@ export function ReviewWorkflowProvider({ children }: { children: ReactNode }) {
         latitude: claim.latitude ?? undefined,
         longitude: claim.longitude ?? undefined,
         status: claim.targetStatus ?? 'PENDING_REVIEW',
+        targetStatus: claim.targetStatus ?? undefined,
+        verificationMode: claim.verificationMode,
+        requiresClassVote: claim.requiresClassVote,
+        requiredGpsVerifications: claim.requiredGpsVerifications,
+        votesCount: claim.votesCount,
         predictedSignType:
           claim.signCode || claim.signName
             ? {
@@ -215,15 +224,16 @@ export function ReviewWorkflowProvider({ children }: { children: ReactNode }) {
             if (!candidate?.id) {
               return buildClaimFallbackSubmission(claim);
             }
-            if (
-              candidate.status &&
-              candidate.status !== 'PENDING_REVIEW' &&
-              candidate.status !== 'IN_CONSENSUS'
-            ) {
+            if (!isCandidateReviewableStatus(candidate.status)) {
               return null;
             }
             return toSubmission({
               ...candidate,
+              targetStatus: res?.targetStatus ?? candidate.targetStatus ?? candidate.status,
+              verificationMode: res?.verificationMode ?? candidate.verificationMode,
+              requiresClassVote: res?.requiresClassVote ?? candidate.requiresClassVote,
+              requiredGpsVerifications:
+                res?.requiredGpsVerifications ?? candidate.requiredGpsVerifications,
               locationContext: res?.locationContext ?? candidate.locationContext,
               possibleSigns: res?.possibleSigns ?? candidate.possibleSigns,
               remedySigns: res?.remedySigns ?? candidate.remedySigns,
@@ -284,6 +294,16 @@ export function ReviewWorkflowProvider({ children }: { children: ReactNode }) {
         }
         return prev.length > 0 ? prev : data.queue.submissions;
       });
+      if (data.queue.submissions.length > 0) {
+        const incomingIds = new Set(data.queue.submissions.map((s) => s.id));
+        setReviewHistory((prev) =>
+          prev.filter(
+            (h) =>
+              !incomingIds.has(h.submission.id) ||
+              (h.action !== 'reported_new_sign' && h.action !== 'skipped'),
+          ),
+        );
+      }
       setInitialQueueSubmissions(data.queue.submissions);
       setTotalSubmissions(data.queue.total);
     } catch (cause) {
@@ -303,7 +323,7 @@ export function ReviewWorkflowProvider({ children }: { children: ReactNode }) {
     // Only load initial queue when actively on a review screen, preventing background
     // cache invalidations and calls when browsing other work tabs or app sections
     if (!isReviewActive) {
-      if (!isRecheckingSubmission && reviewHistory.length === 0) {
+      if (!isRecheckingSubmission && pendingSubmissions.length === 0) {
         hasLoadedRef.current = false;
       }
       return;
@@ -326,6 +346,16 @@ export function ReviewWorkflowProvider({ children }: { children: ReactNode }) {
           }
           return prev;
         });
+        if (data.queue.submissions.length > 0) {
+          const incomingIds = new Set(data.queue.submissions.map((s) => s.id));
+          setReviewHistory((prev) =>
+            prev.filter(
+              (h) =>
+                !incomingIds.has(h.submission.id) ||
+                (h.action !== 'reported_new_sign' && h.action !== 'skipped'),
+            ),
+          );
+        }
         setInitialQueueSubmissions((prev) =>
           data.queue.submissions.length > 0 ? data.queue.submissions : prev,
         );
@@ -366,7 +396,9 @@ export function ReviewWorkflowProvider({ children }: { children: ReactNode }) {
 
     const alreadyTrackedIds = new Set([
       ...pendingSubmissions.map((s) => s.id),
-      ...reviewHistory.map((h) => h.submission.id),
+      ...reviewHistory
+        .filter((h) => h.action !== 'reported_new_sign' && h.action !== 'skipped')
+        .map((h) => h.submission.id),
     ]);
     const missing = activeClaims.filter((c) => !alreadyTrackedIds.has(c.targetId));
     if (missing.length === 0) return;
@@ -374,6 +406,14 @@ export function ReviewWorkflowProvider({ children }: { children: ReactNode }) {
     let active = true;
     void hydrateClaimedSubmissions([], missing).then((hydrated) => {
       if (!active || hydrated.length === 0) return;
+      const hydratedIds = new Set(hydrated.map((s) => s.id));
+      setReviewHistory((prev) =>
+        prev.filter(
+          (h) =>
+            !hydratedIds.has(h.submission.id) ||
+            (h.action !== 'reported_new_sign' && h.action !== 'skipped'),
+        ),
+      );
       setPendingSubmissions((prev) => {
         const existing = new Set(prev.map((s) => s.id));
         const additions = hydrated.filter((s) => !existing.has(s.id));
@@ -498,65 +538,86 @@ export function ReviewWorkflowProvider({ children }: { children: ReactNode }) {
     async (candidateId: string): Promise<boolean> => {
       if (!candidateId) return false;
 
-      if (pendingSubmissions[0]?.id === candidateId) return true;
-
-      if (
-        pendingSubmissions.some((s) => s.id === candidateId) ||
-        reviewHistory.some((h) => h.submission.id === candidateId)
-      ) {
-        jumpToSubmissionById(candidateId);
-        return true;
+      if (!accessToken) {
+        if (pendingSubmissions[0]?.id === candidateId) return true;
+        if (
+          pendingSubmissions.some((s) => s.id === candidateId) ||
+          reviewHistory.some((h) => h.submission.id === candidateId)
+        ) {
+          jumpToSubmissionById(candidateId);
+          return true;
+        }
+        return false;
       }
-
-      if (!accessToken) return false;
 
       try {
         const res: any = await getCandidateSignDetails({ candidateId }, accessToken);
         const candidate = res?.candidate ?? (res?.id ? res : null);
         if (!candidate?.id) return false;
 
-        if (
-          candidate.status &&
-          candidate.status !== 'PENDING_REVIEW' &&
-          candidate.status !== 'IN_CONSENSUS'
-        ) {
+        if (!isCandidateReviewableStatus(candidate.status)) {
+          setPendingSubmissions((prev) => prev.filter((s) => s.id !== candidate.id));
           return false;
         }
 
         const mergedCandidate = {
           ...candidate,
+          targetStatus: res?.targetStatus ?? candidate.targetStatus ?? candidate.status,
+          verificationMode: res?.verificationMode ?? candidate.verificationMode,
+          requiresClassVote: res?.requiresClassVote ?? candidate.requiresClassVote,
+          requiredGpsVerifications:
+            res?.requiredGpsVerifications ?? candidate.requiredGpsVerifications,
           locationContext: res?.locationContext ?? candidate.locationContext,
           possibleSigns: res?.possibleSigns ?? candidate.possibleSigns,
           remedySigns: res?.remedySigns ?? candidate.remedySigns,
         };
         const submission = toSubmission(mergedCandidate);
 
-        if (!injectedSubmissionsRef.current.some((s) => s.id === submission.id)) {
-          injectedSubmissionsRef.current = [submission, ...injectedSubmissionsRef.current];
-        }
+        injectedSubmissionsRef.current = [
+          submission,
+          ...injectedSubmissionsRef.current.filter((s) => s.id !== submission.id),
+        ];
 
-        setPendingSubmissions((prev) => {
-          if (prev.some((s) => s.id === submission.id)) {
-            const idx = prev.findIndex((s) => s.id === submission.id);
-            return idx > 0 ? [prev[idx], ...prev.slice(0, idx), ...prev.slice(idx + 1)] : prev;
-          }
-          return [submission, ...prev];
-        });
-        setInitialQueueSubmissions((prev) =>
-          prev.some((s) => s.id === submission.id) ? prev : [submission, ...prev],
-        );
+        // A freshly claimed / reopened candidate from Bounty Board starts a new active review
+        // (never re-enters stale "ĐÃ BÁO CÁO" recheck mode from an earlier round).
+        setReviewHistory((prev) => prev.filter((h) => h.submission.id !== submission.id));
+
+        setPendingSubmissions((prev) => [
+          submission,
+          ...prev.filter((s) => s.id !== submission.id),
+        ]);
+        setInitialQueueSubmissions((prev) => [
+          submission,
+          ...prev.filter((s) => s.id !== submission.id),
+        ]);
         setTotalSubmissions((prev) => Math.max(prev, pendingSubmissions.length + 1));
         setIsCheckingSubmission(false);
         setIsRecheckingSubmission(false);
         setRecheckingReviewIndex(undefined);
         setRecheckingPreviousAction(undefined);
+        if (queryClient && reviewKeys?.candidate) {
+          void queryClient.invalidateQueries({
+            queryKey: reviewKeys.candidate(accountId, submission.id),
+          });
+        }
         return true;
       } catch (err) {
         console.warn('[ReviewWorkflow] Failed to load claimed candidate detail:', err);
+        if (pendingSubmissions.some((s) => s.id === candidateId)) {
+          jumpToSubmissionById(candidateId);
+          return true;
+        }
         return false;
       }
     },
-    [accessToken, beginSubmissionCheck, jumpToSubmissionById, pendingSubmissions, reviewHistory],
+    [
+      accessToken,
+      accountId,
+      jumpToSubmissionById,
+      pendingSubmissions,
+      queryClient,
+      reviewHistory,
+    ],
   );
 
   const cancelSubmissionCheck = useCallback(() => {
@@ -668,6 +729,7 @@ export function ReviewWorkflowProvider({ children }: { children: ReactNode }) {
       suggestedSignTypeId?: number | string;
       newSignReport?: CreateMissingTypeReportDto;
       questClaimId?: string;
+      gpsCoords?: { latitude: number; longitude: number; accuracyMeters?: number };
     },
   ): Promise<boolean> => {
     const submission = pendingSubmissions[0];
@@ -707,17 +769,22 @@ export function ReviewWorkflowProvider({ children }: { children: ReactNode }) {
       // 1. Dispatch backend network call first and await response before modifying state
       if (action === 'reported_new_sign') {
         if (details?.newSignReport) {
-          const proposedName =
-            details.newSignReport.proposedName?.trim() || submission.title || 'Biển mới đề xuất';
+          const autoPayload = buildAutoMissingSignReportPayload({
+            candidateId: submission.id,
+            address: submission.location,
+            latitude: submission.latitude,
+            longitude: submission.longitude,
+            aiTitle: submission.title,
+          });
           await reportMissingTypeMutation({
             ...details.newSignReport,
             candidateId: submission.id,
-            proposedName,
+            proposedName: details.newSignReport.proposedName?.trim() || autoPayload.proposedName,
             description:
-              details.newSignReport.description ||
+              details.newSignReport.description?.trim() ||
               details.declineNote ||
               details.declineReason ||
-              'Báo cáo biển chưa có trong danh mục chuẩn QCVN 41:2019',
+              autoPayload.description,
           });
         }
       } else if (action === 'reported') {
@@ -755,19 +822,35 @@ export function ReviewWorkflowProvider({ children }: { children: ReactNode }) {
           });
         }
       } else {
-        // Include GPS data if available, omit if GPS is disabled or unavailable
-        let gpsCoords: { latitude: number; longitude: number } | null = null;
-        try {
-          const freshLoc = await fetchFreshGpsLocation(2500);
-          if (
-            freshLoc &&
-            typeof freshLoc.latitude === 'number' &&
-            typeof freshLoc.longitude === 'number'
-          ) {
-            gpsCoords = { latitude: freshLoc.latitude, longitude: freshLoc.longitude };
+        // Prefer checked-in GPS coordinates if supplied; otherwise fetch fresh GPS
+        let gpsCoords: {
+          latitude: number;
+          longitude: number;
+          accuracyMeters?: number;
+        } | null = details?.gpsCoords ?? null;
+        if (!gpsCoords) {
+          try {
+            const freshLoc = await fetchFreshGpsLocation(2500);
+            if (
+              freshLoc &&
+              typeof freshLoc.latitude === 'number' &&
+              typeof freshLoc.longitude === 'number'
+            ) {
+              gpsCoords = {
+                latitude: freshLoc.latitude,
+                longitude: freshLoc.longitude,
+                accuracyMeters:
+                  typeof freshLoc.accuracy === 'number' ? freshLoc.accuracy : undefined,
+              };
+            }
+          } catch (e) {
+            console.warn('[ReviewWorkflow] Could not obtain GPS coordinates:', e);
           }
-        } catch (e) {
-          console.warn('[ReviewWorkflow] Could not obtain GPS coordinates:', e);
+        }
+
+        if (isGpsOnlySubmission(submission) && !gpsCoords) {
+          setLastSubmitError('Cần bật GPS để xác thực tại hiện trường');
+          return false;
         }
 
         await castVote({
@@ -780,10 +863,20 @@ export function ReviewWorkflowProvider({ children }: { children: ReactNode }) {
             ...(reason ? { declineReason: reason } : {}),
             ...(note ? { declineNote: note } : {}),
             ...(details?.questClaimId ? { questClaimId: details.questClaimId } : {}),
-            ...(gpsCoords ? { latitude: gpsCoords.latitude, longitude: gpsCoords.longitude } : {}),
+            ...(gpsCoords
+              ? {
+                  latitude: gpsCoords.latitude,
+                  longitude: gpsCoords.longitude,
+                  ...(gpsCoords.accuracyMeters != null
+                    ? { accuracyMeters: gpsCoords.accuracyMeters }
+                    : {}),
+                }
+              : {}),
           },
         });
       }
+
+      void queryClient?.invalidateQueries({ queryKey: ['bounty-board'] });
 
       // 2. Only on successful API execution: update review history and advance pending queue
       setReviewHistory((history) => {
