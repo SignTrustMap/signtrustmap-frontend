@@ -198,6 +198,7 @@ describe('ReturnedSubmissionsListScreen', () => {
 
     const { getByTestId, getByText } = await render(<ReturnedSubmissionsListScreen />);
 
+    expect(getByText('1 hồ sơ cần cập nhật hoặc khoanh vùng lại')).toBeTruthy();
     expect(getByTestId('returned-submission-expired-badge-sub-expired-001')).toBeTruthy();
     expect(getByTestId('returned-submission-expired-btn-sub-expired-001')).toBeTruthy();
     expect(getByText('Đã hết hạn (72h)')).toBeTruthy();
@@ -212,5 +213,62 @@ describe('ReturnedSubmissionsListScreen', () => {
       pathname: '/work/returned-submission-item',
       params: { id: 'sub-active-002' },
     });
+  });
+
+  it('filters out non-annotatable items (VIDEO_GPX and non-NO_SIGN_DETECTED statuses) and excludes submitted items from count', async () => {
+    const nowIso = new Date().toISOString();
+    const items: SurveySubmission[] = [
+      {
+        id: 'sub-img-active',
+        surveyorId: 'surveyor-123',
+        submissionType: 'SINGLE_IMAGE',
+        status: 'NO_SIGN_DETECTED',
+        failureReason: null,
+        totalCandidatesExtracted: 0,
+        createdAt: nowIso,
+        updatedAt: nowIso,
+      },
+      {
+        id: 'sub-img-submitted',
+        surveyorId: 'surveyor-123',
+        submissionType: 'SINGLE_IMAGE',
+        status: 'NO_SIGN_DETECTED',
+        failureReason: null,
+        totalCandidatesExtracted: 0,
+        hasManualAnnotation: true,
+        manualAnnotationStatus: 'PENDING_STAFF',
+        createdAt: nowIso,
+        updatedAt: nowIso,
+      },
+      {
+        id: 'sub-video-nsd',
+        surveyorId: 'surveyor-123',
+        submissionType: 'VIDEO_GPX',
+        status: 'NO_SIGN_DETECTED',
+        failureReason: null,
+        totalCandidatesExtracted: 0,
+        createdAt: nowIso,
+        updatedAt: nowIso,
+      },
+      {
+        id: 'sub-img-failed',
+        surveyorId: 'surveyor-123',
+        submissionType: 'SINGLE_IMAGE',
+        status: 'FAILED',
+        failureReason: 'Lỗi xử lý',
+        totalCandidatesExtracted: 0,
+        createdAt: nowIso,
+        updatedAt: nowIso,
+      },
+    ];
+    mockSubmissionsData = { items };
+
+    const { getByText, queryByTestId } = await render(<ReturnedSubmissionsListScreen />);
+
+    expect(getByText('1 hồ sơ cần cập nhật hoặc khoanh vùng lại')).toBeTruthy();
+    expect(queryByTestId('returned-submission-card-sub-img-active')).toBeTruthy();
+    expect(queryByTestId('returned-submission-card-sub-img-submitted')).toBeTruthy();
+    expect(queryByTestId('returned-submission-card-sub-video-nsd')).toBeNull();
+    expect(queryByTestId('returned-submission-card-sub-img-failed')).toBeNull();
   });
 });

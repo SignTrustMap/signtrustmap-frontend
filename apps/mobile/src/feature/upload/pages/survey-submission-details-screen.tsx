@@ -2,14 +2,11 @@ import AntDesign from '@expo/vector-icons/AntDesign';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import * as Clipboard from 'expo-clipboard';
 import { Image } from 'expo-image';
-import * as Linking from 'expo-linking';
 import { useRouter } from 'expo-router';
-import * as WebBrowser from 'expo-web-browser';
 import { useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Modal,
-  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -21,6 +18,11 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { resolveS3Url } from '@/api/reviews/review-workflow';
 import { AppButton } from '@/components/button';
 import { AppToast } from '@/components/toast';
+import {
+  SurveyVideoModal,
+  SurveyVideoThumbnailSurface,
+  useVideoPreviewModal,
+} from '@/feature/upload/components/survey-video-player';
 import {
   SURVEY_RESUBMITTED_SUCCESS_MESSAGE,
   UNABLE_TO_RESUBMIT_MESSAGE,
@@ -132,7 +134,15 @@ export function SurveySubmissionDetailsScreen({
   const [retryError, setRetryError] = useState<string>();
   const [successToast, setSuccessToast] = useState<string>();
 
-  const { mutateAsync: submitSubmission } = useSubmitSurveySubmission();
+    const { mutateAsync: submitSubmission } = useSubmitSurveySubmission();
+    const {
+      videoModalUrl,
+      videoModalTitle,
+      videoOpenError,
+      setVideoOpenError,
+      openVideoPreview,
+      closeVideoPreview,
+    } = useVideoPreviewModal();
 
   // 1. Fetch detailed submission status including attached mediaFiles & candidates
   const {
@@ -185,9 +195,13 @@ export function SurveySubmissionDetailsScreen({
       fileSizeBytes?: string | number | null;
     }[] = [];
 
-    // 1. From statusData.mediaFiles
-    if (Array.isArray(statusData?.mediaFiles)) {
-      for (const m of statusData.mediaFiles as any[]) {
+    // 1. From statusData.mediaFiles (or fallback to submission.mediaFiles)
+    const rawMediaFiles =
+      Array.isArray(statusData?.mediaFiles) && statusData.mediaFiles.length > 0
+        ? statusData.mediaFiles
+        : (submission as any)?.mediaFiles;
+    if (Array.isArray(rawMediaFiles)) {
+      for (const m of rawMediaFiles as any[]) {
         const rawType = (m.mediaType || m.media_type || '').toUpperCase();
         const rawUrl = m.fileUrl || m.file_url || m.storageKey || m.url || '';
         if (rawType && rawUrl) {
@@ -228,7 +242,7 @@ export function SurveySubmissionDetailsScreen({
     }
 
     return list;
-  }, [statusData]);
+  }, [statusData, submission]);
 
   const imageFiles = normalizedMediaFiles.filter((m) => m.mediaType === 'IMAGE');
   const videoFiles = normalizedMediaFiles.filter((m) => m.mediaType === 'VIDEO');
@@ -324,20 +338,8 @@ export function SurveySubmissionDetailsScreen({
     setCopiedToast(true);
   };
 
-  const handleOpenVideo = async (url?: string) => {
-    if (!url) return;
-    try {
-      if (Platform.OS === 'web') {
-        window.open(url, '_blank');
-      } else {
-        await WebBrowser.openBrowserAsync(url, {
-          presentationStyle: WebBrowser.WebBrowserPresentationStyle.FULL_SCREEN,
-          toolbarColor: '#0F172A',
-        });
-      }
-    } catch {
-      await Linking.openURL(url);
-    }
+  const handleOpenVideo = async (url?: string, title?: string) => {
+    await openVideoPreview(url, title || primaryVideo?.fileName || 'Bản ghi video khảo sát');
   };
 
   return (
@@ -653,11 +655,15 @@ export function SurveySubmissionDetailsScreen({
                       source={{ uri: candidateFrameUrl }}
                       style={StyleSheet.absoluteFill}
                     />
+                  ) : primaryVideoUrl ? (
+                    <SurveyVideoThumbnailSurface url={primaryVideoUrl} />
                   ) : null}
                   <View
                     style={[
                       StyleSheet.absoluteFill,
-                      candidateFrameUrl ? { backgroundColor: 'rgba(15, 23, 42, 0.55)' } : undefined,
+                      candidateFrameUrl || primaryVideoUrl
+                        ? { backgroundColor: 'rgba(15, 23, 42, 0.55)' }
+                        : undefined,
                     ]}
                   />
                   <MaterialCommunityIcons color="#FFFFFF" name="video" size={48} />
@@ -672,7 +678,7 @@ export function SurveySubmissionDetailsScreen({
                     accessibilityLabel="Phát video khảo sát"
                     accessibilityRole="button"
                     disabled={!primaryVideoUrl}
-                    onPress={() => handleOpenVideo(primaryVideoUrl)}
+                    onPress={() => void handleOpenVideo(primaryVideoUrl, primaryVideo?.fileName)}
                     style={[styles.playButton, !primaryVideoUrl && { opacity: 0.6 }]}
                   >
                     <MaterialCommunityIcons color="#FFFFFF" name="play" size={26} />
@@ -709,7 +715,7 @@ export function SurveySubmissionDetailsScreen({
                       key={file.id || idx}
                       onPress={() => {
                         if (isVideo) {
-                          void handleOpenVideo(url);
+                          void handleOpenVideo(url, file.fileName);
                         } else if (isImage) {
                           setZoomedImageUrl(url);
                         }
@@ -1396,6 +1402,13 @@ export function SurveySubmissionDetailsScreen({
           </View>
         </Modal>
 
+        <SurveyVideoModal
+          onClose={closeVideoPreview}
+          title={videoModalTitle}
+          url={videoModalUrl}
+          visible={Boolean(videoModalUrl)}
+        />
+
         {copiedToast ? (
           <AppToast
             duration={1500}
@@ -1403,6 +1416,16 @@ export function SurveySubmissionDetailsScreen({
             onDismiss={() => setCopiedToast(false)}
             placement="bottom"
             tone="success"
+          />
+        ) : null}
+
+        {videoOpenError ? (
+          <AppToast
+            duration={3000}
+            message={videoOpenError}
+            onDismiss={() => setVideoOpenError(undefined)}
+            placement="bottom"
+            tone="danger"
           />
         ) : null}
       </SafeAreaView>

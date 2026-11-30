@@ -46,7 +46,7 @@ export function WorkScreen({ currentRole }: { currentRole: CurrentRole }) {
   const theme = useTheme();
 
   const userRoles = session
-    ? ACCOUNT_ROLES.filter((role) => session.account.roles.includes(role))
+    ? ACCOUNT_ROLES.filter((role) => role === 'driver' || session.account.roles.includes(role))
     : driverOnlyRoles;
   const availableRoles = userRoles.length > 0 ? userRoles : driverOnlyRoles;
 
@@ -187,9 +187,11 @@ const styles = StyleSheet.create({
     paddingBottom: 110,
   },
   header: {
+    flex: 1,
     gap: Spacing.half,
   },
   headerRow: {
+    width: '100%',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
@@ -199,6 +201,7 @@ const styles = StyleSheet.create({
     fontSize: 28,
     fontWeight: '700',
     lineHeight: 34,
+    includeFontPadding: false,
   },
   roleSwitcher: {
     flexDirection: 'row',

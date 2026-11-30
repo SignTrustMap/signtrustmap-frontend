@@ -466,13 +466,15 @@ describe('Batch 5 small utils, APIs, cards, and returned list branches', () => {
       await screen.rerender(<ReturnedSubmissionsListScreen />);
       expect(screen.getByText('Hiện chưa có ảnh khảo sát nào bị trả về.')).toBeTruthy();
 
+      const recentIso = new Date().toISOString();
       const items = [
         {
           id: 's1',
-          status: 'PENDING_CORRECTION',
+          status: 'NO_SIGN_DETECTED',
           submissionType: 'SINGLE_IMAGE',
-          createdAt: new Date().toISOString(),
-          signCount: 2,
+          createdAt: recentIso,
+          updatedAt: recentIso,
+          signCount: 0,
           locationAddress: 'Đường Lê Lợi',
         },
         {
@@ -484,14 +486,16 @@ describe('Batch 5 small utils, APIs, cards, and returned list branches', () => {
         },
         {
           id: 's3',
-          status: 'FAILED',
-          submissionType: 'UNKNOWN_TYPE',
-          updatedAt: '2026-04-02T12:00:00Z',
+          status: 'NO_SIGN_DETECTED',
+          submissionType: 'VIDEO_GPX',
+          updatedAt: recentIso,
         },
         {
           id: 's4',
           status: 'NO_SIGN_DETECTED',
+          submissionType: 'SINGLE_IMAGE',
           createdAt: '',
+          updatedAt: new Date(Date.now() - 80 * 3600 * 1000).toISOString(),
         },
         {
           id: 's5',
@@ -517,8 +521,11 @@ describe('Batch 5 small utils, APIs, cards, and returned list branches', () => {
         refetch: mockRefetch,
       });
       await screen.rerender(<ReturnedSubmissionsListScreen />);
-      expect(screen.getByText('4 hồ sơ cần cập nhật hoặc khoanh vùng lại')).toBeTruthy();
-      expect(screen.getByText('Bị từ chối')).toBeTruthy();
+      // Only s1 (NO_SIGN_DETECTED + SINGLE_IMAGE + within 72h + not submitted) is counted; s4 (expired) shows badge but is not counted; s2/s3/s5 are filtered out
+      expect(screen.getByText('1 hồ sơ cần cập nhật hoặc khoanh vùng lại')).toBeTruthy();
+      expect(screen.getByTestId('returned-submission-card-s1')).toBeTruthy();
+      expect(screen.queryByText('Bị từ chối')).toBeNull();
+      expect(screen.getByTestId('returned-submission-expired-badge-s4')).toBeTruthy();
 
       await fireEvent.press(screen.getByLabelText('Làm mới danh sách'));
       expect(mockRefetch).toHaveBeenCalled();

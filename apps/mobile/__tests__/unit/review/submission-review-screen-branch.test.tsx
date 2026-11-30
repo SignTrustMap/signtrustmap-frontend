@@ -69,7 +69,7 @@ jest.mock('@/feature/review/hooks/use-review', () => ({
         { id: 11, categoryId: 1, signCode: 'P.103', nameVi: 'Cấm ô tô', category: { id: 1, code: 'PROHIB', nameVi: 'Cấm' } },
         { id: 12, categoryId: 1, signCode: 'P.104', nameVi: 'Cấm xe máy', category: { id: 1, code: 'PROHIB', nameVi: 'Cấm' } },
         { id: 13, categoryId: 1, signCode: 'P.123', nameVi: 'Cấm rẽ', category: { id: 1, code: 'PROHIB', nameVi: 'Cấm' } },
-        { id: 14, categoryId: 1, signCode: 'P.130', nameVi: 'Cấm đỗ', category: { id: 1, code: 'PROHIB', nameVi: 'Cấm' } },
+        { id: 14, categoryId: 1, signCode: 'P.130', nameVi: 'Cấm đỗ', representativeImageKey: 'https://s3.signmap.site/stm-catalog-images/svg/Vietnam_road_sign_P130.svg', category: { id: 1, code: 'PROHIB', nameVi: 'Cấm' } },
       ],
     },
     isPending: false,
@@ -244,5 +244,40 @@ describe('SubmissionReviewScreen Branch Coverage', () => {
       pathname: '/work/bounty-board',
       params: { targetType: 'CANDIDATE_VALIDATION' },
     });
+  });
+
+  it('enriches remedy signs with null imageUrl from catalog by signCode and falls back on image error', async () => {
+    const subWithNullImages: any = {
+      id: 'sub-null-img',
+      title: 'Cấm đi ngược chiều (P.102)',
+      location: 'Q1, TP.HCM',
+      image: { uri: 'https://s3.mock/sub-null.jpg' },
+      remedySigns: [
+        { id: 10, signCode: 'P.102', nameVi: 'Cấm đi ngược', imageUrl: 'https://s3.mock/p102.svg' },
+        { id: 9100, signCode: 'P.130', nameVi: 'Cấm dừng xe và đỗ xe', imageUrl: null },
+        { id: 9101, signCode: 'P.131b', nameVi: 'Cấm đỗ xe ngày lẻ', imageUrl: null },
+      ],
+    };
+
+    mockWorkflow = {
+      ...mockWorkflow,
+      pendingSubmissions: [subWithNullImages],
+      recheckingSubmission: false,
+      recheckingPreviousAction: undefined,
+    };
+
+    const screen = await render(<SubmissionReviewScreen />);
+    await fireEvent.press(screen.getByLabelText('Decline submission'));
+
+    const p130Img = screen.getByLabelText('P.130');
+    expect(p130Img.props.source).toEqual({
+      uri: 'https://s3.mock/https://s3.signmap.site/stm-catalog-images/svg/Vietnam_road_sign_P130.svg',
+    });
+
+    // Trigger image load error -> gracefully falls back to placeholder without crashing
+    await act(async () => {
+      fireEvent(p130Img, 'error');
+    });
+    expect(screen.queryByLabelText('P.130')).toBeNull();
   });
 });

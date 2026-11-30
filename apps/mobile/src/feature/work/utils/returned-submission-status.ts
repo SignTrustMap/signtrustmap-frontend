@@ -33,6 +33,41 @@ export function isReturnedSubmissionSubmitted(
   return Boolean(item.hasManualAnnotation) || Boolean(item.manualAnnotationStatus);
 }
 
+/**
+ * Returns true when a submission is eligible for manual bounding-box annotation
+ * (image submissions with NO_SIGN_DETECTED status; backend rejects non-NO_SIGN_DETECTED
+ * and the annotation canvas does not support VIDEO_GPX).
+ */
+export function isReturnedSubmissionAnnotatable(
+  item?: Pick<SurveySubmission, 'status' | 'submissionType'>,
+): boolean {
+  if (!item) return false;
+  return item.status === 'NO_SIGN_DETECTED' && item.submissionType !== 'VIDEO_GPX';
+}
+
+/**
+ * Returns true when a returned submission can currently be annotated and should be counted
+ * in actionable badges (annotatable, not yet submitted, and within the 72-hour window).
+ */
+export function isReturnedSubmissionActionable(
+  item?: Pick<
+    SurveySubmission,
+    | 'status'
+    | 'submissionType'
+    | 'hasManualAnnotation'
+    | 'manualAnnotationStatus'
+    | 'updatedAt'
+    | 'createdAt'
+  >,
+  nowMs: number = Date.now(),
+): boolean {
+  return (
+    isReturnedSubmissionAnnotatable(item) &&
+    !isReturnedSubmissionSubmitted(item) &&
+    !isReturnedSubmissionExpired(item, nowMs)
+  );
+}
+
 /** Returns badge label, colors, and icon for a submitted returned submission. */
 export function getSubmittedAnnotationBadge(
   item: Pick<SurveySubmission, 'hasManualAnnotation' | 'manualAnnotationStatus'>,

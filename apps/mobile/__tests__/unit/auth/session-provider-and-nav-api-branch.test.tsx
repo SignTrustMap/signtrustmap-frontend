@@ -94,9 +94,15 @@ describe('SessionProvider, Navigation API & Spatial API Branch Coverage', () => 
     expect((thrownError as Error).message).toBe('Server unavailable');
 
     await act(async () => {
-      await result.current.updateAccount?.({ displayName: 'Tên Mới' });
+      await result.current.updateAccount?.({
+        displayName: 'Tên Mới',
+        roles: ['surveyor', 'reviewer'],
+        registeredRoles: ['surveyor'],
+      });
     });
     expect(result.current.session?.account.displayName).toBe('Tên Mới');
+    expect(result.current.session?.account.roles).toEqual(['driver', 'surveyor', 'reviewer']);
+    expect(result.current.session?.account.registeredRoles).toEqual(['driver', 'surveyor']);
 
     await act(async () => {
       await result.current.logOut();

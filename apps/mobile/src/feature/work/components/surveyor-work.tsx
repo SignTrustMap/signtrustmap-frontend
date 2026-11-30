@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 
+import { Badge } from '@/components/badge';
 import { Fonts, Spacing } from '@/constants/theme';
 import { useSession } from '@/context/session-provider';
 import { useTheme } from '@/hooks/use-theme';
@@ -18,6 +19,7 @@ import {
   useGetMyTaskCompletions,
 } from '@/feature/work/hooks/use-daily-tasks';
 import { WorkActionBadge } from './work-action-badge';
+import { isReturnedSubmissionActionable } from '@/feature/work/utils/returned-submission-status';
 
 export interface SurveyorWorkProps {
   pendingSurveyCount?: number;
@@ -61,21 +63,9 @@ export function SurveyorWork({
   const returnedSubmissionsCount = useMemo(() => {
     if (propReturnedSubmissionsCount !== undefined) return propReturnedSubmissionsCount;
 
-    if (pendingData?.countsByStatus) {
-      const counts = pendingData.countsByStatus;
-      const totalFromCounts =
-        (counts.NO_SIGN_DETECTED ?? 0) +
-        (counts.PENDING_CORRECTION ?? 0) +
-        (counts.REJECTED ?? 0) +
-        (counts.FAILED ?? 0);
-      if (totalFromCounts > 0) return totalFromCounts;
-    }
-
     const items = mySubmissionsData?.items ?? [];
-    return items.filter((item) =>
-      ['PENDING_CORRECTION', 'REJECTED', 'FAILED', 'NO_SIGN_DETECTED'].includes(item.status),
-    ).length;
-  }, [propReturnedSubmissionsCount, pendingData?.countsByStatus, mySubmissionsData?.items]);
+    return items.filter((item) => isReturnedSubmissionActionable(item)).length;
+  }, [propReturnedSubmissionsCount, mySubmissionsData?.items]);
 
   const { data: completionsData } = useGetMyTaskCompletions(
     undefined,
@@ -220,6 +210,14 @@ export function SurveyorFab() {
         size={30}
         style={styles.fabIcon}
       />
+      <Badge
+        borderColor={theme.background}
+        borderWidth={1.5}
+        label="HOT!"
+        size="sm"
+        style={styles.fabHotBadge}
+        textStyle={styles.fabHotBadgeText}
+      />
     </Pressable>
   );
 }
@@ -267,5 +265,17 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     alignSelf: 'center',
     lineHeight: 30,
+  },
+  fabHotBadge: {
+    position: 'absolute',
+    top: -6,
+    right: -6,
+    paddingHorizontal: 5,
+    elevation: 8,
+  },
+  fabHotBadgeText: {
+    fontSize: 9,
+    fontWeight: '900',
+    letterSpacing: 0.4,
   },
 });

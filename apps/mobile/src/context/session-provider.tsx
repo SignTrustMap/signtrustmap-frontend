@@ -212,7 +212,9 @@ export function SessionProvider({ children }: PropsWithChildren) {
       // Fallback to local toggle if network unavailable
       const nextRoles = enabled
         ? normalizeRoles([...activeSession.account.roles, role])
-        : activeSession.account.roles.filter((accountRole) => accountRole !== role);
+        : normalizeRoles(
+            activeSession.account.roles.filter((accountRole) => accountRole !== role),
+          );
       updatedSession = {
         ...activeSession,
         account: {
@@ -230,11 +232,18 @@ export function SessionProvider({ children }: PropsWithChildren) {
   async function updateAccount(updates: Partial<Account>) {
     if (!sessionRef.current) return;
     const current = sessionRef.current;
+    const normalizedUpdates: Partial<Account> = {
+      ...updates,
+      ...(updates.roles ? { roles: normalizeRoles(updates.roles) } : {}),
+      ...(updates.registeredRoles
+        ? { registeredRoles: normalizeRoles(updates.registeredRoles) }
+        : {}),
+    };
     const nextSession = {
       ...current,
       account: {
         ...current.account,
-        ...updates,
+        ...normalizedUpdates,
       },
     };
     if (!sessionRef.current) return;

@@ -96,6 +96,7 @@ import {
   bountyKeys,
   useAbandonBountyQuest,
   useAvailableBountyQuests,
+  useBountyBoardCoords,
   useCheckInCandidate,
   useClaimBountyQuest,
   useMyBountyClaims,
@@ -445,5 +446,13 @@ describe('Bounty Board API, hooks, cards, banner, and modal branch coverage', ()
       />,
     );
     expect(sNull.getByText('Biển báo giao thông')).toBeTruthy();
+  });
+
+  it('fetches device coordinates safely via useBountyBoardCoords hook', async () => {
+    const { result } = await renderHook(() => useBountyBoardCoords(true), {
+      wrapper: makeWrapper(),
+    });
+    expect(bountyKeys.coords()).toEqual(['bounty-board', 'device-coords']);
+    expect(result.current.isLoading).toBe(false);
   });
 });

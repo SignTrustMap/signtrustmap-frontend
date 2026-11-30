@@ -730,7 +730,7 @@ describe('Upload Flow: Comprehensive Unit Test Suite', () => {
       });
     });
 
-    it('updates coordinates when "Use current location" button is clicked', async () => {
+    it('disables "Use current location" button for VIDEO_GPX submissions', async () => {
       mockSearchParams = { submissionId: 'sub-gps-update' };
       mockSubmissionStatusData = {
         submission: {
@@ -751,21 +751,16 @@ describe('Upload Flow: Comprehensive Unit Test Suite', () => {
         mimeType: 'video/mp4',
       });
 
-      mockMapLibreLocation.getCurrentPosition.mockResolvedValueOnce({
-        coords: { latitude: 10.7725, longitude: 106.6980 },
-      });
-
-      const { getByText } = await render(<SurveyRecordDetailsScreen />);
+      const { getByLabelText, getByText } = await render(<SurveyRecordDetailsScreen />);
 
       await waitFor(() => {
         expect(getByText('Lấy vị trí')).toBeTruthy();
       });
 
-      fireEvent.press(getByText('Lấy vị trí'));
-
-      await waitFor(() => {
-        expect(mockMapLibreLocation.getCurrentPosition).toHaveBeenCalled();
-      });
+      const locationBtn = getByLabelText('Sử dụng vị trí hiện tại cho điểm bắt đầu');
+      expect(locationBtn.props.accessibilityState?.disabled ?? true).toBe(true);
+      fireEvent.press(locationBtn);
+      expect(mockMapLibreLocation.getCurrentPosition).not.toHaveBeenCalled();
     });
   });
 

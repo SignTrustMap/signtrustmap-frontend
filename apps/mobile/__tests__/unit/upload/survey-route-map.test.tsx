@@ -69,9 +69,7 @@ jest.mock('@/feature/navigation/components/navigation-map-view', () => ({
             ? `${props.destination.coordinate[0]},${props.destination.coordinate[1]}`
             : 'none'}
         </Text>
-        <Text testID="map-points-count">
-          {props.routeCoordinates?.length ?? 0}
-        </Text>
+        <Text testID="map-points-count">{props.routeCoordinates?.length ?? 0}</Text>
       </View>
     );
   },
@@ -95,14 +93,16 @@ describe('SurveyRouteMapScreen - Read-only route map view', () => {
     mockExtractGpxGpsData.mockResolvedValueOnce({
       coordinates: [
         [106.7009, 10.7769],
-        [106.7020, 10.7780],
+        [106.702, 10.778],
         [106.7035, 10.7795],
       ],
       firstPoint: { latitude: 10.7769, longitude: 106.7009 },
       lastPoint: { latitude: 10.7795, longitude: 106.7035 },
     });
 
-    const { getByText, getByTestId, queryByPlaceholderText } = await render(<SurveyRouteMapScreen />);
+    const { getByText, getByTestId, queryByPlaceholderText } = await render(
+      <SurveyRouteMapScreen />,
+    );
 
     // Title and read-only badge are rendered
     expect(getByText('Khảo sát đường Nguyễn Huệ')).toBeTruthy();
@@ -126,10 +126,8 @@ describe('SurveyRouteMapScreen - Read-only route map view', () => {
     expect(queryByPlaceholderText(/search/i)).toBeNull();
 
     // Check route card info
-    expect(getByText('3 điểm GPS')).toBeTruthy();
-    expect(getByText('Điểm xuất phát (S)')).toBeTruthy();
-    expect(getByText('Điểm kết thúc (D)')).toBeTruthy();
-    expect(getByText('Tệp GPX cố định')).toBeTruthy();
+    expect(getByText('Điểm xuất phát')).toBeTruthy();
+    expect(getByText('Điểm kết thúc')).toBeTruthy();
   });
 
   it('renders fallback straight-line route when GPX parsing returns no points but start and end coordinates are passed', async () => {

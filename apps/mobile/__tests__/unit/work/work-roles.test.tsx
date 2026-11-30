@@ -441,6 +441,34 @@ describe('Work Roles & Component Architecture Test Suite', () => {
       expect(mockPush).toHaveBeenCalledWith('/work/returned-submissions-list');
     });
 
+    it('counts only actionable image NO_SIGN_DETECTED submissions on Ảnh bị trả về badge (excludes expired, submitted, video, and failed)', async () => {
+      const nowIso = new Date().toISOString();
+      const expiredIso = new Date(Date.now() - 80 * 3600 * 1000).toISOString();
+      mockUseGetMySubmissions.mockReturnValue({
+        data: {
+          items: [
+            { id: 'a1', status: 'NO_SIGN_DETECTED', submissionType: 'SINGLE_IMAGE', updatedAt: nowIso },
+            { id: 'a2', status: 'NO_SIGN_DETECTED', submissionType: 'SINGLE_IMAGE', updatedAt: expiredIso },
+            {
+              id: 'a3',
+              status: 'NO_SIGN_DETECTED',
+              submissionType: 'SINGLE_IMAGE',
+              hasManualAnnotation: true,
+              manualAnnotationStatus: 'PENDING_STAFF',
+              updatedAt: nowIso,
+            },
+            { id: 'a4', status: 'NO_SIGN_DETECTED', submissionType: 'VIDEO_GPX', updatedAt: nowIso },
+            { id: 'a5', status: 'FAILED', submissionType: 'SINGLE_IMAGE', updatedAt: nowIso },
+          ],
+          total: 5,
+        },
+        isLoading: false,
+      });
+
+      const { getByLabelText } = await render(<SurveyorWork />);
+      expect(getByLabelText('Ảnh bị trả về, 1 items')).toBeTruthy();
+    });
+
     it('guards surveyor queries with isSurveyor check', async () => {
       mockSessionUser = { id: 'driver-only', roles: ['driver'] };
       await render(<SurveyorWork />);
@@ -512,6 +540,15 @@ describe('Work Roles & Component Architecture Test Suite', () => {
       await waitFor(() => {
         expect(getByTestId('offline-map-modal')).toBeTruthy();
       });
+    });
+
+    it('always preserves Tài xế role tab in WorkScreen even if session roles omit driver', async () => {
+      mockSessionUser = { id: 'no-driver-in-list', roles: ['surveyor', 'reviewer'] };
+      const { getByLabelText } = await render(<WorkScreen currentRole="driver" />);
+
+      expect(getByLabelText('Vai trò Tài xế')).toBeTruthy();
+      expect(getByLabelText('Vai trò Khảo sát')).toBeTruthy();
+      expect(getByLabelText('Vai trò Thẩm định')).toBeTruthy();
     });
   });
 

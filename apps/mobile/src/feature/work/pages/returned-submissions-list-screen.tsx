@@ -15,6 +15,8 @@ import { useWorkRoute } from '@/hooks/use-work-route';
 import {
   getReturnedSubmissionExpiryTime,
   getSubmittedAnnotationBadge,
+  isReturnedSubmissionActionable,
+  isReturnedSubmissionAnnotatable,
   isReturnedSubmissionExpired,
   isReturnedSubmissionSubmitted,
   RETURNED_SUBMISSION_EXPIRY_HOURS,
@@ -28,6 +30,8 @@ import type {
 export {
   getReturnedSubmissionExpiryTime,
   getSubmittedAnnotationBadge,
+  isReturnedSubmissionActionable,
+  isReturnedSubmissionAnnotatable,
   isReturnedSubmissionExpired,
   isReturnedSubmissionSubmitted,
   RETURNED_SUBMISSION_EXPIRY_HOURS,
@@ -63,13 +67,6 @@ const RETURNED_STATUS_LABELS: Partial<
   },
 };
 
-const RETURNED_STATUSES: SubmissionStatus[] = [
-  'PENDING_CORRECTION',
-  'REJECTED',
-  'FAILED',
-  'NO_SIGN_DETECTED',
-];
-
 function formatDate(value?: string) {
   if (!value) return '';
   const date = new Date(value);
@@ -97,8 +94,13 @@ export function ReturnedSubmissionsListScreen() {
 
   const allReturnedItems = useMemo(() => {
     const rawItems = data?.items ?? [];
-    return rawItems.filter((item) => RETURNED_STATUSES.includes(item.status));
+    return rawItems.filter((item) => isReturnedSubmissionAnnotatable(item));
   }, [data?.items]);
+
+  const actionableReturnedCount = useMemo(
+    () => allReturnedItems.filter((item) => isReturnedSubmissionActionable(item)).length,
+    [allReturnedItems],
+  );
 
   const handleOpenItem = useCallback(
     (submissionId: string) => {
@@ -292,7 +294,7 @@ export function ReturnedSubmissionsListScreen() {
           <View style={styles.topBarTitle}>
             <Text style={[styles.screenTitle, { color: theme.text }]}>Ảnh bị trả về</Text>
             <Text style={[styles.screenSubtitle, { color: theme.grey }]}>
-              {allReturnedItems.length} hồ sơ cần cập nhật hoặc khoanh vùng lại
+              {actionableReturnedCount} hồ sơ cần cập nhật hoặc khoanh vùng lại
             </Text>
           </View>
 
