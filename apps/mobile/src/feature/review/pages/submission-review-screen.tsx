@@ -406,6 +406,35 @@ export function SubmissionReviewScreen({ state = 'ready' }: SubmissionReviewScre
     const candidateTitle = (submission?.title || '').toLowerCase();
     const candidateCode = submission?.title?.match(/\(([^)]+)\)/)?.[1]?.toLowerCase() || '';
 
+    const catalogById = new Map(catalogSigns.map((c) => [c.id, c]));
+    const catalogByCode = new Map(
+      catalogSigns
+        .filter((c) => Boolean(c.signCode))
+        .map((c) => [c.signCode.trim().toLowerCase(), c]),
+    );
+
+    const hasUsableImageUrl = (url?: string | null): boolean =>
+      Boolean(url && !url.includes('signtrustmap.vn'));
+
+    const enrichRemedySign = (sign: RemedySign): RemedySign => {
+      const normalizedCode = sign.signCode?.trim().toLowerCase();
+      const matchedCatalog =
+        catalogById.get(sign.id) ?? (normalizedCode ? catalogByCode.get(normalizedCode) : undefined);
+
+      const resolvedImageUrl = hasUsableImageUrl(sign.imageUrl)
+        ? sign.imageUrl
+        : hasUsableImageUrl(matchedCatalog?.representativeImageKey)
+          ? matchedCatalog!.representativeImageKey
+          : null;
+
+      return {
+        ...sign,
+        nameVi: sign.nameVi || matchedCatalog?.nameVi || sign.nameEn || '',
+        nameEn: sign.nameEn || matchedCatalog?.nameEn || '',
+        imageUrl: resolvedImageUrl,
+      };
+    };
+
     const isCandidateSign = (sign: { id?: number; signCode?: string }) => {
       if (candidateSignId != null && sign.id === candidateSignId) return true;
       if (sign.signCode) {
@@ -416,28 +445,40 @@ export function SubmissionReviewScreen({ state = 'ready' }: SubmissionReviewScre
       return false;
     };
 
-    // 1. From embedded remedySigns if provided on submission
-    if (submission?.remedySigns && submission.remedySigns.length > 0) {
+    const rawDetails = candidateDetails as any;
+    const embeddedRemedies: RemedySign[] | undefined =
+      submission?.remedySigns && submission.remedySigns.length > 0
+        ? submission.remedySigns
+        : Array.isArray(rawDetails?.remedySigns) && rawDetails.remedySigns.length > 0
+          ? rawDetails.remedySigns
+          : Array.isArray(rawDetails?.possibleSigns) && rawDetails.possibleSigns.length > 0
+            ? rawDetails.possibleSigns
+            : undefined;
+
+    // 1. From embedded remedySigns / candidateDetails possibleSigns if provided
+    if (embeddedRemedies && embeddedRemedies.length > 0) {
       // Exclude any sign matching the candidate's prediction
-      let remedies = submission.remedySigns.filter((s) => !isCandidateSign(s));
+      let remedies = embeddedRemedies.filter((s) => !isCandidateSign(s));
 
       // If the duplicate was not filtered by id/title, drop the first one as it is the prediction
-      if (remedies.length === submission.remedySigns.length && submission.remedySigns.length > 1) {
-        remedies = submission.remedySigns.slice(1);
+      if (remedies.length === embeddedRemedies.length && embeddedRemedies.length > 1) {
+        remedies = embeddedRemedies.slice(1);
       }
 
+      const enrichedRemedies = remedies.map(enrichRemedySign);
+
       // If we have 4 or more other signs, take the 4 other signs
-      if (remedies.length >= 4) {
-        return remedies.slice(0, 4);
+      if (enrichedRemedies.length >= 4) {
+        return enrichedRemedies.slice(0, 4);
       }
 
       // If fewer than 4 non-duplicate signs remain, supplement with catalog signs to always display 4
-      const needed = 4 - remedies.length;
+      const needed = 4 - enrichedRemedies.length;
       const additionalFromCatalog = catalogSigns
         .filter(
           (s) =>
             !isCandidateSign(s) &&
-            !remedies.some(
+            !enrichedRemedies.some(
               (r) => r.id === s.id || r.signCode.toLowerCase() === s.signCode.toLowerCase(),
             ),
         )
@@ -450,7 +491,7 @@ export function SubmissionReviewScreen({ state = 'ready' }: SubmissionReviewScre
           imageUrl: s.representativeImageKey,
         }));
 
-      return [...remedies, ...additionalFromCatalog].slice(0, 4);
+      return [...enrichedRemedies, ...additionalFromCatalog].slice(0, 4);
     }
 
     // 2. Fallback from catalog
@@ -466,8 +507,10 @@ export function SubmissionReviewScreen({ state = 'ready' }: SubmissionReviewScre
       }));
     }
 
-    return DEFAULT_REMEDY_SIGNS.filter((s) => !isCandidateSign(s)).slice(0, 4);
-  }, [catalogSigns, submission]);
+    return DEFAULT_REMEDY_SIGNS.filter((s) => !isCandidateSign(s))
+      .slice(0, 4)
+      .map(enrichRemedySign);
+  }, [candidateDetails, catalogSigns, submission]);
 
   const { data: myClaimsData } = useMyBountyClaims?.(
     { status: 'CLAIMED', targetType: 'CANDIDATE_VALIDATION' },

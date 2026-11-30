@@ -1,11 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import {
-  ActivityIndicator,
-  Pressable,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import AntDesign from '@expo/vector-icons/AntDesign';
@@ -49,15 +43,7 @@ export function SurveyRouteMapScreen() {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
 
-  const {
-    gpxUri,
-    startLat,
-    startLon,
-    endLat,
-    endLon,
-    title,
-    duration,
-  } = useLocalSearchParams<{
+  const { gpxUri, startLat, startLon, endLat, endLon, title, duration } = useLocalSearchParams<{
     gpxUri?: string;
     startLat?: string;
     startLon?: string;
@@ -179,7 +165,9 @@ export function SurveyRouteMapScreen() {
             isCustomStart={Boolean(endCoord || effectiveRouteCoordinates.length > 0)}
             isNavigatingFeature
             locationPin={!endCoord && startCoord ? startCoord : undefined}
-            routeCoordinates={effectiveRouteCoordinates.length > 0 ? effectiveRouteCoordinates : undefined}
+            routeCoordinates={
+              effectiveRouteCoordinates.length > 0 ? effectiveRouteCoordinates : undefined
+            }
             routeStart={endCoord || effectiveRouteCoordinates.length > 0 ? startCoord : undefined}
             showCurrentLocation={false}
             showFocusPin={!endCoord && Boolean(startCoord)}
@@ -192,7 +180,9 @@ export function SurveyRouteMapScreen() {
           ) : (
             <>
               <MaterialCommunityIcons color={theme.textSecondary} name="map-marker-off" size={48} />
-              <Text style={[styles.emptyTitle, { color: theme.text }]}>Không có dữ liệu lộ trình</Text>
+              <Text style={[styles.emptyTitle, { color: theme.text }]}>
+                Không có dữ liệu lộ trình
+              </Text>
               <Text style={[styles.emptySubtitle, { color: theme.textSecondary }]}>
                 Không tìm thấy tọa độ điểm đầu/cuối hoặc tệp GPX hợp lệ cho khảo sát này.
               </Text>
@@ -204,9 +194,14 @@ export function SurveyRouteMapScreen() {
       {/* Floating Header */}
       <View
         pointerEvents="box-none"
-        style={[styles.headerContainer, { paddingTop: Math.max(insets.top + Spacing.one, Spacing.three) }]}
+        style={[
+          styles.headerContainer,
+          { paddingTop: Math.max(insets.top + Spacing.one, Spacing.three) },
+        ]}
       >
-        <View style={[styles.headerCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+        <View
+          style={[styles.headerCard, { backgroundColor: theme.surface, borderColor: theme.border }]}
+        >
           <Pressable
             accessibilityLabel="Quay lại chi tiết khảo sát"
             accessibilityRole="button"
@@ -230,7 +225,10 @@ export function SurveyRouteMapScreen() {
             accessibilityLabel="Căn chỉnh lại lộ trình"
             accessibilityRole="button"
             onPress={() => setFocusRequestId((prev) => prev + 1)}
-            style={[styles.fitRouteButton, { backgroundColor: theme.backgroundElement, borderColor: theme.border }]}
+            style={[
+              styles.fitRouteButton,
+              { backgroundColor: theme.backgroundElement, borderColor: theme.border },
+            ]}
           >
             <MaterialCommunityIcons color={theme.primary} name="fit-to-screen-outline" size={20} />
           </Pressable>
@@ -239,9 +237,16 @@ export function SurveyRouteMapScreen() {
 
       {/* Loading Banner when GPX is parsing */}
       {isLoadingGpx ? (
-        <View style={[styles.loadingBanner, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+        <View
+          style={[
+            styles.loadingBanner,
+            { backgroundColor: theme.surface, borderColor: theme.border },
+          ]}
+        >
           <ActivityIndicator color={theme.primary} size="small" />
-          <Text style={[styles.loadingText, { color: theme.textSecondary }]}>Đang tải lộ trình GPX...</Text>
+          <Text style={[styles.loadingText, { color: theme.textSecondary }]}>
+            Đang tải lộ trình GPX...
+          </Text>
         </View>
       ) : null}
 
@@ -266,16 +271,15 @@ export function SurveyRouteMapScreen() {
             {/* Header / Badges */}
             <View style={styles.cardHeaderRow}>
               <View style={styles.cardHeaderLeft}>
-                <MaterialCommunityIcons color={theme.primary} name="map-marker-distance" size={20} />
-                <Text style={[styles.cardTitle, { color: theme.text }]}>Chi tiết lộ trình ghi nhận</Text>
+                <MaterialCommunityIcons
+                  color={theme.primary}
+                  name="map-marker-distance"
+                  size={20}
+                />
+                <Text style={[styles.cardTitle, { color: theme.text }]}>
+                  Chi tiết lộ trình ghi nhận
+                </Text>
               </View>
-              {effectiveRouteCoordinates.length > 0 ? (
-                <View style={[styles.pointsBadge, { backgroundColor: theme.neutral }]}>
-                  <Text style={[styles.pointsBadgeText, { color: theme.textSecondary }]}>
-                    {effectiveRouteCoordinates.length} điểm GPS
-                  </Text>
-                </View>
-              ) : null}
             </View>
 
             {/* Start & End Points */}
@@ -286,7 +290,9 @@ export function SurveyRouteMapScreen() {
                   <Text style={styles.badgeText}>S</Text>
                 </View>
                 <View style={styles.pointInfo}>
-                  <Text style={[styles.pointLabel, { color: theme.textSecondary }]}>Điểm xuất phát (S)</Text>
+                  <Text style={[styles.pointLabel, { color: theme.textSecondary }]}>
+                    Điểm xuất phát
+                  </Text>
                   <Text numberOfLines={1} style={[styles.pointAddress, { color: theme.text }]}>
                     {startAddress}
                   </Text>
@@ -309,7 +315,9 @@ export function SurveyRouteMapScreen() {
                   <Text style={styles.badgeText}>D</Text>
                 </View>
                 <View style={styles.pointInfo}>
-                  <Text style={[styles.pointLabel, { color: theme.textSecondary }]}>Điểm kết thúc (D)</Text>
+                  <Text style={[styles.pointLabel, { color: theme.textSecondary }]}>
+                    Điểm kết thúc
+                  </Text>
                   <Text numberOfLines={1} style={[styles.pointAddress, { color: theme.text }]}>
                     {endAddress}
                   </Text>
@@ -325,7 +333,11 @@ export function SurveyRouteMapScreen() {
             {/* Route Stats Footer */}
             <View style={[styles.statsRow, { borderTopColor: theme.border }]}>
               <View style={styles.statItem}>
-                <MaterialCommunityIcons color={theme.textSecondary} name="map-marker-path" size={16} />
+                <MaterialCommunityIcons
+                  color={theme.textSecondary}
+                  name="map-marker-path"
+                  size={16}
+                />
                 <View>
                   <Text style={[styles.statLabel, { color: theme.textSecondary }]}>Chiều dài</Text>
                   <Text style={[styles.statValue, { color: theme.text }]}>
@@ -336,25 +348,21 @@ export function SurveyRouteMapScreen() {
 
               {durationSec > 0 ? (
                 <View style={styles.statItem}>
-                  <MaterialCommunityIcons color={theme.textSecondary} name="clock-outline" size={16} />
+                  <MaterialCommunityIcons
+                    color={theme.textSecondary}
+                    name="clock-outline"
+                    size={16}
+                  />
                   <View>
-                    <Text style={[styles.statLabel, { color: theme.textSecondary }]}>Thời lượng</Text>
+                    <Text style={[styles.statLabel, { color: theme.textSecondary }]}>
+                      Thời lượng
+                    </Text>
                     <Text style={[styles.statValue, { color: theme.text }]}>
                       {formatDuration(durationSec)}
                     </Text>
                   </View>
                 </View>
               ) : null}
-
-              <View style={styles.statItem}>
-                <MaterialCommunityIcons color="#059669" name="shield-check-outline" size={16} />
-                <View>
-                  <Text style={[styles.statLabel, { color: theme.textSecondary }]}>Trạng thái</Text>
-                  <Text style={[styles.statValue, { color: '#059669' }]}>
-                    Tệp GPX cố định
-                  </Text>
-                </View>
-              </View>
             </View>
           </View>
         </View>

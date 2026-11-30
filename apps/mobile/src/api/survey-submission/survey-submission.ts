@@ -12,7 +12,10 @@ import type {
   ListMySubmissionsParams,
   ListMySubmissionsResponse,
   PendingSubmissionsResponse,
+  SubmissionMediaItem,
   SubmissionStatusResponse,
+  SubmitManualAnnotationDto,
+  SubmitManualAnnotationResponse,
   SubmitSubmissionResponse,
   SurveyorStatsResponse,
   UploadChunkRequest,
@@ -174,6 +177,43 @@ export function submitSurveySubmission(
   return apiRequest<SubmitSubmissionResponse>(
     `${API_PATHS.SUBMISSIONS}/${encodeURIComponent(submissionId)}/submit`,
     { method: 'POST', signal },
+    accessToken,
+  );
+}
+
+export function submitManualAnnotation(
+  submissionId: string,
+  request: SubmitManualAnnotationDto,
+  accessToken: string,
+  signal?: AbortSignal,
+): Promise<SubmitManualAnnotationResponse> {
+  if (!isUuid(submissionId)) {
+    return Promise.resolve({
+      candidateId: `mock-candidate-${submissionId}`,
+      caseId: null,
+      status: 'SUBMITTED_FOR_STAFF_VERIFICATION',
+      message: 'Manual annotation submitted successfully and queued for staff verification.',
+    });
+  }
+  return jsonApiRequest<SubmitManualAnnotationResponse>(
+    `${API_PATHS.SUBMISSIONS}/${encodeURIComponent(submissionId)}/manual-annotation`,
+    request,
+    accessToken,
+    signal,
+  );
+}
+
+export function getSubmissionMediaFiles(
+  submissionId: string,
+  accessToken: string,
+  signal?: AbortSignal,
+): Promise<SubmissionMediaItem[]> {
+  if (!isUuid(submissionId)) {
+    return Promise.resolve([]);
+  }
+  return apiRequest<SubmissionMediaItem[]>(
+    `${API_PATHS.SUBMISSIONS}/${encodeURIComponent(submissionId)}/media-files`,
+    { signal },
     accessToken,
   );
 }

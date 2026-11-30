@@ -31,10 +31,12 @@ jest.mock('@/api/survey-submission/survey-submission', () => ({
   getMyPendingSubmissions: jest.fn(),
   getMySubmissions: jest.fn(),
   getMySurveyStats: jest.fn(),
+  getSubmissionMediaFiles: jest.fn(),
   getSurveySubmissionStatus: jest.fn(),
   getSurveyUploadSession: jest.fn(),
   initializeSurveyUpload: jest.fn(),
   isUuid: jest.fn((v?: string) => Boolean(v && v.length === 36)),
+  submitManualAnnotation: jest.fn(),
   uploadSurveyChunk: jest.fn(),
 }));
 
@@ -75,6 +77,14 @@ describe('useSaveSurveyDraft & useSurveySubmission Branch Coverage', () => {
     (surveyApi.completeSurveyUpload as jest.Mock).mockResolvedValue({ complete: true });
     (surveyApi.updateSurveySubmission as jest.Mock).mockResolvedValue({ id: validUuid });
     (surveyApi.submitSurveySubmission as jest.Mock).mockResolvedValue({ submissionId: validUuid, status: 'SUBMITTED' });
+    (surveyApi.submitManualAnnotation as jest.Mock).mockResolvedValue({
+      candidateId: 'cand-1',
+      caseId: 'case-1',
+      status: 'SUBMITTED_FOR_STAFF_VERIFICATION',
+      message: 'ok',
+    });
+    (surveyApi.getSurveySubmissionStatus as jest.Mock).mockResolvedValue(undefined);
+    (surveyApi.getSubmissionMediaFiles as jest.Mock).mockResolvedValue([]);
   });
 
   const makeWrapper = () => {
@@ -172,16 +182,84 @@ describe('useSaveSurveyDraft & useSurveySubmission Branch Coverage', () => {
       });
       expect(mockRes.status).toBe('SUBMITTED');
 
-      // Real UUID resubmit calls PATCH + POST submit
+      // Real UUID resubmit calls PATCH + POST submit when editable
       await result.current.resubmit.mutateAsync({
         submissionId: validUuid,
         boxes: [{ id: 'b2', x: 10, y: 10, width: 50, height: 50 }],
         imageDimensions: { width: 400, height: 400 },
+        submissionStatus: 'PENDING_CORRECTION',
         note: 'Có biển báo rõ',
+      });
+
+      // NO_SIGN_DETECTED resubmit calls POST /manual-annotation instead of PATCH + /submit
+      await result.current.resubmit.mutateAsync({
+        submissionId: validUuid,
+        boxes: [{ id: 'b3', x: 40, y: 80, width: 100, height: 120, signTypeId: 102, signCode: 'P.102' }],
+        imageDimensions: { width: 400, height: 400 },
+        submissionStatus: 'NO_SIGN_DETECTED',
+        mediaFileId: 'media-uuid-1',
+        note: 'Bị che khuất một phần',
+      });
+
+      // Omitted submissionStatus resolves status & falls back to getSubmissionMediaFiles;
+      // signTypeId is optional when submitting manual annotation
+      (surveyApi.getSurveySubmissionStatus as jest.Mock).mockResolvedValueOnce({
+        submission: { id: validUuid, status: 'NO_SIGN_DETECTED' },
+        mediaFiles: [],
+      });
+      (surveyApi.getSubmissionMediaFiles as jest.Mock).mockResolvedValueOnce([
+        { id: 'media-uuid-2', mediaType: 'IMAGE' },
+      ]);
+      await result.current.resubmit.mutateAsync({
+        submissionId: validUuid,
+        boxes: [{ id: 'b4', x: 10, y: 20, width: 50, height: 50 }],
+        imageDimensions: { width: 400, height: 400 },
       });
     });
     expect(surveyApi.updateSurveySubmission).toHaveBeenCalledTimes(2);
     expect(surveyApi.submitSurveySubmission).toHaveBeenCalledTimes(2);
+    expect(surveyApi.submitManualAnnotation).toHaveBeenCalledTimes(2);
+    expect(surveyApi.submitManualAnnotation).toHaveBeenNthCalledWith(
+      1,
+      validUuid,
+      {
+        mediaFileId: 'media-uuid-1',
+        signTypeId: 102,
+        boundingBox: { xmin: 0.1, ymin: 0.2, xmax: 0.35, ymax: 0.5, imgWidth: 400, imgHeight: 400 },
+        notes: 'Bị che khuất một phần',
+      },
+      'tok-surv',
+      undefined,
+    );
+    expect(surveyApi.submitManualAnnotation).toHaveBeenNthCalledWith(
+      2,
+      validUuid,
+      {
+        mediaFileId: 'media-uuid-2',
+        boundingBox: { xmin: 0.025, ymin: 0.05, xmax: 0.15, ymax: 0.175, imgWidth: 400, imgHeight: 400 },
+      },
+      'tok-surv',
+      undefined,
+    );
+
+    // Guards for NO_SIGN_DETECTED missing media / non-editable status
+    await expect(
+      result.current.resubmit.mutateAsync({
+        submissionId: validUuid,
+        boxes: [{ id: 'b5', x: 10, y: 10, width: 20, height: 20, signTypeId: 102 }],
+        imageDimensions: { width: 400, height: 400 },
+        submissionStatus: 'NO_SIGN_DETECTED',
+      }),
+    ).rejects.toThrow('Không tìm thấy tệp ảnh');
+
+    await expect(
+      result.current.resubmit.mutateAsync({
+        submissionId: validUuid,
+        boxes: [{ id: 'b7', x: 10, y: 10, width: 20, height: 20 }],
+        imageDimensions: { width: 400, height: 400 },
+        submissionStatus: 'REJECTED',
+      }),
+    ).rejects.toThrow('REJECTED');
 
     mockSessionObj = { session: null };
     await rerender({});

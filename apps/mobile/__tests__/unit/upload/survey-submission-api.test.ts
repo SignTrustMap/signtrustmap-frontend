@@ -8,8 +8,10 @@ import {
   getMySubmissions,
   getMyPendingSubmissions,
   getMySurveyStats,
+  getSubmissionMediaFiles,
   getSurveySubmissionStatus,
   getSurveyUploadSession,
+  submitManualAnnotation,
 } from '@/api/survey-submission/survey-submission';
 import * as apiClient from '@/api/api-client';
 import * as FileSystem from 'expo-file-system/legacy';
@@ -293,6 +295,63 @@ describe('Survey Submission API Module', () => {
         mockToken,
       );
       expect((res as any).sessionId).toBe('sess-88');
+    });
+  });
+
+  describe('submitManualAnnotation & getSubmissionMediaFiles', () => {
+    const validUuid = '123e4567-e89b-12d3-a456-426614174000';
+
+    it('sends POST to /submissions/:id/manual-annotation for valid UUID', async () => {
+      const dto = {
+        mediaFileId: validUuid,
+        signTypeId: 102,
+        boundingBox: { xmin: 0.1, ymin: 0.2, xmax: 0.5, ymax: 0.6, imgWidth: 400, imgHeight: 400 },
+        notes: 'Sign partially hidden',
+      };
+      (apiClient.jsonApiRequest as jest.Mock).mockResolvedValueOnce({
+        candidateId: 'cand-1',
+        caseId: 'case-1',
+        status: 'SUBMITTED_FOR_STAFF_VERIFICATION',
+        message: 'ok',
+      });
+
+      const res = await submitManualAnnotation(validUuid, dto, mockToken);
+
+      expect(apiClient.jsonApiRequest).toHaveBeenCalledWith(
+        `/submissions/${validUuid}/manual-annotation`,
+        dto,
+        mockToken,
+        undefined,
+      );
+      expect(res.status).toBe('SUBMITTED_FOR_STAFF_VERIFICATION');
+    });
+
+    it('returns mock response for non-UUID submitManualAnnotation', async () => {
+      const res = await submitManualAnnotation(
+        'mock-sub-1',
+        {
+          mediaFileId: 'm1',
+          signTypeId: 1,
+          boundingBox: { xmin: 0.1, ymin: 0.1, xmax: 0.2, ymax: 0.2 },
+        },
+        mockToken,
+      );
+      expect(apiClient.jsonApiRequest).not.toHaveBeenCalled();
+      expect(res.status).toBe('SUBMITTED_FOR_STAFF_VERIFICATION');
+    });
+
+    it('fetches media files for valid UUID and returns empty array for non-UUID', async () => {
+      (apiClient.apiRequest as jest.Mock).mockResolvedValueOnce([{ id: 'm-1', mediaType: 'IMAGE' }]);
+      const files = await getSubmissionMediaFiles(validUuid, mockToken);
+      expect(apiClient.apiRequest).toHaveBeenCalledWith(
+        `/submissions/${validUuid}/media-files`,
+        { signal: undefined },
+        mockToken,
+      );
+      expect(files).toHaveLength(1);
+
+      const mockFiles = await getSubmissionMediaFiles('mock-sub-1', mockToken);
+      expect(mockFiles).toEqual([]);
     });
   });
 });

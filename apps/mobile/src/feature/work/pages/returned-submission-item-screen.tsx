@@ -34,6 +34,10 @@ import {
 import { SIGN_CATEGORIES, getSignCategory, type SignCategory } from '@/constants/sign-categories';
 import { Fonts } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import {
+  isReturnedSubmissionExpired,
+  isReturnedSubmissionSubmitted,
+} from '@/feature/work/utils/returned-submission-status';
 import { styles } from '@/feature/work/styles/returned-submission-item-screen.styles';
 
 export interface BoundingBox {
@@ -43,11 +47,13 @@ export interface BoundingBox {
   width: number;
   height: number;
   category?: SignCategory | string;
+  signTypeId?: number;
   signCode?: string;
   signName?: string;
 }
 
 export interface CatalogSignItem {
+  id?: number;
   code: string;
   name: string;
   description?: string;
@@ -74,6 +80,7 @@ export const FILTER_TABS = [
 
 function mapCatalogSignsToItems(signs: CatalogSign[]): CatalogSignItem[] {
   return signs.map((s) => ({
+    id: s.id,
     code: s.signCode,
     name: s.nameVi || s.nameEn,
     description: s.description || s.signCode,
@@ -463,15 +470,23 @@ export function ReturnedSubmissionItemScreen({
   const { data: statusData, isLoading: isStatusLoading } = useGetSurveySubmissionStatus(id);
   const resubmitMutation = useResubmitFalseNegativeMutation();
 
+  const targetImageFile = useMemo(() => {
+    if (!Array.isArray(statusData?.mediaFiles) || statusData.mediaFiles.length === 0) {
+      return undefined;
+    }
+    return (
+      statusData.mediaFiles.find(
+        (m: any) => (m.mediaType || m.media_type || '').toUpperCase() === 'IMAGE',
+      ) || statusData.mediaFiles[0]
+    );
+  }, [statusData?.mediaFiles]);
+
   const imageUrl = useMemo(() => {
     if (initialImageUrl) return initialImageUrl;
     if (params.imageUrl) return params.imageUrl;
 
-    if (Array.isArray(statusData?.mediaFiles) && statusData.mediaFiles.length > 0) {
-      const imgFile: any =
-        statusData.mediaFiles.find(
-          (m: any) => (m.mediaType || m.media_type || '').toUpperCase() === 'IMAGE',
-        ) || statusData.mediaFiles[0];
+    if (targetImageFile) {
+      const imgFile: any = targetImageFile;
       const rawUrl =
         (imgFile?.fileUrl as string | undefined) ||
         (imgFile?.file_url as string | undefined) ||
@@ -494,7 +509,7 @@ export function ReturnedSubmissionItemScreen({
     }
 
     return '';
-  }, [initialImageUrl, params.imageUrl, statusData]);
+  }, [initialImageUrl, params.imageUrl, statusData?.sessions, targetImageFile]);
 
   const [isZoomed, setIsZoomed] = useState(false);
   const [boxes, setBoxes] = useState<BoundingBox[]>([]);
@@ -583,6 +598,7 @@ export function ReturnedSubmissionItemScreen({
           b.id === activePickerBoxId
             ? {
                 ...b,
+                signTypeId: sign.id,
                 signCode: sign.code,
                 signName: sign.name,
                 category,
@@ -683,8 +699,28 @@ export function ReturnedSubmissionItemScreen({
     });
   }, [activeBoxId]);
 
+  const isAlreadySubmitted = isReturnedSubmissionSubmitted(statusData?.submission);
+  const isExpired = !isAlreadySubmitted && isReturnedSubmissionExpired(statusData?.submission);
+  const isConfirmBlocked = isAlreadySubmitted || isExpired;
+
   // Handle OK / confirmation action
   const handleConfirm = useCallback(() => {
+    if (isAlreadySubmitted) {
+      Alert.alert(
+        'Đã gửi duyệt',
+        'Hồ sơ này đã được gửi xác nhận trước đó và không thể gửi lại.',
+      );
+      return;
+    }
+
+    if (isExpired) {
+      Alert.alert(
+        'Đã hết hạn',
+        'Hồ sơ này đã quá hạn 72 giờ kể từ lúc được trả về nên không thể gửi xác nhận.',
+      );
+      return;
+    }
+
     if (boxes.length === 0) {
       Alert.alert(
         'Chưa có biển báo',
@@ -692,6 +728,8 @@ export function ReturnedSubmissionItemScreen({
       );
       return;
     }
+
+    const submissionStatus = statusData?.submission?.status;
 
     Alert.alert(
       'Bạn chắc chắn chứ?',
@@ -710,6 +748,8 @@ export function ReturnedSubmissionItemScreen({
                 submissionId: id,
                 boxes,
                 imageDimensions: imageLayout,
+                submissionStatus,
+                mediaFileId: targetImageFile?.id,
               });
               Alert.alert(
                 'Thành công',
@@ -731,7 +771,17 @@ export function ReturnedSubmissionItemScreen({
         },
       ],
     );
-  }, [boxes, id, imageLayout, resubmitMutation, router]);
+  }, [
+    boxes,
+    id,
+    imageLayout,
+    isAlreadySubmitted,
+    isExpired,
+    resubmitMutation,
+    router,
+    statusData?.submission?.status,
+    targetImageFile?.id,
+  ]);
 
   const activeBox =
     boxes.find((b) => b.id === activeBoxId) || (boxes.length > 0 ? boxes[boxes.length - 1] : null);
@@ -794,7 +844,7 @@ export function ReturnedSubmissionItemScreen({
             <MaterialCommunityIcons color={theme.primary} name="gesture-tap" size={20} />
             <Text style={[styles.instructionText, { color: theme.text }]}>
               Kéo hình tròn góc phải bên dưới để điều chỉnh kích thước. Kéo tự do trong thân box để
-              di chuyển. Tối đa {MAX_BOXES} box.
+              di chuyển. Tối đa {MAX_BOXES} box. Mỗi box là 1 biển báo.
             </Text>
           </View>
 
@@ -1057,11 +1107,12 @@ export function ReturnedSubmissionItemScreen({
           {/* Bottom Button (Span hết container): Confirm (Xác nhận) */}
           <AppButton
             accessibilityLabel="Xác nhận vị trí biển báo"
-            disabled={boxes.length === 0 || resubmitMutation.isPending}
+            disabled={isConfirmBlocked || boxes.length === 0 || resubmitMutation.isPending}
             onPress={handleConfirm}
             style={[
               styles.confirmBtnFullWidth,
-              (boxes.length === 0 || resubmitMutation.isPending) && styles.btnDisabled,
+              (isConfirmBlocked || boxes.length === 0 || resubmitMutation.isPending) &&
+                styles.btnDisabled,
             ]}
             testID="confirm-btn"
             variant="primary"
@@ -1072,7 +1123,13 @@ export function ReturnedSubmissionItemScreen({
               <MaterialCommunityIcons color="#FFFFFF" name="check" size={20} />
             )}
             <Text style={styles.confirmBtnText}>
-              {resubmitMutation.isPending ? 'Đang gửi duyệt lại...' : 'Xác nhận'}
+              {isAlreadySubmitted
+                ? 'Đã gửi duyệt'
+                : isExpired
+                  ? 'Đã hết hạn (72h)'
+                  : resubmitMutation.isPending
+                    ? 'Đang gửi duyệt lại...'
+                    : 'Xác nhận'}
             </Text>
           </AppButton>
 

@@ -30,7 +30,9 @@ jest.mock('react-native-safe-area-context', () => {
 });
 
 jest.mock('@/hooks/use-back-button', () => ({ useBackButton: jest.fn() }));
-jest.mock('@/utils/responsive', () => ({ useResponsive: () => ({ isSmallDevice: true, height: 640 }) }));
+jest.mock('@/utils/responsive', () => ({
+  useResponsive: () => ({ isSmallDevice: true, height: 640 }),
+}));
 jest.mock('@/services/location-permission', () => ({
   checkAndRequireLocationPermission: jest.fn().mockResolvedValue(true),
 }));
@@ -41,7 +43,10 @@ jest.mock('@/context/session-provider', () => ({
 
 const mockNavigateToSign = jest.fn();
 jest.mock('@/feature/review/hooks/use-reviewer-sign-navigation', () => ({
-  useReviewerSignNavigation: () => ({ isNavigatingToSign: false, navigateToSign: mockNavigateToSign }),
+  useReviewerSignNavigation: () => ({
+    isNavigatingToSign: false,
+    navigateToSign: mockNavigateToSign,
+  }),
 }));
 
 jest.mock('@/api/spatial/spatial', () => ({
@@ -59,7 +64,9 @@ jest.mock('@/api/reviews/review-workflow', () => {
   return {
     ...actual,
     extractCoordinateFromCandidate: (c: any) =>
-      c?.latitude != null ? { latitude: c.latitude, longitude: c.longitude } : { latitude: null, longitude: null },
+      c?.latitude != null
+        ? { latitude: c.latitude, longitude: c.longitude }
+        : { latitude: null, longitude: null },
     resolveS3Url: (k?: string) => (k ? `https://s3.mock/${k}` : ''),
   };
 });
@@ -68,7 +75,12 @@ const mockCheckInMutateAsync = jest.fn();
 jest.mock('@/feature/work/hooks/use-bounty-board', () => ({
   bountyKeys: {
     all: (accountId?: string) => ['bounty-board', accountId],
-    available: (accountId: string | undefined, params: any) => ['bounty-board', accountId, 'available', params],
+    available: (accountId: string | undefined, params: any) => [
+      'bounty-board',
+      accountId,
+      'available',
+      params,
+    ],
     myClaims: (accountId?: string) => ['bounty-board', accountId, 'my-claims'],
   },
   useMyBountyClaims: () => ({ data: [], isLoading: false }),
@@ -88,16 +100,54 @@ jest.mock('@/feature/review/hooks/use-review', () => ({
     data: {
       categories: [{ id: 1, code: 'PROHIB', nameVi: 'Cấm' }],
       signs: [
-        { id: 10, categoryId: 1, signCode: 'P.102', nameVi: 'Cấm đi ngược', category: { id: 1, code: 'PROHIB', nameVi: 'Cấm' } },
-        { id: 11, categoryId: 1, signCode: 'P.103', nameVi: 'Cấm ô tô', category: { id: 1, code: 'PROHIB', nameVi: 'Cấm' } },
-        { id: 12, categoryId: 1, signCode: 'P.104', nameVi: 'Cấm xe máy', category: { id: 1, code: 'PROHIB', nameVi: 'Cấm' } },
-        { id: 13, categoryId: 1, signCode: 'P.123', nameVi: 'Cấm rẽ', category: { id: 1, code: 'PROHIB', nameVi: 'Cấm' } },
-        { id: 14, categoryId: 1, signCode: 'P.130', nameVi: 'Cấm đỗ', category: { id: 1, code: 'PROHIB', nameVi: 'Cấm' } },
+        {
+          id: 10,
+          categoryId: 1,
+          signCode: 'P.102',
+          nameVi: 'Cấm đi ngược',
+          category: { id: 1, code: 'PROHIB', nameVi: 'Cấm' },
+        },
+        {
+          id: 11,
+          categoryId: 1,
+          signCode: 'P.103',
+          nameVi: 'Cấm ô tô',
+          category: { id: 1, code: 'PROHIB', nameVi: 'Cấm' },
+        },
+        {
+          id: 12,
+          categoryId: 1,
+          signCode: 'P.104',
+          nameVi: 'Cấm xe máy',
+          category: { id: 1, code: 'PROHIB', nameVi: 'Cấm' },
+        },
+        {
+          id: 13,
+          categoryId: 1,
+          signCode: 'P.123',
+          nameVi: 'Cấm rẽ',
+          category: { id: 1, code: 'PROHIB', nameVi: 'Cấm' },
+        },
+        {
+          id: 14,
+          categoryId: 1,
+          signCode: 'P.130',
+          nameVi: 'Cấm đỗ',
+          representativeImageKey:
+            'https://s3.signmap.site/stm-catalog-images/svg/Vietnam_road_sign_P130.svg',
+          category: { id: 1, code: 'PROHIB', nameVi: 'Cấm' },
+        },
       ],
     },
     isPending: false,
   }),
-  useGetCandidateSignDetails: () => ({ data: { latitude: 10.77, longitude: 106.7, locationContext: { displayLocation: '• Q1, TP.HCM' } } }),
+  useGetCandidateSignDetails: () => ({
+    data: {
+      latitude: 10.77,
+      longitude: 106.7,
+      locationContext: { displayLocation: '• Q1, TP.HCM' },
+    },
+  }),
 }));
 
 jest.mock('@/hooks/use-theme', () => ({
@@ -125,7 +175,11 @@ jest.mock('@/feature/review/components/review-instruction-modal', () => ({
     const ReactActual = require('react');
     const { Pressable, Text } = require('react-native');
     return isHelpModalVisible
-      ? ReactActual.createElement(Pressable, { testID: 'close-help', onPress: () => setIsHelpModalVisible(false) }, ReactActual.createElement(Text, null, 'Close Help'))
+      ? ReactActual.createElement(
+          Pressable,
+          { testID: 'close-help', onPress: () => setIsHelpModalVisible(false) },
+          ReactActual.createElement(Text, null, 'Close Help'),
+        )
       : null;
   },
 }));
@@ -158,8 +212,12 @@ describe('SubmissionReviewScreen Branch Coverage', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     mockParams = {};
-    jest.spyOn(Animated, 'timing').mockImplementation(() => ({ start: (cb?: any) => cb?.() }) as any);
-    jest.spyOn(Animated, 'spring').mockImplementation(() => ({ start: (cb?: any) => cb?.() }) as any);
+    jest
+      .spyOn(Animated, 'timing')
+      .mockImplementation(() => ({ start: (cb?: any) => cb?.() }) as any);
+    jest
+      .spyOn(Animated, 'spring')
+      .mockImplementation(() => ({ start: (cb?: any) => cb?.() }) as any);
     jest.spyOn(Animated, 'event').mockImplementation(() => jest.fn() as any);
     jest.spyOn(PanResponder, 'create').mockImplementation((cfg: any) => {
       capturedPanCfg = cfg;
@@ -215,7 +273,11 @@ describe('SubmissionReviewScreen Branch Coverage', () => {
     expect(mockNavigate).toHaveBeenCalled();
 
     // Normal review mode: Undo, Help modal, Approve fail toast, Skip, Decline + catalog picker, Report missing_type & regular
-    mockWorkflow = { ...mockWorkflow, recheckingSubmission: false, recheckingPreviousAction: undefined };
+    mockWorkflow = {
+      ...mockWorkflow,
+      recheckingSubmission: false,
+      recheckingPreviousAction: undefined,
+    };
     await screen.rerender(<SubmissionReviewScreen />);
 
     await fireEvent.press(screen.getByLabelText('Undo last review action'));
@@ -267,6 +329,41 @@ describe('SubmissionReviewScreen Branch Coverage', () => {
       pathname: '/work/bounty-board',
       params: { targetType: 'CANDIDATE_VALIDATION' },
     });
+  });
+
+  it('enriches remedy signs with null imageUrl from catalog by signCode and falls back on image error', async () => {
+    const subWithNullImages: any = {
+      id: 'sub-null-img',
+      title: 'Cấm đi ngược chiều (P.102)',
+      location: 'Q1, TP.HCM',
+      image: { uri: 'https://s3.mock/sub-null.jpg' },
+      remedySigns: [
+        { id: 10, signCode: 'P.102', nameVi: 'Cấm đi ngược', imageUrl: 'https://s3.mock/p102.svg' },
+        { id: 9100, signCode: 'P.130', nameVi: 'Cấm dừng xe và đỗ xe', imageUrl: null },
+        { id: 9101, signCode: 'P.131b', nameVi: 'Cấm đỗ xe ngày lẻ', imageUrl: null },
+      ],
+    };
+
+    mockWorkflow = {
+      ...mockWorkflow,
+      pendingSubmissions: [subWithNullImages],
+      recheckingSubmission: false,
+      recheckingPreviousAction: undefined,
+    };
+
+    const screen = await render(<SubmissionReviewScreen />);
+    await fireEvent.press(screen.getByLabelText('Decline submission'));
+
+    const p130Img = screen.getByLabelText('P.130');
+    expect(p130Img.props.source).toEqual({
+      uri: 'https://s3.mock/https://s3.signmap.site/stm-catalog-images/svg/Vietnam_road_sign_P130.svg',
+    });
+
+    // Trigger image load error -> gracefully falls back to placeholder without crashing
+    await act(async () => {
+      fireEvent(p130Img, 'error');
+    });
+    expect(screen.queryByLabelText('P.130')).toBeNull();
   });
 
   it('enforces 50m GPS check-in bar and handles GPS_ONLY mode without catalog class re-voting', async () => {

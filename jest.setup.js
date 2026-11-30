@@ -139,9 +139,11 @@ jest.mock('@/hooks/use-back-button', () => ({
 jest.mock('@/feature/work/hooks/use-bounty-board', () => ({
   bountyKeys: {
     all: (accountId) => ['bounty-board', accountId],
+    coords: () => ['bounty-board', 'device-coords'],
     available: (accountId, params) => ['bounty-board', accountId, 'available', params],
     myClaims: (accountId) => ['bounty-board', accountId, 'my-claims'],
   },
+  useBountyBoardCoords: () => ({ data: null, isFetched: true, isFetching: false, refetch: jest.fn() }),
   useMyBountyClaims: () => ({ data: [], isLoading: false }),
   useAvailableBountyQuests: () => ({ data: [], isLoading: false }),
   useClaimBountyQuest: () => ({ mutateAsync: jest.fn(), isPending: false }),

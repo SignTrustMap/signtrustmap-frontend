@@ -80,7 +80,13 @@ import type {
   CreateSubmissionDto,
 } from '@/types/surveySubmissionType';
 import { useTheme } from '@/hooks/use-theme';
+import { AppToast } from '@/components/toast';
 import { LocationPickerModal } from '@/feature/upload/components/location-picker-modal';
+import {
+  SurveyVideoModal,
+  SurveyVideoThumbnailSurface,
+  useVideoPreviewModal,
+} from '@/feature/upload/components/survey-video-player';
 import { AppInput } from '@/components/input';
 import { extractGpxGpsData } from '@/feature/upload/utils/gpx';
 import { estimateEndPoint } from '@/feature/upload/utils/video-gps';
@@ -186,10 +192,7 @@ export function SurveyRecordDetailsScreen() {
           mimeType: paramImageMimeType,
           type: paramImageType,
           capturedAt: paramCapturedAt,
-          gps:
-            lat != null && lon != null
-              ? { latitude: lat, longitude: lon, heading }
-              : null,
+          gps: lat != null && lon != null ? { latitude: lat, longitude: lon, heading } : null,
           duration: duration ? Number(duration) : undefined,
           assetId,
         },
@@ -236,6 +239,8 @@ export function SurveyRecordDetailsScreen() {
     }
     return [];
   }, [batchSubmissionIds, submissionId, parsedAssets]);
+
+  const isBatchMode = batchIds.length > 1 || parsedAssets.length > 1;
 
   const [activeBatchIndex, setActiveBatchIndex] = useState(0);
 
@@ -315,12 +320,15 @@ export function SurveyRecordDetailsScreen() {
     parsedAssets.forEach((asset, idx) => {
       const id = batchIds[idx] ?? `local-${idx}`;
       const h = asset.gps?.heading;
-      initial[id] = h != null && Number.isFinite(h) ? Math.round(((h % 360) + 360) % 360) : undefined;
+      initial[id] =
+        h != null && Number.isFinite(h) ? Math.round(((h % 360) + 360) % 360) : undefined;
     });
     return initial;
   });
 
-  const [singleSignDirection, setSingleSignDirection] = useState<number | undefined>(initialDefaultHeading);
+  const [singleSignDirection, setSingleSignDirection] = useState<number | undefined>(
+    initialDefaultHeading,
+  );
 
   // Synchronize directions whenever parsedAssets or paramHeading arrives with heading data
   useEffect(() => {
@@ -330,8 +338,9 @@ export function SurveyRecordDetailsScreen() {
         const next = { ...prev };
         parsedAssets.forEach((asset, idx) => {
           const id = batchIds[idx] ?? `local-${idx}`;
+          if (id in next) return;
           const h = asset.gps?.heading;
-          if (h != null && Number.isFinite(h) && next[id] === undefined) {
+          if (h != null && Number.isFinite(h)) {
             next[id] = Math.round(((h % 360) + 360) % 360);
             changed = true;
           }
@@ -339,37 +348,50 @@ export function SurveyRecordDetailsScreen() {
         return changed ? next : prev;
       });
     }
-    if (initialDefaultHeading !== undefined) {
+    if (!isBatchMode && initialDefaultHeading !== undefined) {
       setSingleSignDirection((prev) => (prev === undefined ? initialDefaultHeading : prev));
     }
-  }, [parsedAssets, batchIds, initialDefaultHeading]);
+  }, [parsedAssets, batchIds, initialDefaultHeading, isBatchMode]);
 
   const activeSignDirection = useMemo<number | undefined>(() => {
     const currentId = batchIds[currentBatchIndex];
-    if (currentId && batchDirections[currentId] !== undefined) {
+    if (isBatchMode) {
+      if (currentId && currentId in batchDirections) {
+        return batchDirections[currentId];
+      }
+      const assetHeading = parsedAssets[currentBatchIndex]?.gps?.heading;
+      if (assetHeading != null && Number.isFinite(assetHeading)) {
+        return Math.round(((assetHeading % 360) + 360) % 360);
+      }
+      return undefined;
+    }
+    if (currentId && currentId in batchDirections) {
       return batchDirections[currentId];
     }
-    const assetHeading = parsedAssets[currentBatchIndex]?.gps?.heading;
-    if (assetHeading != null && Number.isFinite(assetHeading)) {
-      return Math.round(((assetHeading % 360) + 360) % 360);
-    }
     return singleSignDirection;
-  }, [batchIds, currentBatchIndex, batchDirections, parsedAssets, singleSignDirection]);
+  }, [
+    batchIds,
+    currentBatchIndex,
+    batchDirections,
+    parsedAssets,
+    singleSignDirection,
+    isBatchMode,
+  ]);
 
   const setSignDirection = useCallback(
     (degrees: number | undefined) => {
       const normalized =
-        degrees !== undefined
-          ? Math.round(((degrees % 360) + 360) % 360)
-          : undefined;
+        degrees !== undefined ? Math.round(((degrees % 360) + 360) % 360) : undefined;
       const currentId = batchIds[currentBatchIndex];
       if (currentId) {
         setBatchDirections((prev) => ({ ...prev, [currentId]: normalized }));
       }
-      setSingleSignDirection(normalized);
+      if (!isBatchMode) {
+        setSingleSignDirection(normalized);
+      }
       setIsModified(true);
     },
-    [batchIds, currentBatchIndex],
+    [batchIds, currentBatchIndex, isBatchMode],
   );
 
   useEffect(() => {
@@ -417,6 +439,14 @@ export function SurveyRecordDetailsScreen() {
   const [imageUri, setImageUri] = useState<string | undefined>(paramImageUri);
   const [imageName, setImageName] = useState<string | undefined>(paramImageName);
   const [imageMimeType, setImageMimeType] = useState<string | undefined>(paramImageMimeType);
+  const {
+    videoModalUrl,
+    videoModalTitle,
+    videoOpenError,
+    setVideoOpenError,
+    openVideoPreview,
+    closeVideoPreview,
+  } = useVideoPreviewModal();
 
   const activeImageUri =
     imageUri ||
@@ -601,6 +631,10 @@ export function SurveyRecordDetailsScreen() {
   };
 
   const handleLocationConfirm = (coord: MapCoordinate) => {
+    if (!isImageSubmission) {
+      setIsLocationPickerOpen(false);
+      return;
+    }
     setSelectedCoordinate(coord);
     setStartCoordinate(coord);
     setCoordinateSource('MANUAL');
@@ -789,6 +823,22 @@ export function SurveyRecordDetailsScreen() {
       !activeGpxUri &&
       !duration);
 
+  const isActiveVideo = Boolean(
+    activeImageMimeType?.startsWith('video/') ||
+      (activeImageUri && /\.(mp4|mov|mkv|webm)$/i.test(activeImageUri)) ||
+      (!isImageSubmission && activeImageUri && !activeImageMimeType?.startsWith('image/')),
+  );
+
+  const hasVideoGpxSource =
+    !isImageSubmission && Boolean(activeGpxUri || gpxCoordinates.length > 0 || remoteGpxUrl);
+  const hasDetectedVideoGps =
+    !isImageSubmission && Boolean(effectiveStartCoord || hasVideoGpxSource);
+  const videoGpsSourceLabel = hasVideoGpxSource
+    ? 'Tệp GPX'
+    : hasDetectedVideoGps
+      ? 'Metadata video'
+      : 'Chưa có dữ liệu GPS';
+
   const endLocationQuery = useReverseGeocode(
     !isImageSubmission && endCoordinate
       ? { latitude: endCoordinate[1], longitude: endCoordinate[0] }
@@ -796,6 +846,7 @@ export function SurveyRecordDetailsScreen() {
   );
 
   const handlePickGpx = async () => {
+    if (hasDetectedVideoGps) return;
     try {
       const result = await DocumentPicker.getDocumentAsync({
         copyToCacheDirectory: true,
@@ -892,9 +943,9 @@ export function SurveyRecordDetailsScreen() {
           capturedAt: formattedCapturedTime,
           note: cleanDraftNote,
         });
-        if (hydratedDirection !== undefined) {
+        setBatchDirections((prev) => ({ ...prev, [draft.id]: hydratedDirection }));
+        if (!isBatchMode && hydratedDirection !== undefined) {
           setSingleSignDirection(hydratedDirection);
-          setBatchDirections((prev) => ({ ...prev, [draft.id]: hydratedDirection }));
         }
         const lat = draft.latitude ?? local?.startLat;
         const lon = draft.longitude ?? local?.startLon;
@@ -925,8 +976,17 @@ export function SurveyRecordDetailsScreen() {
         if (resolvedUri) {
           setImageUri(resolvedUri);
         }
-        if (local?.fileName) setImageName(local.fileName);
-        if (local?.mimeType) setImageMimeType(local.mimeType);
+        const remoteType = (remoteItem?.mediaType || remoteItem?.media_type || '').toUpperCase();
+        if (local?.fileName) {
+          setImageName(local.fileName);
+        } else if (remoteKey) {
+          setImageName(remoteKey.split('/').pop()?.split('?')[0]);
+        }
+        if (local?.mimeType) {
+          setImageMimeType(local.mimeType);
+        } else if (remoteType === 'VIDEO') {
+          setImageMimeType('video/mp4');
+        }
         if (local?.gpxUri) setSavedGpxUri(local.gpxUri);
         if (local?.gpxName) setSavedGpxName(local.gpxName);
 
@@ -985,7 +1045,7 @@ export function SurveyRecordDetailsScreen() {
   }, [draftQuery.data, durationSec, gpxUri, session, currentDraftId, submissionId]);
 
   const handleUseCurrentLocation = async () => {
-    if (isLocating || submissionInProgress.current) return;
+    if (!isImageSubmission || isLocating || submissionInProgress.current) return;
 
     setIsLocating(true);
     setLocationMessage(undefined);
@@ -1160,9 +1220,14 @@ export function SurveyRecordDetailsScreen() {
                 ? effectiveStart
                 : (batchCoords[batchIds[i]] ??
                   (asset.gps ? [asset.gps.longitude, asset.gps.latitude] : effectiveStart));
-            const itemNote =
-              i === currentBatchIndex ? note.trim() : (batchNotes[batchIds[i]] ?? '');
-            const itemDirection = batchDirections[batchIds[i]] ?? activeSignDirection;
+            const itemId = batchIds[i] ?? `local-${i}`;
+            const itemNote = i === currentBatchIndex ? note.trim() : (batchNotes[itemId] ?? '');
+            const itemDirection =
+              itemId in batchDirections
+                ? batchDirections[itemId]
+                : asset.gps?.heading != null && Number.isFinite(asset.gps.heading)
+                  ? Math.round(((asset.gps.heading % 360) + 360) % 360)
+                  : undefined;
             const itemCardinalDirection = degreesToCardinalDirection(itemDirection);
             const itemCapturedAt = asset.capturedAt
               ? new Date(asset.capturedAt).toISOString()
@@ -1287,8 +1352,9 @@ export function SurveyRecordDetailsScreen() {
             for (const otherId of batchIds) {
               if (otherId === targetSubmissionId) continue;
               const otherCoord = batchCoords[otherId];
+              const hasOtherDirection = otherId in batchDirections;
               const otherCardinal = degreesToCardinalDirection(batchDirections[otherId]);
-              if (otherCoord || otherCardinal) {
+              if (otherCoord || hasOtherDirection) {
                 await updateSubmission({
                   submissionId: otherId,
                   request: {
@@ -1299,7 +1365,7 @@ export function SurveyRecordDetailsScreen() {
                           coordinateSource: 'IMAGE_EXIF',
                         }
                       : {}),
-                    ...(otherCardinal ? { cardinalDirection: otherCardinal } : {}),
+                    ...(hasOtherDirection ? { cardinalDirection: otherCardinal ?? null } : {}),
                   },
                 });
               }
@@ -1353,10 +1419,7 @@ export function SurveyRecordDetailsScreen() {
     <View style={[styles.screen, { backgroundColor: theme.background }]}>
       <SafeAreaView edges={['top', 'bottom']} style={styles.safeArea}>
         <ScrollView
-          contentContainerStyle={[
-            styles.content,
-            { paddingBottom: insets.bottom + Spacing.six },
-          ]}
+          contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + Spacing.six }]}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
@@ -1528,57 +1591,62 @@ export function SurveyRecordDetailsScreen() {
             style={[
               styles.imageFrame,
               {
-                backgroundColor: theme.neutral,
+                backgroundColor: activeImageUri && isActiveVideo ? '#0F172A' : theme.neutral,
                 borderColor: theme.border,
               },
             ]}
           >
-            {activeImageUri &&
-            !activeImageMimeType?.startsWith('video/') &&
-            !/\.(mp4|mov|mkv)$/i.test(activeImageUri) ? (
+            {activeImageUri && !isActiveVideo ? (
               <Image
                 accessibilityLabel="Ảnh khảo sát đã chọn"
                 contentFit="cover"
                 source={{ uri: activeImageUri }}
                 style={styles.image}
               />
+            ) : activeImageUri && isActiveVideo ? (
+              <Pressable
+                accessibilityLabel="Xem trước video khảo sát"
+                accessibilityRole="button"
+                onPress={() =>
+                  void openVideoPreview(
+                    activeImageUri,
+                    activeImageName ?? 'Bản ghi khảo sát Video',
+                  )
+                }
+                style={styles.videoPreviewPressable}
+              >
+                <SurveyVideoThumbnailSurface url={activeImageUri} />
+                <View style={styles.videoPreviewOverlay} />
+                <View style={styles.videoPlayOverlayButton}>
+                  <MaterialCommunityIcons color="#FFFFFF" name="play" size={30} />
+                </View>
+                {activeImageName ? (
+                  <View pointerEvents="none" style={styles.videoPreviewFilenameBadge}>
+                    <Text numberOfLines={1} style={styles.videoPreviewFilename}>
+                      {activeImageName}
+                    </Text>
+                  </View>
+                ) : null}
+              </Pressable>
             ) : (
               <>
                 <SymbolView
                   fallback={
                     <Text style={[styles.imageFallback, { color: theme.placeholder }]}>
-                      {activeImageMimeType?.startsWith('video/') ||
-                      (activeImageUri && /\.(mp4|mov|mkv)$/i.test(activeImageUri))
-                        ? 'VID'
-                        : 'IMG'}
+                      {isActiveVideo ? 'VID' : 'IMG'}
                     </Text>
                   }
                   name={{
-                    android:
-                      activeImageMimeType?.startsWith('video/') ||
-                      (activeImageUri && /\.(mp4|mov|mkv)$/i.test(activeImageUri))
-                        ? 'videocam'
-                        : 'image',
-                    ios:
-                      activeImageMimeType?.startsWith('video/') ||
-                      (activeImageUri && /\.(mp4|mov|mkv)$/i.test(activeImageUri))
-                        ? 'video'
-                        : 'photo',
-                    web:
-                      activeImageMimeType?.startsWith('video/') ||
-                      (activeImageUri && /\.(mp4|mov|mkv)$/i.test(activeImageUri))
-                        ? 'videocam'
-                        : 'image',
+                    android: isActiveVideo ? 'videocam' : 'image',
+                    ios: isActiveVideo ? 'video' : 'photo',
+                    web: isActiveVideo ? 'videocam' : 'image',
                   }}
                   size={40}
                   tintColor={theme.primary}
                 />
                 <Text style={[styles.placeholderLabel, { color: theme.textSecondary }]}>
                   {activeImageName ??
-                    (activeImageMimeType?.startsWith('video/') ||
-                    (activeImageUri && /\.(mp4|mov|mkv)$/i.test(activeImageUri))
-                      ? 'Bản ghi khảo sát Video'
-                      : 'Không có bản xem trước')}
+                    (isActiveVideo ? 'Bản ghi khảo sát Video' : 'Không có bản xem trước')}
                 </Text>
               </>
             )}
@@ -1653,26 +1721,35 @@ export function SurveyRecordDetailsScreen() {
               {/* Start Point (S) */}
               <View style={styles.section}>
                 <View style={styles.sectionHeaderRow}>
-                  <Text style={[styles.subSectionTitle, { color: theme.text }]}>
-                    Điểm bắt đầu (S)
-                  </Text>
+                  <Text style={[styles.subSectionTitle, { color: theme.text }]}>Điểm bắt đầu</Text>
                   <AppButton
                     accessibilityLabel="Sử dụng vị trí hiện tại cho điểm bắt đầu"
-                    disabled={isLocating || isSubmitting}
+                    disabled={!isImageSubmission || isLocating || isSubmitting}
                     onPress={handleUseCurrentLocation}
                     variant="ghost"
-                    style={styles.locationSmallButton}
+                    style={[styles.locationSmallButton, !isImageSubmission && { opacity: 0.45 }]}
                   >
                     <SymbolView
                       name={{ android: 'my_location', ios: 'location.fill', web: 'my_location' }}
                       size={14}
-                      tintColor={theme.primary}
+                      tintColor={!isImageSubmission ? theme.placeholder : theme.primary}
                     />
-                    <Text style={[styles.locationSmallButtonText, { color: theme.primary }]}>
+                    <Text
+                      style={[
+                        styles.locationSmallButtonText,
+                        { color: !isImageSubmission ? theme.placeholder : theme.primary },
+                      ]}
+                    >
                       {isLocating ? 'Đang định vị...' : 'Lấy vị trí'}
                     </Text>
                   </AppButton>
                 </View>
+                <Text
+                  style={[styles.sectionSubtitle, { color: theme.textSecondary, marginBottom: 8 }]}
+                  testID="video-gps-source-label"
+                >
+                  Nguồn GPS: {videoGpsSourceLabel}
+                </Text>
                 <AppInput
                   label="Vị trí bắt đầu (vĩ độ, kinh độ)"
                   accessibilityLabel="Vị trí bắt đầu vĩ độ và kinh độ"
@@ -1697,15 +1774,11 @@ export function SurveyRecordDetailsScreen() {
                     ]}
                   >
                     <View style={styles.addressResolvedHeader}>
-                      <MaterialCommunityIcons name="map-marker-radius" size={16} color="#16A34A" />
                       <Text style={[styles.addressResolvedTitle, { color: theme.textSecondary }]}>
                         {startLocationQuery.isLoading
                           ? 'Đang tra cứu vị trí bắt đầu...'
                           : 'Địa chỉ điểm bắt đầu'}
                       </Text>
-                      {startLocationQuery.isLoading ? (
-                        <ActivityIndicator size="small" color="#16A34A" style={{ marginLeft: 6 }} />
-                      ) : null}
                     </View>
                     <Text style={[styles.addressResolvedText, { color: theme.text }]}>
                       {startLocationQuery.data?.displayAddress ||
@@ -1713,11 +1786,6 @@ export function SurveyRecordDetailsScreen() {
                           ? 'Đang tra cứu dịch vụ không gian...'
                           : 'Không thể xác định địa chỉ vị trí')}
                     </Text>
-                    {startLocationQuery.data?.roadName ? (
-                      <Text style={[styles.addressRoadText, { color: '#16A34A' }]}>
-                        🛣️ {startLocationQuery.data.roadName}
-                      </Text>
-                    ) : null}
                   </View>
                 ) : null}
               </View>
@@ -1725,9 +1793,7 @@ export function SurveyRecordDetailsScreen() {
               {/* End Point (D) */}
               <View style={styles.section}>
                 <View style={styles.sectionHeaderRow}>
-                  <Text style={[styles.subSectionTitle, { color: theme.text }]}>
-                    Điểm kết thúc (D)
-                  </Text>
+                  <Text style={[styles.subSectionTitle, { color: theme.text }]}>Điểm kết thúc</Text>
                 </View>
                 <AppInput
                   label="Vị trí kết thúc (vĩ độ, kinh độ)"
@@ -1753,15 +1819,11 @@ export function SurveyRecordDetailsScreen() {
                     ]}
                   >
                     <View style={styles.addressResolvedHeader}>
-                      <MaterialCommunityIcons name="flag-checkered" size={16} color="#DC2626" />
                       <Text style={[styles.addressResolvedTitle, { color: theme.textSecondary }]}>
                         {endLocationQuery.isLoading
                           ? 'Đang tra cứu vị trí kết thúc...'
                           : 'Địa chỉ điểm kết thúc'}
                       </Text>
-                      {endLocationQuery.isLoading ? (
-                        <ActivityIndicator size="small" color="#DC2626" style={{ marginLeft: 6 }} />
-                      ) : null}
                     </View>
                     <Text style={[styles.addressResolvedText, { color: theme.text }]}>
                       {endLocationQuery.data?.displayAddress ||
@@ -1769,11 +1831,6 @@ export function SurveyRecordDetailsScreen() {
                           ? 'Đang tra cứu dịch vụ không gian...'
                           : 'Không thể xác định địa chỉ vị trí')}
                     </Text>
-                    {endLocationQuery.data?.roadName ? (
-                      <Text style={[styles.addressRoadText, { color: '#DC2626' }]}>
-                        🛣️ {endLocationQuery.data.roadName}
-                      </Text>
-                    ) : null}
                   </View>
                 ) : null}
               </View>
@@ -1808,39 +1865,34 @@ export function SurveyRecordDetailsScreen() {
                     ]}
                   >
                     <Text style={[styles.accordionDesc, { color: theme.textSecondary }]}>
-                      Hệ thống tự động trích xuất GPS và tạo lộ trình GPX tương ứng. Chỉ đính kèm
-                      tệp GPX ngoài nếu bạn muốn sử dụng lộ trình từ thiết bị GPS chuyên dụng.
+                      {hasDetectedVideoGps
+                        ? 'Đã phát hiện dữ liệu GPS (Metadata video hoặc GPX). Tuyến đường đã được khóa và không thể chỉnh sửa.'
+                        : 'Chỉ hỗ trợ GPS từ metadata video hoặc tệp GPX. Vui lòng chọn tệp GPX nếu video chưa có dữ liệu GPS.'}
                     </Text>
                     <AppInput
-                      label="Tệp GPX"
+                      label="Nguồn / Tệp GPX"
                       accessibilityLabel="Tệp lộ trình GPX đính kèm"
                       editable={false}
                       showSoftInputOnFocus={false}
-                      value={displayGpxName || 'Tự động trích xuất từ GPS video'}
+                      value={
+                        hasVideoGpxSource
+                          ? displayGpxName || 'Tệp GPX'
+                          : hasDetectedVideoGps
+                            ? 'Metadata video'
+                            : 'Chưa có dữ liệu GPS'
+                      }
                       placeholder="Chưa đính kèm tệp GPX"
                       leadingIcon={<AntDesign name="file-text" size={18} color={theme.primary} />}
                       containerStyle={styles.imageLocationInput}
                     />
-                    {!isSubmitting ? (
+                    {!isSubmitting && !hasDetectedVideoGps ? (
                       <View style={styles.gpxActionsRow}>
                         <AppButton
-                          label={displayGpxName ? 'Chọn tệp GPX khác' : 'Chọn tệp GPX (.gpx)'}
+                          label="Chọn tệp GPX (.gpx)"
                           variant="surface"
                           onPress={handlePickGpx}
                           style={styles.attachGpxButton}
                         />
-                        {displayGpxName ? (
-                          <AppButton
-                            label="Dùng GPS tự động"
-                            variant="ghost"
-                            onPress={() => {
-                              setSavedGpxUri(undefined);
-                              setSavedGpxName(undefined);
-                              setIsModified(true);
-                            }}
-                            style={styles.attachGpxButton}
-                          />
-                        ) : null}
                       </View>
                     ) : null}
                   </View>
@@ -1925,8 +1977,9 @@ export function SurveyRecordDetailsScreen() {
                     isNavigatingFeature
                   />
                   {!isImageSubmission ? (
-                    <AppButton
+                    <Pressable
                       accessibilityLabel="Mở toàn màn hình xem lộ trình"
+                      accessibilityRole="button"
                       onPress={handleOpenRouteMap}
                       style={StyleSheet.absoluteFill}
                     />
@@ -1936,8 +1989,12 @@ export function SurveyRecordDetailsScreen() {
                 <AppButton
                   variant="ghost"
                   onPress={() => {
-                    if (!isImageSubmission && (activeGpxUri || effectiveStartCoord)) {
-                      handleOpenRouteMap();
+                    if (!isImageSubmission) {
+                      if (activeGpxUri || effectiveStartCoord) {
+                        handleOpenRouteMap();
+                      } else {
+                        setIsGpxAccordionOpen(true);
+                      }
                     } else {
                       setIsLocationPickerOpen(true);
                     }
@@ -1953,15 +2010,21 @@ export function SurveyRecordDetailsScreen() {
                     tintColor={theme.placeholder}
                   />
                   <Text style={[styles.mapEmptyText, { color: theme.placeholder }]}>
-                    Chưa có tọa độ GPS. Nhấn nút phóng to để chọn vị trí.
+                    {!isImageSubmission
+                      ? 'Chưa có tọa độ GPS từ metadata video hoặc tệp GPX.'
+                      : 'Chưa có tọa độ GPS. Nhấn nút phóng to để chọn vị trí.'}
                   </Text>
                 </AppButton>
               )}
               <AppButton
                 accessibilityLabel="Phóng to bản đồ xem trước"
                 onPress={() => {
-                  if (!isImageSubmission && (activeGpxUri || effectiveStartCoord)) {
-                    handleOpenRouteMap();
+                  if (!isImageSubmission) {
+                    if (activeGpxUri || effectiveStartCoord) {
+                      handleOpenRouteMap();
+                    } else {
+                      setIsGpxAccordionOpen(true);
+                    }
                   } else {
                     setIsLocationPickerOpen(true);
                   }
@@ -2003,7 +2066,8 @@ export function SurveyRecordDetailsScreen() {
               </View>
 
               <Text style={[styles.sectionSubtitle, { color: theme.textSecondary }]}>
-                Hướng luồng giao thông mà biển báo áp dụng (mặc định là hướng phía sau biển báo / chiều xe chạy qua biển).
+                Hướng luồng giao thông mà biển báo áp dụng (mặc định là hướng phía sau biển báo /
+                chiều xe chạy qua biển).
               </Text>
 
               {/* Map Preview with Interactive Direction Indicator */}
@@ -2035,15 +2099,16 @@ export function SurveyRecordDetailsScreen() {
                     {/* Direction Indicator Overlay in Center of Map */}
                     <View pointerEvents="none" style={styles.directionOverlayCenter}>
                       {activeSignDirection !== undefined ? (
-                        /* Direction pointer pointing along activeSignDirection */
+                        /* Direction pointer pointing along activeSignDirection toward the sign hub */
                         <View
                           style={[
                             styles.directionConeContainer,
                             { transform: [{ rotate: `${activeSignDirection}deg` }] },
                           ]}
+                          testID="direction-arrow-cone"
                         >
-                          <View style={styles.directionBeam} />
-                          <View style={styles.directionArrowHead} />
+                          <View style={styles.directionArrowHead} testID="direction-arrow-head" />
+                          <View style={styles.directionBeam} testID="direction-arrow-beam" />
                         </View>
                       ) : null}
 
@@ -2055,7 +2120,11 @@ export function SurveyRecordDetailsScreen() {
                   </View>
                 ) : (
                   <View style={styles.mapEmptyState}>
-                    <MaterialCommunityIcons name="compass-off" size={28} color={theme.placeholder} />
+                    <MaterialCommunityIcons
+                      name="compass-off"
+                      size={28}
+                      color={theme.placeholder}
+                    />
                     <Text style={[styles.mapEmptyText, { color: theme.placeholder }]}>
                       Chưa có tọa độ GPS để hiển thị bản đồ hướng biển báo.
                     </Text>
@@ -2064,7 +2133,12 @@ export function SurveyRecordDetailsScreen() {
 
                 {/* Angle floating badge on map - only show when a direction is selected */}
                 {activeSignDirection !== undefined ? (
-                  <View style={[styles.floatingAngleBadge, { backgroundColor: 'rgba(15, 23, 42, 0.85)' }]}>
+                  <View
+                    style={[
+                      styles.floatingAngleBadge,
+                      { backgroundColor: 'rgba(15, 23, 42, 0.85)' },
+                    ]}
+                  >
                     <Text style={styles.floatingAngleText}>
                       {activeSignDirection}° {getCardinalDirectionLabel(activeSignDirection)}
                     </Text>
@@ -2092,7 +2166,8 @@ export function SurveyRecordDetailsScreen() {
                   ].map(({ label, deg }) => {
                     const isSelected =
                       activeSignDirection !== undefined &&
-                      (Math.abs(activeSignDirection - deg) < 10 || (deg === 0 && activeSignDirection > 350));
+                      (Math.abs(activeSignDirection - deg) < 10 ||
+                        (deg === 0 && activeSignDirection > 350));
                     return (
                       <Pressable
                         key={deg}
@@ -2130,7 +2205,10 @@ export function SurveyRecordDetailsScreen() {
                   <Pressable
                     accessibilityLabel="Quay ngược chiều kim đồng hồ 15 độ"
                     onPress={() => setSignDirection(((activeSignDirection ?? 0) - 15 + 360) % 360)}
-                    style={[styles.stepBtn, { borderColor: theme.border, backgroundColor: theme.backgroundElement }]}
+                    style={[
+                      styles.stepBtn,
+                      { borderColor: theme.border, backgroundColor: theme.backgroundElement },
+                    ]}
                   >
                     <MaterialCommunityIcons name="rotate-left" size={18} color={theme.text} />
                     <Text style={[styles.stepBtnText, { color: theme.text }]}>-15°</Text>
@@ -2139,7 +2217,10 @@ export function SurveyRecordDetailsScreen() {
                   <Pressable
                     accessibilityLabel="Quay cùng chiều kim đồng hồ 15 độ"
                     onPress={() => setSignDirection(((activeSignDirection ?? 0) + 15) % 360)}
-                    style={[styles.stepBtn, { borderColor: theme.border, backgroundColor: theme.backgroundElement }]}
+                    style={[
+                      styles.stepBtn,
+                      { borderColor: theme.border, backgroundColor: theme.backgroundElement },
+                    ]}
                   >
                     <MaterialCommunityIcons name="rotate-right" size={18} color={theme.text} />
                     <Text style={[styles.stepBtnText, { color: theme.text }]}>+15°</Text>
@@ -2148,14 +2229,25 @@ export function SurveyRecordDetailsScreen() {
                   <Pressable
                     accessibilityLabel="Đặt lại hướng mặc định"
                     onPress={() => {
-                      const defaultH =
-                        parsedAssets[currentBatchIndex]?.gps?.heading ?? initialDefaultHeading;
+                      const rawHeading = parsedAssets[currentBatchIndex]?.gps?.heading;
+                      const assetDefaultH =
+                        rawHeading != null && Number.isFinite(rawHeading)
+                          ? Math.round(((rawHeading % 360) + 360) % 360)
+                          : undefined;
+                      const defaultH = isBatchMode
+                        ? assetDefaultH
+                        : (assetDefaultH ?? initialDefaultHeading);
                       setSignDirection(defaultH);
                     }}
-                    style={[styles.stepBtn, { borderColor: theme.border, backgroundColor: theme.backgroundElement }]}
+                    style={[
+                      styles.stepBtn,
+                      { borderColor: theme.border, backgroundColor: theme.backgroundElement },
+                    ]}
                   >
                     <MaterialCommunityIcons name="restore" size={18} color={theme.textSecondary} />
-                    <Text style={[styles.stepBtnText, { color: theme.textSecondary }]}>Mặc định</Text>
+                    <Text style={[styles.stepBtnText, { color: theme.textSecondary }]}>
+                      Mặc định
+                    </Text>
                   </Pressable>
                 </View>
               </View>
@@ -2282,13 +2374,30 @@ export function SurveyRecordDetailsScreen() {
         </View>
       </Modal>
 
-      {/* Full-Screen Location Picker Modal */}
+      {/* Full-Screen Location Picker Modal (Images only) */}
       <LocationPickerModal
         initialCoordinate={effectiveStartCoord}
         onClose={() => setIsLocationPickerOpen(false)}
         onConfirm={handleLocationConfirm}
-        visible={isLocationPickerOpen}
+        visible={isImageSubmission && isLocationPickerOpen}
       />
+
+      <SurveyVideoModal
+        onClose={closeVideoPreview}
+        title={videoModalTitle}
+        url={videoModalUrl}
+        visible={Boolean(videoModalUrl)}
+      />
+
+      {videoOpenError ? (
+        <AppToast
+          duration={3000}
+          message={videoOpenError}
+          onDismiss={() => setVideoOpenError(undefined)}
+          placement="bottom"
+          tone="danger"
+        />
+      ) : null}
     </View>
   );
 }
