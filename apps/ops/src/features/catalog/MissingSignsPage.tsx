@@ -2,7 +2,6 @@ import { useState, useEffect, useMemo, useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useToast } from '@/context/ToastContext'
 import { useSidebar } from '@/context/SidebarContext'
-import { useAuth } from '@/features/auth/AuthContext'
 import { DataFilterBar } from '@/components/common/DataFilterBar'
 import PageHeader from '@/components/common/PageHeader'
 import CustomSelect, { type OptionItem } from '@/components/common/CustomSelect'
@@ -18,7 +17,6 @@ import {
   normalizeRecaptureRequestSummary,
   type MissingTypeReportItem,
   type SignCategoryItem,
-  type ApproveAndCreateSignTypeInput,
 } from '@/api/services/catalog.service'
 import { getCachedUserProfile, type UserProfileSummary } from '@/api/services/user.service'
 import { UserProfileDetailModal } from '@/components/common/UserProfileDetailModal'
@@ -28,7 +26,6 @@ import {
   MissingSignMergeModal,
   MissingSignEscalateModal,
   MissingSignRejectModal,
-  ApproveAndCreateSignTypeModal,
   MissingSignRecaptureModal,
   type RecaptureReasonCode,
   type MissingRejectReasonKey,
@@ -221,8 +218,6 @@ export default function MissingSignsPage() {
   const isEn = i18n.language?.startsWith('en')
   const { success, error } = useToast()
   const { isCollapsed } = useSidebar()
-  const { user } = useAuth()
-  const isAdmin = user?.role === 'admin'
 
   const [reports, setReports] = useState<MissingSignTypeReport[]>([])
   const [totalCount, setTotalCount] = useState<number>(0)
@@ -281,9 +276,7 @@ export default function MissingSignsPage() {
   const [isMergeModalOpen, setIsMergeModalOpen] = useState(false)
   const [isEscalateModalOpen, setIsEscalateModalOpen] = useState(false)
   const [isRejectModalOpen, setIsRejectModalOpen] = useState(false)
-  const [isApproveModalOpen, setIsApproveModalOpen] = useState(false)
   const [isRecaptureModalOpen, setIsRecaptureModalOpen] = useState(false)
-  const [isSubmittingApprove, setIsSubmittingApprove] = useState(false)
   const [isSubmittingRecapture, setIsSubmittingRecapture] = useState(false)
 
   const [selectedCatalogCode, setSelectedCatalogCode] = useState('')
@@ -461,14 +454,13 @@ export default function MissingSignsPage() {
         if (isMergeModalOpen) setIsMergeModalOpen(false)
         else if (isEscalateModalOpen) setIsEscalateModalOpen(false)
         else if (isRejectModalOpen) setIsRejectModalOpen(false)
-        else if (isApproveModalOpen) setIsApproveModalOpen(false)
         else if (isRecaptureModalOpen) setIsRecaptureModalOpen(false)
         else if (selectedReport) setSelectedReport(null)
       }
     }
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [isMergeModalOpen, isEscalateModalOpen, isRejectModalOpen, isApproveModalOpen, isRecaptureModalOpen, selectedReport])
+  }, [isMergeModalOpen, isEscalateModalOpen, isRejectModalOpen, isRecaptureModalOpen, selectedReport])
 
   useEffect(() => {
     setCurrentPage(1)
@@ -725,40 +717,6 @@ export default function MissingSignsPage() {
     }
   }
 
-  async function handleApproveSubmit(payload: ApproveAndCreateSignTypeInput, triggerReprocess: boolean) {
-    if (!selectedReport) return
-    const reportId = selectedReport.id
-    setIsSubmittingApprove(true)
-    try {
-      const res = await catalogService.approveAndCreateType(reportId, payload)
-      const createdId = res.createdSignType?.id || res.signType?.id
-
-      if (triggerReprocess && createdId) {
-        try {
-          const reprocessRes = await catalogService.reprocessCandidates(createdId, 0.70)
-          success(
-            `Đã tạo biển mới #${createdId} và quét lại ${reprocessRes.reprocessedCount} candidate trong lịch sử!`
-          )
-        } catch (repErr) {
-          console.warn('Reprocess trigger notice:', repErr)
-        }
-      }
-
-      success(
-        `Đã tạo thành công loại biển ${payload.signCode}! Bản cập nhật Catalog Version mới đã được ban hành.`
-      )
-
-      setIsApproveModalOpen(false)
-      setSelectedReport(null)
-      fetchReports()
-    } catch (err: any) {
-      console.error('Failed to approve and create sign type:', err)
-      error(err?.message || 'Không thể phê duyệt và tạo loại biển mới trên máy chủ')
-    } finally {
-      setIsSubmittingApprove(false)
-    }
-  }
-
   return (
     <div className="p-4 sm:p-6 lg:p-8 w-full max-w-[1680px] mx-auto space-y-6">
       {/* ─── HEADER ─────────────────────────────────────────────────── */}
@@ -876,16 +834,16 @@ export default function MissingSignsPage() {
       )}
 
       {/* ─── INSPECTION MODAL ────────────────────────────────────────── */}
-      {selectedReport &&
-        !isMergeModalOpen &&
-        !isEscalateModalOpen &&
-        !isRejectModalOpen &&
-        !isApproveModalOpen &&
-        !isRecaptureModalOpen && (
-          <MissingSignInspectionModal
-            report={selectedReport}
-            isAdmin={isAdmin}
-            onClose={() => setSelectedReport(null)}
+      {selectedReport && (
+        <MissingSignInspectionModal
+          report={selectedReport}
+          isHidden={
+            isMergeModalOpen ||
+            isEscalateModalOpen ||
+            isRejectModalOpen ||
+            isRecaptureModalOpen
+          }
+          onClose={() => setSelectedReport(null)}
             onOpenMerge={(note?: string) => {
               setMergeNote(note || '')
               if (selectedReport?.similarCatalogEntries?.[0]) {
@@ -895,13 +853,12 @@ export default function MissingSignsPage() {
             }}
             onOpenEscalate={() => setIsEscalateModalOpen(true)}
             onOpenReject={() => setIsRejectModalOpen(true)}
-            onOpenApprove={isAdmin && selectedReport.status === 'Escalated' ? () => setIsApproveModalOpen(true) : undefined}
             onOpenIncomplete={() => setIsRecaptureModalOpen(true)}
             onDirectEscalate={handleEscalateSubmit}
             onDirectReject={handleRejectSubmit}
             onDirectRecapture={handleRecaptureSubmit}
           />
-        )}
+      )}
 
       {/* ─── ACTION MODALS ───────────────────────────────────────────── */}
       <MissingSignMergeModal
@@ -936,16 +893,6 @@ export default function MissingSignsPage() {
         onClose={() => setIsRejectModalOpen(false)}
         onRejectReasonChange={setRejectReasonKey}
         onSubmit={handleRejectSubmit}
-      />
-
-      {/* Admin Approval & Create Sign Type Modal */}
-      <ApproveAndCreateSignTypeModal
-        isOpen={isApproveModalOpen}
-        report={selectedReport}
-        categories={categories}
-        onClose={() => setIsApproveModalOpen(false)}
-        onSubmit={handleApproveSubmit}
-        isSubmitting={isSubmittingApprove}
       />
 
       {/* Surveyor Recapture Request Modal */}

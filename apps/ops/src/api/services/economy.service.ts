@@ -56,6 +56,33 @@ export interface CreateRewardRuleInput {
 
 export interface UpdateRewardRuleInput extends Partial<CreateRewardRuleInput> {}
 
+export interface TopupPackageAdminItem {
+  id: number
+  packageName: string
+  priceVnd: string | number
+  creditAmount: number
+  isActive: boolean
+  orderCount?: number
+  settledOrderCount?: number
+}
+
+export interface TopupPackagesPaginatedResponse {
+  items: TopupPackageAdminItem[]
+  total: number
+  page: number
+  pageSize: number
+  totalPages: number
+}
+
+export interface CreateTopupPackageInput {
+  packageName: string
+  priceVnd: number
+  creditAmount: number
+  isActive?: boolean
+}
+
+export interface UpdateTopupPackageInput extends Partial<CreateTopupPackageInput> {}
+
 export interface ManualWalletAdjustmentInput {
   amount: number
   reason: string
@@ -195,15 +222,56 @@ export const economyService = {
     }
   },
 
-  // ── Backward Compatibility Helpers ──────────────────────────────
-  saveRules: async (data: any): Promise<any> => {
-    return data
+  // ── Top-up Packages (Admin CRUD) ─────────────────────────────────
+  getTopupPackages: async (): Promise<{ items: TopupPackageAdminItem[]; readOnlyFallback: boolean }> => {
+    try {
+      const res = await http.get<TopupPackageAdminItem[] | TopupPackagesPaginatedResponse>(
+        API_ENDPOINTS.ECONOMY.TOPUP_PACKAGES,
+        {
+          params: {
+            page: 1,
+            pageSize: 100,
+            excludeCustom: 'true',
+          },
+        }
+      )
+      const items = Array.isArray(res) ? res : Array.isArray(res?.items) ? res.items : []
+      return { items, readOnlyFallback: false }
+    } catch (err: any) {
+      const status = err?.statusCode ?? err?.response?.status
+      if (status === 404) {
+        const publicRes = await http.get<TopupPackageAdminItem[]>(
+          API_ENDPOINTS.ECONOMY.TOPUP_PACKAGES_PUBLIC
+        )
+        return { items: Array.isArray(publicRes) ? publicRes : [], readOnlyFallback: true }
+      }
+      throw err
+    }
   },
-  getTopupPackages: async (): Promise<any[]> => {
-    return []
+
+  createTopupPackage: async (data: CreateTopupPackageInput): Promise<TopupPackageAdminItem> => {
+    return http.post<TopupPackageAdminItem>(API_ENDPOINTS.ECONOMY.TOPUP_PACKAGES, data)
   },
-  saveTopupPackages: async (packages: any): Promise<any> => {
-    return packages
+
+  updateTopupPackage: async (
+    id: number,
+    data: UpdateTopupPackageInput
+  ): Promise<TopupPackageAdminItem> => {
+    return http.put<TopupPackageAdminItem>(API_ENDPOINTS.ECONOMY.TOPUP_PACKAGE_DETAIL(id), data)
+  },
+
+  toggleTopupPackage: async (id: number): Promise<TopupPackageAdminItem> => {
+    return http.patch<TopupPackageAdminItem>(API_ENDPOINTS.ECONOMY.TOPUP_PACKAGE_TOGGLE(id))
+  },
+
+  deleteTopupPackage: async (
+    id: number,
+    hard = true
+  ): Promise<{ deleted: boolean; hardDeleted?: boolean; id: number; isActive?: boolean }> => {
+    return http.delete<{ deleted: boolean; hardDeleted?: boolean; id: number; isActive?: boolean }>(
+      API_ENDPOINTS.ECONOMY.TOPUP_PACKAGE_DETAIL(id),
+      { params: { hard: hard ? 'true' : 'false' } }
+    )
   },
 }
 

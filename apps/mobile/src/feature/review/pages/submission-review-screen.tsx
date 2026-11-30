@@ -9,9 +9,7 @@ import {
   PanResponder,
   Platform,
   Pressable,
-  ScrollView,
   Text,
-  TextInput,
   View,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -29,15 +27,19 @@ import { useGetCatalog, useGetCandidateSignDetails } from '@/feature/review/hook
 import { getCandidateSignDetails } from '@/api/reviews/review';
 import { useReviewerSignNavigation } from '@/feature/review/hooks/use-reviewer-sign-navigation';
 import {
+  buildAutoMissingSignReportPayload,
   extractCoordinateFromCandidate,
-  resolveS3Url,
+  isGpsOnlySubmission,
   type RemedySign,
   type ReviewSubmission,
 } from '@/api/reviews/review-workflow';
 import { resolveLocation, formatResolvedLocationTitle } from '@/api/spatial/spatial';
 import { useOptionalSession } from '@/context/session-provider';
-import { useMyBountyClaims } from '@/feature/work/hooks/use-bounty-board';
+import { useCheckInCandidate, useMyBountyClaims } from '@/feature/work/hooks/use-bounty-board';
 import { isActiveQuestClaim } from '@/feature/work/utils/quest-display';
+import { ReviewGpsCheckInBar } from '@/feature/review/components/review-gps-checkin-bar';
+import { fetchFreshGpsLocation } from '@/feature/navigation/utils/gps';
+import type { CandidateCheckInResponse } from '@/types/bountyBoardType';
 import { ReviewInstructionModal } from '@/feature/review/components/review-instruction-modal';
 import { checkAndRequireLocationPermission } from '@/services/location-permission';
 import {
@@ -134,9 +136,44 @@ export function SubmissionReviewScreen({ state = 'ready' }: SubmissionReviewScre
       return;
     }
 
+    if (claimedCandidateId && ensureCandidateInQueue) {
+      if (isLoading || queueLoadVersion === 0) {
+        handledTargetSubmissionIdRef.current = null;
+        return;
+      }
+      if (handledTargetSubmissionIdRef.current === claimedCandidateId) return;
+
+      handledTargetSubmissionIdRef.current = claimedCandidateId;
+      setIsResolvingClaimedCandidate(true);
+      void ensureCandidateInQueue(claimedCandidateId)
+        .then((found) => {
+          if (!isMountedRef.current) return;
+          if (!found) {
+            setToast((current) => ({
+              id: (current?.id ?? 0) + 1,
+              message: 'Nhiệm vụ này đã được xử lý hoặc không còn trong hàng đợi',
+              tone: 'default',
+            }));
+          }
+          router.setParams?.({ candidateId: undefined, targetSubmissionId: undefined });
+        })
+        .catch(() => {
+          if (!isMountedRef.current) return;
+          setToast((current) => ({
+            id: (current?.id ?? 0) + 1,
+            message: 'Không thể tải thông tin nhiệm vụ',
+            tone: 'default',
+          }));
+        })
+        .finally(() => {
+          if (isMountedRef.current) setIsResolvingClaimedCandidate(false);
+        });
+      return;
+    }
+
     const hasMatch =
       pendingSubmissions.some((s) => s.id === targetSubmissionIdParam) ||
-      reviewHistory.some((h) => h.submission.id === targetSubmissionIdParam);
+      (!claimedCandidateId && reviewHistory.some((h) => h.submission.id === targetSubmissionIdParam));
 
     if (hasMatch) {
       if (handledTargetSubmissionIdRef.current !== targetSubmissionIdParam) {
@@ -153,36 +190,6 @@ export function SubmissionReviewScreen({ state = 'ready' }: SubmissionReviewScre
     if (isLoading) {
       handledTargetSubmissionIdRef.current = null;
       return;
-    }
-
-    if (handledTargetSubmissionIdRef.current === targetSubmissionIdParam) return;
-    if (queueLoadVersion === 0) return;
-
-    if (claimedCandidateId && ensureCandidateInQueue) {
-      handledTargetSubmissionIdRef.current = targetSubmissionIdParam;
-      setIsResolvingClaimedCandidate(true);
-      void ensureCandidateInQueue(claimedCandidateId)
-        .then((found) => {
-          if (!isMountedRef.current) return;
-          if (!found) {
-            setToast((current) => ({
-              id: (current?.id ?? 0) + 1,
-              message: 'Nhiệm vụ này đã được xử lý hoặc không còn trong hàng đợi',
-              tone: 'default',
-            }));
-          }
-        })
-        .catch(() => {
-          if (!isMountedRef.current) return;
-          setToast((current) => ({
-            id: (current?.id ?? 0) + 1,
-            message: 'Không thể tải thông tin nhiệm vụ',
-            tone: 'default',
-          }));
-        })
-        .finally(() => {
-          if (isMountedRef.current) setIsResolvingClaimedCandidate(false);
-        });
     }
   }, [
     targetSubmissionIdParam,
@@ -228,6 +235,17 @@ export function SubmissionReviewScreen({ state = 'ready' }: SubmissionReviewScre
   const optionalSession = useOptionalSession();
   const session = optionalSession?.session;
   const [resolvedAddress, setResolvedAddress] = useState<string>();
+  const [checkInResult, setCheckInResult] = useState<CandidateCheckInResponse | null>(null);
+  const [isCheckingGps, setIsCheckingGps] = useState(false);
+  const [checkedInCoords, setCheckedInCoords] = useState<{
+    latitude: number;
+    longitude: number;
+    accuracyMeters?: number;
+  } | null>(null);
+  const checkInMutation = useCheckInCandidate?.();
+  const checkInMutateAsync = checkInMutation?.mutateAsync;
+  const checkInMutateAsyncRef = useRef(checkInMutateAsync);
+  checkInMutateAsyncRef.current = checkInMutateAsync;
 
   const candidateDetailsResult = useGetCandidateSignDetails(
     submission?.id ? { candidateId: submission.id } : undefined,
@@ -516,6 +534,127 @@ export function SubmissionReviewScreen({ state = 'ready' }: SubmissionReviewScre
       ? questClaimId
       : undefined) ?? matchedActiveClaim?.id;
 
+  const isGpsOnlyBase =
+    isGpsOnlySubmission(submission) || isGpsOnlySubmission(matchedActiveClaim);
+  const isGpsOnly = useMemo(
+    () =>
+      isGpsOnlyBase ||
+      checkInResult?.verificationMode === 'GPS_ONLY' ||
+      checkInResult?.requiresClassVote === false,
+    [isGpsOnlyBase, checkInResult?.verificationMode, checkInResult?.requiresClassVote],
+  );
+  const isGpsOnlyBaseRef = useRef(isGpsOnlyBase);
+  isGpsOnlyBaseRef.current = isGpsOnlyBase;
+
+  const runGpsCheckIn = useCallback(
+    async (candidateId: string, gpsOnlyMode: boolean) => {
+      const mutateFn = checkInMutateAsyncRef.current;
+      if (!session?.accessToken || !mutateFn) return;
+      setIsCheckingGps(true);
+      try {
+        const freshLoc = await fetchFreshGpsLocation(3500);
+        if (!isMountedRef.current) return;
+
+        if (!freshLoc) {
+          setCheckedInCoords(null);
+          if (gpsOnlyMode) {
+            setCheckInResult({
+              eligible: false,
+              canVote: false,
+              candidateId,
+              candidateStatus: 'WAITING_FOR_GPS',
+              verificationMode: 'GPS_ONLY',
+              requiresClassVote: false,
+              gpsEnforced: true,
+              distanceMeters: null,
+              maxGeofenceRadius: 50,
+              isWithinProximity: false,
+              remainingDistanceMeters: null,
+              message: 'Chưa lấy được vị trí GPS hiện tại',
+            });
+          } else {
+            setCheckInResult(null);
+          }
+          return;
+        }
+
+        const coordsPayload = {
+          latitude: freshLoc.latitude,
+          longitude: freshLoc.longitude,
+          accuracyMeters: typeof freshLoc.accuracy === 'number' ? freshLoc.accuracy : undefined,
+        };
+        setCheckedInCoords(coordsPayload);
+
+        const res = await mutateFn({
+          candidateId,
+          coords: {
+            lat: freshLoc.latitude,
+            lon: freshLoc.longitude,
+            accuracyMeters: coordsPayload.accuracyMeters,
+          },
+        });
+        if (!isMountedRef.current) return;
+        setCheckInResult(res ?? null);
+      } catch {
+        if (!isMountedRef.current) return;
+        if (gpsOnlyMode) {
+          setCheckInResult((prev) =>
+            prev ?? {
+              eligible: false,
+              canVote: false,
+              candidateId,
+              candidateStatus: 'WAITING_FOR_GPS',
+              verificationMode: 'GPS_ONLY',
+              requiresClassVote: false,
+              gpsEnforced: true,
+              distanceMeters: null,
+              maxGeofenceRadius: 50,
+              isWithinProximity: false,
+              remainingDistanceMeters: null,
+              message: 'Không thể kiểm tra vị trí GPS lúc này',
+            },
+          );
+        }
+      } finally {
+        if (isMountedRef.current) {
+          setIsCheckingGps(false);
+        }
+      }
+    },
+    [session?.accessToken],
+  );
+
+  useEffect(() => {
+    setCheckInResult(null);
+    setCheckedInCoords(null);
+    if (!submission?.id || isRecheckMode) return;
+    void runGpsCheckIn(submission.id, isGpsOnlyBaseRef.current);
+  }, [submission?.id, isRecheckMode, runGpsCheckIn]);
+
+  const isClaimExpired = Boolean(
+    matchedActiveClaim &&
+      (matchedActiveClaim.status === 'EXPIRED' || matchedActiveClaim.isExpired),
+  );
+  const isGpsBlocked =
+    !isRecheckMode &&
+    (isClaimExpired ||
+      checkInResult?.eligible === false ||
+      (isGpsOnly && isCheckingGps && !checkInResult));
+
+  const showGpsBlockedToast = useCallback(() => {
+    const radius = Math.round(checkInResult?.maxGeofenceRadius ?? 50);
+    const msg = isClaimExpired
+      ? 'Nhiệm vụ đã hết hạn, vui lòng nhận nhiệm vụ mới'
+      : isCheckingGps && !checkInResult
+        ? 'Đang kiểm tra vị trí GPS hiện tại'
+        : `Vui lòng di chuyển vào phạm vi ${radius} mét để xác thực`;
+    setToast((current) => ({
+      id: (current?.id ?? 0) + 1,
+      message: msg,
+      tone: 'danger',
+    }));
+  }, [checkInResult, isCheckingGps, isClaimExpired]);
+
   const completeReview = useCallback(
     async (
       action: ReviewActionType,
@@ -528,9 +667,17 @@ export function SubmissionReviewScreen({ state = 'ready' }: SubmissionReviewScre
     ) => {
       if (!submission || isSubmittingReview) return;
 
-      const mergedDetails = activeQuestClaimId
-        ? { ...details, questClaimId: activeQuestClaimId }
-        : details;
+      if ((action === 'approved' || action === 'declined') && isGpsBlocked) {
+        showGpsBlockedToast();
+        return;
+      }
+
+      const rawDetails = {
+        ...details,
+        ...(activeQuestClaimId ? { questClaimId: activeQuestClaimId } : {}),
+        ...(checkedInCoords ? { gpsCoords: checkedInCoords } : {}),
+      };
+      const mergedDetails = Object.keys(rawDetails).length > 0 ? rawDetails : undefined;
       const success = await completeCurrentReview(action, mergedDetails);
 
       if (!success) {
@@ -543,8 +690,8 @@ export function SubmissionReviewScreen({ state = 'ready' }: SubmissionReviewScre
       }
 
       const toastMessages: Record<ReviewActionType, string> = {
-        approved: 'Đã phê duyệt biển báo',
-        declined: 'Đã từ chối biển báo',
+        approved: isGpsOnly ? 'Đã xác thực GPS tại hiện trường' : 'Đã phê duyệt biển báo',
+        declined: isGpsOnly ? 'Đã báo không thấy biển tại vị trí GPS' : 'Đã từ chối biển báo',
         reported: 'Đã báo cáo biển báo',
         skipped: 'Đã bỏ qua biển báo',
         reported_new_sign: 'Đã gửi báo cáo biển mới thành công!',
@@ -562,11 +709,15 @@ export function SubmissionReviewScreen({ state = 'ready' }: SubmissionReviewScre
     },
     [
       activeQuestClaimId,
+      checkedInCoords,
       completeCurrentReview,
+      isGpsBlocked,
+      isGpsOnly,
       isRecheckMode,
       isSubmittingReview,
       lastSubmitError,
       router,
+      showGpsBlockedToast,
       submission,
     ],
   );
@@ -607,17 +758,17 @@ export function SubmissionReviewScreen({ state = 'ready' }: SubmissionReviewScre
   const confirmReport = () => {
     if (reportIssueType === 'missing_type') {
       if (submission?.id) {
-        const autoProposedName =
-          reportNote.trim() || submission.title || `Biển lạ tại ${resolvedAddress || 'thực địa'}`;
+        const autoReport = buildAutoMissingSignReportPayload({
+          candidateId: submission.id,
+          address: displayLocation || resolvedAddress || submission.location,
+          latitude: currentCoordinate.latitude,
+          longitude: currentCoordinate.longitude,
+          aiTitle: submission.title,
+          customNote: reportNote,
+        });
 
         completeReview('reported_new_sign', {
-          newSignReport: {
-            candidateId: submission.id,
-            proposedName: autoProposedName,
-            description:
-              reportNote.trim() ||
-              'Báo cáo biển báo thực tế chưa có trong danh mục chuẩn QCVN 41:2019',
-          },
+          newSignReport: autoReport,
         });
       }
       setReportNote('');
@@ -642,6 +793,29 @@ export function SubmissionReviewScreen({ state = 'ready' }: SubmissionReviewScre
     undoLastReview();
     setToast(undefined);
   };
+
+  const handleDeclineTrigger = useCallback(() => {
+    if (isGpsBlocked) {
+      showGpsBlockedToast();
+      return;
+    }
+    if (isGpsOnly) {
+      void completeReview('declined', {
+        declineReason: 'Sign Not Found',
+        declineNote: 'Không tìm thấy biển tại vị trí GPS',
+      });
+      return;
+    }
+    setActiveSheet('decline');
+  }, [completeReview, isGpsBlocked, isGpsOnly, showGpsBlockedToast]);
+
+  const handleApproveTrigger = useCallback(() => {
+    if (isGpsBlocked) {
+      showGpsBlockedToast();
+      return;
+    }
+    void completeReview('approved');
+  }, [completeReview, isGpsBlocked, showGpsBlockedToast]);
 
   // ---------------------------------------------------------------------------
   // Swipe Gestures: Right -> Approve, Left -> Reject, Up -> Skip, Down -> Report
@@ -711,23 +885,43 @@ export function SubmissionReviewScreen({ state = 'ready' }: SubmissionReviewScre
           if (absDx > absDy) {
             // Horizontal swipe: Right -> Approve, Left -> Reject
             if (dx > SWIPE_THRESHOLD || (dx > 35 && vx > 0.4)) {
+              if (isGpsBlocked) {
+                Animated.spring(pan, {
+                  toValue: { x: 0, y: 0 },
+                  friction: 6,
+                  tension: 50,
+                  useNativeDriver: false,
+                }).start();
+                showGpsBlockedToast();
+                return;
+              }
               Animated.timing(pan, {
                 toValue: { x: 500, y: dy },
                 duration: 200,
                 useNativeDriver: false,
               }).start(() => {
                 pan.setValue({ x: 0, y: 0 });
-                completeReview('approved');
+                handleApproveTrigger();
               });
               return;
             } else if (dx < -SWIPE_THRESHOLD || (dx < -35 && vx < -0.4)) {
+              if (isGpsBlocked) {
+                Animated.spring(pan, {
+                  toValue: { x: 0, y: 0 },
+                  friction: 6,
+                  tension: 50,
+                  useNativeDriver: false,
+                }).start();
+                showGpsBlockedToast();
+                return;
+              }
               Animated.timing(pan, {
                 toValue: { x: -500, y: dy },
                 duration: 200,
                 useNativeDriver: false,
               }).start(() => {
                 pan.setValue({ x: 0, y: 0 });
-                setActiveSheet('decline');
+                handleDeclineTrigger();
               });
               return;
             }
@@ -764,7 +958,17 @@ export function SubmissionReviewScreen({ state = 'ready' }: SubmissionReviewScre
           }).start();
         },
       }),
-    [completeReview, pan, isRecheckMode, isEditingVote, isSubmittingReview],
+    [
+      completeReview,
+      handleApproveTrigger,
+      handleDeclineTrigger,
+      isEditingVote,
+      isGpsBlocked,
+      isRecheckMode,
+      isSubmittingReview,
+      pan,
+      showGpsBlockedToast,
+    ],
   );
 
   return (
@@ -903,7 +1107,9 @@ export function SubmissionReviewScreen({ state = 'ready' }: SubmissionReviewScre
                           { opacity: approveBadgeOpacity },
                         ]}
                       >
-                        <Text style={[styles.swipeBadgeText, { color: '#FFFFFF' }]}>PHÊ DUYỆT</Text>
+                        <Text style={[styles.swipeBadgeText, { color: '#FFFFFF' }]}>
+                          {isGpsOnly ? 'XÁC NHẬN GPS' : 'PHÊ DUYỆT'}
+                        </Text>
                       </Animated.View>
 
                       <Animated.View
@@ -913,7 +1119,9 @@ export function SubmissionReviewScreen({ state = 'ready' }: SubmissionReviewScre
                           { opacity: declineBadgeOpacity },
                         ]}
                       >
-                        <Text style={[styles.swipeBadgeText, { color: '#FFFFFF' }]}>TỪ CHỐI</Text>
+                        <Text style={[styles.swipeBadgeText, { color: '#FFFFFF' }]}>
+                          {isGpsOnly ? 'KHÔNG THẤY BIỂN' : 'TỪ CHỐI'}
+                        </Text>
                       </Animated.View>
 
                       <Animated.View
@@ -992,6 +1200,14 @@ export function SubmissionReviewScreen({ state = 'ready' }: SubmissionReviewScre
               >
                 {[submission.captured, displayLocation].filter(Boolean).join(', ')}
               </Text>
+              {isGpsOnly ? (
+                <Text
+                  numberOfLines={1}
+                  style={[styles.infoBoxSubtitle, { color: theme.primary, fontWeight: '600' }]}
+                >
+                  {`Loại biển đã duyệt · Cần xác thực GPS trong ${Math.round(checkInResult?.maxGeofenceRadius ?? 50)} mét`}
+                </Text>
+              ) : null}
             </View>
 
             {/* Action button right below the name: location button */}
@@ -1022,6 +1238,20 @@ export function SubmissionReviewScreen({ state = 'ready' }: SubmissionReviewScre
                 </View>
               </AppButton>
             </View>
+
+            {!isRecheckMode && (isCheckingGps || Boolean(checkInResult)) ? (
+              <ReviewGpsCheckInBar
+                checkIn={checkInResult}
+                claim={matchedActiveClaim}
+                loading={isCheckingGps}
+                onNavigateToSign={handleNavigateToSignLocation}
+                onRefreshLocation={() => {
+                  if (submission?.id) {
+                    void runGpsCheckIn(submission.id, isGpsOnly);
+                  }
+                }}
+              />
+            ) : null}
 
             {/* Bottom Section: Approve (Heart) & Reject (X) Buttons */}
             <View style={styles.actionsFooter}>
@@ -1091,14 +1321,14 @@ export function SubmissionReviewScreen({ state = 'ready' }: SubmissionReviewScre
                         accessibilityLabel="Decline submission"
                         accessibilityRole="button"
                         disabled={isSubmittingReview}
-                        onPress={() => setActiveSheet('decline')}
+                        onPress={handleDeclineTrigger}
                         style={({ pressed }) => [
                           styles.diamondButton,
                           isSmallDevice && styles.diamondButtonSmall,
                           styles.declineButton,
                           { backgroundColor: theme.backgroundElement, borderColor: theme.border },
                           pressed && styles.circleButtonPressed,
-                          isSubmittingReview && { opacity: 0.5 },
+                          (isSubmittingReview || isGpsBlocked) && { opacity: 0.45 },
                         ]}
                       >
                         <MaterialCommunityIcons
@@ -1114,7 +1344,7 @@ export function SubmissionReviewScreen({ state = 'ready' }: SubmissionReviewScre
                           { color: theme.text },
                         ]}
                       >
-                        Từ chối
+                        {isGpsOnly ? 'Không thấy' : 'Từ chối'}
                       </Text>
                     </View>
 
@@ -1130,18 +1360,18 @@ export function SubmissionReviewScreen({ state = 'ready' }: SubmissionReviewScre
                         accessibilityLabel="Approve submission"
                         accessibilityRole="button"
                         disabled={isSubmittingReview}
-                        onPress={() => completeReview('approved')}
+                        onPress={handleApproveTrigger}
                         style={({ pressed }) => [
                           styles.diamondButton,
                           isSmallDevice && styles.diamondButtonSmall,
                           styles.approveButton,
                           pressed && styles.circleButtonPressed,
-                          isSubmittingReview && { opacity: 0.5 },
+                          (isSubmittingReview || isGpsBlocked) && { opacity: 0.45 },
                         ]}
                       >
                         <MaterialCommunityIcons
                           color="#FFFFFF"
-                          name="heart"
+                          name={isGpsOnly ? 'map-marker-check' : 'heart'}
                           size={isSmallDevice ? 22 : 28}
                         />
                       </Pressable>
@@ -1152,7 +1382,7 @@ export function SubmissionReviewScreen({ state = 'ready' }: SubmissionReviewScre
                           { color: theme.text },
                         ]}
                       >
-                        Đồng ý
+                        {isGpsOnly ? 'Xác nhận GPS' : 'Đồng ý'}
                       </Text>
                     </View>
 

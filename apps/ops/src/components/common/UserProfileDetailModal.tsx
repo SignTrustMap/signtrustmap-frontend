@@ -495,7 +495,7 @@ export function UserProfileDetailModal({
 
                 {/* 5. Thống kê uy tín & Hiệu suất */}
                 {profile?.statistics && (
-                  <div className="space-y-3 pt-1 border-t border-gray-200/60 dark:border-white/10">
+                  <div className="space-y-3 pt-4 border-t border-gray-200/60 dark:border-white/10">
                     <div className="flex items-center justify-between">
                       <label className="flex items-center gap-1.5 text-xs font-bold text-gray-900 dark:text-white">
                         <ChartBar size={14} className="text-[#007b8b] dark:text-[#00c4de]" />

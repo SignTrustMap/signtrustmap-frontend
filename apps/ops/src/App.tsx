@@ -21,6 +21,8 @@ const DashboardPage = lazy(() => import('@/features/dashboard/DashboardPage'))
 const UsersPage = lazy(() => import('@/features/users/UsersPage'))
 const RolesPage = lazy(() => import('@/features/roles/RolesPage'))
 const CatalogPage = lazy(() => import('@/features/catalog/CatalogPage'))
+const CatalogSignDetailPage = lazy(() => import('@/features/catalog/CatalogSignDetailPage'))
+const CatalogSignCreatePage = lazy(() => import('@/features/catalog/CatalogSignCreatePage'))
 const MissingSignsPage = lazy(() => import('@/features/catalog/MissingSignsPage'))
 const SpatialOverridesPage = lazy(() => import('@/features/spatial/SpatialOverridesPage'))
 const AdminEscalationsPage = lazy(() => import('@/features/escalations/AdminEscalationsPage'))
@@ -81,6 +83,14 @@ function ProtectedLayout() {
           {/* ─── Traffic Sign Governance (Admin / Staff Accessible) ── */}
           <Route path="/catalog" element={<CatalogPage />} />
           <Route
+            path="/catalog/new"
+            element={
+              <AdminGuard>
+                <CatalogSignCreatePage />
+              </AdminGuard>
+            }
+          />
+          <Route
             path="/catalog/new-types"
             element={
               <StaffGuard>
@@ -89,6 +99,7 @@ function ProtectedLayout() {
             }
           />
           <Route path="/catalog/missing-types" element={<Navigate to="/catalog/new-types" replace />} />
+          <Route path="/catalog/:signId" element={<CatalogSignDetailPage />} />
           <Route
             path="/spatial-data"
             element={

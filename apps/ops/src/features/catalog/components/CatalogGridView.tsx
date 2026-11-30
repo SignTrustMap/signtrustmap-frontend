@@ -1,15 +1,20 @@
 import React from 'react'
+import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { ArrowRight } from '@phosphor-icons/react'
 import type { CatalogEntry } from '@/data/catalogData'
 import { TrafficSignGraphic } from './TrafficSignGraphic'
-import type { CategoryMeta } from './CatalogDetailModal'
+import type { CategoryMeta } from '../catalogUtils'
 
 export interface CatalogGridViewProps {
   /** Filtered and paginated list of catalog entries to render. */
   signs: CatalogEntry[]
   /** Selection handler invoked when user clicks any card to view specs. */
-  onSelectSign: (sign: CatalogEntry) => void
+  onSelectSign?: (sign: CatalogEntry) => void
+  /** Optional link builder so cards render as real router links. */
+  getSignHref?: (sign: CatalogEntry) => string
+  /** Optional router state passed to detail route links. */
+  linkState?: unknown
   /** Resolves category styling and label. */
   getCategoryMeta: (cat: string) => CategoryMeta
   /** Resolves primary localized sign name. */
@@ -28,6 +33,8 @@ export interface CatalogGridViewProps {
 export const CatalogGridView: React.FC<CatalogGridViewProps> = ({
   signs,
   onSelectSign,
+  getSignHref,
+  linkState,
   getCategoryMeta,
   getSignPrimaryName,
   getSignSecondaryName,
@@ -41,13 +48,11 @@ export const CatalogGridView: React.FC<CatalogGridViewProps> = ({
         const isActive = sign.status === 'Active'
         const primaryName = getSignPrimaryName(sign)
         const secondaryName = getSignSecondaryName(sign)
+        const cardClassName =
+          'p-5 rounded-2xl border border-gray-200 dark:border-white/10 bg-white dark:bg-[#0A171C] hover:border-[#007b8b] dark:hover:border-[#00c4de] hover:shadow-lg transition-all duration-200 cursor-pointer flex flex-col justify-between group hover:-translate-y-1'
 
-        return (
-          <div
-            key={sign.id || sign.code}
-            onClick={() => onSelectSign(sign)}
-            className="p-5 rounded-2xl border border-gray-200 dark:border-white/10 bg-white dark:bg-[#0A171C] hover:border-[#007b8b] dark:hover:border-[#00c4de] hover:shadow-lg transition-all duration-200 cursor-pointer flex flex-col justify-between group hover:-translate-y-1"
-          >
+        const cardBody = (
+          <>
             <div>
               <div className="flex items-start justify-between gap-3 mb-3">
                 <div className="flex flex-col gap-1.5">
@@ -92,6 +97,30 @@ export const CatalogGridView: React.FC<CatalogGridViewProps> = ({
                 <ArrowRight size={14} weight="bold" />
               </span>
             </div>
+          </>
+        )
+
+        if (getSignHref) {
+          return (
+            <Link
+              key={sign.id || sign.code}
+              to={getSignHref(sign)}
+              state={linkState}
+              onClick={() => onSelectSign?.(sign)}
+              className={cardClassName}
+            >
+              {cardBody}
+            </Link>
+          )
+        }
+
+        return (
+          <div
+            key={sign.id || sign.code}
+            onClick={() => onSelectSign?.(sign)}
+            className={cardClassName}
+          >
+            {cardBody}
           </div>
         )
       })}

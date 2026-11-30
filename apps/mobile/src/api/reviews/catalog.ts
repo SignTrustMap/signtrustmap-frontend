@@ -22,6 +22,7 @@ export type CatalogSign = {
   categoryId: number;
   description: string | null;
   id: number;
+  isActive?: boolean;
   nameEn: string;
   nameVi: string;
   representativeImageKey: string | null;

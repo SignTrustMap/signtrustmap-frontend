@@ -30,7 +30,9 @@ jest.mock('react-native-safe-area-context', () => {
 });
 
 jest.mock('@/hooks/use-back-button', () => ({ useBackButton: jest.fn() }));
-jest.mock('@/utils/responsive', () => ({ useResponsive: () => ({ isSmallDevice: true, height: 640 }) }));
+jest.mock('@/utils/responsive', () => ({
+  useResponsive: () => ({ isSmallDevice: true, height: 640 }),
+}));
 jest.mock('@/services/location-permission', () => ({
   checkAndRequireLocationPermission: jest.fn().mockResolvedValue(true),
 }));
@@ -41,7 +43,10 @@ jest.mock('@/context/session-provider', () => ({
 
 const mockNavigateToSign = jest.fn();
 jest.mock('@/feature/review/hooks/use-reviewer-sign-navigation', () => ({
-  useReviewerSignNavigation: () => ({ isNavigatingToSign: false, navigateToSign: mockNavigateToSign }),
+  useReviewerSignNavigation: () => ({
+    isNavigatingToSign: false,
+    navigateToSign: mockNavigateToSign,
+  }),
 }));
 
 jest.mock('@/api/spatial/spatial', () => ({
@@ -54,10 +59,40 @@ jest.mock('@/api/reviews/review', () => ({
   getCandidateSignDetails: (...args: any[]) => mockGetCandidateDetails(...args),
 }));
 
-jest.mock('@/api/reviews/review-workflow', () => ({
-  extractCoordinateFromCandidate: (c: any) =>
-    c?.latitude != null ? { latitude: c.latitude, longitude: c.longitude } : { latitude: null, longitude: null },
-  resolveS3Url: (k?: string) => (k ? `https://s3.mock/${k}` : ''),
+jest.mock('@/api/reviews/review-workflow', () => {
+  const actual = jest.requireActual('@/api/reviews/review-workflow');
+  return {
+    ...actual,
+    extractCoordinateFromCandidate: (c: any) =>
+      c?.latitude != null
+        ? { latitude: c.latitude, longitude: c.longitude }
+        : { latitude: null, longitude: null },
+    resolveS3Url: (k?: string) => (k ? `https://s3.mock/${k}` : ''),
+  };
+});
+
+const mockCheckInMutateAsync = jest.fn();
+jest.mock('@/feature/work/hooks/use-bounty-board', () => ({
+  bountyKeys: {
+    all: (accountId?: string) => ['bounty-board', accountId],
+    available: (accountId: string | undefined, params: any) => [
+      'bounty-board',
+      accountId,
+      'available',
+      params,
+    ],
+    myClaims: (accountId?: string) => ['bounty-board', accountId, 'my-claims'],
+  },
+  useMyBountyClaims: () => ({ data: [], isLoading: false }),
+  useAvailableBountyQuests: () => ({ data: [], isLoading: false }),
+  useClaimBountyQuest: () => ({ mutateAsync: jest.fn(), isPending: false }),
+  useAbandonBountyQuest: () => ({ mutateAsync: jest.fn(), isPending: false }),
+  useCheckInCandidate: () => ({ mutateAsync: mockCheckInMutateAsync, isPending: false }),
+}));
+
+const mockFetchFreshGps = jest.fn().mockResolvedValue(null);
+jest.mock('@/feature/navigation/utils/gps', () => ({
+  fetchFreshGpsLocation: (...args: any[]) => mockFetchFreshGps(...args),
 }));
 
 jest.mock('@/feature/review/hooks/use-review', () => ({
@@ -65,16 +100,54 @@ jest.mock('@/feature/review/hooks/use-review', () => ({
     data: {
       categories: [{ id: 1, code: 'PROHIB', nameVi: 'Cấm' }],
       signs: [
-        { id: 10, categoryId: 1, signCode: 'P.102', nameVi: 'Cấm đi ngược', category: { id: 1, code: 'PROHIB', nameVi: 'Cấm' } },
-        { id: 11, categoryId: 1, signCode: 'P.103', nameVi: 'Cấm ô tô', category: { id: 1, code: 'PROHIB', nameVi: 'Cấm' } },
-        { id: 12, categoryId: 1, signCode: 'P.104', nameVi: 'Cấm xe máy', category: { id: 1, code: 'PROHIB', nameVi: 'Cấm' } },
-        { id: 13, categoryId: 1, signCode: 'P.123', nameVi: 'Cấm rẽ', category: { id: 1, code: 'PROHIB', nameVi: 'Cấm' } },
-        { id: 14, categoryId: 1, signCode: 'P.130', nameVi: 'Cấm đỗ', representativeImageKey: 'https://s3.signmap.site/stm-catalog-images/svg/Vietnam_road_sign_P130.svg', category: { id: 1, code: 'PROHIB', nameVi: 'Cấm' } },
+        {
+          id: 10,
+          categoryId: 1,
+          signCode: 'P.102',
+          nameVi: 'Cấm đi ngược',
+          category: { id: 1, code: 'PROHIB', nameVi: 'Cấm' },
+        },
+        {
+          id: 11,
+          categoryId: 1,
+          signCode: 'P.103',
+          nameVi: 'Cấm ô tô',
+          category: { id: 1, code: 'PROHIB', nameVi: 'Cấm' },
+        },
+        {
+          id: 12,
+          categoryId: 1,
+          signCode: 'P.104',
+          nameVi: 'Cấm xe máy',
+          category: { id: 1, code: 'PROHIB', nameVi: 'Cấm' },
+        },
+        {
+          id: 13,
+          categoryId: 1,
+          signCode: 'P.123',
+          nameVi: 'Cấm rẽ',
+          category: { id: 1, code: 'PROHIB', nameVi: 'Cấm' },
+        },
+        {
+          id: 14,
+          categoryId: 1,
+          signCode: 'P.130',
+          nameVi: 'Cấm đỗ',
+          representativeImageKey:
+            'https://s3.signmap.site/stm-catalog-images/svg/Vietnam_road_sign_P130.svg',
+          category: { id: 1, code: 'PROHIB', nameVi: 'Cấm' },
+        },
       ],
     },
     isPending: false,
   }),
-  useGetCandidateSignDetails: () => ({ data: { latitude: 10.77, longitude: 106.7, locationContext: { displayLocation: '• Q1, TP.HCM' } } }),
+  useGetCandidateSignDetails: () => ({
+    data: {
+      latitude: 10.77,
+      longitude: 106.7,
+      locationContext: { displayLocation: '• Q1, TP.HCM' },
+    },
+  }),
 }));
 
 jest.mock('@/hooks/use-theme', () => ({
@@ -102,7 +175,11 @@ jest.mock('@/feature/review/components/review-instruction-modal', () => ({
     const ReactActual = require('react');
     const { Pressable, Text } = require('react-native');
     return isHelpModalVisible
-      ? ReactActual.createElement(Pressable, { testID: 'close-help', onPress: () => setIsHelpModalVisible(false) }, ReactActual.createElement(Text, null, 'Close Help'))
+      ? ReactActual.createElement(
+          Pressable,
+          { testID: 'close-help', onPress: () => setIsHelpModalVisible(false) },
+          ReactActual.createElement(Text, null, 'Close Help'),
+        )
       : null;
   },
 }));
@@ -135,8 +212,12 @@ describe('SubmissionReviewScreen Branch Coverage', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     mockParams = {};
-    jest.spyOn(Animated, 'timing').mockImplementation(() => ({ start: (cb?: any) => cb?.() }) as any);
-    jest.spyOn(Animated, 'spring').mockImplementation(() => ({ start: (cb?: any) => cb?.() }) as any);
+    jest
+      .spyOn(Animated, 'timing')
+      .mockImplementation(() => ({ start: (cb?: any) => cb?.() }) as any);
+    jest
+      .spyOn(Animated, 'spring')
+      .mockImplementation(() => ({ start: (cb?: any) => cb?.() }) as any);
     jest.spyOn(Animated, 'event').mockImplementation(() => jest.fn() as any);
     jest.spyOn(PanResponder, 'create').mockImplementation((cfg: any) => {
       capturedPanCfg = cfg;
@@ -192,7 +273,11 @@ describe('SubmissionReviewScreen Branch Coverage', () => {
     expect(mockNavigate).toHaveBeenCalled();
 
     // Normal review mode: Undo, Help modal, Approve fail toast, Skip, Decline + catalog picker, Report missing_type & regular
-    mockWorkflow = { ...mockWorkflow, recheckingSubmission: false, recheckingPreviousAction: undefined };
+    mockWorkflow = {
+      ...mockWorkflow,
+      recheckingSubmission: false,
+      recheckingPreviousAction: undefined,
+    };
     await screen.rerender(<SubmissionReviewScreen />);
 
     await fireEvent.press(screen.getByLabelText('Undo last review action'));
@@ -279,5 +364,98 @@ describe('SubmissionReviewScreen Branch Coverage', () => {
       fireEvent(p130Img, 'error');
     });
     expect(screen.queryByLabelText('P.130')).toBeNull();
+  });
+
+  it('enforces 50m GPS check-in bar and handles GPS_ONLY mode without catalog class re-voting', async () => {
+    mockFetchFreshGps.mockResolvedValue({ latitude: 10.77, longitude: 106.7, accuracy: 8 });
+    mockCheckInMutateAsync.mockResolvedValue({
+      eligible: false,
+      canVote: false,
+      candidateId: 'cand-gps-1',
+      candidateStatus: 'WAITING_FOR_GPS',
+      verificationMode: 'GPS_ONLY',
+      requiresClassVote: false,
+      gpsEnforced: true,
+      distanceMeters: 120,
+      maxGeofenceRadius: 50,
+      isWithinProximity: false,
+      remainingDistanceMeters: 70,
+      message: 'Ngoài phạm vi 50m',
+    });
+
+    mockWorkflow = {
+      beginSubmissionCheck: jest.fn(),
+      cancelSubmissionCheck: jest.fn(),
+      completeCurrentReview: jest.fn().mockResolvedValue(true),
+      ensureCandidateInQueue: jest.fn().mockResolvedValue(true),
+      isLoading: false,
+      isSubmittingReview: false,
+      jumpToSubmissionIndex: jest.fn(),
+      jumpToSubmissionById: jest.fn(),
+      keepCurrentReviewAndNext: jest.fn().mockReturnValue(true),
+      pendingSubmissions: [
+        {
+          id: 'cand-gps-1',
+          title: 'Biển cấm mới',
+          captured: '10:30 AM',
+          location: 'Đường Lê Lợi, Q1',
+          surveyorId: 's-1',
+          image: { uri: 'https://s3.mock/crop.jpg' },
+          status: 'WAITING_FOR_GPS',
+          verificationMode: 'GPS_ONLY',
+          requiresClassVote: false,
+        },
+      ],
+      queueLoadVersion: 1,
+      recheckingSubmission: false,
+      reviewHistory: [{ action: 'approved', submission: { id: 'old-1' } }],
+      totalSubmissions: 1,
+      undoLastReview: jest.fn(),
+    };
+
+    const screen = await render(<SubmissionReviewScreen />);
+
+    await waitFor(() => {
+      expect(screen.getByText('Chưa đủ điều kiện vị trí')).toBeTruthy();
+      expect(screen.getByText('Xác nhận GPS')).toBeTruthy();
+      expect(screen.getByText('Không thấy')).toBeTruthy();
+    });
+
+    // Blocked when outside 50m
+    await fireEvent.press(screen.getByLabelText('Approve submission'));
+    expect(mockWorkflow.completeCurrentReview).not.toHaveBeenCalled();
+
+    // Move within 50m and refresh GPS check-in
+    mockCheckInMutateAsync.mockResolvedValue({
+      eligible: true,
+      canVote: true,
+      candidateId: 'cand-gps-1',
+      candidateStatus: 'WAITING_FOR_GPS',
+      verificationMode: 'GPS_ONLY',
+      requiresClassVote: false,
+      gpsEnforced: true,
+      distanceMeters: 18,
+      maxGeofenceRadius: 50,
+      isWithinProximity: true,
+      remainingDistanceMeters: 0,
+      message: 'Vị trí hợp lệ',
+    });
+    await fireEvent.press(screen.getByLabelText('Lấy lại vị trí'));
+
+    await waitFor(() => {
+      expect(screen.getByText('Vị trí hợp lệ · 18m')).toBeTruthy();
+    });
+
+    // Pressing Decline in GPS_ONLY submits Sign Not Found directly without opening catalog sheet
+    await fireEvent.press(screen.getByLabelText('Decline submission'));
+    await waitFor(() => {
+      expect(mockWorkflow.completeCurrentReview).toHaveBeenCalledWith(
+        'declined',
+        expect.objectContaining({
+          declineReason: 'Sign Not Found',
+          gpsCoords: { latitude: 10.77, longitude: 106.7, accuracyMeters: 8 },
+        }),
+      );
+    });
   });
 });

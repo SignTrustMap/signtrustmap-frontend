@@ -65,7 +65,7 @@ export function normalizeRecaptureRequestSummary(raw: any): RecaptureRequestSumm
     reviewerId,
     reviewer,
     reason: raw.reason,
-    note: raw.note ?? '',
+    note: String(raw.note ?? '').replace(/\s*\[ASSIGNED_SURVEYORS:[^\]]*\]/g, '').trim(),
     createdAt: raw.createdAt ?? raw.created_at,
     completedAt: raw.completedAt ?? raw.completed_at ?? null,
   }

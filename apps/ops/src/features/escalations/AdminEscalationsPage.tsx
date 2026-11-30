@@ -223,7 +223,7 @@ function getDecisionConfig(actionType?: string | null, status?: string): ActionD
       icon: XCircle,
       cardClass: 'border-red-500/25 bg-red-50/50 dark:bg-red-950/20',
       titleClass: 'text-red-700 dark:text-red-400',
-      badgeClass: 'bg-red-100 dark:bg-red-900/50 text-red-800 dark:text-red-300 border border-red-200 dark:border-red-800/60',
+      badgeClass: 'text-red-600 dark:text-red-400',
       iconClass: 'text-red-600 dark:text-red-400',
     }
   }
@@ -235,7 +235,7 @@ function getDecisionConfig(actionType?: string | null, status?: string): ActionD
       icon: Camera,
       cardClass: 'border-amber-500/25 bg-amber-50/50 dark:bg-amber-950/20',
       titleClass: 'text-amber-700 dark:text-amber-400',
-      badgeClass: 'bg-amber-100 dark:bg-amber-900/50 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800/60',
+      badgeClass: 'text-amber-600 dark:text-amber-400',
       iconClass: 'text-amber-600 dark:text-amber-400',
     }
   }
@@ -247,7 +247,7 @@ function getDecisionConfig(actionType?: string | null, status?: string): ActionD
       icon: UserMinus,
       cardClass: 'border-red-600/30 bg-red-100/30 dark:bg-red-950/30',
       titleClass: 'text-red-800 dark:text-red-400',
-      badgeClass: 'bg-red-200 dark:bg-red-900/60 text-red-900 dark:text-red-200 border border-red-300 dark:border-red-700',
+      badgeClass: 'text-red-700 dark:text-red-400',
       iconClass: 'text-red-600 dark:text-red-400',
     }
   }
@@ -259,7 +259,7 @@ function getDecisionConfig(actionType?: string | null, status?: string): ActionD
     icon: CheckCircle,
     cardClass: 'border-emerald-500/25 bg-emerald-50/60 dark:bg-emerald-950/20',
     titleClass: 'text-emerald-700 dark:text-emerald-400',
-    badgeClass: 'bg-emerald-100 dark:bg-emerald-900/50 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/60',
+    badgeClass: 'text-emerald-600 dark:text-emerald-400',
     iconClass: 'text-emerald-600 dark:text-emerald-400',
   }
 }
@@ -1432,22 +1432,9 @@ export default function AdminEscalationsPage() {
                         {/* ─── RIGHT COLUMN: SPECS & VERDICT FORM (7 cols) ───────── */}
                         <div className="md:col-span-7 flex flex-col gap-3">
                           {/* Proposed Sign / Object Title */}
-                          <div className="flex flex-wrap items-center justify-between gap-2">
-                            <h3 className="text-base font-bold text-gray-900 dark:text-white leading-tight min-w-0">
-                              {signName || (isEn ? 'Catalog Proposal' : 'Đề xuất biển mới')}
-                            </h3>
-
-                            {historyTaskId && (
-                              <button
-                                type="button"
-                                onClick={() => setTimelineTaskId(historyTaskId)}
-                                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-gray-200 dark:border-white/15 bg-white dark:bg-white/5 hover:bg-gray-50 dark:hover:bg-white/10 text-[#007b8b] dark:text-[#00c4de] text-[11px] font-semibold transition-colors cursor-pointer shrink-0"
-                              >
-                                <Clock size={13} weight="bold" />
-                                <span>{isEn ? 'View history' : 'Xem lịch sử'}</span>
-                              </button>
-                            )}
-                          </div>
+                          <h3 className="text-base font-bold text-gray-900 dark:text-white leading-tight">
+                            {signName || (isEn ? 'Catalog Proposal' : 'Đề xuất biển mới')}
+                          </h3>
 
                           {/* Key-Value Specs Card (Clean, neutral layout) */}
                           <div className="rounded-xl border border-gray-200/80 dark:border-white/10 bg-gray-50/50 dark:bg-white/[0.02] divide-y divide-gray-200/60 dark:divide-white/5 text-xs">
@@ -1615,8 +1602,9 @@ export default function AdminEscalationsPage() {
 
                               {effectiveStaffNotes && (
                                 <div>
-                                  <span className="text-[10px] font-semibold text-gray-500 dark:text-gray-400 block mb-1">
-                                    {isEn ? 'Staff Note:' : 'Ghi chú của Staff:'}
+                                  <span className="text-[10px] font-semibold text-gray-500 dark:text-gray-400 flex items-center gap-1 mb-1">
+                                    <ChatText size={12} className="text-gray-400 shrink-0" />
+                                    <span>{isEn ? 'Staff Note:' : 'Ghi chú của Staff:'}</span>
                                   </span>
                                   <div className="px-2.5 py-1.5 rounded-lg border border-gray-200/80 dark:border-white/10 bg-gray-50/70 dark:bg-white/[0.02] text-gray-800 dark:text-gray-200 text-xs leading-relaxed">
                                     {effectiveStaffNotes}
@@ -1628,26 +1616,33 @@ export default function AdminEscalationsPage() {
 
                           {/* Resolved / Adjudicated State View */}
                           {isCaseResolved && (
-                            <div className={`p-3 rounded-xl border ${decisionConfig.cardClass} space-y-1.5`}>
-                              <div className="flex items-center justify-between text-xs">
-                                <div className="flex items-center gap-2 font-bold">
-                                  <div className={`flex items-center gap-1.5 ${decisionConfig.titleClass}`}>
-                                    <DecisionIcon size={15} weight="fill" className={decisionConfig.iconClass} />
-                                    <span>{isEn ? 'Resolution Result' : 'Kết quả xử lý'}</span>
-                                  </div>
-                                  <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${decisionConfig.badgeClass}`}>
+                            <div>
+                              <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
+                                <div className="flex items-center gap-1.5 min-w-0">
+                                  <DecisionIcon size={13} weight="fill" className={`${decisionConfig.iconClass} shrink-0`} />
+                                  <span className="text-[10px] font-semibold text-gray-500 dark:text-gray-400">
+                                    {isEn ? 'Resolution Result:' : 'Kết quả xử lý:'}
+                                  </span>
+                                  <span className={`text-[10px] font-bold ${decisionConfig.badgeClass}`}>
                                     {isEn ? decisionConfig.labelEn : decisionConfig.labelVi}
                                   </span>
                                 </div>
                                 {(resolutionAction?.performedAt || latestAction?.performedAt || selectedCase.resolvedAt || selectedCase.resolved_at) && (
-                                  <span className="font-mono text-[11px] text-gray-500 dark:text-gray-400">
+                                  <span className="font-mono text-[10px] text-gray-500 dark:text-gray-400 shrink-0">
                                     {formatDate(resolutionAction?.performedAt || latestAction?.performedAt || selectedCase.resolvedAt || selectedCase.resolved_at || undefined)}
                                   </span>
                                 )}
                               </div>
-                              <p className="text-xs text-gray-800 dark:text-gray-200 leading-relaxed">
-                                {adminResolutionNote || (isEn ? 'Case resolved under Administrator authority.' : 'Ca đã được giải quyết theo thẩm quyền Quản trị viên.')}
-                              </p>
+                              <div className="px-2.5 py-1.5 rounded-lg border border-gray-200/80 dark:border-white/10 bg-gray-50/70 dark:bg-white/[0.02] text-gray-800 dark:text-gray-200 text-xs leading-relaxed">
+                                {String(
+                                  adminResolutionNote ||
+                                    (decisionActionType === 'REQUEST_RECAPTURE' ? recaptureRequest?.note : '') ||
+                                    ''
+                                )
+                                  .replace(/\s*\[ASSIGNED_SURVEYORS:[^\]]*\]/g, '')
+                                  .trim() ||
+                                  (isEn ? 'Case resolved under Administrator authority.' : 'Ca đã được giải quyết theo thẩm quyền Quản trị viên.')}
+                              </div>
                             </div>
                           )}
 
@@ -1895,30 +1890,50 @@ export default function AdminEscalationsPage() {
                   </div>
 
                   {/* Modal Footer Actions */}
-                  {(selectedCase.status === 'PENDING' ||
-                    selectedCase.status === 'IN_REVIEW' ||
-                    selectedCase.status === 'ESCALATED_ADMIN') && !isReportIncomplete && (
-                      <div className="px-5 py-3 border-t border-gray-200 dark:border-white/10 bg-gray-50/80 dark:bg-white/[0.02] flex items-center justify-end gap-2 shrink-0">
-                        <button
-                          type="button"
-                          onClick={handleResolveSubmit}
-                          disabled={isSubmitting || (!isReportAlreadyFinalized && !decisionNotes.trim())}
-                          className={`inline-flex items-center justify-center px-6 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer shadow-xs active:scale-98 ${(isReportAlreadyFinalized || decisionNotes.trim()) && !isSubmitting
-                            ? 'bg-[#007b8b] hover:bg-[#006471] dark:bg-[#00c4de] dark:hover:bg-[#00b2c9] text-white dark:text-black shadow-[#007b8b]/20'
-                            : 'bg-gray-200 dark:bg-white/10 text-gray-400 cursor-not-allowed'
-                            }`}
-                        >
-                          {isSubmitting ? (
-                            <span className="inline-flex items-center gap-1.5">
-                              <CircleNotch size={14} className="animate-spin" />
-                              <span>{isEn ? 'Updating...' : 'Đang cập nhật...'}</span>
-                            </span>
-                          ) : isReportAlreadyFinalized ? (
-                            <span>{isEn ? 'Sync & Close Case' : 'Đồng bộ & Đóng ca'}</span>
-                          ) : (
-                            <span>{isEn ? 'Update' : 'Cập nhật'}</span>
+                  {(Boolean(historyTaskId) ||
+                    ((selectedCase.status === 'PENDING' ||
+                      selectedCase.status === 'IN_REVIEW' ||
+                      selectedCase.status === 'ESCALATED_ADMIN') &&
+                      !isReportIncomplete)) && (
+                      <div className="px-5 py-3 border-t border-gray-200 dark:border-white/10 bg-gray-50/80 dark:bg-white/[0.02] flex items-center justify-between gap-3 shrink-0">
+                        <div>
+                          {historyTaskId && (
+                            <button
+                              type="button"
+                              onClick={() => setTimelineTaskId(historyTaskId)}
+                              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-gray-200 dark:border-white/15 bg-white dark:bg-white/5 hover:bg-gray-50 dark:hover:bg-white/10 text-[#007b8b] dark:text-[#00c4de] text-xs font-semibold transition-colors cursor-pointer"
+                            >
+                              <Clock size={14} weight="bold" />
+                              <span>{isEn ? 'View history' : 'Xem lịch sử'}</span>
+                            </button>
                           )}
-                        </button>
+                        </div>
+
+                        {(selectedCase.status === 'PENDING' ||
+                          selectedCase.status === 'IN_REVIEW' ||
+                          selectedCase.status === 'ESCALATED_ADMIN') &&
+                          !isReportIncomplete && (
+                            <button
+                              type="button"
+                              onClick={handleResolveSubmit}
+                              disabled={isSubmitting || (!isReportAlreadyFinalized && !decisionNotes.trim())}
+                              className={`inline-flex items-center justify-center px-6 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer shadow-xs active:scale-98 ${(isReportAlreadyFinalized || decisionNotes.trim()) && !isSubmitting
+                                ? 'bg-[#007b8b] hover:bg-[#006471] dark:bg-[#00c4de] dark:hover:bg-[#00b2c9] text-white dark:text-black shadow-[#007b8b]/20'
+                                : 'bg-gray-200 dark:bg-white/10 text-gray-400 cursor-not-allowed'
+                                }`}
+                            >
+                              {isSubmitting ? (
+                                <span className="inline-flex items-center gap-1.5">
+                                  <CircleNotch size={14} className="animate-spin" />
+                                  <span>{isEn ? 'Updating...' : 'Đang cập nhật...'}</span>
+                                </span>
+                              ) : isReportAlreadyFinalized ? (
+                                <span>{isEn ? 'Sync & Close Case' : 'Đồng bộ & Đóng ca'}</span>
+                              ) : (
+                                <span>{isEn ? 'Update' : 'Cập nhật'}</span>
+                              )}
+                            </button>
+                          )}
                       </div>
                     )}
                 </>

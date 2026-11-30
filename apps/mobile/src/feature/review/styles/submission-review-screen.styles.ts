@@ -30,13 +30,14 @@ export const styles = StyleSheet.create({
     height: 36,
   },
   skipToSummaryRow: {
-    width: '100%',
+    width: '88%',
+    maxWidth: 324,
+    alignSelf: 'center',
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginTop: -2,
-    marginBottom: 4,
-    paddingLeft: 18,
+    marginTop: 0,
+    marginBottom: 6,
   },
   locationButtonContent: {
     flexDirection: 'row',

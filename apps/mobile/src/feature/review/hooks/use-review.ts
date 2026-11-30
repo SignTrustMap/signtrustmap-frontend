@@ -95,6 +95,8 @@ export function useReportMissingType() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: reviewKeys.stats(session?.account.id) });
+      queryClient.invalidateQueries({ queryKey: ['bounty-board'] });
+      queryClient.invalidateQueries({ queryKey: [...reviewKeys.all(session?.account.id), 'queue'] });
     },
   });
 }

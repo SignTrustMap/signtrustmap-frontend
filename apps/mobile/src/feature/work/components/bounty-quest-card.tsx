@@ -6,6 +6,7 @@ import { AppButton } from '@/components/button';
 import { Fonts, Rounded, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import {
+  formatGpsQuestProgress,
   formatQuestDistance,
   formatQuestLocation,
   getQuestTypeLabel,
@@ -22,10 +23,17 @@ export function BountyQuestCard({ quest, onClaim, isClaiming = false }: BountyQu
   const theme = useTheme();
 
   const imageUrl = resolveS3Url(quest.signCropUrl || quest.bestFrameUrl);
-  const typeLabel = getQuestTypeLabel(quest.targetType);
+  const isGpsOnly =
+    quest.verificationMode === 'GPS_ONLY' ||
+    quest.targetStatus === 'WAITING_FOR_GPS' ||
+    quest.requiresClassVote === false;
+  const typeLabel = getQuestTypeLabel(quest.targetType, quest.verificationMode, quest.targetStatus);
   const signTitle = quest.signName?.trim() || quest.signCode?.trim() || 'Biển báo giao thông';
   const locationText = formatQuestLocation(quest);
   const distanceText = formatQuestDistance(quest.distanceMeters) ?? 'Chưa rõ khoảng cách';
+  const gpsProgressText = isGpsOnly
+    ? formatGpsQuestProgress(quest.votesCount, quest.requiredGpsVerifications)
+    : null;
 
   return (
     <View
@@ -99,7 +107,7 @@ export function BountyQuestCard({ quest, onClaim, isClaiming = false }: BountyQu
           </Text>
 
           <Text style={[styles.distanceText, { color: theme.placeholder }]}>
-            {distanceText}
+            {gpsProgressText ? `${distanceText} • ${gpsProgressText}` : distanceText}
           </Text>
         </View>
       </View>

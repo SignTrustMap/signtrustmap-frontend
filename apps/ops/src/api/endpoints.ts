@@ -136,7 +136,10 @@ export const API_ENDPOINTS = {
     RULE_TOGGLE: (id: number | string) => `/api/v1/admin/rewards/rules/${id}/toggle`,
     WALLET_ADJUST: (id: string) => `/api/v1/admin/wallets/${id}/adjust`,
     WALLET_FREEZE: (id: string) => `/api/v1/admin/wallets/${id}/freeze`,
-    TOPUP_PACKAGES: '/api/v1/payments/packages',
+    TOPUP_PACKAGES: '/api/v1/admin/topup-packages',
+    TOPUP_PACKAGES_PUBLIC: '/api/v1/payments/packages',
+    TOPUP_PACKAGE_DETAIL: (id: number | string) => `/api/v1/admin/topup-packages/${id}`,
+    TOPUP_PACKAGE_TOGGLE: (id: number | string) => `/api/v1/admin/topup-packages/${id}/toggle`,
     CREDITS_APPROVAL: {
       BASE: '/api/v1/admin/rewards/approvals',
       DETAIL: (id: string) => `/api/v1/admin/rewards/approvals/${id}`,

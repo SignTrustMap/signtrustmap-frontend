@@ -28,7 +28,14 @@ jest.mock('@tanstack/react-query', () => ({
 
 import React from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, cleanup, fireEvent, render, renderHook, waitFor } from '@testing-library/react-native';
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  renderHook,
+  waitFor,
+} from '@testing-library/react-native';
 
 const mockPush = jest.fn();
 jest.mock('expo-router', () => ({
@@ -82,7 +89,8 @@ jest.mock('@/services/maplibre', () => ({
 }));
 
 jest.mock('@/api/reviews/review-workflow', () => ({
-  resolveS3Url: (url?: string | null) => (url ? (url.startsWith('http') ? url : `https://cdn/${url}`) : undefined),
+  resolveS3Url: (url?: string | null) =>
+    url ? (url.startsWith('http') ? url : `https://cdn/${url}`) : undefined,
 }));
 
 import {
@@ -191,9 +199,15 @@ describe('Bounty Board API, hooks, cards, banner, and modal branch coverage', ()
 
     await waitFor(() => expect(mockApiRequest).toHaveBeenCalledTimes(2));
     await act(async () => {
-      await mClaim.result.current.mutateAsync({ targetType: 'CANDIDATE_VALIDATION', targetId: 'x' });
+      await mClaim.result.current.mutateAsync({
+        targetType: 'CANDIDATE_VALIDATION',
+        targetId: 'x',
+      });
       await mAbandon.result.current.mutateAsync({ claimId: 'cl-1', reason: 'done' });
-      await mCheckIn.result.current.mutateAsync({ candidateId: 'x', coords: { lat: 10, lon: 106 } });
+      await mCheckIn.result.current.mutateAsync({
+        candidateId: 'x',
+        coords: { lat: 10, lon: 106 },
+      });
     });
 
     // No session branches
@@ -207,9 +221,7 @@ describe('Bounty Board API, hooks, cards, banner, and modal branch coverage', ()
     await expect(
       mClaimNo.result.current.mutateAsync({ targetType: 'CANDIDATE_VALIDATION', targetId: 'x' }),
     ).rejects.toThrow();
-    await expect(
-      mAbandonNo.result.current.mutateAsync({ claimId: 'cl-1' }),
-    ).rejects.toThrow();
+    await expect(mAbandonNo.result.current.mutateAsync({ claimId: 'cl-1' })).rejects.toThrow();
     await expect(
       mCheckNo.result.current.mutateAsync({ candidateId: 'x', coords: { lat: 1, lon: 2 } }),
     ).rejects.toThrow();
@@ -291,9 +303,7 @@ describe('Bounty Board API, hooks, cards, banner, and modal branch coverage', ()
       penaltyNotes: null,
     };
 
-    const sCard = await render(
-      <ActiveQuestItemCard claim={urgentClaim} onAbandon={onAbandon} />,
-    );
+    const sCard = await render(<ActiveQuestItemCard claim={urgentClaim} onAbandon={onAbandon} />);
     await act(async () => {
       jest.advanceTimersByTime(1100);
     });
@@ -366,7 +376,14 @@ describe('Bounty Board API, hooks, cards, banner, and modal branch coverage', ()
     });
 
     // Candidate validation target branch & null render when empty
-    mockBannerClaims = [{ ...bannerClaim, targetType: 'CANDIDATE_VALIDATION', targetId: 'cand-99', escalatedBonusCredits: 0 }];
+    mockBannerClaims = [
+      {
+        ...bannerClaim,
+        targetType: 'CANDIDATE_VALIDATION',
+        targetId: 'cand-99',
+        escalatedBonusCredits: 0,
+      },
+    ];
     await sBanner.rerender(<ActiveQuestBanner />);
     await fireEvent.press(sBanner.getByLabelText('Nhiệm vụ đang thực hiện'));
     expect(mockPush).toHaveBeenLastCalledWith({
@@ -427,7 +444,13 @@ describe('Bounty Board API, hooks, cards, banner, and modal branch coverage', ()
       <QuestClaimConfirmModal
         visible
         loading
-        quest={{ ...quest, distanceMeters: 420, signCropUrl: 'crop.jpg', latitude: 10.77, longitude: 106.7 }}
+        quest={{
+          ...quest,
+          distanceMeters: 420,
+          signCropUrl: 'crop.jpg',
+          latitude: 10.77,
+          longitude: 106.7,
+        }}
         onClose={onClose}
         onConfirm={onConfirm}
       />,
@@ -440,7 +463,14 @@ describe('Bounty Board API, hooks, cards, banner, and modal branch coverage', ()
     await sNull.rerender(
       <QuestClaimConfirmModal
         visible
-        quest={{ ...quest, latitude: null, longitude: null, distanceMeters: null, signName: null, signCode: null }}
+        quest={{
+          ...quest,
+          latitude: null,
+          longitude: null,
+          distanceMeters: null,
+          signName: null,
+          signCode: null,
+        }}
         onClose={onClose}
         onConfirm={onConfirm}
       />,

@@ -36,6 +36,12 @@ jest.mock('@/feature/navigation/utils/gps', () => ({
   fetchFreshGpsLocation: (...args: any[]) => mockFetchFreshGpsLocation(...args),
 }));
 
+const mockGetCandidateDetails = jest.fn();
+jest.mock('@/api/reviews/review', () => ({
+  ...jest.requireActual('@/api/reviews/review'),
+  getCandidateSignDetails: (...args: any[]) => mockGetCandidateDetails(...args),
+}));
+
 import {
   ReviewWorkflowProvider,
   useReviewWorkflow,
@@ -225,5 +231,96 @@ describe('ReviewWorkflowProvider Branch Coverage', () => {
       result.current.beginSubmissionCheck();
       await result.current.reviewCheckedSubmissionAgain();
     });
+  });
+
+  it('loads WAITING_FOR_GPS candidates via ensureCandidateInQueue and blocks GPS_ONLY vote if GPS is unavailable', async () => {
+    mockGetCandidateDetails.mockResolvedValue({
+      candidate: {
+        id: 'cand-gps-99',
+        submissionId: 'sub-gps-99',
+        createdAt: '2026-11-30T10:00:00Z',
+        status: 'WAITING_FOR_GPS',
+        selectedSignType: {
+          id: 55,
+          signCode: 'W.299',
+          nameVi: 'Biển mới',
+          nameEn: 'New Sign',
+        },
+      },
+      targetStatus: 'WAITING_FOR_GPS',
+      verificationMode: 'GPS_ONLY',
+      requiresClassVote: false,
+      requiredGpsVerifications: 3,
+    });
+
+    const wrapper = makeWrapper();
+    const { result } = await renderHook(() => useReviewWorkflow(), { wrapper });
+    await waitFor(() => expect(result.current.pendingSubmissions).toHaveLength(2));
+
+    let loaded = false;
+    await act(async () => {
+      loaded = Boolean(await result.current.ensureCandidateInQueue?.('cand-gps-99'));
+    });
+    expect(loaded).toBe(true);
+    expect(result.current.pendingSubmissions[0]?.id).toBe('cand-gps-99');
+    expect(result.current.pendingSubmissions[0]?.verificationMode).toBe('GPS_ONLY');
+
+    // Without GPS coords, GPS_ONLY vote is blocked
+    mockFetchFreshGpsLocation.mockResolvedValueOnce(null);
+    let voteOk = true;
+    await act(async () => {
+      voteOk = await result.current.completeCurrentReview('approved');
+    });
+    expect(voteOk).toBe(false);
+    expect(mockCastVote).not.toHaveBeenCalled();
+    expect(result.current.lastSubmitError).toBe('Cần bật GPS để xác thực tại hiện trường');
+  });
+
+  it('evicts stale reported_new_sign history when reopening an approved/merged candidate via ensureCandidateInQueue', async () => {
+    const wrapper = makeWrapper();
+    const { result } = await renderHook(() => useReviewWorkflow(), { wrapper });
+    await waitFor(() => expect(result.current.pendingSubmissions).toHaveLength(2));
+
+    // Reviewer reports sub-1 as missing sign type -> stored in reviewHistory
+    await act(async () => {
+      const ok = await result.current.completeCurrentReview('reported_new_sign', {
+        newSignReport: { proposedName: '', description: '' } as any,
+      });
+      expect(ok).toBe(true);
+    });
+    expect(result.current.reviewHistory.some((h) => h.submission.id === 'sub-1')).toBe(true);
+
+    // Admin approves -> sub-1 moves to WAITING_FOR_GPS with new selectedSignType and is claimed again
+    mockGetCandidateDetails.mockResolvedValueOnce({
+      candidate: {
+        id: 'sub-1',
+        submissionId: 'sub-1',
+        createdAt: '2026-11-30T10:00:00Z',
+        status: 'WAITING_FOR_GPS',
+        selectedSignType: {
+          id: 88,
+          signCode: 'W.248',
+          nameVi: 'Ùn tắc giao thông',
+          nameEn: 'Traffic jam',
+        },
+      },
+      targetStatus: 'WAITING_FOR_GPS',
+      verificationMode: 'GPS_ONLY',
+      requiresClassVote: false,
+      requiredGpsVerifications: 3,
+    });
+
+    let loaded = false;
+    await act(async () => {
+      loaded = Boolean(await result.current.ensureCandidateInQueue?.('sub-1'));
+    });
+
+    expect(loaded).toBe(true);
+    expect(result.current.isRecheckingSubmission).toBe(false);
+    expect(result.current.recheckingPreviousAction).toBeUndefined();
+    expect(result.current.reviewHistory.some((h) => h.submission.id === 'sub-1')).toBe(false);
+    expect(result.current.pendingSubmissions[0]?.id).toBe('sub-1');
+    expect(result.current.pendingSubmissions[0]?.title).toBe('Ùn tắc giao thông (W.248)');
+    expect(result.current.pendingSubmissions[0]?.verificationMode).toBe('GPS_ONLY');
   });
 });
