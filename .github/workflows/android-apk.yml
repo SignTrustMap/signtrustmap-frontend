@@ -59,6 +59,18 @@ jobs:
         working-directory: apps/mobile
         run: npx expo prebuild --platform android --clean --no-install
 
+      - name: Restore Android Debug Keystore
+        env:
+          ANDROID_DEBUG_KEYSTORE_BASE64: ${{ secrets.ANDROID_DEBUG_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$ANDROID_DEBUG_KEYSTORE_BASE64" ]; then
+            printf '%s' "$ANDROID_DEBUG_KEYSTORE_BASE64" | tr -d '[:space:]' | base64 -d > apps/mobile/android/app/debug.keystore
+            echo "Restored debug.keystore from secret:"
+          else
+            echo "ANDROID_DEBUG_KEYSTORE_BASE64 is not set; using prebuild default debug.keystore:"
+          fi
+          keytool -list -v -keystore apps/mobile/android/app/debug.keystore -alias androiddebugkey -storepass android -keypass android | grep -E "SHA1:|SHA256:" || true
+
       - name: Configure ABI Splits
         run: |
           sed -i '/android {/a \    splits { abi { enable true; reset(); include "arm64-v8a", "armeabi-v7a", "x86_64"; universalApk false } }' apps/mobile/android/app/build.gradle
