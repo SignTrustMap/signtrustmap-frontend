@@ -69,7 +69,13 @@ export const mapTileUrl =
 export const appCommitSha = process.env.EXPO_PUBLIC_APP_COMMIT_SHA?.trim() || '';
 
 // 6. Google OAuth2 Configuration
-const fallbackClientId = process.env.EXPO_PUBLIC_GOOGLE_CLIENT_ID?.trim() || '';
+const DEFAULT_GOOGLE_WEB_CLIENT_ID =
+  '1083643481969-a1rnqdalbve66dslohq8f5o0cdujs9r4.apps.googleusercontent.com';
+const DEFAULT_GOOGLE_ANDROID_CLIENT_ID =
+  '1083643481969-l8tm294apa2qo8a5r9m1lk53o6igohbb.apps.googleusercontent.com';
+
+const fallbackClientId =
+  process.env.EXPO_PUBLIC_GOOGLE_CLIENT_ID?.trim() || DEFAULT_GOOGLE_WEB_CLIENT_ID;
 
 export const googleConfig = {
   webClientId:
@@ -77,7 +83,8 @@ export const googleConfig = {
     fallbackClientId,
   androidClientId:
     process.env.EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID?.trim() ||
-    fallbackClientId,
+    process.env.EXPO_PUBLIC_GOOGLE_CLIENT_ID?.trim() ||
+    DEFAULT_GOOGLE_ANDROID_CLIENT_ID,
   iosClientId:
     process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID?.trim() ||
     fallbackClientId,

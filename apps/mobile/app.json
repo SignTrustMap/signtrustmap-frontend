@@ -15,6 +15,7 @@
       }
     },
     "android": {
+      "largeHeap": true,
       "softwareKeyboardLayoutMode": "resize",
       "permissions": [
         "ACCESS_COARSE_LOCATION",
