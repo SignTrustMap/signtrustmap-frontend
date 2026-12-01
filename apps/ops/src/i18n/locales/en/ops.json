@@ -373,6 +373,8 @@
     "err_save_pkg": "Failed to save package. Please check your inputs.",
     "err_delete_pkg_conflict": "This package already has orders and cannot be deleted. Disable it instead.",
     "btn_confirm": "Save",
+    "btn_update": "Update",
+    "btn_reset": "Reset",
     "btn_cancel": "Cancel",
     "activities": {
       "SURVEY_REWARD": "Field Survey",

@@ -386,6 +386,8 @@
     "err_save_pkg": "Không thể lưu gói nạp. Vui lòng kiểm tra lại.",
     "err_delete_pkg_conflict": "Gói này đã có giao dịch nên không thể xóa. Hãy tắt mở bán thay vì xóa.",
     "btn_confirm": "Lưu",
+    "btn_update": "Cập nhật",
+    "btn_reset": "Đặt lại",
     "btn_cancel": "Hủy",
     "activities": {
       "SURVEY_REWARD": "Khảo sát",

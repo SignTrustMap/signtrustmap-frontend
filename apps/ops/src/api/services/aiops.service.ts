@@ -140,64 +140,73 @@ export interface ClassesResponse {
   classes: AiClassItem[]
 }
 
+export interface DetectorConfig {
+  active_model: string
+  conf_thresh: number
+}
+
+export interface ClassifierConfig {
+  active_model: string
+  conf_thresh: number
+  prompt_template: string
+  temperature: number
+}
+
+export interface TimoConfig {
+  alpha: number
+  beta: number
+}
+
+export interface FewShotSupportConfig {
+  shots_per_class: number
+  num_anchors: number
+  num_medoids: number
+  min_crop_size: number
+  min_sharpness: number
+}
+
+export interface ActiveLearningRuntimeConfig {
+  strategy: 'r3_cec' | 'least_confidence' | string
+  query_budget: number
+  aggregation: 'avg' | 'max' | 'min' | 'sum' | string
+  no_detection_score: number
+  min_samples_detector: number
+  min_samples_classifier: number
+  discrepancy_thresh: number
+  auto_trigger_retrain: boolean
+  r3_cec_k_neighbors: number
+  r3_cec_temperature: number
+}
+
+export interface SystemRuntimeConfig {
+  model_idle_timeout: number
+  cuda_device: number
+}
+
 export interface SystemConfigResponse {
-  active_learning: {
-    default_top_k: number
-    default_strategy: string
-    default_aggregation: string
-    no_detection_score: number
-    min_batch_size_detector: number
-    min_batch_size_classifier: number
-    discrepancy_threshold: number
-    auto_trigger_training: boolean
-    dataset_store_path: string
-    r3_cec?: {
-      k_neighbors: number
-      temperature: number
-      query_budget: number
-      apply_calibration: boolean
-      random_state: number
-    }
-    least_confidence?: {
-      aggregation_method: string
-      no_detection_score: number
-    }
+  detector: DetectorConfig
+  classifier: ClassifierConfig
+  timo: TimoConfig
+  few_shot_support: FewShotSupportConfig
+  active_learning: ActiveLearningRuntimeConfig
+  system: SystemRuntimeConfig
+}
+
+export type SystemConfigGroupName = keyof SystemConfigResponse
+
+export interface SystemConfigUpdatePayload {
+  detector?: {
+    conf_thresh?: number
   }
-  timo?: {
-    alpha: number
-    beta: number
-    prompt_template: string
-    normalize_embeddings: boolean
-    classifier_cache_file: string
-  }
-  few_shot_support?: {
-    total_shots_per_class: number
-    num_anchors: number
-    num_medoids: number
-    min_crop_resolution: number
-    min_sharpness_laplacian: number
-    replacement_policy: string
-    preserve_pinned_shots: boolean
-  }
-  detector: {
-    active_model: string
-    default_conf: number
-  }
-  classifier: {
-    active_model: string
-    default_conf: number
+  classifier?: {
+    conf_thresh?: number
+    prompt_template?: string
     temperature?: number
-    prompt_template: string
   }
-  system: {
-    default_device: number
-    model_idle_timeout_seconds: number
-    log_level: string
-  }
-  storage: {
-    minio_endpoint: string
-    minio_bucket: string
-  }
+  timo?: Partial<TimoConfig>
+  few_shot_support?: Partial<FewShotSupportConfig>
+  active_learning?: Partial<ActiveLearningRuntimeConfig>
+  system?: Partial<SystemRuntimeConfig>
 }
 
 export interface ConfigResetResponse {
@@ -650,14 +659,16 @@ export const aiopsService = {
   /**
    * Fetch configuration for a specific subsystem group (/api/v1/config/{group_name})
    */
-  getConfigGroup: async (groupName: string): Promise<Record<string, any>> => {
+  getConfigGroup: async <K extends SystemConfigGroupName>(
+    groupName: K | string
+  ): Promise<Record<string, any>> => {
     return edgeFetch<Record<string, any>>(API_ENDPOINTS.AIOPS.CONFIG_GROUP(groupName))
   },
 
   /**
    * Update multiple configuration groups (PATCH /api/v1/config)
    */
-  updateConfig: async (updates: Partial<SystemConfigResponse>): Promise<SystemConfigResponse> => {
+  updateConfig: async (updates: SystemConfigUpdatePayload): Promise<SystemConfigResponse> => {
     return edgeFetch<SystemConfigResponse>(API_ENDPOINTS.AIOPS.CONFIG, {
       method: 'PATCH',
       data: updates,
@@ -668,7 +679,7 @@ export const aiopsService = {
    * Update configuration for a specific subsystem group (PATCH /api/v1/config/{group_name})
    */
   updateConfigGroup: async (
-    groupName: keyof SystemConfigResponse | string,
+    groupName: SystemConfigGroupName | string,
     updates: Record<string, any>
   ): Promise<Record<string, any>> => {
     return edgeFetch<Record<string, any>>(API_ENDPOINTS.AIOPS.CONFIG_GROUP(groupName), {

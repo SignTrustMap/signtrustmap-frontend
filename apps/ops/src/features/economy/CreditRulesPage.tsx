@@ -7,7 +7,6 @@ import { useToast } from '@/context/ToastContext'
 import { extractApiErrorMessage } from '@/api/client'
 import {
   economyService,
-  type CreateRewardRuleInput,
   type CreateTopupPackageInput,
   type RewardRuleItem,
   type TopupPackageAdminItem,
@@ -16,21 +15,28 @@ import {
 } from '@/api/services/economy.service'
 import { RewardRuleModal } from './components/RewardRuleModal'
 import { TopupPackageModal } from './components/TopupPackageModal'
+import { PaymentOrdersTab } from './components/PaymentOrdersTab'
+import { WalletManagementTab } from './components/WalletManagementTab'
 
 const FEE_ACTIVITY_TYPES = new Set(['NAVIGATION_FEE', 'CUSTOM_PROFILE_SPEND'])
-type EconomyTab = 'rules' | 'packages'
+type EconomyTab = 'rules' | 'packages' | 'orders' | 'wallets'
 
 function formatVnd(amount: string | number): string {
   const num = Math.round(Number(amount) || 0)
   return `${new Intl.NumberFormat('vi-VN').format(num)} ₫`
 }
 
-export default function CreditRulesPage() {
-  const { t } = useTranslation('ops')
+export default function CreditRulesPage({ defaultTab = 'rules' }: { defaultTab?: EconomyTab }) {
+  const { t, i18n } = useTranslation('ops')
+  const isEn = i18n.language?.startsWith('en')
   const toast = useToast()
   const [searchParams, setSearchParams] = useSearchParams()
 
-  const activeTab: EconomyTab = searchParams.get('tab') === 'packages' ? 'packages' : 'rules'
+  const tabParam = searchParams.get('tab')
+  const activeTab: EconomyTab =
+    tabParam === 'packages' || tabParam === 'orders' || tabParam === 'wallets' || tabParam === 'rules'
+      ? tabParam
+      : defaultTab
   const setActiveTab = useCallback(
     (tab: EconomyTab) => {
       setSearchParams(
@@ -62,6 +68,7 @@ export default function CreditRulesPage() {
   const [editingPackage, setEditingPackage] = useState<TopupPackageAdminItem | null>(null)
   const [isSavingPkg, setIsSavingPkg] = useState(false)
   const [togglingPkgId, setTogglingPkgId] = useState<number | null>(null)
+  const [isCleaningPkgs, setIsCleaningPkgs] = useState(false)
 
   const fetchAll = useCallback(
     async (silent = false) => {
@@ -109,29 +116,30 @@ export default function CreditRulesPage() {
     })
   }, [rules])
 
-  const existingRuleCodes = useMemo(() => rules.map((r) => r.activityType), [rules])
-
-  const handleSaveRule = async (payload: CreateRewardRuleInput | UpdateRewardRuleInput) => {
+  const handleSaveRule = async (payload: UpdateRewardRuleInput) => {
+    if (!editingRule) return
     setIsSavingRule(true)
     try {
-      if (editingRule) {
-        const updated = await economyService.updateRule(
-          editingRule.id,
-          payload as UpdateRewardRuleInput
-        )
-        setRules((prev) => prev.map((r) => (r.id === updated.id ? updated : r)))
-        toast.success(t('economy.toast_rule_updated'))
-      } else {
-        const created = await economyService.createRule(payload as CreateRewardRuleInput)
-        setRules((prev) => [...prev, created])
-        toast.success(t('economy.toast_rule_created'))
-      }
+      const updated = await economyService.updateRule(editingRule.id, payload)
+      setRules((prev) => prev.map((r) => (r.id === updated.id ? updated : r)))
+      toast.success(t('economy.toast_rule_updated'))
       setIsRuleModalOpen(false)
       setEditingRule(null)
     } catch (err: any) {
       toast.error(extractApiErrorMessage(err) || t('economy.err_save_rule'))
     } finally {
       setIsSavingRule(false)
+    }
+  }
+
+  const handleOpenEditRule = async (rule: RewardRuleItem) => {
+    setEditingRule(rule)
+    setIsRuleModalOpen(true)
+    try {
+      const fresh = await economyService.getRuleById(rule.id)
+      if (fresh) setEditingRule(fresh)
+    } catch {
+      // Keep row snapshot if detail fetch fails
     }
   }
 
@@ -212,6 +220,23 @@ export default function CreditRulesPage() {
     }
   }
 
+  const handleCleanupCustomPackages = async () => {
+    setIsCleaningPkgs(true)
+    try {
+      const res = await economyService.cleanupCustomTopupPackages()
+      toast.success(
+        isEn
+          ? `Cleaned ${res?.deleted ?? 0} deleted, ${res?.deactivated ?? 0} deactivated`
+          : `Đã dọn ${res?.deleted ?? 0} gói xóa, ${res?.deactivated ?? 0} gói ẩn`
+      )
+      await fetchAll(true)
+    } catch (err: any) {
+      toast.error(extractApiErrorMessage(err) || t('economy.err_save_pkg'))
+    } finally {
+      setIsCleaningPkgs(false)
+    }
+  }
+
   return (
     <div className="p-6 sm:p-8 max-w-7xl mx-auto space-y-5 w-full text-left animate-in fade-in duration-200">
       <PageHeader
@@ -255,39 +280,63 @@ export default function CreditRulesPage() {
           >
             <span>{t('economy.sec_topup')}</span>
           </button>
-        </div>
 
-        {activeTab === 'rules' ? (
           <button
             type="button"
-            onClick={() => {
-              setEditingRule(null)
-              setIsRuleModalOpen(true)
-            }}
-            className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#007b8b] hover:bg-[#006977] px-3.5 py-2 text-xs font-semibold text-white transition-colors cursor-pointer shrink-0"
+            onClick={() => setActiveTab('orders')}
+            className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors duration-150 whitespace-nowrap flex items-center gap-1.5 cursor-pointer shrink-0 ${
+              activeTab === 'orders'
+                ? 'bg-white dark:bg-[#0A171C] text-neutral-900 dark:text-white shadow-xs border border-neutral-200/60 dark:border-white/10'
+                : 'text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-white hover:bg-white/40 dark:hover:bg-white/5 border border-transparent'
+            }`}
           >
-            <Plus size={14} weight="bold" />
-            <span>{t('economy.btn_add_rule')}</span>
+            <span>{isEn ? 'Payment Orders' : 'Đơn thanh toán'}</span>
           </button>
-        ) : (
-          !packagesReadOnly && (
+
+          <button
+            type="button"
+            onClick={() => setActiveTab('wallets')}
+            className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors duration-150 whitespace-nowrap flex items-center gap-1.5 cursor-pointer shrink-0 ${
+              activeTab === 'wallets'
+                ? 'bg-white dark:bg-[#0A171C] text-neutral-900 dark:text-white shadow-xs border border-neutral-200/60 dark:border-white/10'
+                : 'text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-white hover:bg-white/40 dark:hover:bg-white/5 border border-transparent'
+            }`}
+          >
+            <span>{isEn ? 'Wallets' : 'Quản lý ví'}</span>
+          </button>
+        </div>
+
+        {activeTab === 'packages' && !packagesReadOnly ? (
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              disabled={isCleaningPkgs}
+              onClick={() => void handleCleanupCustomPackages()}
+              className="inline-flex items-center justify-center rounded-xl border border-neutral-200 dark:border-white/15 bg-white dark:bg-white/5 hover:bg-neutral-50 dark:hover:bg-white/10 px-3 py-2 text-xs font-semibold text-neutral-700 dark:text-neutral-200 transition-colors cursor-pointer disabled:opacity-50"
+            >
+              {isCleaningPkgs ? (isEn ? 'Cleaning...' : 'Đang dọn...') : isEn ? 'Clean custom' : 'Dọn gói cũ'}
+            </button>
             <button
               type="button"
               onClick={() => {
                 setEditingPackage(null)
                 setIsPkgModalOpen(true)
               }}
-              className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#007b8b] hover:bg-[#006977] px-3.5 py-2 text-xs font-semibold text-white transition-colors cursor-pointer shrink-0"
+              className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#007b8b] hover:bg-[#006977] px-3.5 py-2 text-xs font-semibold text-white transition-colors cursor-pointer"
             >
               <Plus size={14} weight="bold" />
               <span>{t('economy.btn_add_package')}</span>
             </button>
-          )
-        )}
+          </div>
+        ) : null}
       </div>
 
       {/* Tab Content */}
-      {activeTab === 'rules' ? (
+      {activeTab === 'orders' ? (
+        <PaymentOrdersTab />
+      ) : activeTab === 'wallets' ? (
+        <WalletManagementTab />
+      ) : activeTab === 'rules' ? (
         <div className="bg-white dark:bg-[#0A171C] border border-[#E8E4E3] dark:border-white/10 rounded-2xl shadow-xs overflow-hidden">
           {isLoading ? (
             <div className="py-12 text-center">
@@ -324,10 +373,7 @@ export default function CreditRulesPage() {
                     return (
                       <tr
                         key={rule.id}
-                        onClick={() => {
-                          setEditingRule(rule)
-                          setIsRuleModalOpen(true)
-                        }}
+                        onClick={() => void handleOpenEditRule(rule)}
                         className="hover:bg-neutral-50/80 dark:hover:bg-white/[0.03] transition-colors cursor-pointer group"
                       >
                         <td className="py-3.5 px-5 font-medium text-gray-900 dark:text-gray-100 group-hover:text-[#007b8b] dark:group-hover:text-[#00c4de] group-hover:underline">
@@ -475,7 +521,6 @@ export default function CreditRulesPage() {
       <RewardRuleModal
         isOpen={isRuleModalOpen}
         editingRule={editingRule}
-        existingCodes={existingRuleCodes}
         isSubmitting={isSavingRule}
         onClose={() => {
           if (!isSavingRule) {
