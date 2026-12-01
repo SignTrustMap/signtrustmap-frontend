@@ -326,6 +326,55 @@ describe('Sign Proximity Alert & Banner Unit Test Suite', () => {
 
       expect(result.current.activeAlert?.sign.id).toBe('sign-aligned');
     });
+
+    it('queues TTS sequentially for multiple different signs on the same post without duplicating identical messages', async () => {
+      const nearCoord: MapCoordinate = [106.7005, 10.7727];
+      const postSign1: RouteSign = {
+        ...mockSign1,
+        id: 'post-sign-1',
+        name: 'Biển cấm rẽ trái',
+        coordinate: [106.7005, 10.7725],
+      };
+      const postSign2: RouteSign = {
+        ...mockSign2,
+        id: 'post-sign-2',
+        name: 'Biển giới hạn tốc độ 40',
+        coordinate: [106.7005, 10.7725],
+      };
+      const duplicateTextSign: RouteSign = {
+        ...mockSign1,
+        id: 'post-sign-dup',
+        name: 'Biển cấm rẽ trái',
+        coordinate: [106.7005, 10.7725],
+      };
+
+      const { result, rerender } = await renderHook(
+        ({ coord }: { coord: MapCoordinate }) =>
+          useSignProximityAlert({
+            isNavigating: true,
+            signs: [postSign1, postSign2, duplicateTextSign],
+            userCoordinate: coord,
+          }),
+        { initialProps: { coord: nearCoord } },
+      );
+
+      expect(result.current.activeAlert?.sign.id).toBe('post-sign-1');
+      expect(speechService.speak).toHaveBeenCalledTimes(2);
+      expect(speechService.speak).toHaveBeenNthCalledWith(
+        1,
+        'Phía trước có Biển cấm rẽ trái',
+        { language: 'vi-VN' },
+      );
+      expect(speechService.speak).toHaveBeenNthCalledWith(
+        2,
+        'Phía trước có Biển giới hạn tốc độ 40',
+        { language: 'vi-VN' },
+      );
+
+      // Moving closer should not re-speak either sign
+      await rerender({ coord: [106.7005, 10.7726] });
+      expect(speechService.speak).toHaveBeenCalledTimes(2);
+    });
   });
 
   // =========================================================================

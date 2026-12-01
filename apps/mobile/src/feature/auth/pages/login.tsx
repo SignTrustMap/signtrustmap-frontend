@@ -1,6 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   Image,
+  Keyboard,
   KeyboardAvoidingView,
   LayoutAnimation,
   Platform,
@@ -43,6 +44,42 @@ export default function LoginScreen() {
   const [errors, setErrors] = useState<{ email?: string; password?: string }>({});
   const [loginError, setLoginError] = useState<string>();
   const [showDevLogin, setShowDevLogin] = useState(true);
+  const [keyboardHeight, setKeyboardHeight] = useState(0);
+
+  const scrollViewRef = useRef<ScrollView>(null);
+  const heroHeightRef = useRef(0);
+  const focusScrollTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
+    const hideEvent = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
+
+    const showSub = Keyboard?.addListener?.(showEvent, (e) => {
+      setKeyboardHeight(e.endCoordinates?.height ?? 0);
+    });
+    const hideSub = Keyboard?.addListener?.(hideEvent, () => {
+      setKeyboardHeight(0);
+    });
+
+    return () => {
+      showSub?.remove?.();
+      hideSub?.remove?.();
+      if (focusScrollTimerRef.current) {
+        clearTimeout(focusScrollTimerRef.current);
+      }
+    };
+  }, []);
+
+  const handleInputFocus = () => {
+    const targetY = Math.max(0, heroHeightRef.current - insets.top - Spacing.two);
+    if (focusScrollTimerRef.current) {
+      clearTimeout(focusScrollTimerRef.current);
+    }
+    focusScrollTimerRef.current = setTimeout(() => {
+      focusScrollTimerRef.current = null;
+      scrollViewRef.current?.scrollTo({ y: targetY, animated: true });
+    }, 60);
+  };
 
   const toggleDevLogin = () => {
     LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
@@ -108,17 +145,29 @@ export default function LoginScreen() {
   return (
     <View style={styles.screenContainer}>
       <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        keyboardVerticalOffset={0}
         style={styles.keyboardView}
       >
         <ScrollView
+          ref={scrollViewRef}
+          automaticallyAdjustKeyboardInsets={Platform.OS === 'ios'}
           bounces={false}
-          contentContainerStyle={styles.scrollContent}
+          contentContainerStyle={[
+            styles.scrollContent,
+            keyboardHeight > 0 ? { paddingBottom: Math.min(keyboardHeight, 120) } : null,
+          ]}
+          keyboardDismissMode="interactive"
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
           {/* Top Hero Themed Section */}
-          <View style={styles.heroSection}>
+          <View
+            onLayout={(e) => {
+              heroHeightRef.current = e.nativeEvent.layout.height;
+            }}
+            style={styles.heroSection}
+          >
             <PrimaryGradientBackdrop showGradient={false} testIDPrefix="login" />
 
             <SafeAreaView edges={['top']} style={styles.heroSafeArea}>
@@ -177,6 +226,7 @@ export default function LoginScreen() {
                       autoComplete="email"
                       autoCorrect={false}
                       keyboardType="email-address"
+                      onFocus={handleInputFocus}
                       placeholder="demo@stm.dev"
                       placeholderTextColor="#94A3B8"
                       style={styles.textInput}
@@ -214,6 +264,7 @@ export default function LoginScreen() {
                       autoCapitalize="none"
                       autoComplete="password"
                       autoCorrect={false}
+                      onFocus={handleInputFocus}
                       placeholder="Nhập mật khẩu của bạn"
                       placeholderTextColor="#94A3B8"
                       secureTextEntry={!showPassword}
@@ -411,19 +462,17 @@ const styles = StyleSheet.create({
 
   /* Hero Section */
   heroSection: {
-    flex: 1,
-    minHeight: 180,
     backgroundColor: Colors.primary,
     position: 'relative',
     overflow: 'hidden',
     paddingHorizontal: Spacing.four,
-    paddingBottom: Spacing.four,
+    paddingBottom: Spacing.three,
   },
   heroSafeArea: {
-    paddingTop: Platform.OS === 'android' ? 12 : 8,
+    paddingTop: Platform.OS === 'android' ? 8 : 4,
   },
   heroHeader: {
-    gap: 8,
+    gap: 6,
   },
   heroGreeting: {
     fontSize: 13,
@@ -434,10 +483,10 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.sans,
   },
   heroHeadline: {
-    fontSize: 26,
+    fontSize: 24,
     fontWeight: '800',
     color: '#FFFFFF',
-    lineHeight: 33,
+    lineHeight: 30,
     fontFamily: Fonts.sans,
   },
   heroHeadlineAccent: {
@@ -447,14 +496,16 @@ const styles = StyleSheet.create({
 
   /* Bottom White Card */
   bottomCardContainer: {
+    flex: 1,
     backgroundColor: Colors.primary,
   },
   bottomCard: {
+    flexGrow: 1,
     backgroundColor: '#FFFFFF',
     borderTopLeftRadius: 36,
     borderTopRightRadius: 36,
     paddingHorizontal: Spacing.four,
-    paddingTop: Spacing.four + 4,
+    paddingTop: Spacing.three + 4,
     paddingBottom: Spacing.five,
     shadowColor: '#000000',
     shadowOffset: { width: 0, height: -4 },
