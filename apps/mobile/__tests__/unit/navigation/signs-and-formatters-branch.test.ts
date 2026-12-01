@@ -109,8 +109,10 @@ describe('Navigation Signs, Formatters & Geo Branch Coverage', () => {
       const deduped = deduplicateRouteSigns([
         { id: 'invalid', coordinate: null as any, name: 'Bad', imageUrl: '', signCode: '' },
         { id: 'a1', coordinate: [106.7000, 10.7000], name: 'Stop', signCode: 'R.122', freshnessScore: 0.4, imageUrl: '' },
-        // <= 5m away with higher score -> replaces a1
+        // <= 5m away (same post) with same code & higher score -> replaces a1
         { id: 'a2', coordinate: [106.70001, 10.70001], name: 'Stop', signCode: 'R.122', freshnessScore: 0.9, imageUrl: '' },
+        // <= 5m away (same post) with different code (even if name matches fallback) -> kept separately
+        { id: 'same-post-diff', coordinate: [106.70001, 10.70001], name: 'Stop', signCode: 'P.127', freshnessScore: 0.7, imageUrl: '' },
         // ~12m away, same code lower score -> skipped
         { id: 'a3', coordinate: [106.7001, 10.7000], name: 'Other', signCode: 'r.122', freshnessScore: 0.1, imageUrl: '' },
         // ~12m away, no matching code, same normalized name -> replaces if higher or keeps
@@ -121,7 +123,7 @@ describe('Navigation Signs, Formatters & Geo Branch Coverage', () => {
         { id: 'c1', coordinate: [106.7050, 10.7050], name: 'Stop', signCode: 'R.122', imageUrl: '' },
       ]);
 
-      expect(deduped.map((s) => s.id)).toEqual(['a2', 'b1', 'c1']);
+      expect(deduped.map((s) => s.id)).toEqual(['a2', 'same-post-diff', 'b1', 'c1']);
     });
   });
 

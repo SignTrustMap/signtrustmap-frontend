@@ -35,6 +35,8 @@ type UseSignProximityAlertOptions = {
   ttsEnabled?: boolean;
 };
 
+const EMPTY_ALERTS: SignProximityAlert[] = [];
+
 export function useSignProximityAlert({
   alertDistanceMeters = 50,
   isNavigating,
@@ -49,10 +51,10 @@ export function useSignProximityAlert({
   // Keep track of announced sign IDs so we don't repeatedly announce the same sign
   const announcedSignIdsRef = useRef<Set<string>>(new Set());
 
-  // Derive active proximity alert during render instead of in an effect
-  const activeAlert: SignProximityAlert | null = useMemo(() => {
+  // Derive all nearby directional alerts within range sorted closest-first
+  const nearbyAlerts: SignProximityAlert[] = useMemo(() => {
     if (!isNavigating || !userCoordinate || signs.length === 0) {
-      return null;
+      return EMPTY_ALERTS;
     }
 
     const effectiveHeading =
@@ -62,8 +64,7 @@ export function useSignProximityAlert({
           ? getRouteForwardBearing(userCoordinate, routeCoordinates)
           : undefined;
 
-    let nearestSign: RouteSign | null = null;
-    let minDistance = Number.POSITIVE_INFINITY;
+    const matches: Array<{ sign: RouteSign; rawDistance: number }> = [];
 
     for (const sign of signs) {
       const signHeading = resolveSignHeadingDegrees(sign.trafficDirection, sign.cardinalDirection);
@@ -77,21 +78,19 @@ export function useSignProximityAlert({
 
       const distance = calculateDistanceMeters(userCoordinate, sign.coordinate);
       if (distance <= alertDistanceMeters) {
-        if (distance < minDistance) {
-          minDistance = distance;
-          nearestSign = sign;
-        }
+        matches.push({ sign, rawDistance: distance });
       }
     }
 
-    if (nearestSign && minDistance <= alertDistanceMeters) {
-      return {
-        sign: nearestSign,
-        distanceMeters: Math.round(minDistance),
-      };
+    if (matches.length === 0) {
+      return EMPTY_ALERTS;
     }
 
-    return null;
+    matches.sort((a, b) => a.rawDistance - b.rawDistance);
+    return matches.map(({ sign, rawDistance }) => ({
+      sign,
+      distanceMeters: Math.round(rawDistance),
+    }));
   }, [
     alertDistanceMeters,
     headingToleranceDegrees,
@@ -102,6 +101,8 @@ export function useSignProximityAlert({
     userHeading,
   ]);
 
+  const activeAlert: SignProximityAlert | null = nearbyAlerts[0] ?? null;
+
   // Pre-warm native TTS engine as soon as navigation starts so alerts trigger without cold-start delay
   useEffect(() => {
     if (isNavigating && ttsEnabled) {
@@ -109,7 +110,7 @@ export function useSignProximityAlert({
     }
   }, [isNavigating, ttsEnabled]);
 
-  // Synchronize TTS playback with popup mount commit frame so voice plays alongside the verify card
+  // Synchronize TTS playback with popup mount commit frame and queue nearby unannounced signs sequentially
   useLayoutEffect(() => {
     if (!isNavigating) {
       announcedSignIdsRef.current.clear();
@@ -122,21 +123,28 @@ export function useSignProximityAlert({
       return;
     }
 
-    if (activeAlert) {
-      const { sign } = activeAlert;
-      if (!announcedSignIdsRef.current.has(sign.id)) {
+    if (nearbyAlerts.length > 0) {
+      const batchSpokenTexts = new Set<string>();
+      for (const { sign } of nearbyAlerts) {
+        if (announcedSignIdsRef.current.has(sign.id)) {
+          continue;
+        }
         announcedSignIdsRef.current.add(sign.id);
 
-        if (ttsEnabled) {
-          const signName = sign.name || sign.signCode || 'Biển báo giao thông';
-          const spokenText = `Phía trước có ${signName}`;
-          speechService.speak(spokenText, {
-            language: speechLanguage ?? 'vi-VN',
-          });
+        const signName = sign.name || sign.signCode || 'Biển báo giao thông';
+        const spokenText = `Phía trước có ${signName}`;
+        const normalizedText = spokenText.trim().toLowerCase();
+        if (batchSpokenTexts.has(normalizedText)) {
+          continue;
         }
+        batchSpokenTexts.add(normalizedText);
+
+        speechService.speak(spokenText, {
+          language: speechLanguage ?? 'vi-VN',
+        });
       }
     }
-  }, [activeAlert, isNavigating, speechLanguage, ttsEnabled]);
+  }, [isNavigating, nearbyAlerts, speechLanguage, ttsEnabled]);
 
   // Clean up speech on unmount
   useEffect(() => {

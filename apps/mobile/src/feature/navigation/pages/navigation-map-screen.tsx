@@ -44,7 +44,6 @@ import { getStorageItemAsync, setStorageItemAsync } from '@/hooks/use-storage';
 import type { FindSignsInBoundsParams } from '@/types/signMapType';
 import { getRouteProgressInfo, getRouteProgressMeters } from '../utils/route-progress';
 import { resolveImageUrl, TARGET_SIGN_IMAGE_URL, deduplicateRouteSigns } from '../utils/signs';
-import { applyDemoRouteSigns } from '../utils/demo-route-signs';
 import { getMapLibre } from '@/services/maplibre';
 import { useGetWallet } from '@/feature/credits/hooks/use-wallet';
 import { useGetUnreadNotificationCount } from '@/feature/notifications/hooks/use-notifications';
@@ -651,13 +650,7 @@ export function NavigationMapScreen() {
         frameUrl: resolvedFrame,
       };
     });
-    const deduplicated = deduplicateRouteSigns(resolvedSigns);
-    return applyDemoRouteSigns(
-      deduplicated,
-      activeRouteOrigin,
-      selectedDestination?.coordinate,
-      vehicleMode,
-    );
+    return deduplicateRouteSigns(resolvedSigns);
   }, [
     hasSelectedRoute,
     isNavigating,
@@ -665,9 +658,6 @@ export function NavigationMapScreen() {
     plannedSigns,
     savedRouteSignsData?.signs,
     swappedRoute,
-    activeRouteOrigin,
-    selectedDestination?.coordinate,
-    vehicleMode,
   ]);
 
   const {

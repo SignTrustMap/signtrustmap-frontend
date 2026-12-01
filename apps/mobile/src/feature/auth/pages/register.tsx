@@ -1,6 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   Image,
+  Keyboard,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -38,6 +39,44 @@ export default function RegisterScreen() {
   const [rememberMe, setRememberMe] = useState(true);
   const [errors, setErrors] = useState<FormErrors>({});
   const [formError, setFormError] = useState<string>();
+  const [keyboardHeight, setKeyboardHeight] = useState(0);
+
+  const scrollViewRef = useRef<ScrollView>(null);
+  const heroHeightRef = useRef(0);
+  const inputOffsetsRef = useRef<Partial<Record<keyof FormErrors, number>>>({});
+  const focusScrollTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
+    const hideEvent = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
+
+    const showSub = Keyboard?.addListener?.(showEvent, (e) => {
+      setKeyboardHeight(e.endCoordinates?.height ?? 0);
+    });
+    const hideSub = Keyboard?.addListener?.(hideEvent, () => {
+      setKeyboardHeight(0);
+    });
+
+    return () => {
+      showSub?.remove?.();
+      hideSub?.remove?.();
+      if (focusScrollTimerRef.current) {
+        clearTimeout(focusScrollTimerRef.current);
+      }
+    };
+  }, []);
+
+  const handleInputFocus = (field: keyof FormErrors) => {
+    const fieldOffset = Math.max(0, (inputOffsetsRef.current[field] ?? 0) - 20);
+    const targetY = Math.max(0, heroHeightRef.current - insets.top - Spacing.two + fieldOffset);
+    if (focusScrollTimerRef.current) {
+      clearTimeout(focusScrollTimerRef.current);
+    }
+    focusScrollTimerRef.current = setTimeout(() => {
+      focusScrollTimerRef.current = null;
+      scrollViewRef.current?.scrollTo({ y: targetY, animated: true });
+    }, 60);
+  };
 
   const isSubmitting = registerMutation.isPending;
   const displayedError = formError ?? registerMutation.error?.message;
@@ -77,17 +116,29 @@ export default function RegisterScreen() {
   return (
     <View style={styles.screenContainer}>
       <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        keyboardVerticalOffset={0}
         style={styles.keyboardView}
       >
         <ScrollView
+          ref={scrollViewRef}
+          automaticallyAdjustKeyboardInsets={Platform.OS === 'ios'}
           bounces={false}
-          contentContainerStyle={styles.scrollContent}
+          contentContainerStyle={[
+            styles.scrollContent,
+            keyboardHeight > 0 ? { paddingBottom: Math.min(keyboardHeight, 140) } : null,
+          ]}
+          keyboardDismissMode="interactive"
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
           {/* Top Hero Themed Section */}
-          <View style={styles.heroSection}>
+          <View
+            onLayout={(e) => {
+              heroHeightRef.current = e.nativeEvent.layout.height;
+            }}
+            style={styles.heroSection}
+          >
             <PrimaryGradientBackdrop showGradient={false} testIDPrefix="register" />
 
             <SafeAreaView edges={['top']} style={styles.heroSafeArea}>
@@ -129,7 +180,12 @@ export default function RegisterScreen() {
               {/* Form Inputs */}
               <View style={styles.formGroup}>
                 {/* Full Name Field */}
-                <View style={styles.inputWrapper}>
+                <View
+                  onLayout={(e) => {
+                    inputOffsetsRef.current.fullName = e.nativeEvent.layout.y;
+                  }}
+                  style={styles.inputWrapper}
+                >
                   <View
                     style={[
                       styles.inputPill,
@@ -145,6 +201,7 @@ export default function RegisterScreen() {
                     <TextInput
                       autoCapitalize="words"
                       autoCorrect={false}
+                      onFocus={() => handleInputFocus('fullName')}
                       placeholder="Họ và tên của bạn"
                       placeholderTextColor="#94A3B8"
                       style={styles.textInput}
@@ -163,7 +220,12 @@ export default function RegisterScreen() {
                 </View>
 
                 {/* Email Field */}
-                <View style={styles.inputWrapper}>
+                <View
+                  onLayout={(e) => {
+                    inputOffsetsRef.current.email = e.nativeEvent.layout.y;
+                  }}
+                  style={styles.inputWrapper}
+                >
                   <View
                     style={[
                       styles.inputPill,
@@ -181,6 +243,7 @@ export default function RegisterScreen() {
                       autoComplete="email"
                       autoCorrect={false}
                       keyboardType="email-address"
+                      onFocus={() => handleInputFocus('email')}
                       placeholder="you@example.com"
                       placeholderTextColor="#94A3B8"
                       style={styles.textInput}
@@ -199,7 +262,12 @@ export default function RegisterScreen() {
                 </View>
 
                 {/* Phone Field */}
-                <View style={styles.inputWrapper}>
+                <View
+                  onLayout={(e) => {
+                    inputOffsetsRef.current.phone = e.nativeEvent.layout.y;
+                  }}
+                  style={styles.inputWrapper}
+                >
                   <View
                     style={[
                       styles.inputPill,
@@ -216,6 +284,7 @@ export default function RegisterScreen() {
                       autoCapitalize="none"
                       autoCorrect={false}
                       keyboardType="phone-pad"
+                      onFocus={() => handleInputFocus('phone')}
                       placeholder="Số điện thoại của bạn"
                       placeholderTextColor="#94A3B8"
                       style={styles.textInput}
@@ -234,7 +303,12 @@ export default function RegisterScreen() {
                 </View>
 
                 {/* Password Field */}
-                <View style={styles.inputWrapper}>
+                <View
+                  onLayout={(e) => {
+                    inputOffsetsRef.current.password = e.nativeEvent.layout.y;
+                  }}
+                  style={styles.inputWrapper}
+                >
                   <View
                     style={[
                       styles.inputPill,
@@ -251,6 +325,7 @@ export default function RegisterScreen() {
                       autoCapitalize="none"
                       autoComplete="password"
                       autoCorrect={false}
+                      onFocus={() => handleInputFocus('password')}
                       placeholder="Tối thiểu 8 ký tự"
                       placeholderTextColor="#94A3B8"
                       secureTextEntry={!showPassword}
@@ -356,19 +431,17 @@ const styles = StyleSheet.create({
 
   /* Hero Section */
   heroSection: {
-    flex: 1,
-    minHeight: 180,
     backgroundColor: Colors.primary,
     position: 'relative',
     overflow: 'hidden',
     paddingHorizontal: Spacing.four,
-    paddingBottom: Spacing.four,
+    paddingBottom: Spacing.three,
   },
   heroSafeArea: {
-    paddingTop: Platform.OS === 'android' ? 12 : 8,
+    paddingTop: Platform.OS === 'android' ? 8 : 4,
   },
   heroHeader: {
-    gap: 8,
+    gap: 6,
   },
   heroGreeting: {
     fontSize: 13,
@@ -379,10 +452,10 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.sans,
   },
   heroHeadline: {
-    fontSize: 26,
+    fontSize: 24,
     fontWeight: '800',
     color: '#FFFFFF',
-    lineHeight: 33,
+    lineHeight: 30,
     fontFamily: Fonts.sans,
   },
   heroHeadlineAccent: {
@@ -392,14 +465,16 @@ const styles = StyleSheet.create({
 
   /* Bottom White Card */
   bottomCardContainer: {
+    flex: 1,
     backgroundColor: Colors.primary,
   },
   bottomCard: {
+    flexGrow: 1,
     backgroundColor: '#FFFFFF',
     borderTopLeftRadius: 36,
     borderTopRightRadius: 36,
     paddingHorizontal: Spacing.four,
-    paddingTop: Spacing.four + 4,
+    paddingTop: Spacing.three + 4,
     paddingBottom: Spacing.five,
     shadowColor: '#000000',
     shadowOffset: { width: 0, height: -4 },

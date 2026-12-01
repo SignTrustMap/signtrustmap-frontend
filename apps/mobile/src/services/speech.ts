@@ -8,12 +8,112 @@ export type SpeakOptions = {
   onError?: (error: Error) => void;
 };
 
+type QueuedUtterance = {
+  text: string;
+  options?: SpeakOptions;
+};
+
 let isSpeechServiceEnabled = true;
 const unsupportedLanguages = new Set<string>();
 let isWarmedUp = false;
+const speechQueue: QueuedUtterance[] = [];
+let currentUtterance: QueuedUtterance | null = null;
+let utteranceToken = 0;
+
+function clearQueueAndStop() {
+  utteranceToken += 1;
+  speechQueue.length = 0;
+  currentUtterance = null;
+  try {
+    Speech.stop();
+  } catch {
+    // Ignore
+  }
+}
+
+function advanceQueue(token: number) {
+  if (token !== utteranceToken) return;
+  currentUtterance = null;
+  playNextInQueue();
+}
+
+function playNextInQueue() {
+  if (!isSpeechServiceEnabled || currentUtterance || speechQueue.length === 0) {
+    return;
+  }
+
+  const next = speechQueue.shift()!;
+  currentUtterance = next;
+  const token = ++utteranceToken;
+
+  const { text, options } = next;
+  const pitch = options?.pitch ?? 1.0;
+  const rate = options?.rate ?? 0.95;
+
+  const requestedLanguage =
+    options?.language && !unsupportedLanguages.has(options.language)
+      ? options.language
+      : undefined;
+
+  const handleDone = () => {
+    if (token !== utteranceToken) return;
+    options?.onDone?.();
+    advanceQueue(token);
+  };
+
+  const handleStopped = () => {
+    advanceQueue(token);
+  };
+
+  const speakFallback = () => {
+    try {
+      Speech.speak(text, {
+        pitch,
+        rate,
+        onDone: handleDone,
+        onStopped: handleStopped,
+        onError: (fallbackError) => {
+          if (token !== utteranceToken) return;
+          options?.onError?.(fallbackError);
+          advanceQueue(token);
+        },
+      });
+    } catch (fallbackException) {
+      console.warn('[Speech] TTS fallback speak exception:', fallbackException);
+      advanceQueue(token);
+    }
+  };
+
+  try {
+    console.log('[Speech] Speaking:', text, 'language:', requestedLanguage ?? 'default');
+    Speech.speak(text, {
+      language: requestedLanguage,
+      pitch,
+      rate,
+      onDone: handleDone,
+      onStopped: handleStopped,
+      onError: (error) => {
+        if (token !== utteranceToken) return;
+        console.warn('[Speech] Error speaking with language', requestedLanguage, error);
+        if (requestedLanguage) {
+          unsupportedLanguages.add(requestedLanguage);
+          // Fallback: try speaking with device default voice if specific language failed
+          console.log('[Speech] Attempting fallback with system default voice...');
+          speakFallback();
+        } else {
+          options?.onError?.(error);
+          advanceQueue(token);
+        }
+      },
+    });
+  } catch (e) {
+    console.warn('[Speech] TTS speak exception:', e);
+    advanceQueue(token);
+  }
+}
 
 /**
- * Service providing text-to-speech helpers via expo-speech with safe fallbacks and controls.
+ * Service providing queued text-to-speech helpers via expo-speech with safe fallbacks and controls.
  */
 export const speechService = {
   /**
@@ -50,65 +150,38 @@ export const speechService = {
     if (enabled) {
       unsupportedLanguages.clear();
     } else {
-      try {
-        Speech.stop();
-      } catch {
-        // Ignore
-      }
+      clearQueueAndStop();
     }
   },
 
   /**
-   * Speak a given text message.
-   * If speech is already in progress, stops the previous utterance before speaking.
+   * Enqueue a text message to be spoken sequentially.
+   * Skips duplicate messages that are currently speaking or already waiting in the queue.
    */
   speak(text: string, options?: SpeakOptions) {
     if (!isSpeechServiceEnabled) {
       return;
     }
-    try {
-      Speech.stop();
-      const requestedLanguage =
-        options?.language && !unsupportedLanguages.has(options.language)
-          ? options.language
-          : undefined;
-      console.log('[Speech] Speaking:', text, 'language:', requestedLanguage ?? 'default');
-      Speech.speak(text, {
-        language: requestedLanguage,
-        pitch: options?.pitch ?? 1.0,
-        rate: options?.rate ?? 0.95,
-        onDone: options?.onDone,
-        onError: (error) => {
-          console.warn('[Speech] Error speaking with language', requestedLanguage, error);
-          if (requestedLanguage) {
-            unsupportedLanguages.add(requestedLanguage);
-            // Fallback: try speaking with device default voice if specific language failed
-            console.log('[Speech] Attempting fallback with system default voice...');
-            Speech.speak(text, {
-              pitch: options?.pitch ?? 1.0,
-              rate: options?.rate ?? 0.95,
-              onDone: options?.onDone,
-              onError: options?.onError,
-            });
-          } else {
-            options?.onError?.(error);
-          }
-        },
-      });
-    } catch (e) {
-      console.warn('[Speech] TTS speak exception:', e);
+    const normalizedText = text.trim();
+    if (!normalizedText) {
+      return;
     }
+    if (
+      currentUtterance?.text.trim() === normalizedText ||
+      speechQueue.some((item) => item.text.trim() === normalizedText)
+    ) {
+      return;
+    }
+
+    speechQueue.push({ text, options });
+    playNextInQueue();
   },
 
   /**
-   * Stop any currently playing speech.
+   * Stop any currently playing speech and clear the pending queue.
    */
   stop() {
-    try {
-      Speech.stop();
-    } catch {
-      // Ignore
-    }
+    clearQueueAndStop();
   },
 
   /**

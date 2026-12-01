@@ -132,8 +132,8 @@ export function toRouteSign(sign: any): RouteSign {
 /**
  * Deduplicates multiple database sign records representing the same physical sign on the road.
  * Criteria for matching:
- * 1. Proximity within 25 meters (or practically identical <= 5m).
- * 2. Same signCode (e.g. 'P.130' === 'P.130') OR same normalized name.
+ * 1. Proximity within 25 meters.
+ * 2. Same signCode (e.g. 'P.130' === 'P.130'), or same normalized name when either lacks a signCode.
  * Keeps the record with the highest freshnessScore (or most recent).
  */
 export function deduplicateRouteSigns(signs: RouteSign[]): RouteSign[] {
@@ -151,15 +151,13 @@ export function deduplicateRouteSigns(signs: RouteSign[]): RouteSign[] {
       );
       if (dist > 25) return false;
 
-      // Practically on top of each other (<= 5m): definitely same post
-      if (dist <= 5) return true;
-
-      // Same sign code
+      // When both records have a signCode, only treat them as duplicates if the codes match
+      // so distinct signs mounted on the same post (<= 5m) are never collapsed together.
       const codeA = sign.signCode?.toUpperCase().trim();
       const codeB = existing.signCode?.toUpperCase().trim();
-      if (codeA && codeB && codeA === codeB) return true;
+      if (codeA && codeB) return codeA === codeB;
 
-      // Same normalized name
+      // Fallback when at least one record lacks a signCode: compare normalized name
       const nameA = (sign.name || sign.nameVi || '').toLowerCase().trim();
       const nameB = (existing.name || existing.nameVi || '').toLowerCase().trim();
       if (nameA && nameB && nameA === nameB) return true;

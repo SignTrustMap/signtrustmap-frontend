@@ -10,6 +10,7 @@ jest.mock('expo-speech', () => ({
 
 describe('SpeechService', () => {
   beforeEach(() => {
+    speechService.stop();
     jest.clearAllMocks();
     // Reset to default enabled state before each test
     speechService.setEnabled(true);
@@ -58,7 +59,7 @@ describe('SpeechService', () => {
     it('speaks text with default options when enabled', () => {
       speechService.speak('Đi thẳng 500 mét');
 
-      expect(Speech.stop).toHaveBeenCalledTimes(1);
+      expect(Speech.stop).not.toHaveBeenCalled();
       expect(Speech.speak).toHaveBeenCalledWith(
         'Đi thẳng 500 mét',
         expect.objectContaining({
@@ -84,9 +85,80 @@ describe('SpeechService', () => {
           language: 'vi-VN',
           pitch: 1.2,
           rate: 0.85,
-          onDone: mockOnDone,
+          onDone: expect.any(Function),
         })
       );
+
+      const firstCallArgs = (Speech.speak as jest.Mock).mock.calls[0];
+      firstCallArgs[1].onDone();
+      expect(mockOnDone).toHaveBeenCalledTimes(1);
+    });
+
+    it('queues subsequent utterances and plays them sequentially after previous finishes', () => {
+      const onDoneFirst = jest.fn();
+      const onDoneSecond = jest.fn();
+
+      speechService.speak('Phía trước có Biển cấm rẽ trái', {
+        language: 'vi-VN',
+        onDone: onDoneFirst,
+      });
+      speechService.speak('Phía trước có Biển giới hạn tốc độ', {
+        language: 'vi-VN',
+        onDone: onDoneSecond,
+      });
+
+      // Second utterance must wait in queue without stopping the first
+      expect(Speech.stop).not.toHaveBeenCalled();
+      expect(Speech.speak).toHaveBeenCalledTimes(1);
+      expect(Speech.speak).toHaveBeenCalledWith(
+        'Phía trước có Biển cấm rẽ trái',
+        expect.any(Object),
+      );
+
+      // Complete first utterance -> triggers second automatically
+      (Speech.speak as jest.Mock).mock.calls[0][1].onDone();
+      expect(onDoneFirst).toHaveBeenCalledTimes(1);
+      expect(Speech.speak).toHaveBeenCalledTimes(2);
+      expect(Speech.speak).toHaveBeenLastCalledWith(
+        'Phía trước có Biển giới hạn tốc độ',
+        expect.any(Object),
+      );
+
+      // Complete second utterance
+      (Speech.speak as jest.Mock).mock.calls[1][1].onDone();
+      expect(onDoneSecond).toHaveBeenCalledTimes(1);
+    });
+
+    it('ignores duplicate utterances while the same text is currently speaking or queued', () => {
+      speechService.speak('Phía trước có Biển cấm dừng');
+      speechService.speak('Phía trước có Biển cấm dừng');
+      speechService.speak('Phía trước có Biển cấm rẽ phải');
+      speechService.speak('Phía trước có Biển cấm rẽ phải');
+
+      expect(Speech.speak).toHaveBeenCalledTimes(1);
+
+      // Finish first -> plays second, ignores duplicate of second, queue now empty
+      (Speech.speak as jest.Mock).mock.calls[0][1].onDone();
+      expect(Speech.speak).toHaveBeenCalledTimes(2);
+      expect(Speech.speak).toHaveBeenLastCalledWith(
+        'Phía trước có Biển cấm rẽ phải',
+        expect.any(Object),
+      );
+
+      (Speech.speak as jest.Mock).mock.calls[1][1].onDone();
+      expect(Speech.speak).toHaveBeenCalledTimes(2);
+    });
+
+    it('clears queued utterances on stop and ignores stale callbacks', () => {
+      speechService.speak('Biển 1');
+      speechService.speak('Biển 2');
+
+      const firstOnDone = (Speech.speak as jest.Mock).mock.calls[0][1].onDone;
+      speechService.stop();
+
+      // Stale onDone from stopped utterance must not start Biển 2
+      firstOnDone();
+      expect(Speech.speak).toHaveBeenCalledTimes(1);
     });
 
     it('handles speech error and triggers fallback voice when language was provided', () => {
@@ -116,10 +188,15 @@ describe('SpeechService', () => {
         expect.objectContaining({
           pitch: 1.1,
           rate: 0.9,
-          onDone: mockOnDone,
-          onError: mockOnError,
+          onDone: expect.any(Function),
+          onError: expect.any(Function),
         })
       );
+
+      // Simulate fallback completion so queue advances
+      const fallbackArgs = (Speech.speak as jest.Mock).mock.calls[1];
+      fallbackArgs[1].onDone();
+      expect(mockOnDone).toHaveBeenCalledTimes(1);
 
       // Subsequent call with the previously failed language immediately skips to default voice
       speechService.speak('Phía trước có Biển cấm rẽ', { language: 'vi-VN' });
