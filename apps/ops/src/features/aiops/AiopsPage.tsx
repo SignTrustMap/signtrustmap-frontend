@@ -7,12 +7,10 @@ import {
   type SystemHardwareMetrics,
   type SystemHealthResponse,
   type ModelsResponse,
-  type ClassesResponse,
 } from '@/api/services/aiops.service'
 import { HardwareMetricsTab } from './components/HardwareMetricsTab'
 import { ModelsTab } from './components/ModelsTab'
 import { ActiveLearningTab } from './components/ActiveLearningTab'
-import { ClassesTab } from './components/ClassesTab'
 import { ModelLifecycleTab } from './components/lifecycle/ModelLifecycleTab'
 import { ErrorBoundary } from '@shared/ui'
 
@@ -25,7 +23,7 @@ function formatUptime(seconds: number): string {
   return `${minutes}m ${Math.floor(seconds % 60)}s`
 }
 
-type AiopsTabId = 'metrics' | 'models' | 'active-learning' | 'classes' | 'versions'
+type AiopsTabId = 'metrics' | 'models' | 'active-learning' | 'versions'
 
 export default function AiopsPage() {
   const { t, i18n } = useTranslation('ops')
@@ -34,9 +32,9 @@ export default function AiopsPage() {
   // Search Params for direct URL linking (?tab=versions hoặc ?tab=lifecycle)
   const [searchParams, setSearchParams] = useSearchParams()
   const tabFromUrl = searchParams.get('tab')
-  const validTabs = ['metrics', 'models', 'active-learning', 'classes', 'evaluation', 'lifecycle', 'versions']
+  const validTabs = ['metrics', 'models', 'active-learning', 'evaluation', 'lifecycle', 'versions']
 
-  // 5 Active Tabs: Metrics, Models, Active Learning (Benchmark), Classes, and Model Versions
+  // 4 Active Tabs: Metrics, Models, Active Learning (Benchmark), and Model Versions
   const [activeTab, setActiveTabState] = useState<AiopsTabId>(() => {
     if (tabFromUrl && validTabs.includes(tabFromUrl)) {
       if (tabFromUrl === 'evaluation' || tabFromUrl === 'lifecycle' || tabFromUrl === 'versions') {
@@ -78,11 +76,6 @@ export default function AiopsPage() {
   const [modelsLoading, setModelsLoading] = useState(false)
   const [modelsSubTab, setModelsSubTab] = useState<'detectors' | 'classifiers'>('detectors')
 
-  // Classes State (/api/v1/classes)
-  const [classesData, setClassesData] = useState<ClassesResponse | null>(null)
-  const [classesLoading, setClassesLoading] = useState(false)
-  const [classesSearch, setClassesSearch] = useState<string>('')
-
   // 1. Fetch One-Time Health Snapshot on Mount & Preload Tab Counts
   useEffect(() => {
     AiopsService.getSystemHealth()
@@ -91,10 +84,6 @@ export default function AiopsPage() {
 
     AiopsService.getModels()
       .then((data) => setModelsData(data))
-      .catch(() => {})
-
-    AiopsService.getClasses()
-      .then((data) => setClassesData(data))
       .catch(() => {})
   }, [])
 
@@ -114,23 +103,7 @@ export default function AiopsPage() {
     }
   }, [activeTab, modelsData, modelsLoading])
 
-  // 3. Fetch Classes when Tab is Opened
-  useEffect(() => {
-    if (activeTab === 'classes' && !classesData && !classesLoading) {
-      setClassesLoading(true)
-      AiopsService.getClasses()
-        .then((data) => {
-          setClassesData(data)
-          setClassesLoading(false)
-        })
-        .catch((err) => {
-          console.warn('Failed to fetch classes:', err)
-          setClassesLoading(false)
-        })
-    }
-  }, [activeTab, classesData, classesLoading])
-
-  // 4. Real-time SSE Stream (Single Persistent Connection)
+  // 3. Real-time SSE Stream (Single Persistent Connection)
   useEffect(() => {
     if (!isStreaming || activeTab !== 'metrics') return
 
@@ -216,25 +189,7 @@ export default function AiopsPage() {
           <span>{isEn ? 'Benchmark' : 'Benchmark'}</span>
         </button>
 
-        {/* Tab 4: 100 Dataset Classes */}
-        <button
-          type="button"
-          onClick={() => setActiveTab('classes')}
-          className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all whitespace-nowrap flex items-center gap-1.5 cursor-pointer shrink-0 ${
-            activeTab === 'classes'
-              ? 'bg-white dark:bg-[#0A171C] text-neutral-900 dark:text-white shadow-xs border border-neutral-200/60 dark:border-white/10 font-bold'
-              : 'text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-white hover:bg-white/40 dark:hover:bg-white/5 border border-transparent'
-          }`}
-        >
-          <span>{t('mlops.tab_classes')}</span>
-          {Boolean(classesData?.total_classes || classesData?.total || classesData?.classes?.length) && (
-            <span className="px-1.5 py-0.2 rounded text-[10px] font-mono font-bold bg-neutral-200/70 dark:bg-white/10 text-neutral-600 dark:text-neutral-300">
-              {classesData?.total_classes ?? classesData?.total ?? classesData?.classes?.length}
-            </span>
-          )}
-        </button>
-
-        {/* Tab 5: Model Rebuild & Version Management */}
+        {/* Tab 4: Model Rebuild & Version Management */}
         <button
           type="button"
           onClick={() => setActiveTab('versions')}
@@ -282,17 +237,7 @@ export default function AiopsPage() {
       {/* Tab 3: Active Learning Benchmark */}
       {activeTab === 'active-learning' && <ActiveLearningTab />}
 
-      {/* Tab 4: 100 Dataset Classes */}
-      {activeTab === 'classes' && (
-        <ClassesTab
-          classesData={classesData}
-          classesLoading={classesLoading}
-          classesSearch={classesSearch}
-          setClassesSearch={setClassesSearch}
-        />
-      )}
-
-      {/* Tab 5: Model Rebuild & Version Management */}
+      {/* Tab 4: Model Rebuild & Version Management */}
       {activeTab === 'versions' && (
         <ModelLifecycleTab />
       )}

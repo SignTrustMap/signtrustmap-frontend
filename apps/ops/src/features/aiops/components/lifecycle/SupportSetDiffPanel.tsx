@@ -265,7 +265,9 @@ export function SupportSetDiffPanel({
 
                     {visibleBefore.length === 0 ? (
                       <div className="p-6 rounded-lg border border-dashed border-gray-200 dark:border-white/10 text-center text-xs font-mono text-gray-400">
-                        Không có ảnh thay thế
+                        {cls.before_shots.length === 0
+                          ? 'Class mới chưa có ảnh ở phiên bản trước'
+                          : 'Không có ảnh thay thế'}
                       </div>
                     ) : (
                       <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">

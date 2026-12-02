@@ -11,6 +11,20 @@ interface CatalogDistributionModalProps {
   onClose: () => void
 }
 
+const CATEGORY_LABELS: Record<string, string> = {
+  ALL: 'Tất cả',
+  PROHIBITORY: 'Biển cấm',
+  MANDATORY: 'Hiệu lệnh',
+  SPEED_LIMIT: 'Tốc độ',
+  WARNING: 'Nguy hiểm',
+  INFORMATION: 'Chỉ dẫn',
+  TEMPORARY: 'Tạm thời',
+}
+
+function getCategoryLabel(cat: string): string {
+  return CATEGORY_LABELS[cat] || cat
+}
+
 export function CatalogDistributionModal({ onClose }: CatalogDistributionModalProps) {
   const [data, setData] = useState<ClassDistributionResponse | null>(null)
   const [loading, setLoading] = useState(true)
@@ -18,6 +32,7 @@ export function CatalogDistributionModal({ onClose }: CatalogDistributionModalPr
   const [selectedCategory, setSelectedCategory] = useState<string>('ALL')
   const [searchQuery, setSearchQuery] = useState('')
   const [onlyVerified, setOnlyVerified] = useState(false)
+  const [sortDesc, setSortDesc] = useState(true)
   const [currentPage, setCurrentPage] = useState(1)
   const [pageSize, setPageSize] = useState(25)
 
@@ -45,9 +60,9 @@ export function CatalogDistributionModal({ onClose }: CatalogDistributionModalPr
     return ['ALL', ...Array.from(set)]
   }, [rawList])
 
-  // Lọc dữ liệu theo danh mục, checkbox chỉ hiển thị đã có mẫu, và từ khóa tìm kiếm
+  // Lọc và sắp xếp theo số mẫu verified
   const filteredList = useMemo(() => {
-    return rawList.filter((item) => {
+    const filtered = rawList.filter((item) => {
       if (selectedCategory !== 'ALL' && item.category !== selectedCategory) {
         return false
       }
@@ -64,7 +79,17 @@ export function CatalogDistributionModal({ onClose }: CatalogDistributionModalPr
       }
       return true
     })
-  }, [rawList, selectedCategory, onlyVerified, searchQuery])
+    return [...filtered].sort((a, b) =>
+      sortDesc
+        ? (b.verified_count || 0) - (a.verified_count || 0)
+        : (a.verified_count || 0) - (b.verified_count || 0)
+    )
+  }, [rawList, selectedCategory, onlyVerified, searchQuery, sortDesc])
+
+  const maxVerifiedCount = useMemo(
+    () => rawList.reduce((max, item) => Math.max(max, item.verified_count || 0), 1),
+    [rawList]
+  )
 
   // Phân trang
   const paginatedList = useMemo(() => {
@@ -100,70 +125,69 @@ export function CatalogDistributionModal({ onClose }: CatalogDistributionModalPr
           className="w-full max-w-5xl max-h-[85vh] flex flex-col bg-white dark:bg-[#0A171C] border border-[#E8E4E3] dark:border-white/10 rounded-xl shadow-2xl overflow-hidden text-left my-auto animate-in zoom-in-95"
         >
           {/* Header */}
-          <div className="px-5 py-4 border-b border-gray-200 dark:border-white/10 shrink-0">
-            <div className="flex items-center gap-2">
-              <span className="text-xs font-mono font-bold uppercase tracking-wider text-gray-400">
-                Catalog 429 biển báo QCVN
-              </span>
+          <div className="px-5 py-3.5 border-b border-gray-200 dark:border-white/10 shrink-0 flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <h3 className="text-base font-bold text-gray-900 dark:text-white truncate">
+                Phân phối mẫu Catalog
+              </h3>
               {data && (
-                <span className="text-xs font-mono text-gray-500">
-                  • {data.classes_with_verified_signs}/{data.total_catalog_classes} class có mẫu verified
+                <span className="px-2 py-0.5 rounded-md text-xs font-mono font-bold bg-[#007b8b]/10 text-[#007b8b] dark:text-[#00c4de] border border-[#007b8b]/20 shrink-0">
+                  {data.classes_with_verified_signs} / {data.total_catalog_classes} có mẫu
                 </span>
               )}
             </div>
-            <h3 className="text-base font-bold text-gray-900 dark:text-white mt-0.5">
-              Phân phối mẫu verified
-            </h3>
+
+            <button
+              type="button"
+              aria-label="Đóng"
+              onClick={onClose}
+              className="w-7 h-7 shrink-0 rounded-lg text-base font-bold text-gray-400 hover:text-gray-800 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-white/10 flex items-center justify-center transition-colors cursor-pointer"
+            >
+              ×
+            </button>
           </div>
 
           {/* Filter Bar */}
-          <div className="px-5 py-3 border-b border-gray-200 dark:border-white/10 shrink-0 space-y-2 bg-gray-50/30 dark:bg-white/[0.01]">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              {/* Category pills trực tiếp từ API */}
+          <div className="px-5 py-3 border-b border-gray-200 dark:border-white/10 shrink-0 space-y-2.5 bg-gray-50/30 dark:bg-white/[0.01]">
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
+              {/* Category pills */}
               <div className="flex items-center gap-1.5 overflow-x-auto py-0.5 scrollbar-none text-xs font-mono">
                 {dynamicCategories.map((cat) => (
                   <button
                     key={cat}
                     type="button"
                     onClick={() => handleCategoryChange(cat)}
-                    className={`px-3 py-1 rounded-md transition-colors cursor-pointer shrink-0 ${
+                    className={`px-2.5 py-1 rounded-md transition-colors cursor-pointer shrink-0 ${
                       selectedCategory === cat
                         ? 'bg-[#007b8b] text-white font-bold shadow-2xs'
                         : 'bg-gray-100 dark:bg-white/5 text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white'
                     }`}
                   >
-                    {cat === 'ALL' ? 'Tất cả' : cat}
+                    {getCategoryLabel(cat)}
                   </button>
                 ))}
               </div>
 
-              {/* Ô tìm kiếm */}
-              <div className="w-full sm:w-64 shrink-0">
+              {/* Search + Only Verified toggle */}
+              <div className="flex items-center gap-3 shrink-0">
+                <label className="inline-flex items-center gap-1.5 cursor-pointer select-none text-xs text-gray-700 dark:text-gray-300 whitespace-nowrap">
+                  <input
+                    type="checkbox"
+                    checked={onlyVerified}
+                    onChange={(e) => handleVerifiedToggle(e.target.checked)}
+                    className="rounded border-gray-300 dark:border-gray-700 accent-[#007b8b] cursor-pointer"
+                  />
+                  <span>Đã có mẫu</span>
+                </label>
+
                 <input
                   type="text"
                   value={searchQuery}
                   onChange={(e) => handleSearchChange(e.target.value)}
-                  placeholder="Tìm theo mã, tên biển..."
-                  className="w-full px-3 py-1.5 rounded-lg border border-gray-200 dark:border-white/10 bg-white dark:bg-[#061115] text-xs text-gray-900 dark:text-white placeholder:text-gray-400 focus:outline-none focus:border-[#007b8b]"
+                  placeholder="Tìm mã hoặc tên biển..."
+                  className="w-full sm:w-56 px-3 py-1.5 rounded-lg border border-gray-200 dark:border-white/10 bg-white dark:bg-[#061115] text-xs text-gray-900 dark:text-white placeholder:text-gray-400 focus:outline-none focus:border-[#007b8b]"
                 />
               </div>
-            </div>
-
-            {/* Checkbox lọc verified và đếm số kết quả */}
-            <div className="flex items-center justify-between text-xs pt-1">
-              <label className="inline-flex items-center gap-2 cursor-pointer select-none text-gray-700 dark:text-gray-300">
-                <input
-                  type="checkbox"
-                  checked={onlyVerified}
-                  onChange={(e) => handleVerifiedToggle(e.target.checked)}
-                  className="rounded border-gray-300 dark:border-gray-700 text-[#007b8b] focus:ring-0"
-                />
-                <span>Chỉ hiện class có mẫu verified</span>
-              </label>
-
-              <span className="text-gray-400 font-mono text-[11px]">
-                {filteredList.length} kết quả
-              </span>
             </div>
           </div>
 
@@ -183,56 +207,76 @@ export function CatalogDistributionModal({ onClose }: CatalogDistributionModalPr
               </div>
             ) : (
               <table className="w-full text-left text-xs">
-                {/* Header dính (Sticky) để khi cuộn không bị mất tiêu đề cột */}
+                {/* Header dính để khi cuộn không mất tiêu đề cột */}
                 <thead className="sticky top-0 bg-gray-50 dark:bg-[#061115] border-b border-gray-200 dark:border-white/10 text-[11px] text-gray-500 dark:text-gray-400 font-mono z-10 shadow-2xs">
                   <tr>
                     <th className="py-2.5 px-4 font-semibold w-28">Mã biển</th>
-                    <th className="py-2.5 px-4 font-semibold">Tên tiếng Việt</th>
-                    <th className="py-2.5 px-4 font-semibold">Tên tiếng Anh</th>
-                    <th className="py-2.5 px-4 font-semibold w-36">Danh mục</th>
-                    <th className="py-2.5 px-4 font-semibold text-right w-28">Mẫu verified</th>
+                    <th className="py-2.5 px-4 font-semibold">Tên biển</th>
+                    <th className="py-2.5 px-4 font-semibold w-32">Danh mục</th>
+                    <th className="py-2.5 px-4 font-semibold text-right w-40">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSortDesc((prev) => !prev)
+                          setCurrentPage(1)
+                        }}
+                        className="inline-flex items-center gap-1 hover:text-gray-900 dark:hover:text-white cursor-pointer"
+                      >
+                        <span>Mẫu verified</span>
+                        <span>{sortDesc ? '↓' : '↑'}</span>
+                      </button>
+                    </th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100 dark:divide-white/5">
-                  {paginatedList.map((item) => (
-                    <tr
-                      key={item.class_id || item.sign_code}
-                      className="hover:bg-gray-50/80 dark:hover:bg-white/[0.02] transition-colors"
-                    >
-                      {/* 1. Mã biển */}
-                      <td className="py-2.5 px-4 font-mono font-bold text-gray-900 dark:text-white whitespace-nowrap">
-                        {item.sign_code}
-                      </td>
+                  {paginatedList.map((item) => {
+                    const count = item.verified_count || 0
+                    const barPct = count > 0 ? Math.max(6, Math.round((count / maxVerifiedCount) * 100)) : 0
+                    return (
+                      <tr
+                        key={item.class_id || item.sign_code}
+                        className="hover:bg-gray-50/80 dark:hover:bg-white/[0.02] transition-colors"
+                      >
+                        {/* 1. Mã biển */}
+                        <td className="py-2.5 px-4 font-mono font-bold text-gray-900 dark:text-white whitespace-nowrap">
+                          {item.sign_code}
+                        </td>
 
-                      {/* 2. Tên tiếng Việt */}
-                      <td className="py-2.5 px-4 text-gray-800 dark:text-gray-200 font-medium">
-                        {item.name_vi}
-                      </td>
+                        {/* 2. Tên biển */}
+                        <td className="py-2.5 px-4 text-gray-800 dark:text-gray-200 font-medium">
+                          {item.name_vi || item.name_en || '-'}
+                        </td>
 
-                      {/* 3. Tên tiếng Anh */}
-                      <td className="py-2.5 px-4 text-gray-400">
-                        {item.name_en || '-'}
-                      </td>
-
-                      {/* 4. Danh mục (nguyên bản enum API trả về) */}
-                      <td className="py-2.5 px-4 whitespace-nowrap">
-                        <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-gray-100 dark:bg-white/10 text-gray-700 dark:text-gray-300 border border-gray-200 dark:border-white/10">
-                          {item.category}
-                        </span>
-                      </td>
-
-                      {/* 5. Số mẫu verified */}
-                      <td className="py-2.5 px-4 text-right font-mono whitespace-nowrap">
-                        {item.verified_count > 0 ? (
-                          <span className="font-bold text-emerald-600 dark:text-emerald-400">
-                            {item.verified_count}
+                        {/* 3. Danh mục */}
+                        <td className="py-2.5 px-4 whitespace-nowrap">
+                          <span className="px-2 py-0.5 rounded text-[11px] font-mono font-semibold bg-gray-100 dark:bg-white/10 text-gray-700 dark:text-gray-300">
+                            {getCategoryLabel(item.category)}
                           </span>
-                        ) : (
-                          <span className="text-gray-400">0</span>
-                        )}
-                      </td>
-                    </tr>
-                  ))}
+                        </td>
+
+                        {/* 4. Số mẫu verified */}
+                        <td className="py-2.5 px-4 font-mono whitespace-nowrap">
+                          <div className="flex items-center justify-end gap-2.5">
+                            {count > 0 ? (
+                              <>
+                                <div className="w-16 h-1.5 rounded-full bg-gray-100 dark:bg-white/10 overflow-hidden hidden sm:block">
+                                  <div
+                                    style={{ width: `${barPct}%` }}
+                                    className="h-full rounded-full bg-emerald-500"
+                                  />
+                                </div>
+                                <span className="font-bold text-emerald-600 dark:text-emerald-400 w-8 text-right">
+                                  {count}
+                                </span>
+                              </>
+                            ) : (
+                              <span className="text-gray-400 w-8 text-right">0</span>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    )
+                  })}
                 </tbody>
               </table>
             )}

@@ -122,24 +122,6 @@ export interface ActiveLearningStrategiesResponse {
   default_top_k: number
 }
 
-export interface AiClassItem {
-  class_id: number
-  class_name: string
-  human_readable_name: string
-  prompt: string
-  standard_code?: string
-  name_vi?: string
-  name_en?: string
-  category?: string
-}
-
-export interface ClassesResponse {
-  total?: number
-  total_classes?: number
-  prompt_template?: string
-  classes: AiClassItem[]
-}
-
 export interface DetectorConfig {
   active_model: string
   conf_thresh: number
@@ -225,6 +207,8 @@ export interface ClassifierPoolStatus {
   affected_classes_count: number
   min_samples_threshold: number
   is_eligible_for_rebuild: boolean
+  new_classes_count?: number
+  new_classes?: AddedClassItem[]
   current_hyperparams: Record<string, any>
 }
 
@@ -246,11 +230,22 @@ export interface TrainingDataStatusResponse {
   detector_pool: DetectorPoolStatus
 }
 
+export interface TrainingDataSyncResponse {
+  synced: boolean
+  total_verified: number
+  updated_db_rows: number
+  inserted_db_rows: number
+  total_catalog_support_classes: number
+}
+
 export interface AddedClassItem {
   sign_code: string
   name_vi: string
   name_en: string
   current_verified_count: number
+  support_shot_count?: number
+  source?: 'verified_candidate' | 'support_shot' | 'both' | string
+  preview_image_url?: string | null
   category?: string
 }
 
@@ -316,7 +311,7 @@ export interface RebuildNewModelInfo {
   version_id: number
   version_tag: string
   is_active: boolean
-  sample_count?: number
+  artifact_path?: string
   num_classes?: number
 }
 
@@ -501,6 +496,66 @@ export interface ClassifierEvaluationSamplesParams {
   pred_class_index?: number
   limit?: number
   offset?: number
+}
+
+export interface InferencePredictionItem {
+  class_id: number
+  class_index: number
+  class_name: string
+  confidence: number
+  classify_confidence: number
+  standard_code: string
+  name_vi?: string | null
+  is_new_in_version?: boolean
+}
+
+export interface InferenceDetectionItem {
+  box_xyxy: [number, number, number, number]
+  box_yolo: [number, number, number, number]
+  source: 'detector' | 'full_image_fallback' | string
+  detect_confidence: number
+  detector_label: string
+  top1: InferencePredictionItem
+  top5: InferencePredictionItem[]
+}
+
+export interface InferenceTestClassifierVersionInfo {
+  version_id: number
+  version_tag: string
+  is_active: boolean
+  total_classes: number
+}
+
+export interface InferenceTestResponse {
+  test_id: number
+  status: 'DETECTED' | 'NO_DETECTION' | string
+  original_filename: string
+  s3_key?: string | null
+  image_url: string
+  image_width: number
+  image_height: number
+  detect_conf: number
+  fallback_full_image: boolean
+  detector_version?: {
+    version_id?: number
+    version_tag?: string
+  } | string | null
+  classifier_version: InferenceTestClassifierVersionInfo
+  inference_time_ms: number
+  detections_count: number
+  detections: InferenceDetectionItem[]
+  created_at: string
+}
+
+export interface InferenceTestHistoryParams {
+  classifier_version_id?: number
+  limit?: number
+  offset?: number
+}
+
+export interface InferenceTestHistoryResponse {
+  total: number
+  items: InferenceTestResponse[]
 }
 
 export interface ModelDeployResponse {
@@ -712,13 +767,6 @@ export const aiopsService = {
   },
 
   /**
-   * Fetch 100 AI Recognition Classes (VTSDB100)
-   */
-  getClasses: async (): Promise<ClassesResponse> => {
-    return edgeFetch<ClassesResponse>(API_ENDPOINTS.AIOPS.CLASSES)
-  },
-
-  /**
    * Subscribe to live SSE Stream of NVIDIA Jetson Orin Hardware & AI Telemetry
    * Uses modern Fetch ReadableStream with custom headers to completely bypass Ngrok warnings and CORS issues
    */
@@ -818,6 +866,16 @@ export const aiopsService = {
   // ── MLOps Training Data & Lifecycle Operations ────────────────────────────
 
   /**
+   * Sync verified candidates & catalog support shots from Backend to AI DB
+   */
+  syncTrainingData: async (): Promise<TrainingDataSyncResponse> => {
+    return edgeFetch<TrainingDataSyncResponse>(API_ENDPOINTS.AIOPS.TRAINING_DATA_SYNC, {
+      method: 'POST',
+      timeoutMs: 30000,
+    })
+  },
+
+  /**
    * Get training data status and rebuild eligibility
    */
   getTrainingDataStatus: async (): Promise<TrainingDataStatusResponse> => {
@@ -827,8 +885,57 @@ export const aiopsService = {
   /**
    * Compare class sample distribution diff with active or specified model
    */
-  getClassDistributionDiff: async (modelId?: number): Promise<ClassDistributionDiffResponse> => {
-    return edgeFetch<ClassDistributionDiffResponse>(API_ENDPOINTS.AIOPS.TRAINING_DATA_DIFF(modelId))
+  getClassDistributionDiff: async (
+    compareWithVersionId?: number,
+    targetVersionId?: number | string
+  ): Promise<ClassDistributionDiffResponse> => {
+    return edgeFetch<ClassDistributionDiffResponse>(
+      API_ENDPOINTS.AIOPS.TRAINING_DATA_DIFF(compareWithVersionId, targetVersionId)
+    )
+  },
+
+  /**
+   * Run Inference Test Sandbox on an uploaded image
+   */
+  runInferenceTest: async (formData: FormData): Promise<InferenceTestResponse> => {
+    return edgeFetch<InferenceTestResponse>(API_ENDPOINTS.AIOPS.INFERENCE_TEST, {
+      method: 'POST',
+      data: formData,
+      headers: { 'Content-Type': undefined },
+      timeoutMs: 45000,
+    })
+  },
+
+  /**
+   * Fetch saved Inference Test Sandbox history
+   */
+  getInferenceTestHistory: async (
+    params: InferenceTestHistoryParams = {}
+  ): Promise<InferenceTestHistoryResponse> => {
+    return edgeFetch<InferenceTestHistoryResponse>(
+      API_ENDPOINTS.AIOPS.INFERENCE_TEST_HISTORY(params)
+    )
+  },
+
+  /**
+   * Fetch single Inference Test Sandbox result detail
+   */
+  getInferenceTestDetail: async (testId: number | string): Promise<InferenceTestResponse> => {
+    return edgeFetch<InferenceTestResponse>(
+      API_ENDPOINTS.AIOPS.INFERENCE_TEST_HISTORY_DETAIL(testId)
+    )
+  },
+
+  /**
+   * Delete saved Inference Test Sandbox record and MinIO image
+   */
+  deleteInferenceTest: async (
+    testId: number | string
+  ): Promise<{ deleted: boolean; test_id: number }> => {
+    return edgeFetch<{ deleted: boolean; test_id: number }>(
+      API_ENDPOINTS.AIOPS.INFERENCE_TEST_HISTORY_DETAIL(testId),
+      { method: 'DELETE' }
+    )
   },
 
   /**

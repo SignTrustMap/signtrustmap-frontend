@@ -225,7 +225,6 @@ export const API_ENDPOINTS = {
       `/api/v1/active-learning/benchmark/runs/${encodeURIComponent(runId)}?log_offset=${encodeURIComponent(logOffset)}`,
     AL_BENCHMARK_RUN_STREAM: (runId: string) =>
       `/api/v1/active-learning/benchmark/runs/${encodeURIComponent(runId)}/stream`,
-    CLASSES: '/api/v1/classes',
     CONFIG: '/api/v1/config',
     CONFIG_GROUP: (groupName: string) => `/api/v1/config/${encodeURIComponent(groupName)}`,
     CONFIG_RESET: '/api/v1/config/reset',
@@ -235,10 +234,39 @@ export const API_ENDPOINTS = {
     ACTIVE_LEARNING_CONFIG: '/api/v1/mlops/active-learning/config',
 
     // ── MLOps Model Rebuild & Lifecycle Endpoints ──────────────────
+    TRAINING_DATA_SYNC: '/api/v1/training-data/sync',
     TRAINING_DATA_STATUS: '/api/v1/training-data/status',
-    TRAINING_DATA_DIFF: (modelId?: number) =>
-      modelId ? `/api/v1/training-data/class-distribution/diff?model_id=${encodeURIComponent(modelId)}` : '/api/v1/training-data/class-distribution/diff',
+    TRAINING_DATA_DIFF: (compareWithVersionId?: number, targetVersionId?: number | string) => {
+      const params = new URLSearchParams()
+      if (compareWithVersionId !== undefined && compareWithVersionId !== null) {
+        params.set('compare_with_version_id', String(compareWithVersionId))
+      }
+      if (targetVersionId !== undefined && targetVersionId !== null && targetVersionId !== '') {
+        params.set('target_version_id', String(targetVersionId))
+      }
+      const q = params.toString()
+      return `/api/v1/training-data/class-distribution/diff${q ? `?${q}` : ''}`
+    },
     TRAINING_DATA_DISTRIBUTION: '/api/v1/training-data/class-distribution',
+
+    // Inference Test Sandbox
+    INFERENCE_TEST: '/api/v1/inference/test',
+    INFERENCE_TEST_HISTORY: (options?: {
+      classifier_version_id?: number
+      limit?: number
+      offset?: number
+    }) => {
+      const params = new URLSearchParams()
+      if (options?.classifier_version_id !== undefined && options?.classifier_version_id !== null) {
+        params.set('classifier_version_id', String(options.classifier_version_id))
+      }
+      if (options?.limit !== undefined) params.set('limit', String(options.limit))
+      if (options?.offset !== undefined) params.set('offset', String(options.offset))
+      const q = params.toString()
+      return `/api/v1/inference/test/history${q ? `?${q}` : ''}`
+    },
+    INFERENCE_TEST_HISTORY_DETAIL: (testId: number | string) =>
+      `/api/v1/inference/test/history/${encodeURIComponent(testId)}`,
 
     // Classifier Lifecycle
     CLASSIFIER_REBUILD: '/api/v1/classifier/rebuild',

@@ -1,10 +1,17 @@
 import { useState } from 'react'
 import type {
+  AddedClassItem,
   TrainingDataStatusResponse,
   ClassDistributionDiffResponse,
 } from '@/api/services/aiops.service'
 import { ClassDistributionDiffModal } from './ClassDistributionDiffModal'
 import { CatalogDistributionModal } from './CatalogDistributionModal'
+
+function getSourceLabel(source?: string): string | null {
+  if (source === 'both') return 'Verified & Shot'
+  if (source === 'support_shot') return 'Support shot'
+  return null
+}
 
 interface TrainingDataStatusCardProps {
   statusData: TrainingDataStatusResponse | null
@@ -21,6 +28,7 @@ export function TrainingDataStatusCard({
 }: TrainingDataStatusCardProps) {
   const [showDiffModal, setShowDiffModal] = useState(false)
   const [showCatalogModal, setShowCatalogModal] = useState(false)
+  const [showAllNewClasses, setShowAllNewClasses] = useState(false)
 
   const pool = statusData?.classifier_pool
   const totalVerified = statusData?.total_verified_signs_platform ?? 0
@@ -29,8 +37,13 @@ export function TrainingDataStatusCard({
   const minThreshold = pool?.min_samples_threshold ?? 100
   const isEligible = pool?.is_eligible_for_rebuild ?? false
 
-  const addedCount = diffData?.added_classes?.length ?? 0
+  const newClasses: AddedClassItem[] =
+    pool?.new_classes && pool.new_classes.length > 0
+      ? pool.new_classes
+      : diffData?.added_classes || []
+  const newClassesCount = pool?.new_classes_count ?? newClasses.length
   const changedCount = diffData?.changed_classes?.length ?? 0
+  const visibleNewClasses = showAllNewClasses ? newClasses : newClasses.slice(0, 6)
 
   return (
     <div className="p-5 rounded-xl border bg-white dark:bg-[#0A171C] border-[#E8E4E3] dark:border-white/10 shadow-xs space-y-4 text-left">
@@ -117,13 +130,102 @@ export function TrainingDataStatusCard({
         </div>
       </div>
 
+      {/* Dedicated block: Newly discovered classes */}
+      {newClasses.length > 0 && (
+        <div className="p-3.5 rounded-xl bg-emerald-500/[0.03] dark:bg-emerald-500/[0.05] border border-emerald-500/20 space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" />
+              <h5 className="text-xs font-bold font-mono text-gray-900 dark:text-white">
+                Class mới phát hiện
+              </h5>
+              <span className="px-1.5 py-0.5 rounded text-[11px] font-mono font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">
+                {newClassesCount}
+              </span>
+            </div>
+
+            {newClasses.length > 6 && (
+              <button
+                type="button"
+                onClick={() => setShowAllNewClasses((prev) => !prev)}
+                className="text-[11px] font-mono font-bold text-[#007b8b] dark:text-[#00c4de] hover:underline cursor-pointer"
+              >
+                {showAllNewClasses ? 'Thu gọn' : `Xem tất cả ${newClasses.length}`}
+              </button>
+            )}
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+            {visibleNewClasses.map((cls) => {
+              const sourceLabel = getSourceLabel(cls.source)
+              const shotCount = cls.support_shot_count ?? 0
+              const verifiedCount = cls.current_verified_count ?? 0
+              return (
+                <div
+                  key={cls.sign_code}
+                  className="p-2.5 rounded-lg bg-white dark:bg-[#0A171C] border border-gray-200/80 dark:border-white/10 flex items-center gap-3"
+                >
+                  <div className="w-11 h-11 rounded-md bg-neutral-100 dark:bg-black/40 border border-gray-200 dark:border-white/10 overflow-hidden shrink-0 flex items-center justify-center">
+                    {cls.preview_image_url ? (
+                      <img
+                        src={cls.preview_image_url}
+                        alt={cls.sign_code}
+                        loading="lazy"
+                        className="w-full h-full object-contain p-0.5"
+                      />
+                    ) : (
+                      <span className="text-[10px] font-mono text-gray-400">Ảnh</span>
+                    )}
+                  </div>
+
+                  <div className="flex-1 min-w-0 space-y-0.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-mono font-bold text-gray-900 dark:text-white truncate">
+                        {cls.sign_code}
+                      </span>
+                      <div className="flex items-center gap-1.5 shrink-0 text-[11px] font-mono">
+                        {verifiedCount > 0 && (
+                          <span className="font-bold text-emerald-600 dark:text-emerald-400">
+                            +{verifiedCount} mẫu
+                          </span>
+                        )}
+                        {shotCount > 0 && (
+                          <span className="font-bold text-[#007b8b] dark:text-[#00c4de]">
+                            +{shotCount} shot
+                          </span>
+                        )}
+                      </div>
+                    </div>
+
+                    <div
+                      className="text-xs text-gray-700 dark:text-gray-300 truncate"
+                      title={cls.name_vi || cls.name_en}
+                    >
+                      {cls.name_vi || cls.name_en}
+                    </div>
+
+                    {sourceLabel && (
+                      <span className="text-[10px] font-mono text-gray-400 block">
+                        {sourceLabel}
+                      </span>
+                    )}
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+        </div>
+      )}
+
       {/* Action buttons to open Diff and Catalog modals */}
       <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-gray-100 dark:border-white/5 text-xs font-mono">
         <div className="text-[11px] text-gray-500">
-          {addedCount > 0 || changedCount > 0 ? (
-            <span>
-              Phát hiện {addedCount} class mới và {changedCount} class thay đổi số lượng mẫu
-            </span>
+          {newClasses.length > 0 ? (
+            changedCount > 0 ? (
+              <span>{changedCount} class thay đổi số lượng mẫu</span>
+            ) : null
+          ) : changedCount > 0 ? (
+            <span>Phát hiện {changedCount} class thay đổi số lượng mẫu</span>
           ) : (
             <span>Không có biến động class so với phiên bản active</span>
           )}
