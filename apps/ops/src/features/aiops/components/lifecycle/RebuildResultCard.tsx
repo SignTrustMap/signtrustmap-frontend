@@ -8,12 +8,14 @@ import { RebuildPipelineStepper } from './RebuildPipelineStepper'
 interface RebuildResultCardProps {
   result: ClassifierRebuildResponse
   onDeploy: (versionId: number) => Promise<void>
+  onTestSandbox?: (versionId: number) => void
   onDismiss: () => void
 }
 
 export function RebuildResultCard({
   result,
   onDeploy,
+  onTestSandbox,
   onDismiss,
 }: RebuildResultCardProps) {
   const navigate = useNavigate()
@@ -23,6 +25,11 @@ export function RebuildResultCard({
   const newModel = result.new_model
   const evalMetrics = result.evaluation_metrics
   const comparison = evalMetrics?.comparison_with_active
+
+  const buildingPhase = result.phases?.find((p) => p.phase === 'BUILDING_MODEL')
+  const totalSupportShotsItem = buildingPhase?.items?.find((item) => item.key === 'total_support_shots')
+  const totalSupportShots =
+    totalSupportShotsItem?.value ?? evalMetrics?.sample_count ?? '-'
 
   const metricsList: MetricItem[] = []
   if (evalMetrics) {
@@ -90,7 +97,7 @@ export function RebuildResultCard({
         <div className="flex items-center gap-2 font-mono text-xs text-gray-400">
           <span>Mã phiên bản: <strong className="text-gray-900 dark:text-white">{newModel.version_id}</strong></span>
           <span>•</span>
-          <span>Số vector shot: <strong className="text-gray-900 dark:text-white">{newModel.sample_count || '-'}</strong></span>
+          <span>Số vector shot: <strong className="text-gray-900 dark:text-white">{totalSupportShots}</strong></span>
         </div>
       </div>
 
@@ -115,6 +122,17 @@ export function RebuildResultCard({
         </span>
 
         <div className="flex flex-wrap items-center gap-2 shrink-0">
+          {onTestSandbox && (
+            <button
+              type="button"
+              onClick={() => onTestSandbox(newModel.version_id)}
+              disabled={isDeploying}
+              className="px-3 py-1.5 rounded-lg border border-amber-500/40 bg-amber-500/10 hover:bg-amber-500/20 font-bold transition-colors cursor-pointer text-amber-700 dark:text-amber-300"
+            >
+              Test Sandbox
+            </button>
+          )}
+
           <button
             type="button"
             onClick={() => navigate(`/mlops/classifier/versions/${newModel.version_id}`)}

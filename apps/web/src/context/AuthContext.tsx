@@ -1,6 +1,7 @@
 import { createContext, useContext, useState, useEffect, useCallback, type ReactNode } from 'react'
 import type { DemoUserAccount } from '@/data'
 import { authService, type AuthRegisterPayload } from '@/api/services/auth.service'
+import { walletService } from '@/api/services/wallet.service'
 import { normalizeBackendRole } from '@shared/types'
 
 interface AuthContextValue {
@@ -13,6 +14,7 @@ interface AuthContextValue {
   logout: (redirectTo?: string) => void
   updateProfile: (updatedData: Partial<DemoUserAccount>) => Promise<void> | void
   claimDailyBonus: (amount?: number) => number
+  syncWalletBalance: () => Promise<number | null>
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null)
@@ -274,6 +276,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return newCredits
   }, [])
 
+  const syncWalletBalance = useCallback(async (): Promise<number | null> => {
+    try {
+      const res = await walletService.getWallet()
+      const balance = Number(res?.wallet?.balance ?? 0)
+      setUser((prev) => {
+        if (!prev) return null
+        const updated = { ...prev, credits: balance }
+        const isLocal = !!localStorage.getItem(TOKEN_STORAGE_KEY)
+        const storage = isLocal ? localStorage : sessionStorage
+        storage.setItem(USER_STORAGE_KEY, JSON.stringify(updated))
+        return updated
+      })
+      return balance
+    } catch {
+      return null
+    }
+  }, [])
+
   return (
     <AuthContext.Provider
       value={{
@@ -286,6 +306,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         logout,
         updateProfile,
         claimDailyBonus,
+        syncWalletBalance,
       }}
     >
       {children}

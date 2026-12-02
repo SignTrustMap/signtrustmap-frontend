@@ -7,6 +7,11 @@ import PageHeader from '@/components/common/PageHeader'
 import CustomSelect from '@/components/common/CustomSelect'
 import { ModalPortal } from '@/components/common/ModalPortal'
 import {
+  UserIdentityButton,
+  UserProfileDetailModal,
+} from '@/components/common/UserProfileDetailModal'
+import type { UserProfileSummary } from '@/api/services/user.service'
+import {
   X,
   ArrowsClockwise,
   CircleNotch,
@@ -187,11 +192,6 @@ function formatResourceName(resourceName?: string, isEn?: boolean): string {
   return resourceName || (isEn ? 'Resource' : 'Đối tượng')
 }
 
-function formatActor(userId?: string | null, isEn?: boolean): string {
-  if (!userId) return isEn ? 'System Daemon' : 'Hệ thống tự động'
-  return `Admin ${userId.slice(0, 8)}`
-}
-
 function formatIpAddress(ip?: string | null): string {
   if (!ip) return '127.0.0.1'
   let cleanIp = ip.trim()
@@ -320,8 +320,18 @@ export default function AuditLogsPage() {
   // Modal State
   const [selectedLog, setSelectedLog] = useState<AuditLogRecord | null>(null)
   const [copiedId, setCopiedId] = useState(false)
-  const [copiedUserId, setCopiedUserId] = useState(false)
   const [copiedResourceId, setCopiedResourceId] = useState(false)
+  const [inspectingUser, setInspectingUser] = useState<{
+    id: string
+    summary?: UserProfileSummary | null
+  } | null>(null)
+
+  const handleOpenUserProfile = useCallback(
+    (userId: string, summary?: UserProfileSummary | null) => {
+      setInspectingUser({ id: userId, summary })
+    },
+    []
+  )
 
   // Fetch Logs from Real Backend API
   const fetchAuditLogs = useCallback(async () => {
@@ -628,7 +638,6 @@ export default function AuditLogsPage() {
               ) : (
                 filteredLogs.map((item) => {
                   const actionConfig = getActionConfig(item.action)
-                  const actorText = formatActor(item.user_id, isEn)
                   const resText = item.resource_id
                     ? `${item.resource_name || 'resource'} #${item.resource_id.slice(0, 8)}`
                     : item.resource_name || 'system'
@@ -651,7 +660,15 @@ export default function AuditLogsPage() {
 
                       {/* 3. Actor */}
                       <td className="py-3.5 px-4 font-medium text-gray-900 dark:text-gray-100">
-                        {actorText}
+                        {item.user_id ? (
+                          <UserIdentityButton
+                            userId={item.user_id}
+                            isEn={isEn}
+                            onOpenProfile={handleOpenUserProfile}
+                          />
+                        ) : (
+                          <span>{isEn ? 'System Daemon' : 'Hệ thống tự động'}</span>
+                        )}
                       </td>
 
                       {/* 4. Action */}
@@ -906,35 +923,9 @@ export default function AuditLogsPage() {
             >
               {/* Modal Header */}
               <div className="flex items-center justify-between px-5 py-3 border-b border-gray-200 dark:border-white/10 bg-gray-50/60 dark:bg-white/[0.02] shrink-0">
-                <div className="flex flex-wrap items-center gap-2 min-w-0">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      navigator.clipboard.writeText(selectedLog.id)
-                      setCopiedId(true)
-                      setTimeout(() => setCopiedId(false), 2000)
-                    }}
-                    className="inline-flex items-center gap-1.5 font-mono text-xs font-semibold px-2 py-0.5 rounded-md bg-gray-100 hover:bg-gray-200 dark:bg-white/10 dark:hover:bg-white/15 text-gray-700 dark:text-gray-300 border border-gray-200 dark:border-white/10 transition-colors cursor-pointer"
-                    title={isEn ? 'Copy log ID' : 'Sao chép mã log'}
-                  >
-                    <span>#{selectedLog.id}</span>
-                    {copiedId ? (
-                      <Check size={12} className="text-emerald-500" />
-                    ) : (
-                      <Copy size={12} className="text-gray-400" />
-                    )}
-                  </button>
-                  <span className="text-gray-300 dark:text-gray-600">•</span>
-                  <span className="font-semibold text-gray-900 dark:text-white">
-                    {isEn
-                      ? getActionConfig(selectedLog.action).labelEn
-                      : getActionConfig(selectedLog.action).labelVi}
-                  </span>
-                  <span className="text-gray-300 dark:text-gray-600">•</span>
-                  <span className="text-gray-500 dark:text-gray-400 font-mono text-[11px]">
-                    {formatDate(selectedLog.created_at)}
-                  </span>
-                </div>
+                <h3 className="text-sm font-semibold text-gray-900 dark:text-white">
+                  {isEn ? 'Activity Details' : 'Chi tiết hoạt động'}
+                </h3>
 
                 <button
                   type="button"
@@ -950,38 +941,51 @@ export default function AuditLogsPage() {
               <div className="p-4 sm:p-5 overflow-y-auto space-y-4 flex-1">
                 {/* 1. Key-Value Specs Card */}
                 <div className="rounded-xl border border-gray-200/80 dark:border-white/10 bg-gray-50/50 dark:bg-white/[0.02] divide-y divide-gray-200/60 dark:divide-white/5 text-xs">
+                  {/* Audit Log ID */}
+                  <div className="flex items-center justify-between py-2 px-3">
+                    <span className="text-gray-500 dark:text-gray-400">
+                      {isEn ? 'Log ID:' : 'Mã nhật ký:'}
+                    </span>
+                    <div className="flex items-center gap-1.5 font-mono">
+                      <span className="font-semibold text-gray-800 dark:text-gray-200">
+                        #{selectedLog.id}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          navigator.clipboard.writeText(selectedLog.id)
+                          setCopiedId(true)
+                          setTimeout(() => setCopiedId(false), 2000)
+                        }}
+                        className="text-gray-400 hover:text-gray-700 dark:hover:text-white cursor-pointer ml-1"
+                        title={isEn ? 'Copy log ID' : 'Sao chép mã log'}
+                      >
+                        {copiedId ? (
+                          <Check size={12} className="text-emerald-500" />
+                        ) : (
+                          <Copy size={12} />
+                        )}
+                      </button>
+                    </div>
+                  </div>
+
                   {/* Actor */}
                   <div className="flex items-center justify-between py-2 px-3">
                     <span className="text-gray-500 dark:text-gray-400">
                       {isEn ? 'Actor:' : 'Người thực hiện:'}
                     </span>
                     <div className="flex items-center gap-1.5 font-mono">
-                      <span className="font-semibold text-gray-800 dark:text-gray-200">
-                        {selectedLog.user_id ? 'Admin' : (isEn ? 'System Daemon' : 'Hệ thống tự động')}
-                      </span>
-                      {selectedLog.user_id && (
-                        <>
-                          <span className="text-gray-400">•</span>
-                          <span className="text-gray-600 dark:text-gray-300">
-                            #{selectedLog.user_id}
-                          </span>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              navigator.clipboard.writeText(selectedLog.user_id)
-                              setCopiedUserId(true)
-                              setTimeout(() => setCopiedUserId(false), 2000)
-                            }}
-                            className="text-gray-400 hover:text-gray-700 dark:hover:text-white cursor-pointer ml-1"
-                            title={isEn ? 'Copy UUID' : 'Sao chép mã'}
-                          >
-                            {copiedUserId ? (
-                              <Check size={12} className="text-emerald-500" />
-                            ) : (
-                              <Copy size={12} />
-                            )}
-                          </button>
-                        </>
+                      {selectedLog.user_id ? (
+                        <UserIdentityButton
+                          userId={selectedLog.user_id}
+                          isEn={isEn}
+                          onOpenProfile={handleOpenUserProfile}
+                          className="font-semibold text-gray-800 dark:text-gray-200"
+                        />
+                      ) : (
+                        <span className="font-semibold text-gray-800 dark:text-gray-200">
+                          {isEn ? 'System Daemon' : 'Hệ thống tự động'}
+                        </span>
                       )}
                     </div>
                   </div>
@@ -1081,21 +1085,17 @@ export default function AuditLogsPage() {
                   </div>
                 </div>
               </div>
-
-              {/* Modal Footer */}
-              <div className="flex items-center justify-end px-5 py-3 border-t border-gray-200 dark:border-white/10 bg-gray-50/60 dark:bg-white/[0.02] shrink-0">
-                <button
-                  type="button"
-                  onClick={() => setSelectedLog(null)}
-                  className="px-4 py-2 rounded-xl text-xs font-semibold bg-gray-100 hover:bg-gray-200 dark:bg-white/10 dark:hover:bg-white/15 text-gray-700 dark:text-gray-300 transition-colors cursor-pointer"
-                >
-                  {isEn ? 'Close' : 'Đóng'}
-                </button>
-              </div>
             </div>
           </div>
         </ModalPortal>
       )}
+
+      <UserProfileDetailModal
+        userId={inspectingUser?.id || null}
+        initialSummary={inspectingUser?.summary}
+        isEn={isEn}
+        onClose={() => setInspectingUser(null)}
+      />
 
       {/* ─── TASK EXECUTION TIMELINE MODAL ─────────────────────────────────── */}
       <TaskHistoryTimelineModal

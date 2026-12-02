@@ -11,10 +11,12 @@ import { TrainingDataStatusCard } from './TrainingDataStatusCard'
 import { ClassifierRebuildForm } from './ClassifierRebuildForm'
 import { RebuildResultCard } from './RebuildResultCard'
 import { ModelVersionsTable } from './ModelVersionsTable'
+import { InferenceSandboxPanel } from './InferenceSandboxPanel'
 
 export function ModelLifecycleTab() {
   const toast = useToast()
-  const [subTab, setSubTab] = useState<'classifier' | 'detector'>('classifier')
+  const [subTab, setSubTab] = useState<'classifier' | 'detector' | 'sandbox'>('classifier')
+  const [sandboxVersionId, setSandboxVersionId] = useState<number | null>(null)
 
   // Status & Diff State
   const [statusData, setStatusData] = useState<TrainingDataStatusResponse | null>(null)
@@ -45,6 +47,24 @@ export function ModelLifecycleTab() {
       setStatusLoading(false)
     }
   }, [])
+
+  // Sync verified candidates & support shots from Backend before refreshing status/diff
+  const handleRefreshTrainingData = useCallback(async () => {
+    setStatusLoading(true)
+    try {
+      const syncRes = await AiopsService.syncTrainingData()
+      toast.success(
+        `Đã đồng bộ ${syncRes.total_verified} mẫu verified và ${syncRes.total_catalog_support_classes} class support shot`
+      )
+    } catch (err: any) {
+      toast.error(
+        err?.response?.data?.detail ||
+          err?.message ||
+          'Không thể đồng bộ dữ liệu từ Backend về máy chủ AI'
+      )
+    }
+    await fetchStatusAndDiff()
+  }, [fetchStatusAndDiff, toast])
 
   // 2. Fetch Classifier Versions
   const fetchClassifierVersions = useCallback(async () => {
@@ -181,6 +201,17 @@ export function ModelLifecycleTab() {
             <span>Mô hình detector</span>
             <span className="text-[10px] opacity-75 font-mono">{detectorVersions.length}</span>
           </button>
+          <button
+            type="button"
+            onClick={() => setSubTab('sandbox')}
+            className={`px-3 py-1.5 rounded-md transition-colors cursor-pointer flex items-center gap-1.5 ${
+              subTab === 'sandbox'
+                ? 'bg-white dark:bg-[#0A171C] text-amber-600 dark:text-amber-400 font-bold shadow-2xs'
+                : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white'
+            }`}
+          >
+            <span>Test Sandbox</span>
+          </button>
         </div>
 
         {subTab === 'detector' && (
@@ -198,7 +229,7 @@ export function ModelLifecycleTab() {
             statusData={statusData}
             diffData={diffData}
             loading={statusLoading}
-            onRefresh={fetchStatusAndDiff}
+            onRefresh={handleRefreshTrainingData}
           />
 
           {/* Block 2: Rebuild Form */}
@@ -214,6 +245,10 @@ export function ModelLifecycleTab() {
             <RebuildResultCard
               result={rebuildResult}
               onDeploy={handleDeployClassifier}
+              onTestSandbox={(versionId) => {
+                setSandboxVersionId(versionId)
+                setSubTab('sandbox')
+              }}
               onDismiss={() => setRebuildResult(null)}
             />
           )}
@@ -243,6 +278,14 @@ export function ModelLifecycleTab() {
             onRefresh={fetchDetectorVersions}
           />
         </div>
+      )}
+
+      {/* Sub-tab 3: Test Inference Sandbox */}
+      {subTab === 'sandbox' && (
+        <InferenceSandboxPanel
+          versions={classifierVersions}
+          initialVersionId={sandboxVersionId}
+        />
       )}
     </div>
   )

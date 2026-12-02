@@ -28,7 +28,7 @@ type TransactionFilter = 'ALL' | 'IN' | 'OUT'
 type WalletTab = 'TOPUP' | 'MISSIONS'
 
 export default function WalletPage() {
-  const { claimDailyBonus } = useAuth()
+  const { claimDailyBonus, syncWalletBalance } = useAuth()
   const { isDark } = useTheme()
   const { t } = useTranslation('common')
   const toast = useToast()
@@ -41,7 +41,7 @@ export default function WalletPage() {
   const [isLoadingPackages, setIsLoadingPackages] = useState(false)
   const [selectedPkgId, setSelectedPkgId] = useState<number | null>(null)
   const [isCustomMode, setIsCustomMode] = useState<boolean>(false)
-  const [customCredits, setCustomCredits] = useState<number>(300)
+  const [customCredits, setCustomCredits] = useState<number>(50)
 
   // ─── Payment Checkout Modal State ─────────────────────────────────────────
   const [isCheckoutModalOpen, setIsCheckoutModalOpen] = useState<boolean>(false)
@@ -59,24 +59,19 @@ export default function WalletPage() {
   const [missions, setMissions] = useState<MissionsOverviewResponse | null>(null)
   const [claimingTaskId, setClaimingTaskId] = useState<number | null>(null)
 
-  // Clean package name helper (removes any English parentheses)
-  const cleanPackageName = (name: string): string => {
-    return name.replace(/\s*\([^)]*\)/g, '').trim()
-  }
-
   // Active selected package
   const selectedPackage = useMemo(() => {
     if (isCustomMode) return null
     return packages.find((p) => p.id === selectedPkgId) || packages[0] || null
   }, [packages, selectedPkgId, isCustomMode])
 
-  // Calculated Credits & VND
+  // Calculated Credits & VND (no fake bonusCredits; matches backend TopupPackage & 1000 VND/credit custom rate)
   const effectiveCredits = isCustomMode
     ? customCredits
-    : (selectedPackage?.creditAmount || 0) + (selectedPackage?.bonusCredits || 0)
+    : selectedPackage?.creditAmount || 0
 
   const effectivePriceVnd = isCustomMode
-    ? customCredits * 100
+    ? customCredits * 1000
     : Math.round(Number(selectedPackage?.priceVnd || 0))
 
   // ─── 1. Fetch Packages from Backend ───────────────────────────────────────
@@ -158,8 +153,8 @@ export default function WalletPage() {
   }
 
   // ─── Payment Success Callback from Modal ──────────────────────────────────
-  const handlePaymentSuccess = async (creditedCredits: number) => {
-    claimDailyBonus(creditedCredits)
+  const handlePaymentSuccess = async () => {
+    await syncWalletBalance()
     await fetchTransactions(currentPage, pageSize)
   }
 
@@ -291,7 +286,7 @@ export default function WalletPage() {
                 <div className="space-y-5">
                   <div className="flex items-center justify-between">
                     <h3 className="font-extrabold text-base text-gray-900 dark:text-white">
-                      Chọn số tiền nạp Credits
+                      Chọn gói nạp
                     </h3>
                     {isLoadingPackages && (
                       <CircleNotch
@@ -304,7 +299,7 @@ export default function WalletPage() {
                   </div>
 
                   {/* Preset Packages Grid */}
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
                     {packages.map((pkg) => {
                       const isSelected = !isCustomMode && selectedPkgId === pkg.id
                       return (
@@ -315,7 +310,7 @@ export default function WalletPage() {
                             setIsCustomMode(false)
                             setSelectedPkgId(pkg.id)
                           }}
-                          className={`p-3 rounded-xl border text-left transition-all cursor-pointer relative flex flex-col justify-between ${
+                          className={`p-3.5 rounded-xl border text-left transition-all cursor-pointer ${
                             isSelected
                               ? isDark
                                 ? 'bg-[#00c4de]/10 border-2 border-[#00c4de] text-white shadow-xs'
@@ -325,20 +320,15 @@ export default function WalletPage() {
                               : 'bg-gray-50/70 border-gray-200 hover:border-gray-300 text-gray-700'
                           }`}
                         >
-                          <div>
-                            <span className="font-mono font-extrabold text-sm block">
-                              {Math.round(Number(pkg.priceVnd)).toLocaleString('vi-VN')} đ
-                            </span>
-                            <span className="text-xs font-bold text-amber-500 dark:text-amber-400 block mt-0.5">
-                              +{pkg.creditAmount} Credits
-                            </span>
-                          </div>
-
-                          {(pkg.bonusCredits || 0) > 0 && (
-                            <span className="inline-block mt-2 px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
-                              +{pkg.bonusCredits} thưởng
-                            </span>
-                          )}
+                          <span className="text-xs font-medium text-gray-500 dark:text-gray-400 block truncate">
+                            {pkg.packageName}
+                          </span>
+                          <span className="font-mono font-extrabold text-sm block mt-1">
+                            {Math.round(Number(pkg.priceVnd)).toLocaleString('vi-VN')} đ
+                          </span>
+                          <span className="text-xs font-bold text-amber-500 dark:text-amber-400 block mt-0.5">
+                            +{pkg.creditAmount.toLocaleString('vi-VN')} Credits
+                          </span>
                         </button>
                       )
                     })}
@@ -348,26 +338,26 @@ export default function WalletPage() {
                   <div className="pt-4 border-t border-gray-100 dark:border-white/10">
                     <div className="flex items-center justify-between mb-2">
                       <span className="text-xs font-bold text-gray-600 dark:text-gray-300">
-                        Hoặc nhập số Credits tùy ý:
+                        Hoặc nhập số Credits tùy ý
                       </span>
                       <span className="text-xs font-medium text-gray-400">
-                        Tỷ lệ 100 đ cho 1 Credit
+                        1.000 đ / 1 Credit
                       </span>
                     </div>
 
                     <div className="relative">
                       <input
                         type="number"
-                        min={50}
-                        max={50000}
-                        step={50}
+                        min={10}
+                        max={10000}
+                        step={10}
                         value={isCustomMode ? customCredits || '' : ''}
                         onFocus={() => setIsCustomMode(true)}
                         onChange={(e) => {
                           setIsCustomMode(true)
                           setCustomCredits(Math.max(0, parseInt(e.target.value, 10) || 0))
                         }}
-                        placeholder="Ví dụ: 300, 1500..."
+                        placeholder="Từ 10 đến 10.000"
                         className={`w-full px-4 py-2.5 rounded-xl text-sm font-bold border transition-colors outline-none ${
                           isCustomMode
                             ? isDark
@@ -381,7 +371,7 @@ export default function WalletPage() {
                       <div className="absolute right-3 top-1/2 -translate-y-1/2 flex items-center gap-2">
                         {isCustomMode && customCredits > 0 && (
                           <span className="font-mono text-xs font-bold text-amber-500 dark:text-amber-400">
-                            = {(customCredits * 100).toLocaleString('vi-VN')} đ
+                            {(customCredits * 1000).toLocaleString('vi-VN')} đ
                           </span>
                         )}
                         <span className="text-xs font-bold text-gray-400">Credits</span>
@@ -407,31 +397,24 @@ export default function WalletPage() {
                   {/* Order Line Items */}
                   <div className="space-y-3 text-xs">
                     <div className="flex justify-between items-center text-gray-600 dark:text-gray-300">
-                      <span>Gói đã chọn:</span>
+                      <span>Gói đã chọn</span>
                       <span className="font-bold text-gray-900 dark:text-white">
                         {isCustomMode
-                          ? 'Nạp số lượng tùy chỉnh'
-                          : cleanPackageName(selectedPackage?.packageName || '')}
+                          ? 'Số lượng tùy chỉnh'
+                          : selectedPackage?.packageName || ''}
                       </span>
                     </div>
 
                     <div className="flex justify-between items-center text-gray-600 dark:text-gray-300">
-                      <span>Credits nhận được:</span>
+                      <span>Số lượng nhận</span>
                       <span className="font-black text-amber-500 dark:text-amber-400 text-sm">
                         +{effectiveCredits.toLocaleString('vi-VN')} Credits
                       </span>
                     </div>
 
-                    <div className="flex justify-between items-center text-gray-600 dark:text-gray-300">
-                      <span>Tỷ giá quy đổi:</span>
-                      <span className="font-mono text-gray-500 dark:text-gray-400">
-                        100 đ cho 1 Credit
-                      </span>
-                    </div>
-
                     <div className="border-t border-gray-100 dark:border-white/10 pt-3 flex justify-between items-baseline">
                       <span className="text-sm font-bold text-gray-900 dark:text-white">
-                        Tổng thanh toán:
+                        Tổng thanh toán
                       </span>
                       <span className="text-xl font-mono font-black text-[#007b8b] dark:text-[#00c4de]">
                         {effectivePriceVnd.toLocaleString('vi-VN')} đ
@@ -443,9 +426,9 @@ export default function WalletPage() {
                 <div className="pt-4">
                   <button
                     type="button"
-                    disabled={effectiveCredits <= 0}
+                    disabled={isCustomMode ? customCredits < 10 || customCredits > 10000 : effectiveCredits <= 0}
                     onClick={() => setIsCheckoutModalOpen(true)}
-                    className={`w-full py-3 rounded-xl font-extrabold text-sm transition-all shadow-md cursor-pointer ${
+                    className={`w-full py-3 rounded-xl font-extrabold text-sm transition-all shadow-md cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
                       isDark
                         ? 'bg-[#00c4de] hover:bg-[#38dbf1] text-black active:scale-98'
                         : 'bg-[#007b8b] hover:bg-[#00606d] text-white active:scale-98'

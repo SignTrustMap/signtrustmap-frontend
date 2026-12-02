@@ -10,7 +10,6 @@ import {
   ShieldCheck,
   ClipboardText,
   Coins,
-  CurrencyCircleDollar,
   CheckSquare,
   BookOpen,
   Question,
@@ -119,7 +118,7 @@ export function Sidebar() {
         {
           icon: <Coins size={18} weight="duotone" />,
           label: t('nav.credit_rules'),
-          href: '/credits/rules',
+          href: '/credits',
         },
         {
           icon: <CheckSquare size={18} weight="duotone" />,
@@ -187,11 +186,6 @@ export function Sidebar() {
           label: t('nav.new_types'),
           href: '/catalog/new-types',
           badge: badges.newTypes,
-        },
-        {
-          icon: <CurrencyCircleDollar size={18} weight="duotone" />,
-          label: t('nav.credits'),
-          href: '/credits',
         },
       ],
     },

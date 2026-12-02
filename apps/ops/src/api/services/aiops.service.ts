@@ -122,82 +122,73 @@ export interface ActiveLearningStrategiesResponse {
   default_top_k: number
 }
 
-export interface AiClassItem {
-  class_id: number
-  class_name: string
-  human_readable_name: string
-  prompt: string
-  standard_code?: string
-  name_vi?: string
-  name_en?: string
-  category?: string
+export interface DetectorConfig {
+  active_model: string
+  conf_thresh: number
 }
 
-export interface ClassesResponse {
-  total?: number
-  total_classes?: number
-  prompt_template?: string
-  classes: AiClassItem[]
+export interface ClassifierConfig {
+  active_model: string
+  conf_thresh: number
+  prompt_template: string
+  temperature: number
+}
+
+export interface TimoConfig {
+  alpha: number
+  beta: number
+}
+
+export interface FewShotSupportConfig {
+  shots_per_class: number
+  num_anchors: number
+  num_medoids: number
+  min_crop_size: number
+  min_sharpness: number
+}
+
+export interface ActiveLearningRuntimeConfig {
+  strategy: 'r3_cec' | 'least_confidence' | string
+  query_budget: number
+  aggregation: 'avg' | 'max' | 'min' | 'sum' | string
+  no_detection_score: number
+  min_samples_detector: number
+  min_samples_classifier: number
+  discrepancy_thresh: number
+  auto_trigger_retrain: boolean
+  r3_cec_k_neighbors: number
+  r3_cec_temperature: number
+}
+
+export interface SystemRuntimeConfig {
+  model_idle_timeout: number
+  cuda_device: number
 }
 
 export interface SystemConfigResponse {
-  active_learning: {
-    default_top_k: number
-    default_strategy: string
-    default_aggregation: string
-    no_detection_score: number
-    min_batch_size_detector: number
-    min_batch_size_classifier: number
-    discrepancy_threshold: number
-    auto_trigger_training: boolean
-    dataset_store_path: string
-    r3_cec?: {
-      k_neighbors: number
-      temperature: number
-      query_budget: number
-      apply_calibration: boolean
-      random_state: number
-    }
-    least_confidence?: {
-      aggregation_method: string
-      no_detection_score: number
-    }
+  detector: DetectorConfig
+  classifier: ClassifierConfig
+  timo: TimoConfig
+  few_shot_support: FewShotSupportConfig
+  active_learning: ActiveLearningRuntimeConfig
+  system: SystemRuntimeConfig
+}
+
+export type SystemConfigGroupName = keyof SystemConfigResponse
+
+export interface SystemConfigUpdatePayload {
+  detector?: {
+    conf_thresh?: number
   }
-  timo?: {
-    alpha: number
-    beta: number
-    prompt_template: string
-    normalize_embeddings: boolean
-    classifier_cache_file: string
-  }
-  few_shot_support?: {
-    total_shots_per_class: number
-    num_anchors: number
-    num_medoids: number
-    min_crop_resolution: number
-    min_sharpness_laplacian: number
-    replacement_policy: string
-    preserve_pinned_shots: boolean
-  }
-  detector: {
-    active_model: string
-    default_conf: number
-  }
-  classifier: {
-    active_model: string
-    default_conf: number
+  classifier?: {
+    conf_thresh?: number
+    prompt_template?: string
     temperature?: number
-    prompt_template: string
   }
-  system: {
-    default_device: number
-    model_idle_timeout_seconds: number
-    log_level: string
-  }
-  storage: {
-    minio_endpoint: string
-    minio_bucket: string
-  }
+  timo?: Partial<TimoConfig>
+  few_shot_support?: Partial<FewShotSupportConfig>
+  active_learning?: Partial<ActiveLearningRuntimeConfig>
+  system?: Partial<SystemRuntimeConfig>
 }
 
 export interface ConfigResetResponse {
@@ -216,6 +207,8 @@ export interface ClassifierPoolStatus {
   affected_classes_count: number
   min_samples_threshold: number
   is_eligible_for_rebuild: boolean
+  new_classes_count?: number
+  new_classes?: AddedClassItem[]
   current_hyperparams: Record<string, any>
 }
 
@@ -237,11 +230,22 @@ export interface TrainingDataStatusResponse {
   detector_pool: DetectorPoolStatus
 }
 
+export interface TrainingDataSyncResponse {
+  synced: boolean
+  total_verified: number
+  updated_db_rows: number
+  inserted_db_rows: number
+  total_catalog_support_classes: number
+}
+
 export interface AddedClassItem {
   sign_code: string
   name_vi: string
   name_en: string
   current_verified_count: number
+  support_shot_count?: number
+  source?: 'verified_candidate' | 'support_shot' | 'both' | string
+  preview_image_url?: string | null
   category?: string
 }
 
@@ -307,7 +311,7 @@ export interface RebuildNewModelInfo {
   version_id: number
   version_tag: string
   is_active: boolean
-  sample_count?: number
+  artifact_path?: string
   num_classes?: number
 }
 
@@ -494,6 +498,66 @@ export interface ClassifierEvaluationSamplesParams {
   offset?: number
 }
 
+export interface InferencePredictionItem {
+  class_id: number
+  class_index: number
+  class_name: string
+  confidence: number
+  classify_confidence: number
+  standard_code: string
+  name_vi?: string | null
+  is_new_in_version?: boolean
+}
+
+export interface InferenceDetectionItem {
+  box_xyxy: [number, number, number, number]
+  box_yolo: [number, number, number, number]
+  source: 'detector' | 'full_image_fallback' | string
+  detect_confidence: number
+  detector_label: string
+  top1: InferencePredictionItem
+  top5: InferencePredictionItem[]
+}
+
+export interface InferenceTestClassifierVersionInfo {
+  version_id: number
+  version_tag: string
+  is_active: boolean
+  total_classes: number
+}
+
+export interface InferenceTestResponse {
+  test_id: number
+  status: 'DETECTED' | 'NO_DETECTION' | string
+  original_filename: string
+  s3_key?: string | null
+  image_url: string
+  image_width: number
+  image_height: number
+  detect_conf: number
+  fallback_full_image: boolean
+  detector_version?: {
+    version_id?: number
+    version_tag?: string
+  } | string | null
+  classifier_version: InferenceTestClassifierVersionInfo
+  inference_time_ms: number
+  detections_count: number
+  detections: InferenceDetectionItem[]
+  created_at: string
+}
+
+export interface InferenceTestHistoryParams {
+  classifier_version_id?: number
+  limit?: number
+  offset?: number
+}
+
+export interface InferenceTestHistoryResponse {
+  total: number
+  items: InferenceTestResponse[]
+}
+
 export interface ModelDeployResponse {
   status: string
   message: string
@@ -650,14 +714,16 @@ export const aiopsService = {
   /**
    * Fetch configuration for a specific subsystem group (/api/v1/config/{group_name})
    */
-  getConfigGroup: async (groupName: string): Promise<Record<string, any>> => {
+  getConfigGroup: async <K extends SystemConfigGroupName>(
+    groupName: K | string
+  ): Promise<Record<string, any>> => {
     return edgeFetch<Record<string, any>>(API_ENDPOINTS.AIOPS.CONFIG_GROUP(groupName))
   },
 
   /**
    * Update multiple configuration groups (PATCH /api/v1/config)
    */
-  updateConfig: async (updates: Partial<SystemConfigResponse>): Promise<SystemConfigResponse> => {
+  updateConfig: async (updates: SystemConfigUpdatePayload): Promise<SystemConfigResponse> => {
     return edgeFetch<SystemConfigResponse>(API_ENDPOINTS.AIOPS.CONFIG, {
       method: 'PATCH',
       data: updates,
@@ -668,7 +734,7 @@ export const aiopsService = {
    * Update configuration for a specific subsystem group (PATCH /api/v1/config/{group_name})
    */
   updateConfigGroup: async (
-    groupName: keyof SystemConfigResponse | string,
+    groupName: SystemConfigGroupName | string,
     updates: Record<string, any>
   ): Promise<Record<string, any>> => {
     return edgeFetch<Record<string, any>>(API_ENDPOINTS.AIOPS.CONFIG_GROUP(groupName), {
@@ -698,13 +764,6 @@ export const aiopsService = {
    */
   getStrategies: async (): Promise<ActiveLearningStrategiesResponse> => {
     return edgeFetch<ActiveLearningStrategiesResponse>(API_ENDPOINTS.AIOPS.STRATEGIES)
-  },
-
-  /**
-   * Fetch 100 AI Recognition Classes (VTSDB100)
-   */
-  getClasses: async (): Promise<ClassesResponse> => {
-    return edgeFetch<ClassesResponse>(API_ENDPOINTS.AIOPS.CLASSES)
   },
 
   /**
@@ -807,6 +866,16 @@ export const aiopsService = {
   // ── MLOps Training Data & Lifecycle Operations ────────────────────────────
 
   /**
+   * Sync verified candidates & catalog support shots from Backend to AI DB
+   */
+  syncTrainingData: async (): Promise<TrainingDataSyncResponse> => {
+    return edgeFetch<TrainingDataSyncResponse>(API_ENDPOINTS.AIOPS.TRAINING_DATA_SYNC, {
+      method: 'POST',
+      timeoutMs: 30000,
+    })
+  },
+
+  /**
    * Get training data status and rebuild eligibility
    */
   getTrainingDataStatus: async (): Promise<TrainingDataStatusResponse> => {
@@ -816,8 +885,57 @@ export const aiopsService = {
   /**
    * Compare class sample distribution diff with active or specified model
    */
-  getClassDistributionDiff: async (modelId?: number): Promise<ClassDistributionDiffResponse> => {
-    return edgeFetch<ClassDistributionDiffResponse>(API_ENDPOINTS.AIOPS.TRAINING_DATA_DIFF(modelId))
+  getClassDistributionDiff: async (
+    compareWithVersionId?: number,
+    targetVersionId?: number | string
+  ): Promise<ClassDistributionDiffResponse> => {
+    return edgeFetch<ClassDistributionDiffResponse>(
+      API_ENDPOINTS.AIOPS.TRAINING_DATA_DIFF(compareWithVersionId, targetVersionId)
+    )
+  },
+
+  /**
+   * Run Inference Test Sandbox on an uploaded image
+   */
+  runInferenceTest: async (formData: FormData): Promise<InferenceTestResponse> => {
+    return edgeFetch<InferenceTestResponse>(API_ENDPOINTS.AIOPS.INFERENCE_TEST, {
+      method: 'POST',
+      data: formData,
+      headers: { 'Content-Type': undefined },
+      timeoutMs: 45000,
+    })
+  },
+
+  /**
+   * Fetch saved Inference Test Sandbox history
+   */
+  getInferenceTestHistory: async (
+    params: InferenceTestHistoryParams = {}
+  ): Promise<InferenceTestHistoryResponse> => {
+    return edgeFetch<InferenceTestHistoryResponse>(
+      API_ENDPOINTS.AIOPS.INFERENCE_TEST_HISTORY(params)
+    )
+  },
+
+  /**
+   * Fetch single Inference Test Sandbox result detail
+   */
+  getInferenceTestDetail: async (testId: number | string): Promise<InferenceTestResponse> => {
+    return edgeFetch<InferenceTestResponse>(
+      API_ENDPOINTS.AIOPS.INFERENCE_TEST_HISTORY_DETAIL(testId)
+    )
+  },
+
+  /**
+   * Delete saved Inference Test Sandbox record and MinIO image
+   */
+  deleteInferenceTest: async (
+    testId: number | string
+  ): Promise<{ deleted: boolean; test_id: number }> => {
+    return edgeFetch<{ deleted: boolean; test_id: number }>(
+      API_ENDPOINTS.AIOPS.INFERENCE_TEST_HISTORY_DETAIL(testId),
+      { method: 'DELETE' }
+    )
   },
 
   /**

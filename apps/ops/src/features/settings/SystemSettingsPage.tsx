@@ -16,6 +16,12 @@ import {
   type FreshnessRulePriority,
   type SignCategoryItem,
 } from '@/api/services'
+import { AiopsService, type SystemConfigResponse } from '@/api/services/aiops.service'
+import {
+  mapAiConfigToParameters,
+  parseAiEdgeParamKey,
+  parseTypedAiValue,
+} from './aiConfigParams'
 import {
   ArrowsClockwise,
   CircleNotch,
@@ -27,6 +33,16 @@ interface SwitchDisplayMeta {
   titleEn: string
   descVi: string
   descEn: string
+}
+
+function mergeParametersWithAiConfig(
+  backendParams: SystemParameterItem[],
+  aiConfig: SystemConfigResponse | null | undefined
+): SystemParameterItem[] {
+  if (!aiConfig) return backendParams
+  const aiParams = mapAiConfigToParameters(aiConfig)
+  const nonAiEdgeBackendParams = backendParams.filter((p) => !parseAiEdgeParamKey(p.key))
+  return [...nonAiEdgeBackendParams, ...aiParams]
 }
 
 const DEMO_SWITCH_LABELS: Record<string, SwitchDisplayMeta> = {
@@ -153,15 +169,15 @@ function formatDomainName(rawDomain: string | undefined | null): string {
   return trimmed.charAt(0).toUpperCase() + trimmed.slice(1).toLowerCase()
 }
 
-function getDataTypeName(type: string | undefined, isEn: boolean): string {
+function getDataTypeName(type: string | undefined, _isEn?: boolean): string {
   const t = (type || '').toUpperCase()
-  if (t === 'NUMBER') return isEn ? 'Number' : 'Số thập phân'
-  if (t === 'INTEGER') return isEn ? 'Integer' : 'Số nguyên'
-  if (t === 'BOOLEAN') return isEn ? 'Boolean' : 'Đúng sai'
-  if (t === 'PERCENTAGE') return isEn ? 'Percentage' : 'Phần trăm'
-  if (t === 'DURATION') return isEn ? 'Duration' : 'Thời gian'
-  if (t === 'JSON') return isEn ? 'JSON' : 'Dữ liệu JSON'
-  return isEn ? 'Text' : 'Chuỗi văn bản'
+  if (t === 'NUMBER') return 'Number'
+  if (t === 'INTEGER') return 'Integer'
+  if (t === 'BOOLEAN') return 'Boolean'
+  if (t === 'PERCENTAGE') return 'Percentage'
+  if (t === 'DURATION') return 'Duration'
+  if (t === 'JSON') return 'JSON'
+  return 'String'
 }
 
 export interface ParamTreeNode {
@@ -512,6 +528,8 @@ export default function SystemSettingsPage() {
   const [editDesc, setEditDesc] = useState('')
   const [editReason, setEditReason] = useState('')
   const [isSavingParam, setIsSavingParam] = useState(false)
+  const [isResettingAiConfig, setIsResettingAiConfig] = useState(false)
+  const [confirmResetAiOpen, setConfirmResetAiOpen] = useState(false)
 
   // ── Tab 4: Dynamic Demo Switchboard ──
   const [systemSwitches, setSystemSwitches] = useState<SystemFeatureFlagItem[]>([])
@@ -578,9 +596,10 @@ export default function SystemSettingsPage() {
   const loadSettings = useCallback(async () => {
     setIsLoading(true)
     try {
-      const [paramsRes, consensusRes, matrixRes, rulesRes, catsRes, switchesRes] =
+      const [paramsRes, aiConfigRes, consensusRes, matrixRes, rulesRes, catsRes, switchesRes] =
         await Promise.allSettled([
           systemService.getParameters(),
+          AiopsService.getConfig(),
           systemService.getConsensusConfig(),
           systemService.getRouteMatrix(),
           systemService.listFreshnessRules(),
@@ -588,8 +607,11 @@ export default function SystemSettingsPage() {
           systemService.getSystemSwitches(),
         ])
 
-      if (paramsRes.status === 'fulfilled' && Array.isArray(paramsRes.value)) {
-        setRawParameters(paramsRes.value)
+      const backendParams =
+        paramsRes.status === 'fulfilled' && Array.isArray(paramsRes.value) ? paramsRes.value : []
+      const aiConfig = aiConfigRes.status === 'fulfilled' ? aiConfigRes.value : null
+      if (backendParams.length > 0 || aiConfig) {
+        setRawParameters(mergeParametersWithAiConfig(backendParams, aiConfig))
       }
 
       if (consensusRes.status === 'fulfilled' && consensusRes.value) {
@@ -858,6 +880,33 @@ export default function SystemSettingsPage() {
     setExpandedKeys(new Set())
   }
 
+  async function handleResetAiConfig() {
+    setIsResettingAiConfig(true)
+    try {
+      const res = await AiopsService.resetConfig()
+      if (res?.config) {
+        setRawParameters((prev) => mergeParametersWithAiConfig(prev, res.config))
+      } else {
+        const latest = await AiopsService.getConfig()
+        setRawParameters((prev) => mergeParametersWithAiConfig(prev, latest))
+      }
+      setConfirmResetAiOpen(false)
+      toast.success(
+        isEn ? 'AI parameters restored to defaults.' : 'Đã khôi phục tham số AI về mặc định.'
+      )
+    } catch (err: any) {
+      const detail = err?.response?.data?.detail
+      const detailMsg = typeof detail === 'string' ? detail : undefined
+      toast.error(
+        detailMsg ||
+          err?.message ||
+          (isEn ? 'Could not reset AI parameters.' : 'Không thể khôi phục tham số AI.')
+      )
+    } finally {
+      setIsResettingAiConfig(false)
+    }
+  }
+
   function handleOpenUpdateModal(item: SystemParameterItem) {
     setEditingParam(item)
     setEditValue(typeof item.value === 'object' ? JSON.stringify(item.value) : String(item.value ?? ''))
@@ -953,9 +1002,58 @@ export default function SystemSettingsPage() {
       return
     }
     const targetKey = editingParam.key
+    const aiTarget = parseAiEdgeParamKey(targetKey)
     const trimmedDesc = isParamDescChanged && editDesc.trim() ? editDesc.trim() : undefined
     setIsSavingParam(true)
     try {
+      if (aiTarget) {
+        if (aiTarget.field === 'active_model') {
+          toast.warning(
+            isEn
+              ? 'Active model weights are read-only in /api/v1/config.'
+              : 'Model đang nạp chỉ đọc tại /api/v1/config.'
+          )
+          return
+        }
+        const parsed = parseTypedAiValue(valToSave, editingParam.dataType)
+        if (!parsed.ok) {
+          toast.warning(isEn ? parsed.errorEn : parsed.errorVi)
+          return
+        }
+        const updatedGroup = await AiopsService.updateConfigGroup(aiTarget.group, {
+          [aiTarget.field]: parsed.value,
+        })
+        const nextVal =
+          updatedGroup && updatedGroup[aiTarget.field] !== undefined
+            ? String(updatedGroup[aiTarget.field])
+            : String(parsed.value)
+
+        setRawParameters((prev) =>
+          prev.map((item) =>
+            item.key === targetKey
+              ? {
+                  ...item,
+                  value: nextVal,
+                  description: trimmedDesc ?? item.description,
+                }
+              : item
+          )
+        )
+
+        toast.success(isEn ? `Parameter ${targetKey} updated.` : `Đã cập nhật tham số ${targetKey}.`)
+        setIsParamModalOpen(false)
+        setEditingParam(null)
+
+        AiopsService.getConfig()
+          .then((cfg) => {
+            if (cfg) {
+              setRawParameters((prev) => mergeParametersWithAiConfig(prev, cfg))
+            }
+          })
+          .catch(() => {})
+        return
+      }
+
       const res: any = await systemService.upsertParameter(targetKey, {
         value: valToSave,
         description: trimmedDesc,
@@ -984,17 +1082,30 @@ export default function SystemSettingsPage() {
       setIsParamModalOpen(false)
       setEditingParam(null)
 
-      // Silent background sync of parameters list only
+      // Silent background sync of parameters list only (preserving live AI Edge params)
       systemService
         .getParameters()
         .then((list) => {
           if (Array.isArray(list)) {
-            setRawParameters(list)
+            setRawParameters((prev) => {
+              const currentAiParams = prev.filter((p) => parseAiEdgeParamKey(p.key))
+              if (currentAiParams.length === 0) return list
+              return [
+                ...list.filter((p) => !parseAiEdgeParamKey(p.key)),
+                ...currentAiParams,
+              ]
+            })
           }
         })
         .catch(() => {})
     } catch (err: any) {
-      toast.error(err?.message || (isEn ? 'Could not save parameter.' : 'Không thể lưu tham số.'))
+      const detail = err?.response?.data?.detail
+      const detailMsg = Array.isArray(detail)
+        ? detail.map((d: any) => d?.msg || JSON.stringify(d)).join('; ')
+        : typeof detail === 'string'
+          ? detail
+          : undefined
+      toast.error(detailMsg || err?.message || (isEn ? 'Could not save parameter.' : 'Không thể lưu tham số.'))
     } finally {
       setIsSavingParam(false)
     }
@@ -1765,6 +1876,39 @@ export default function SystemSettingsPage() {
                 >
                   {isEn ? 'Collapse all' : 'Thu gọn tất cả'}
                 </button>
+
+                {!confirmResetAiOpen ? (
+                  <button
+                    type="button"
+                    onClick={() => setConfirmResetAiOpen(true)}
+                    disabled={isResettingAiConfig}
+                    className="px-2.5 py-1.5 text-xs font-semibold rounded-lg border border-rose-200 dark:border-rose-500/30 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/20 transition-colors cursor-pointer shrink-0 disabled:opacity-50"
+                  >
+                    {isEn ? 'Reset AI params' : 'Khôi phục tham số AI'}
+                  </button>
+                ) : (
+                  <div className="inline-flex items-center gap-1.5 bg-rose-50 dark:bg-rose-950/30 border border-rose-300 dark:border-rose-500/40 px-2 py-1 rounded-lg text-xs font-mono shrink-0">
+                    <span className="text-rose-700 dark:text-rose-300 font-bold">
+                      {isEn ? 'Reset AI?' : 'Xác nhận?'}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={handleResetAiConfig}
+                      disabled={isResettingAiConfig}
+                      className="px-2 py-0.5 bg-rose-600 text-white rounded font-bold cursor-pointer disabled:opacity-50"
+                    >
+                      {isResettingAiConfig ? '...' : isEn ? 'Yes' : 'Đồng ý'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setConfirmResetAiOpen(false)}
+                      disabled={isResettingAiConfig}
+                      className="px-1.5 py-0.5 text-gray-600 dark:text-gray-400 hover:underline cursor-pointer"
+                    >
+                      {isEn ? 'Cancel' : 'Hủy'}
+                    </button>
+                  </div>
+                )}
 
                 {/* Thanh tìm kiếm đặt ngay sau 2 nút mở rộng và thu gọn */}
                 <div className="relative flex items-center min-w-[220px] sm:w-64">
