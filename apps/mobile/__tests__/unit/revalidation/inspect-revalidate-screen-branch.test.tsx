@@ -80,17 +80,24 @@ jest.mock('@/feature/upload/utils/video-gps', () => ({
   extractVideoMetadataAsync: (...args: any[]) => mockExtractVideoMeta(...args),
 }));
 
+jest.mock('expo-file-system/legacy', () => ({
+  getInfoAsync: jest.fn(() => Promise.resolve({ exists: true, size: 1024 * 100 })),
+}));
+
 jest.mock('expo-image-picker', () => ({
+  UIImagePickerPresentationStyle: { PAGE_SHEET: 'pageSheet' },
   launchCameraAsync: jest.fn(),
   launchImageLibraryAsync: jest.fn(),
 }));
 
 jest.mock('expo-media-library/legacy', () => ({
   MediaType: { photo: 'photo', video: 'video' },
-  SortBy: { creationTime: 'creationTime' },
+  SortBy: { creationTime: 'creationTime', modificationTime: 'modificationTime' },
   requestPermissionsAsync: jest.fn(),
+  getAlbumsAsync: jest.fn(() => Promise.resolve([])),
   getAssetsAsync: jest.fn(),
   getAssetInfoAsync: jest.fn(),
+  createAssetAsync: jest.fn(),
 }));
 
 const mockCheckIn = jest.fn();
@@ -175,14 +182,15 @@ describe('InspectRevalidateScreen Branch Coverage', () => {
       hasNextPage: false,
     });
     await fireEvent.press(screen.getByLabelText('Chọn ảnh từ thư viện.'));
-    await waitFor(() => expect(screen.getByLabelText('Select p1.png')).toBeTruthy());
+    await waitFor(() => expect(screen.getByLabelText('Chọn p1.png')).toBeTruthy());
 
     (LegacyMediaLibrary.getAssetInfoAsync as jest.Mock).mockResolvedValueOnce({
       localUri: 'file:///p1.png',
       location: { latitude: 10.77, longitude: 106.7 },
       exif: null,
     });
-    await fireEvent.press(screen.getByLabelText('Select p1.png'));
+    await fireEvent.press(screen.getByLabelText('Chọn p1.png'));
+    await fireEvent.press(screen.getByLabelText('Xác nhận chọn 1 tệp'));
     await waitFor(() => expect(mockCheckIn).toHaveBeenCalled());
 
     // Select CHANGED status + enter note
@@ -237,6 +245,15 @@ describe('InspectRevalidateScreen Branch Coverage', () => {
     expect(mockBack).toHaveBeenCalled();
 
     await fireEvent.press(screen.getByLabelText('Chọn ảnh từ thư viện.'));
+    expect(ImagePicker.launchImageLibraryAsync).toHaveBeenCalledWith({
+      allowsMultipleSelection: false,
+      selectionLimit: 1,
+      defaultTab: 'photos',
+      exif: true,
+      mediaTypes: ['images', 'videos'],
+      presentationStyle: 'pageSheet',
+      quality: 1,
+    });
     await fireEvent.press(screen.getByLabelText('Sử dụng GPS thiết bị hiện tại'));
     await waitFor(() => expect(mockFetchFreshGpsLocation).toHaveBeenCalledTimes(1));
 

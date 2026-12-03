@@ -10,6 +10,7 @@ export type SelectedSurveyMedia = {
   assetId?: string;
   gps?: ImageGpsCoordinates | null;
   hasEmbeddedGps?: boolean;
+  isLiveCapture?: boolean;
 };
 
 export type SelectedGpxFile = {

@@ -60,6 +60,7 @@ export type AndroidGalleryModalProps = {
   onConfirm: (assets: SelectedSurveyMedia[]) => void;
   initialSelectedAssetIds?: string[];
   currentSelectedAssets?: SelectedSurveyMedia[];
+  maxSelection?: number;
 };
 
 export function AndroidGalleryModal({
@@ -68,6 +69,7 @@ export function AndroidGalleryModal({
   onConfirm,
   initialSelectedAssetIds = [],
   currentSelectedAssets = [],
+  maxSelection = 3,
 }: AndroidGalleryModalProps) {
   const theme = useTheme();
   const [assets, setAssets] = useState<MediaLibraryAsset[]>([]);
@@ -81,6 +83,7 @@ export function AndroidGalleryModal({
   const [isProcessing, setIsProcessing] = useState(false);
   const isLoadingRef = useRef(false);
   const selectedAlbumRef = useRef<string | undefined>(undefined);
+  const cameraCapturedIdsRef = useRef<Set<string>>(new Set());
 
   const loadAlbums = async () => {
     try {
@@ -144,8 +147,9 @@ export function AndroidGalleryModal({
       setHasNextPage(false);
       setError(undefined);
       selectedAlbumRef.current = undefined;
+      cameraCapturedIdsRef.current.clear();
       setSelectedAlbumId(undefined);
-      setSelectedAssetIds(initialSelectedAssetIds);
+      setSelectedAssetIds(initialSelectedAssetIds.slice(0, maxSelection));
       void loadAlbums();
       void loadPage(undefined, null);
     }
@@ -227,10 +231,15 @@ export function AndroidGalleryModal({
         (cameraAsset as any).location = effectiveCoords;
       }
 
+      cameraCapturedIdsRef.current.add(assetId);
       setAssets((current) => [cameraAsset, ...current]);
       setSelectedAssetIds((prev) => {
         if (prev.includes(assetId)) return prev;
-        if (prev.length >= 3) {
+        if (maxSelection === 1) {
+          setError(undefined);
+          return [assetId];
+        }
+        if (prev.length >= maxSelection) {
           setError(MAX_UPLOAD_FILES_EXCEEDED_MESSAGE);
           return prev;
         }
@@ -252,7 +261,12 @@ export function AndroidGalleryModal({
         return prev.filter((id) => id !== assetId);
       }
 
-      if (prev.length >= 3) {
+      if (maxSelection === 1) {
+        setError(undefined);
+        return [assetId];
+      }
+
+      if (prev.length >= maxSelection) {
         setError(MAX_UPLOAD_FILES_EXCEEDED_MESSAGE);
         return prev;
       }
@@ -269,7 +283,7 @@ export function AndroidGalleryModal({
 
     try {
       const selectedMap = new Map(assets.map((a) => [a.id, a]));
-      const chosenIds = selectedAssetIds.slice(0, 3);
+      const chosenIds = selectedAssetIds.slice(0, maxSelection);
       const processed: SelectedSurveyMedia[] = [];
 
       for (const assetId of chosenIds) {
@@ -434,6 +448,7 @@ export function AndroidGalleryModal({
               duration: asset.duration,
               assetId: asset.id,
               gps: gpsCoordinates ?? null,
+              ...(cameraCapturedIdsRef.current.has(asset.id) ? { isLiveCapture: true } : {}),
             });
           }
         } catch (err) {
@@ -471,28 +486,33 @@ export function AndroidGalleryModal({
           onPress={onClose}
           style={styles.galleryBackdrop}
         />
-        <SafeAreaView
-          edges={['bottom']}
-          style={[styles.galleryScreen, { backgroundColor: theme.backgroundElement }]}
-        >
-          <View style={styles.galleryHandleArea}>
-            <View style={[styles.galleryHandle, { backgroundColor: theme.border }]} />
-          </View>
-          <View style={[styles.galleryHeader, { borderBottomColor: theme.border }]}>
-            <View style={styles.galleryHeading}>
-              <Text style={[styles.galleryTitle, { color: theme.text }]}>Chọn ảnh hoặc video</Text>
-              <Text style={[styles.gallerySubtitle, { color: theme.textSecondary }]}>
-                Tối đa 3 tệp phương tiện (ảnh hoặc video)
-              </Text>
+        <View pointerEvents="box-none" style={styles.gallerySheetPositioner}>
+          <SafeAreaView
+            edges={['bottom']}
+            style={[styles.galleryScreen, { backgroundColor: theme.backgroundElement }]}
+          >
+            <View style={styles.galleryHandleArea}>
+              <View style={[styles.galleryHandle, { backgroundColor: theme.border }]} />
             </View>
-            <AppButton
-              accessibilityLabel="Đóng thư viện ảnh"
-              label="Đóng"
-              onPress={onClose}
-              style={styles.galleryCloseButton}
-              variant="ghost"
-            />
-          </View>
+            <View style={[styles.galleryHeader, { borderBottomColor: theme.border }]}>
+              <View style={styles.galleryHeading}>
+                <Text style={[styles.galleryTitle, { color: theme.text }]}>Chọn ảnh hoặc video</Text>
+                <Text style={[styles.gallerySubtitle, { color: theme.textSecondary }]}>
+                  {maxSelection === 1
+                    ? 'Chọn 1 tệp phương tiện (ảnh hoặc video)'
+                    : `Tối đa ${maxSelection} tệp phương tiện (ảnh hoặc video)`}
+                </Text>
+              </View>
+              <AppButton
+                accessibilityLabel="Đóng"
+                hitSlop={8}
+                onPress={onClose}
+                style={styles.galleryCloseButton}
+                variant="ghost"
+              >
+                <MaterialCommunityIcons color={theme.text} name="close" size={22} />
+              </AppButton>
+            </View>
 
           {/* Album Selector Filter */}
           <View style={[styles.albumFilterContainer, { borderBottomColor: theme.border }]}>
@@ -666,7 +686,9 @@ export function AndroidGalleryModal({
           <View style={[styles.galleryFooterBar, { borderTopColor: theme.border, backgroundColor: theme.backgroundElement }]}>
             <Text style={[styles.gallerySelectedCountText, { color: theme.text }]}>
               {selectedAssetIds.length > 0
-                ? `Đã chọn ${selectedAssetIds.length} tệp (tối đa 3)`
+                ? maxSelection === 1
+                  ? 'Đã chọn 1 tệp'
+                  : `Đã chọn ${selectedAssetIds.length} tệp (tối đa ${maxSelection})`
                 : 'Chưa chọn tệp nào'}
             </Text>
             <AppButton
@@ -677,7 +699,8 @@ export function AndroidGalleryModal({
               style={styles.galleryConfirmButton}
             />
           </View>
-        </SafeAreaView>
+          </SafeAreaView>
+        </View>
       </View>
     </Modal>
   );
@@ -691,6 +714,10 @@ const styles = StyleSheet.create({
   galleryBackdrop: {
     ...StyleSheet.absoluteFill,
     backgroundColor: 'rgba(15, 23, 42, 0.48)',
+  },
+  gallerySheetPositioner: {
+    flex: 1,
+    justifyContent: 'flex-end',
   },
   galleryScreen: {
     height: '85%',
@@ -744,10 +771,12 @@ const styles = StyleSheet.create({
     lineHeight: 17,
   },
   galleryCloseButton: {
+    width: 40,
+    height: 40,
     minHeight: 40,
     borderRadius: Rounded.round,
-    paddingHorizontal: Spacing.two,
-    paddingVertical: Spacing.one,
+    paddingHorizontal: 0,
+    paddingVertical: 0,
   },
   albumFilterContainer: {
     paddingVertical: Spacing.one,
