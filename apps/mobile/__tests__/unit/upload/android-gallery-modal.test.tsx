@@ -360,8 +360,8 @@ describe('AndroidGalleryModal Component', () => {
     expect(mockOnConfirm).not.toHaveBeenCalled();
   });
 
-  it('closes modal when close button is pressed', async () => {
-    const { getByText } = await render(
+  it('closes modal when close icon button or outside backdrop is pressed', async () => {
+    const { getByLabelText, getByTestId } = await render(
       <AndroidGalleryModal
         visible={true}
         onClose={mockOnClose}
@@ -369,11 +369,58 @@ describe('AndroidGalleryModal Component', () => {
       />
     );
 
+    expect(getByTestId('mc-icon-close')).toBeTruthy();
+
     await act(async () => {
-      fireEvent.press(getByText('Đóng'));
+      fireEvent.press(getByLabelText('Đóng'));
     });
 
-    expect(mockOnClose).toHaveBeenCalled();
+    expect(mockOnClose).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      fireEvent.press(getByLabelText('Đóng thư viện ảnh'));
+    });
+
+    expect(mockOnClose).toHaveBeenCalledTimes(2);
+  });
+
+  it('supports single-file selection when maxSelection is 1', async () => {
+    const { getByText, getByLabelText, getAllByLabelText } = await render(
+      <AndroidGalleryModal
+        visible={true}
+        maxSelection={1}
+        onClose={mockOnClose}
+        onConfirm={mockOnConfirm}
+      />
+    );
+
+    expect(getByText('Chọn 1 tệp phương tiện (ảnh hoặc video)')).toBeTruthy();
+
+    await waitFor(() => {
+      expect(getAllByLabelText(/^Chọn /).length).toBe(4);
+    });
+
+    const selectButtons = getAllByLabelText(/^Chọn /);
+    await act(async () => {
+      fireEvent.press(selectButtons[0]);
+    });
+    expect(getByText('Đã chọn 1 tệp')).toBeTruthy();
+
+    // Selecting another item replaces the single selection instead of adding a second
+    await act(async () => {
+      fireEvent.press(selectButtons[2]);
+    });
+    expect(getByText('Đã chọn 1 tệp')).toBeTruthy();
+
+    await act(async () => {
+      fireEvent.press(getByLabelText('Xác nhận chọn 1 tệp'));
+    });
+
+    await waitFor(() => {
+      expect(mockOnConfirm).toHaveBeenCalledWith([
+        expect.objectContaining({ assetId: 'asset-3', type: 'image' }),
+      ]);
+    });
   });
 
   it('renders camera capture button on first square and launches camera when pressed', async () => {
