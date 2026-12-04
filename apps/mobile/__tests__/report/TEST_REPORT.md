@@ -1,8 +1,8 @@
 # Automated Test & Coverage Report
 
-> **Generated:** 2026-12-04 12:46:29 UTC  
+> **Generated:** 2026-12-04 12:57:25 UTC  
 > **Overall Status:** ✅ PASSED  
-> **Execution Duration:** 20.94s  
+> **Execution Duration:** 11.78s  
 > **Target Package:** `apps/mobile`  
 
 ---
@@ -11,8 +11,8 @@
 
 | Category | Total | Passed | Failed | Skipped | Pass Rate |
 | :--- | :---: | :---: | :---: | :---: | :---: |
-| **Test Suites** | 2 | 2 | 0 | 0 | 100.0% |
-| **Tests** | 19 | 19 | 0 | 0 | 100.0% |
+| **Test Suites** | 3 | 3 | 0 | 0 | 100.0% |
+| **Tests** | 16 | 16 | 0 | 0 | 100.0% |
 
 ## 2. Code Coverage Overview
 
@@ -270,6 +270,7 @@
 
 | Test Suite | Tests | Duration | Status |
 | :--- | :---: | :---: | :---: |
-| `apps/mobile/__tests__/unit/revalidation/inspect-revalidate-screen-branch.test.tsx` | 4 / 4 | 14.43s | ✅ Pass |
-| `apps/mobile/__tests__/unit/revalidation/inspect-revalidate-screen.test.tsx` | 15 / 15 | 5.57s | ✅ Pass |
+| `apps/mobile/__tests__/unit/review/sign-catalog-and-notifications-branch.test.tsx` | 3 / 3 | 9.12s | ✅ Pass |
+| `apps/mobile/__tests__/unit/navigation/notification-flow.test.tsx` | 8 / 8 | 1.70s | ✅ Pass |
+| `apps/mobile/__tests__/unit/navigation/notifications-api.test.ts` | 5 / 5 | 0.51s | ✅ Pass |
 
