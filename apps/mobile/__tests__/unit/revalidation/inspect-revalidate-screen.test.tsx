@@ -219,6 +219,26 @@ describe('InspectRevalidateScreen', () => {
     );
   });
 
+  it('uses router.back and prevents double-tap when navigation history exists', async () => {
+    const canGoBack = jest.fn(() => true);
+    (useRouter as jest.Mock).mockReturnValue({
+      ...mockRouter,
+      canGoBack,
+    });
+
+    const { getByLabelText } = await render(<InspectRevalidateScreen />);
+
+    const backBtn = getByLabelText('Quay lại bản đồ tái thẩm định');
+    await act(async () => {
+      fireEvent.press(backBtn);
+      fireEvent.press(backBtn);
+    });
+
+    expect(canGoBack).toHaveBeenCalledTimes(1);
+    expect(mockRouter.back).toHaveBeenCalledTimes(1);
+    expect(mockRouter.replace).not.toHaveBeenCalled();
+  });
+
   it('allows user to select different status options (STILL_ACTIVE, REMOVED, CHANGED)', async () => {
     const { getByLabelText } = await render(<InspectRevalidateScreen />);
 

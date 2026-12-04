@@ -143,6 +143,11 @@ export function RevalidationMapScreen() {
   const [activeZoomId, setActiveZoomId] = useState<ZoomThresholdId>(
     initialFocusCoord ? 'detail' : 'area',
   );
+  const lastAppliedSnapKeyRef = useRef<string | null>(
+    initialFocusCoord
+      ? `${params.snapLon ?? ''}:${params.snapLat ?? ''}:${params.snapRequestId ?? ''}`
+      : null,
+  );
   const [isZoomMenuOpen, setIsZoomMenuOpen] = useState(false);
   const [isLocating, setIsLocating] = useState(false);
   const [isSignListOpen, setIsSignListOpen] = useState(false);
@@ -266,6 +271,7 @@ export function RevalidationMapScreen() {
   }, [boundsSigns, allRevalTasks, revalTasks, initialSign]);
 
   // Derive selectedSign dynamically: user override > initialSign > selectedSignId
+  const lastMatchedSignRef = useRef<RouteSign | null>(null);
   const selectedSign = useMemo<RouteSign | null>(() => {
     if (overrideSign !== undefined) {
       return overrideSign;
@@ -275,7 +281,22 @@ export function RevalidationMapScreen() {
     }
     if (params.selectedSignId && rawSigns.length > 0) {
       const found = rawSigns.find((s) => s.id === params.selectedSignId);
-      if (found) return found;
+      if (found) {
+        const prev = lastMatchedSignRef.current;
+        if (
+          prev &&
+          prev.id === found.id &&
+          prev.taskId === found.taskId &&
+          prev.freshnessScore === found.freshnessScore &&
+          prev.status === found.status &&
+          prev.coordinate[0] === found.coordinate[0] &&
+          prev.coordinate[1] === found.coordinate[1]
+        ) {
+          return prev;
+        }
+        lastMatchedSignRef.current = found;
+        return found;
+      }
     }
     return null;
   }, [overrideSign, initialSign, params.selectedSignId, rawSigns]);
@@ -297,23 +318,31 @@ export function RevalidationMapScreen() {
     };
   }, [params.snapLon, params.snapLat, initialSign]);
 
-  // Snap camera and restore selection when navigating with coordinates
-  useEffect(() => {
-    if (params.snapLon && params.snapLat) {
-      const lon = parseFloat(params.snapLon);
-      const lat = parseFloat(params.snapLat);
-      if (!Number.isNaN(lon) && !Number.isNaN(lat)) {
-        // eslint-disable-next-line react-hooks/set-state-in-effect
-        setFocusCoordinate([lon, lat]);
-        setFocusRequestId((prev) => prev + 1);
-        setZoomLevel(17.5);
-        setActiveZoomId('detail');
-      }
-    }
-  }, [params.snapLon, params.snapLat, params.snapRequestId]);
+  // Automatically snap map camera when a sign is selected (skip duplicate when already snapped via params)
+  const lastSnappedSignIdRef = useRef<string | null>(
+    initialFocusCoord && params.selectedSignId ? params.selectedSignId : null,
+  );
 
-  // Automatically snap map camera when a sign is selected
-  const lastSnappedSignIdRef = useRef<string | null>(null);
+  // Snap camera and restore selection when navigating with updated snap params (skip duplicate on initial mount)
+  useEffect(() => {
+    if (!params.snapLon || !params.snapLat) return;
+    const snapKey = `${params.snapLon}:${params.snapLat}:${params.snapRequestId ?? ''}`;
+    if (lastAppliedSnapKeyRef.current === snapKey) return;
+
+    const lon = parseFloat(params.snapLon);
+    const lat = parseFloat(params.snapLat);
+    if (!Number.isNaN(lon) && !Number.isNaN(lat)) {
+      lastAppliedSnapKeyRef.current = snapKey;
+      if (params.selectedSignId) {
+        lastSnappedSignIdRef.current = params.selectedSignId;
+      }
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setFocusCoordinate([lon, lat]);
+      setFocusRequestId((prev) => prev + 1);
+      setZoomLevel(17.5);
+      setActiveZoomId('detail');
+    }
+  }, [params.snapLon, params.snapLat, params.snapRequestId, params.selectedSignId]);
 
   useEffect(() => {
     if (selectedSign && selectedSign.id !== lastSnappedSignIdRef.current) {
@@ -328,6 +357,8 @@ export function RevalidationMapScreen() {
         setZoomLevel(17.5);
         setActiveZoomId('detail');
       }
+    } else if (!selectedSign) {
+      lastSnappedSignIdRef.current = null;
     }
   }, [selectedSign]);
 
@@ -342,14 +373,26 @@ export function RevalidationMapScreen() {
       targetOffset = -(effectiveHeight + 12);
     }
 
-    Animated.spring(buttonsTranslateY, {
+    const anim = Animated.spring(buttonsTranslateY, {
       toValue: targetOffset,
       damping: 22,
       mass: 0.8,
       stiffness: 220,
       useNativeDriver: true,
-    }).start();
+    });
+    anim.start();
+    return () => {
+      anim.stop?.();
+    };
   }, [isSignListOpen, signListHeight, selectedSign, detailsCardHeight, buttonsTranslateY]);
+
+  const handleDetailsCardHeightChange = useCallback((nextHeight: number) => {
+    setDetailsCardHeight((prev) => (Math.abs(prev - nextHeight) > 1 ? nextHeight : prev));
+  }, []);
+
+  const handleSignListHeightChange = useCallback((nextHeight: number) => {
+    setSignListHeight((prev) => (Math.abs(prev - nextHeight) > 1 ? nextHeight : prev));
+  }, []);
 
   // Snap to current location handler
   const handleSnapLocation = useCallback(() => {
@@ -514,7 +557,7 @@ export function RevalidationMapScreen() {
     const taskCreatedAt =
       matchedTask?.lastVerifiedDate || (sign.taskId ? sign.lastVerifiedAt : '') || '';
 
-    router.replace({
+    router.push({
       pathname: '/work/inspect-revalidate',
       params: {
         signId: sign.id,
@@ -1174,7 +1217,7 @@ export function RevalidationMapScreen() {
       {/* Sign List Panel */}
       {isSignListOpen ? (
         <View
-          onLayout={(e) => setSignListHeight(e.nativeEvent.layout.height)}
+          onLayout={(e) => handleSignListHeightChange(e.nativeEvent.layout.height)}
           style={[
             styles.signListPanel,
             {
@@ -1322,7 +1365,7 @@ export function RevalidationMapScreen() {
       {/* Selected Sign Details Bottom Card */}
       {selectedSign && !isSignListOpen ? (
         <RevalidationSignDetailsCard
-          onCardHeightChange={setDetailsCardHeight}
+          onCardHeightChange={handleDetailsCardHeightChange}
           onClose={() => setOverrideSign(null)}
           onRevalidate={handleRevalidateAction}
           sign={selectedSign}

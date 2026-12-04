@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { memo, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Image as ExpoImage } from 'expo-image';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
@@ -35,7 +35,7 @@ export function getFreshnessInfo(sign: RouteSign) {
   };
 }
 
-export function RevalidationSignMarker({
+function RevalidationSignMarkerComponent({
   sign,
   isSelected = false,
   isDimmed = false,
@@ -104,6 +104,21 @@ export function RevalidationSignMarker({
     </View>
   );
 }
+
+export const RevalidationSignMarker = memo(
+  RevalidationSignMarkerComponent,
+  (prev, next) =>
+    prev.isSelected === next.isSelected &&
+    prev.isDimmed === next.isDimmed &&
+    prev.sign.id === next.sign.id &&
+    prev.sign.taskId === next.sign.taskId &&
+    prev.sign.imageUrl === next.sign.imageUrl &&
+    prev.sign.actualCropUrl === next.sign.actualCropUrl &&
+    prev.sign.freshnessScore === next.sign.freshnessScore &&
+    prev.sign.status === next.sign.status &&
+    prev.sign.name === next.sign.name &&
+    prev.sign.signCode === next.sign.signCode,
+);
 
 const styles = StyleSheet.create({
   container: {

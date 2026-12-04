@@ -244,7 +244,7 @@ describe('RevalidationMapScreen', () => {
       fireEvent.press(inspectBtn);
     });
 
-    expect(mockRouter.replace).toHaveBeenCalledWith(
+    expect(mockRouter.push).toHaveBeenCalledWith(
       expect.objectContaining({
         pathname: '/work/inspect-revalidate',
         params: expect.objectContaining({

@@ -3,9 +3,10 @@ import { Animated } from 'react-native';
 import { fireEvent, render, waitFor } from '@testing-library/react-native';
 
 const mockReplace = jest.fn();
+const mockPush = jest.fn();
 let mockParams: any = {};
 jest.mock('expo-router', () => ({
-  useRouter: () => ({ replace: mockReplace }),
+  useRouter: () => ({ push: mockPush, replace: mockReplace }),
   useLocalSearchParams: () => mockParams,
 }));
 
@@ -137,7 +138,7 @@ describe('RevalidationMapScreen Branch Coverage', () => {
     await fireEvent.press(screen.getAllByLabelText(/Đến biển báo/)[0]);
     await waitFor(() => expect(screen.getByTestId('trigger-reval')).toBeTruthy());
     await fireEvent.press(screen.getByTestId('trigger-reval'));
-    expect(mockReplace).toHaveBeenCalledWith(expect.objectContaining({ pathname: '/work/inspect-revalidate' }));
+    expect(mockPush).toHaveBeenCalledWith(expect.objectContaining({ pathname: '/work/inspect-revalidate' }));
 
     // Search input matching signs & places + clear button
     await fireEvent.changeText(screen.getByLabelText('Tìm kiếm vị trí trên bản đồ tái thẩm định'), 'P.102');

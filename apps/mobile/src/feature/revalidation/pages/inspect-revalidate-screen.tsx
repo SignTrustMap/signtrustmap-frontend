@@ -221,6 +221,7 @@ export function InspectRevalidateScreen() {
   const { session } = useSession();
   const params = useLocalSearchParams<InspectRevalidateParams>();
   const scrollViewRef = useRef<ScrollView>(null);
+  const isNavigatingBackRef = useRef(false);
 
   // Carried target sign metadata
   const signId = params.signId || '';
@@ -391,9 +392,18 @@ export function InspectRevalidateScreen() {
 
   /**
    * Top navigation Back button:
-   * Navigates back to the revalidation map and explicitly snaps to the selected sign coordinate!
+   * Pops back cleanly when RevalidationMapScreen is still in the stack (avoiding MapLibre remount/JS crash),
+   * or falls back to router.replace with snap coordinates when opened without back history.
    */
   const handleNavigateBack = useCallback(() => {
+    if (isNavigatingBackRef.current) return;
+    isNavigatingBackRef.current = true;
+
+    if (typeof router.canGoBack === 'function' && router.canGoBack()) {
+      router.back();
+      return;
+    }
+
     if (targetLat !== undefined && targetLon !== undefined) {
       router.replace({
         pathname: '/work/revalidation-map',

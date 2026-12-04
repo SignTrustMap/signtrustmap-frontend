@@ -1,13 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   Animated,
-  LayoutAnimation,
   PanResponder,
-  Platform,
   Pressable,
   ScrollView,
   Text,
-  UIManager,
   View,
 } from 'react-native';
 import { Image } from 'expo-image';
@@ -44,10 +41,6 @@ function normalizeMediaUrl(url?: string | null): string | undefined {
   return trimmed;
 }
 
-if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) {
-  UIManager.setLayoutAnimationEnabledExperimental(true);
-}
-
 interface RevalidationSignDetailsCardProps {
   sign: RouteSign;
   taskId?: string;
@@ -73,6 +66,15 @@ export function RevalidationSignDetailsCard({
   const [copiedCoords, setCopiedCoords] = useState(false);
   const [copiedTaskId, setCopiedTaskId] = useState<string | null>(null);
   const [inspectPhotoUrl, setInspectPhotoUrl] = useState<string | null>(null);
+  const copyCoordsTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const copyTaskTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyCoordsTimerRef.current) clearTimeout(copyCoordsTimerRef.current);
+      if (copyTaskTimerRef.current) clearTimeout(copyTaskTimerRef.current);
+    };
+  }, []);
 
   const lat = sign.coordinate?.[1] ?? (sign as any)?.latitude;
   const lng = sign.coordinate?.[0] ?? (sign as any)?.longitude;
@@ -82,7 +84,8 @@ export function RevalidationSignDetailsCard({
       if (lat !== undefined && lng !== undefined) {
         await Clipboard.setStringAsync(`${lat}, ${lng}`);
         setCopiedCoords(true);
-        setTimeout(() => setCopiedCoords(false), 2000);
+        if (copyCoordsTimerRef.current) clearTimeout(copyCoordsTimerRef.current);
+        copyCoordsTimerRef.current = setTimeout(() => setCopiedCoords(false), 2000);
       }
     } catch (err) {
       console.warn('[RevalidationSignDetailsCard] Failed to copy coordinates:', err);
@@ -94,7 +97,8 @@ export function RevalidationSignDetailsCard({
       console.log(taskId);
       await Clipboard.setStringAsync(taskId);
       setCopiedTaskId(taskId);
-      setTimeout(() => setCopiedTaskId(null), 2000);
+      if (copyTaskTimerRef.current) clearTimeout(copyTaskTimerRef.current);
+      copyTaskTimerRef.current = setTimeout(() => setCopiedTaskId(null), 2000);
     } catch (err) {
       console.warn('[RevalidationSignDetailsCard] Failed to copy Task ID:', err);
     }
@@ -129,7 +133,7 @@ export function RevalidationSignDetailsCard({
     setIsExpanded(true);
     slideAnim.setValue(50);
     opacityAnim.setValue(0);
-    Animated.parallel([
+    const anim = Animated.parallel([
       Animated.spring(slideAnim, {
         toValue: 0,
         damping: 22,
@@ -142,7 +146,11 @@ export function RevalidationSignDetailsCard({
         duration: 180,
         useNativeDriver: true,
       }),
-    ]).start();
+    ]);
+    anim.start();
+    return () => {
+      anim.stop?.();
+    };
   }, [sign.id, slideAnim, opacityAnim]);
 
   const { scorePercent, isStale, isModerate, isFresh } = getFreshnessInfo(sign);
@@ -150,7 +158,6 @@ export function RevalidationSignDetailsCard({
 
   // Toggle expand / collapse
   const toggleExpanded = () => {
-    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
     setIsExpanded((prev) => !prev);
   };
 
@@ -159,11 +166,9 @@ export function RevalidationSignDetailsCard({
     PanResponder.create({
       onStartShouldSetPanResponder: () => true,
       onPanResponderRelease: (_, gestureState) => {
-        if (gestureState.dy < -20 && !isExpanded) {
-          LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+        if (gestureState.dy < -20) {
           setIsExpanded(true);
-        } else if (gestureState.dy > 20 && isExpanded) {
-          LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+        } else if (gestureState.dy > 20) {
           setIsExpanded(false);
         }
       },

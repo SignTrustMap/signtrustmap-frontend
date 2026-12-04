@@ -1,5 +1,5 @@
 import type { CameraRef, MapRef, StyleSpecification } from '@maplibre/maplibre-react-native';
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import type { RouteSign } from '@/api/navigation/navigation';
@@ -83,9 +83,26 @@ export function RevalidationMapView({
   const theme = useTheme();
   const mapRef = useRef<MapRef>(null);
   const cameraRef = useRef<CameraRef>(null);
+  const isMapReadyRef = useRef(false);
+  const isMountedRef = useRef(true);
+  const boundsTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const lastHandledFocusRequestIdRef = useRef(focusRequestId);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+      isMapReadyRef.current = false;
+      if (boundsTimerRef.current) {
+        clearTimeout(boundsTimerRef.current);
+        boundsTimerRef.current = null;
+      }
+    };
+  }, []);
 
   const reportBounds = useCallback(
     (rawBounds?: [number, number, number, number]) => {
+      if (!isMountedRef.current) return;
       if (!Array.isArray(rawBounds) || rawBounds.length < 4) return;
       const [minLon, minLat, maxLon, maxLat] = rawBounds;
       if (
@@ -104,7 +121,14 @@ export function RevalidationMapView({
   const mapLibre = loadMapLibre();
 
   useEffect(() => {
-    if (zoomRequestId === 0 || zoomLevel === undefined || !cameraRef.current) return;
+    if (
+      zoomRequestId === 0 ||
+      zoomLevel === undefined ||
+      !isMapReadyRef.current ||
+      !cameraRef.current
+    ) {
+      return;
+    }
     try {
       void cameraRef.current.setStop({
         zoom: zoomLevel,
@@ -117,22 +141,38 @@ export function RevalidationMapView({
   }, [zoomLevel, zoomRequestId]);
 
   useEffect(() => {
-    if (focusRequestId === 0 || !isValidCoordinate(focusCoordinate)) return;
-    if (cameraRef.current) {
-      try {
-        cameraRef.current.flyTo({
-          center: focusCoordinate,
-          duration: 700,
-          zoom: zoomLevel ?? 14.5,
-        });
-      } catch {
-        // Ignore if native camera ref is not yet ready; declarative Camera stop still applies.
-      }
+    if (
+      focusRequestId === 0 ||
+      focusRequestId === lastHandledFocusRequestIdRef.current ||
+      !isValidCoordinate(focusCoordinate)
+    ) {
+      return;
     }
-    const timer = setTimeout(() => {
-      void mapRef.current?.getBounds().then(reportBounds).catch(() => {});
+    lastHandledFocusRequestIdRef.current = focusRequestId;
+
+    // Defer imperative flyTo until native MapLibre finishes loading to avoid bridge/JS thread crashes on mount
+    if (!isMapReadyRef.current || !cameraRef.current) {
+      return;
+    }
+
+    try {
+      cameraRef.current.flyTo({
+        center: focusCoordinate,
+        duration: 700,
+        zoom: zoomLevel ?? 14.5,
+      });
+    } catch {
+      // Ignore if native camera ref is not yet ready; declarative Camera stop still applies.
+    }
+
+    if (boundsTimerRef.current) {
+      clearTimeout(boundsTimerRef.current);
+    }
+    boundsTimerRef.current = setTimeout(() => {
+      if (isMountedRef.current) {
+        void mapRef.current?.getBounds().then(reportBounds).catch(() => {});
+      }
     }, 800);
-    return () => clearTimeout(timer);
   }, [focusCoordinate, focusRequestId, zoomLevel, reportBounds]);
 
   const cameraCenter: [number, number] = isValidCoordinate(focusCoordinate)
@@ -141,7 +181,10 @@ export function RevalidationMapView({
       ? userCoordinate
       : [106.6955, 10.7769];
 
-  const isFlyingToFocus = isValidCoordinate(focusCoordinate) || isValidCoordinate(userCoordinate);
+  const validSigns = useMemo(
+    () => signs.filter((sign) => isValidCoordinate(sign.coordinate)),
+    [signs],
+  );
 
   if (!mapLibre) {
     return (
@@ -166,6 +209,8 @@ export function RevalidationMapView({
       logo={false}
       mapStyle={openStreetMapStyle}
       onDidFinishLoadingMap={() => {
+        isMapReadyRef.current = true;
+        lastHandledFocusRequestIdRef.current = focusRequestId;
         void mapRef.current?.getBounds().then(reportBounds).catch(() => {});
       }}
       onPress={() => onMapPress?.()}
@@ -179,8 +224,8 @@ export function RevalidationMapView({
     >
       <Camera
         center={cameraCenter}
-        duration={isFlyingToFocus ? 700 : 0}
-        easing={isFlyingToFocus ? 'fly' : undefined}
+        duration={isMapReadyRef.current ? 700 : 0}
+        easing={isMapReadyRef.current ? 'fly' : undefined}
         key="reval-camera"
         maxZoom={19}
         minZoom={10}
@@ -189,9 +234,7 @@ export function RevalidationMapView({
       />
 
       {/* Render Verified Signs with Freshness Indicators */}
-      {signs
-        .filter((sign) => isValidCoordinate(sign.coordinate))
-        .map((sign) => {
+      {validSigns.map((sign) => {
           const isSelected = selectedSignId === sign.id;
           const isDimmed = Boolean(selectedSignId && !isSelected);
           return (
