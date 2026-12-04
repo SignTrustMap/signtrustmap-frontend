@@ -59,7 +59,6 @@ export function DriverWork({
           {/* Standout Action: Missions */}
           <WorkActionBadge
             accentColor={theme.primary}
-            count={incompleteMissionsCount > 0 ? incompleteMissionsCount : undefined}
             icon="trophy-outline"
             label="Nhiệm vụ"
             onPress={() =>
@@ -73,7 +72,6 @@ export function DriverWork({
           {/* Standout Action: Driver Navigation History */}
           <WorkActionBadge
             accentColor={theme.primary}
-            count={driverSessionsTotal}
             icon="map-clock-outline"
             label="Lịch sử di chuyển"
             onPress={() => router.push('/work/navigation-history')}

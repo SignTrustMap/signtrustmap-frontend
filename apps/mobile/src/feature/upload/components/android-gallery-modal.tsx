@@ -14,7 +14,6 @@ import {
   Modal,
   Platform,
   Pressable,
-  ScrollView,
   StyleSheet,
   Text,
   View,
@@ -22,6 +21,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AppButton } from '@/components/button';
+import { GalleryAlbumFilter } from '@/components/gallery-album-filter';
 import {
   IMAGE_SIZE_EXCEEDED_MESSAGE,
   MAX_UPLOAD_FILES_EXCEEDED_MESSAGE,
@@ -165,9 +165,9 @@ export function AndroidGalleryModal({
   const handleLaunchCamera = async () => {
     if (isProcessing) return;
     try {
+      setError(undefined);
       const hasPermission = await ensureCameraPermission();
       if (!hasPermission) {
-        setError('Ứng dụng cần quyền camera để chụp ảnh.');
         return;
       }
 
@@ -466,10 +466,16 @@ export function AndroidGalleryModal({
     >
       <View style={styles.galleryModalRoot}>
         <Pressable
-          accessibilityLabel="Đóng thư viện ảnh"
+          accessibilityLabel="Đóng vùng ngoài thư viện ảnh"
           accessibilityRole="button"
           onPress={onClose}
           style={styles.galleryBackdrop}
+          testID="gallery-backdrop"
+        />
+        <Pressable
+          accessible={false}
+          onPress={onClose}
+          style={styles.galleryBackdropSpacer}
         />
         <SafeAreaView
           edges={['bottom']}
@@ -485,78 +491,27 @@ export function AndroidGalleryModal({
                 Tối đa 3 tệp phương tiện (ảnh hoặc video)
               </Text>
             </View>
-            <AppButton
+            <Pressable
               accessibilityLabel="Đóng thư viện ảnh"
-              label="Đóng"
+              accessibilityRole="button"
+              hitSlop={8}
               onPress={onClose}
-              style={styles.galleryCloseButton}
-              variant="ghost"
-            />
+              style={({ pressed }) => [
+                styles.galleryCloseButton,
+                { opacity: pressed ? 0.65 : 1 },
+              ]}
+              testID="gallery-close-button"
+            >
+              <MaterialCommunityIcons color={theme.text} name="close" size={22} />
+            </Pressable>
           </View>
 
           {/* Album Selector Filter */}
-          <View style={[styles.albumFilterContainer, { borderBottomColor: theme.border }]}>
-            <ScrollView
-              contentContainerStyle={styles.albumFilterList}
-              horizontal
-              showsHorizontalScrollIndicator={false}
-            >
-              <Pressable
-                accessibilityLabel="Tất cả ảnh và video"
-                accessibilityRole="button"
-                onPress={() => handleSelectAlbum(undefined)}
-                style={[
-                  styles.albumPill,
-                  {
-                    backgroundColor: selectedAlbumId === undefined ? theme.primary : theme.backgroundElement,
-                    borderColor: selectedAlbumId === undefined ? theme.primary : theme.border,
-                  },
-                ]}
-              >
-                <Text
-                  style={[
-                    styles.albumPillText,
-                    {
-                      color: selectedAlbumId === undefined ? '#FFFFFF' : theme.text,
-                      fontWeight: selectedAlbumId === undefined ? '700' : '500',
-                    },
-                  ]}
-                >
-                  Tất cả
-                </Text>
-              </Pressable>
-              {albums.map((album) => {
-                const isSelected = selectedAlbumId === album.id;
-                return (
-                  <Pressable
-                    accessibilityLabel={`Album ${album.title}`}
-                    accessibilityRole="button"
-                    key={album.id}
-                    onPress={() => handleSelectAlbum(album.id)}
-                    style={[
-                      styles.albumPill,
-                      {
-                        backgroundColor: isSelected ? theme.primary : theme.backgroundElement,
-                        borderColor: isSelected ? theme.primary : theme.border,
-                      },
-                    ]}
-                  >
-                    <Text
-                      style={[
-                        styles.albumPillText,
-                        {
-                          color: isSelected ? '#FFFFFF' : theme.text,
-                          fontWeight: isSelected ? '700' : '500',
-                        },
-                      ]}
-                    >
-                      {album.title}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </ScrollView>
-          </View>
+          <GalleryAlbumFilter
+            albums={albums}
+            onSelectAlbum={handleSelectAlbum}
+            selectedAlbumId={selectedAlbumId}
+          />
 
           {error ? (
             <Text accessibilityRole="alert" style={styles.galleryErrorText}>
@@ -691,6 +646,12 @@ const styles = StyleSheet.create({
   galleryBackdrop: {
     ...StyleSheet.absoluteFill,
     backgroundColor: 'rgba(15, 23, 42, 0.48)',
+    zIndex: 0,
+  },
+  galleryBackdropSpacer: {
+    flex: 1,
+    width: '100%',
+    zIndex: 1,
   },
   galleryScreen: {
     height: '85%',
@@ -706,6 +667,7 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.12,
     shadowRadius: 18,
     elevation: 8,
+    zIndex: 1,
   },
   galleryHandleArea: {
     minHeight: 28,
@@ -744,30 +706,11 @@ const styles = StyleSheet.create({
     lineHeight: 17,
   },
   galleryCloseButton: {
-    minHeight: 40,
+    width: 40,
+    height: 40,
     borderRadius: Rounded.round,
-    paddingHorizontal: Spacing.two,
-    paddingVertical: Spacing.one,
-  },
-  albumFilterContainer: {
-    paddingVertical: Spacing.one,
-    borderBottomWidth: 1,
-  },
-  albumFilterList: {
-    paddingHorizontal: Spacing.three,
-    gap: Spacing.one,
-    flexDirection: 'row',
     alignItems: 'center',
-  },
-  albumPill: {
-    paddingHorizontal: Spacing.two,
-    paddingVertical: 6,
-    borderRadius: Rounded.round,
-    borderWidth: 1,
-  },
-  albumPillText: {
-    fontFamily: Fonts.body,
-    fontSize: 13,
+    justifyContent: 'center',
   },
   galleryErrorText: {
     color: '#B42318',

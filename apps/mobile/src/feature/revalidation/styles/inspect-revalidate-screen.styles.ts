@@ -403,15 +403,22 @@ export const styles = StyleSheet.create({
   galleryBackdrop: {
     ...StyleSheet.absoluteFill,
     backgroundColor: 'rgba(15, 23, 42, 0.5)',
+    zIndex: 0,
+  },
+  galleryBackdropSpacer: {
+    flex: 1,
+    width: '100%',
+    zIndex: 1,
   },
   galleryScreen: {
-    height: '80%',
+    height: '85%',
     width: '100%',
     maxWidth: MaxContentWidth,
     alignSelf: 'center',
     borderTopLeftRadius: Rounded.xlg,
     borderTopRightRadius: Rounded.xlg,
     overflow: 'hidden',
+    zIndex: 1,
   },
   galleryHandleArea: {
     minHeight: 24,
@@ -442,8 +449,11 @@ export const styles = StyleSheet.create({
     fontSize: 12,
   },
   galleryCloseButton: {
-    paddingHorizontal: Spacing.two,
-    paddingVertical: 6,
+    width: 40,
+    height: 40,
+    borderRadius: Rounded.round,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   galleryErrorText: {
     color: '#DC2626',

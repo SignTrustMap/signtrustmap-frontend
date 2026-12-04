@@ -72,9 +72,15 @@ jest.mock('expo-media-library/legacy', () => ({
       location: { latitude: 10.7769, longitude: 106.7009 },
     }),
   ),
+  getAlbumsAsync: jest.fn(() =>
+    Promise.resolve([
+      { id: 'album-camera', title: 'Camera', assetCount: 10 },
+      { id: 'album-download', title: 'Download', assetCount: 4 },
+    ]),
+  ),
   requestPermissionsAsync: jest.fn(() => Promise.resolve({ status: 'granted' })),
   MediaType: { photo: 'photo', video: 'video' },
-  SortBy: { creationTime: 'creationTime' },
+  SortBy: { creationTime: 'creationTime', modificationTime: 'modificationTime' },
 }));
 
 jest.mock('@tanstack/react-query', () => ({
@@ -397,6 +403,78 @@ describe('InspectRevalidateScreen', () => {
 
       expect(mockSubmitRevalidation).toHaveBeenCalled();
       expect(getByText('Network error 500')).toBeTruthy();
+    } finally {
+      Platform.OS = originalOS;
+    }
+  });
+
+  it('supports album filtering, X close button, and backdrop dismiss in Android gallery modal', async () => {
+    const LegacyMediaLibrary = require('expo-media-library/legacy');
+    const { Platform } = require('react-native');
+    const originalOS = Platform.OS;
+    Platform.OS = 'android';
+
+    try {
+      const { getByLabelText, getByTestId, queryByText } = await render(
+        <InspectRevalidateScreen />,
+      );
+
+      await act(async () => {
+        fireEvent.press(getByLabelText(/Chọn ảnh từ thư viện/i));
+      });
+
+      await waitFor(() => {
+        expect(getByLabelText('Album Camera')).toBeTruthy();
+        expect(getByLabelText('Album Download')).toBeTruthy();
+      });
+
+      expect(queryByText('Đóng')).toBeNull();
+
+      await act(async () => {
+        fireEvent.press(getByLabelText('Album Camera'));
+      });
+
+      expect(LegacyMediaLibrary.getAssetsAsync).toHaveBeenCalledWith(
+        expect.objectContaining({
+          album: 'album-camera',
+        }),
+      );
+
+      await act(async () => {
+        fireEvent.press(getByLabelText('Tất cả ảnh và video'));
+      });
+
+      expect(LegacyMediaLibrary.getAssetsAsync).toHaveBeenLastCalledWith(
+        expect.not.objectContaining({
+          album: expect.anything(),
+        }),
+      );
+
+      // Tap outside backdrop closes the modal
+      await act(async () => {
+        fireEvent.press(getByTestId('revalidation-gallery-backdrop'));
+      });
+
+      await waitFor(() => {
+        expect(queryByText('Chọn hình ảnh / video bằng chứng')).toBeNull();
+      });
+
+      // Re-open and close with X button
+      await act(async () => {
+        fireEvent.press(getByLabelText(/Chọn ảnh từ thư viện/i));
+      });
+
+      await waitFor(() => {
+        expect(getByTestId('revalidation-gallery-close-button')).toBeTruthy();
+      });
+
+      await act(async () => {
+        fireEvent.press(getByTestId('revalidation-gallery-close-button'));
+      });
+
+      await waitFor(() => {
+        expect(queryByText('Chọn hình ảnh / video bằng chứng')).toBeNull();
+      });
     } finally {
       Platform.OS = originalOS;
     }

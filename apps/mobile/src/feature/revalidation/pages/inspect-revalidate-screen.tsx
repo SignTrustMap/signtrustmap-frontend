@@ -25,7 +25,6 @@ import type { ImagePickerAsset } from 'expo-image-picker';
 
 import { useQueryClient } from '@tanstack/react-query';
 import {
-  CAMERA_PERMISSION_REQUIRED_MESSAGE,
   CANNOT_OPEN_CAMERA_MESSAGE,
   CANNOT_OPEN_MEDIA_LIBRARY_MESSAGE,
   CANNOT_READ_SELECTED_FILE_MESSAGE,
@@ -38,6 +37,7 @@ import {
 } from '@/constants/message';
 
 import { AppButton } from '@/components/button';
+import { GalleryAlbumFilter } from '@/components/gallery-album-filter';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useSession } from '@/context/session-provider';
@@ -273,12 +273,16 @@ export function InspectRevalidateScreen() {
   // Android custom gallery modal state
   const [isAndroidGalleryVisible, setIsAndroidGalleryVisible] = useState(false);
   const [androidGalleryAssets, setAndroidGalleryAssets] = useState<MediaLibraryAsset[]>([]);
+  const [androidGalleryAlbums, setAndroidGalleryAlbums] = useState<LegacyMediaLibrary.Album[]>([]);
+  const [selectedAlbumId, setSelectedAlbumId] = useState<string>();
   const [androidGalleryCursor, setAndroidGalleryCursor] = useState<string>();
   const [androidGalleryHasNextPage, setAndroidGalleryHasNextPage] = useState(false);
   const [androidGalleryError, setAndroidGalleryError] = useState<string>();
   const [isAndroidGalleryLoading, setIsAndroidGalleryLoading] = useState(false);
   const [selectingAndroidAssetId, setSelectingAndroidAssetId] = useState<string>();
   const isLoadingAndroidGallery = useRef(false);
+  const selectedAlbumRef = useRef<string | undefined>(undefined);
+  const galleryRequestIdRef = useRef(0);
 
   // Proximity Calculation (prioritize server check-in distance if available)
   const distanceFromTarget =
@@ -397,30 +401,67 @@ export function InspectRevalidateScreen() {
     }
   };
 
+  const loadAndroidGalleryAlbums = async () => {
+    try {
+      if (typeof LegacyMediaLibrary.getAlbumsAsync !== 'function') {
+        setAndroidGalleryAlbums([]);
+        return;
+      }
+      const userAlbums = await LegacyMediaLibrary.getAlbumsAsync({
+        includeSmartAlbums: true,
+      });
+      const validAlbums = (userAlbums || []).filter((a) => (a.assetCount ?? 0) > 0);
+      setAndroidGalleryAlbums(validAlbums);
+    } catch (error) {
+      console.warn('[InspectRevalidate] Unable to load media albums:', error);
+    }
+  };
+
   // Android media library pagination loader
-  const loadAndroidGalleryPage = async (after?: string) => {
-    if (isLoadingAndroidGallery.current) return;
+  const loadAndroidGalleryPage = async (after?: string, targetAlbum?: string | null) => {
+    if (after && isLoadingAndroidGallery.current) return;
+    const requestId = ++galleryRequestIdRef.current;
     isLoadingAndroidGallery.current = true;
     setIsAndroidGalleryLoading(true);
     setAndroidGalleryError(undefined);
 
     try {
-      const page = await LegacyMediaLibrary.getAssetsAsync({
+      const effectiveAlbum =
+        targetAlbum !== undefined
+          ? targetAlbum === null
+            ? undefined
+            : targetAlbum
+          : selectedAlbumRef.current;
+
+      const sortField =
+        LegacyMediaLibrary.SortBy.modificationTime ?? LegacyMediaLibrary.SortBy.creationTime;
+
+      const options: LegacyMediaLibrary.AssetsOptions = {
         after,
         first: ANDROID_GALLERY_PAGE_SIZE,
         mediaType: [LegacyMediaLibrary.MediaType.photo, LegacyMediaLibrary.MediaType.video],
-        sortBy: [[LegacyMediaLibrary.SortBy.creationTime, false]],
-      });
+        sortBy: [[sortField, false]],
+      };
+      if (effectiveAlbum) {
+        options.album = effectiveAlbum;
+      }
+
+      const page = await LegacyMediaLibrary.getAssetsAsync(options);
+
+      if (requestId !== galleryRequestIdRef.current) return;
 
       setAndroidGalleryAssets((current) => (after ? [...current, ...page.assets] : page.assets));
       setAndroidGalleryCursor(page.endCursor);
       setAndroidGalleryHasNextPage(page.hasNextPage);
     } catch (error) {
+      if (requestId !== galleryRequestIdRef.current) return;
       console.warn('[InspectRevalidate] Unable to load Android gallery:', error);
       setAndroidGalleryError(UNABLE_TO_LOAD_PHOTO_LIBRARY_SIMPLE_MESSAGE);
     } finally {
-      isLoadingAndroidGallery.current = false;
-      setIsAndroidGalleryLoading(false);
+      if (requestId === galleryRequestIdRef.current) {
+        isLoadingAndroidGallery.current = false;
+        setIsAndroidGalleryLoading(false);
+      }
     }
   };
 
@@ -430,12 +471,26 @@ export function InspectRevalidateScreen() {
       setPickerError(MEDIA_LIBRARY_PERMISSION_REQUIRED_PHOTOS_MESSAGE);
       return;
     }
+    selectedAlbumRef.current = undefined;
+    setSelectedAlbumId(undefined);
     setAndroidGalleryAssets([]);
     setAndroidGalleryCursor(undefined);
     setAndroidGalleryHasNextPage(false);
     setAndroidGalleryError(undefined);
     setIsAndroidGalleryVisible(true);
-    await loadAndroidGalleryPage();
+    void loadAndroidGalleryAlbums();
+    await loadAndroidGalleryPage(undefined, null);
+  };
+
+  const handleSelectAlbum = (albumId?: string) => {
+    if (selectedAlbumRef.current === albumId) return;
+    selectedAlbumRef.current = albumId;
+    setSelectedAlbumId(albumId);
+    setAndroidGalleryAssets([]);
+    setAndroidGalleryCursor(undefined);
+    setAndroidGalleryHasNextPage(false);
+    setAndroidGalleryError(undefined);
+    void loadAndroidGalleryPage(undefined, albumId ?? null);
   };
 
   const handleSelectAndroidAsset = async (asset: MediaLibraryAsset) => {
@@ -531,7 +586,6 @@ export function InspectRevalidateScreen() {
     try {
       const hasPermission = await ensureCameraPermission();
       if (!hasPermission) {
-        setPickerError(CAMERA_PERMISSION_REQUIRED_MESSAGE);
         return;
       }
 
@@ -784,10 +838,16 @@ export function InspectRevalidateScreen() {
       >
         <View style={styles.galleryModalRoot}>
           <Pressable
-            accessibilityLabel="Đóng thư viện ảnh"
+            accessibilityLabel="Đóng vùng ngoài thư viện ảnh"
             accessibilityRole="button"
             onPress={() => setIsAndroidGalleryVisible(false)}
             style={styles.galleryBackdrop}
+            testID="revalidation-gallery-backdrop"
+          />
+          <Pressable
+            accessible={false}
+            onPress={() => setIsAndroidGalleryVisible(false)}
+            style={styles.galleryBackdropSpacer}
           />
           <SafeAreaView
             edges={['bottom']}
@@ -805,14 +865,27 @@ export function InspectRevalidateScreen() {
                   Dữ liệu tọa độ GPS gốc sẽ được kiểm tra đối chiếu
                 </Text>
               </View>
-              <AppButton
-                accessibilityLabel="Đóng"
-                label="Đóng"
+              <Pressable
+                accessibilityLabel="Đóng thư viện ảnh"
+                accessibilityRole="button"
+                hitSlop={8}
                 onPress={() => setIsAndroidGalleryVisible(false)}
-                style={styles.galleryCloseButton}
-                variant="ghost"
-              />
+                style={({ pressed }) => [
+                  styles.galleryCloseButton,
+                  { opacity: pressed ? 0.65 : 1 },
+                ]}
+                testID="revalidation-gallery-close-button"
+              >
+                <MaterialCommunityIcons color={theme.text} name="close" size={22} />
+              </Pressable>
             </View>
+
+            {/* Album Selector Filter */}
+            <GalleryAlbumFilter
+              albums={androidGalleryAlbums}
+              onSelectAlbum={handleSelectAlbum}
+              selectedAlbumId={selectedAlbumId}
+            />
 
             {androidGalleryError ? (
               <Text accessibilityRole="alert" style={styles.galleryErrorText}>
@@ -827,6 +900,17 @@ export function InspectRevalidateScreen() {
               ListFooterComponent={
                 androidGalleryHasNextPage ? (
                   <ActivityIndicator color={theme.primary} style={styles.galleryFooterLoader} />
+                ) : androidGalleryAssets.length === 0 ? (
+                  <View style={styles.galleryEmptyState}>
+                    {isAndroidGalleryLoading ? (
+                      <ActivityIndicator color={theme.primary} size="large" />
+                    ) : null}
+                    <Text style={[styles.galleryEmptyText, { color: theme.textSecondary }]}>
+                      {isAndroidGalleryLoading
+                        ? 'Đang tải tệp phương tiện…'
+                        : 'Không tìm thấy ảnh hoặc video nào'}
+                    </Text>
+                  </View>
                 ) : null
               }
               numColumns={3}

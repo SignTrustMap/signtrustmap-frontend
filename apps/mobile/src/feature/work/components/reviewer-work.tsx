@@ -68,7 +68,10 @@ export function ReviewerWork({
   );
   const myClaimsResult = useMyBountyClaims?.({ status: 'CLAIMED' }, isReviewer);
   const activeClaims = useMemo(
-    () => (Array.isArray(myClaimsResult?.data) ? myClaimsResult.data.filter((c) => isActiveQuestClaim(c)) : []),
+    () =>
+      Array.isArray(myClaimsResult?.data)
+        ? myClaimsResult.data.filter((c) => isActiveQuestClaim(c))
+        : [],
     [myClaimsResult?.data],
   );
   const activeCandidateClaims = useMemo(
@@ -87,7 +90,8 @@ export function ReviewerWork({
   const reviewQueueTotal =
     propReviewQueueTotal ?? Math.max(reviewQueueData?.total ?? 0, activeCandidateClaims.length);
   const revalEvidenceCount =
-    propRevalEvidenceCount ?? Math.max(revalEvidenceQueueData?.total ?? 0, activeRevalClaims.length);
+    propRevalEvidenceCount ??
+    Math.max(revalEvidenceQueueData?.total ?? 0, activeRevalClaims.length);
 
   const handleOpenCandidateReview = () => {
     if (reviewQueueTotal <= 0 && activeCandidateClaims.length === 0) {
@@ -159,7 +163,6 @@ export function ReviewerWork({
           <WorkActionBadge
             accessibilityLabel="Nhận nhiệm vụ thẩm định tại chỗ"
             accentColor={theme.primary}
-            count={availableQuestsCount}
             icon="compass-outline"
             label="Nhiệm vụ thẩm định"
             onPress={() => router.push('/work/bounty-board')}
@@ -170,7 +173,7 @@ export function ReviewerWork({
           <WorkActionBadge
             accessibilityLabel="Thẩm định các hồ sơ chờ xử lý"
             accentColor={theme.primary}
-            badgeLabel={reviewQueueTotal > 0 ? `${reviewQueueTotal} MỚI` : undefined}
+            badgeLabel={reviewQueueTotal > 0 ? `${reviewQueueTotal}` : undefined}
             count={reviewQueueTotal}
             icon="shield-check"
             label="Duyệt khảo sát"
@@ -207,7 +210,6 @@ export function ReviewerWork({
           {/* Missions */}
           <WorkActionBadge
             accentColor={theme.primary}
-            count={incompleteMissionsCount > 0 ? incompleteMissionsCount : undefined}
             icon="trophy-outline"
             label="Nhiệm vụ"
             onPress={() =>
@@ -234,7 +236,6 @@ export function ReviewerWork({
           {/* Reviewer Stats */}
           <WorkActionBadge
             accentColor={theme.primary}
-            count={reviewerStats?.totalReviews}
             icon="chart-timeline-variant-shimmer"
             label="Thống kê của bạn"
             onPress={() => router.push('/work/reviewer-stats')}

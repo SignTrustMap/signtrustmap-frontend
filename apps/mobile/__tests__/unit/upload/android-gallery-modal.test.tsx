@@ -360,8 +360,8 @@ describe('AndroidGalleryModal Component', () => {
     expect(mockOnConfirm).not.toHaveBeenCalled();
   });
 
-  it('closes modal when close button is pressed', async () => {
-    const { getByText } = await render(
+  it('closes modal when X close button or backdrop is pressed', async () => {
+    const { getByLabelText, getByTestId, queryByText } = await render(
       <AndroidGalleryModal
         visible={true}
         onClose={mockOnClose}
@@ -369,11 +369,19 @@ describe('AndroidGalleryModal Component', () => {
       />
     );
 
+    expect(queryByText('Đóng')).toBeNull();
+
     await act(async () => {
-      fireEvent.press(getByText('Đóng'));
+      fireEvent.press(getByLabelText('Đóng thư viện ảnh'));
     });
 
-    expect(mockOnClose).toHaveBeenCalled();
+    expect(mockOnClose).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      fireEvent.press(getByTestId('gallery-backdrop'));
+    });
+
+    expect(mockOnClose).toHaveBeenCalledTimes(2);
   });
 
   it('renders camera capture button on first square and launches camera when pressed', async () => {
