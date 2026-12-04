@@ -21,8 +21,9 @@ export function getFreshnessInfo(sign: RouteSign) {
 
   const isStale =
     sign.status === 'RETIRED' ||
+    Boolean(sign.taskId) ||
     (scorePercent !== undefined && scorePercent < 50) ||
-    (scorePercent === undefined && (sign.status === 'STALE' || Boolean(sign.taskId)));
+    (scorePercent === undefined && sign.status === 'STALE');
 
   const isModerate = !isStale && scorePercent !== undefined && scorePercent >= 50 && scorePercent < 80;
   const isFresh = !isStale && scorePercent !== undefined && scorePercent >= 80;
