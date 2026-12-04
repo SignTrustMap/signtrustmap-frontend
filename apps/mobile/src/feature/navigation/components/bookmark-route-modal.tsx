@@ -344,38 +344,8 @@ export function BookmarkRouteModal({
             <View style={styles.categoryPickerList}>
               {SIGN_CATEGORIES.map((cat) => {
                 const isChecked = bookmarkCategories.has(cat.id);
-                const targetSavedRouteId = activeSavedRouteId || savedRouteData?.id;
 
-  const handleDeleteBookmark = useCallback(async () => {
-    if (!targetSavedRouteId) return;
-
-    setIsDeletingBookmark(true);
-    setBookmarkError("");
-    try {
-      await deleteSavedRouteMutation.mutateAsync(targetSavedRouteId);
-      await setActivePresetId(null);
-      await refetchPresets();
-      onDeleted?.(targetSavedRouteId);
-      onShowToast("Đã hủy lưu lộ trình!");
-      onClose();
-    } catch (err: any) {
-      setBookmarkError(
-        err?.message || "Không thể hủy lưu lộ trình. Vui lòng thử lại.",
-      );
-    } finally {
-      setIsDeletingBookmark(false);
-    }
-  }, [
-    targetSavedRouteId,
-    deleteSavedRouteMutation,
-    setActivePresetId,
-    refetchPresets,
-    onDeleted,
-    onShowToast,
-    onClose,
-  ]);
-
-  return (
+                return (
                   <Pressable
                     key={cat.id}
                     accessibilityLabel={`Biển ${cat.label}, ${isChecked ? "đã bao gồm" : "chưa bao gồm"}`}
