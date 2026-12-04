@@ -18,18 +18,49 @@ export function revalidationTaskToBountyQuest(
   userCoords?: BountyCoords,
 ): BountyQuestItem {
   const rawAny = raw as Record<string, any>;
-  const rawSignType = rawAny.signType ?? rawAny.sign_type;
+  const rawVerifiedSign = rawAny.verifiedSign ?? rawAny.verified_sign ?? rawAny.sign;
+  const rawSignType =
+    rawAny.signType ??
+    rawAny.sign_type ??
+    rawVerifiedSign?.signType ??
+    rawVerifiedSign?.sign_type;
 
   const signCode: string | null =
-    raw.sign_code ?? raw.signCode ?? rawSignType?.signCode ?? rawSignType?.sign_code ?? null;
+    raw.sign_code ??
+    raw.signCode ??
+    rawSignType?.signCode ??
+    rawSignType?.sign_code ??
+    rawVerifiedSign?.signCode ??
+    rawVerifiedSign?.sign_code ??
+    null;
   const nameVi: string | null =
-    raw.name_vi ?? raw.nameVi ?? rawSignType?.nameVi ?? rawSignType?.name_vi ?? null;
+    raw.name_vi ??
+    raw.nameVi ??
+    rawSignType?.nameVi ??
+    rawSignType?.name_vi ??
+    rawVerifiedSign?.nameVi ??
+    rawVerifiedSign?.name_vi ??
+    null;
   const nameEn: string | null =
-    raw.name_en ?? raw.nameEn ?? rawSignType?.nameEn ?? rawSignType?.name_en ?? null;
+    raw.name_en ??
+    raw.nameEn ??
+    rawSignType?.nameEn ??
+    rawSignType?.name_en ??
+    rawVerifiedSign?.nameEn ??
+    rawVerifiedSign?.name_en ??
+    null;
   const signName = nameVi || nameEn || signCode || null;
 
   const rawLat =
-    raw.latitude ?? rawAny.lat ?? rawAny.location?.lat ?? rawAny.location?.latitude ?? null;
+    raw.latitude ??
+    rawAny.lat ??
+    rawAny.location?.lat ??
+    rawAny.location?.latitude ??
+    rawVerifiedSign?.latitude ??
+    rawVerifiedSign?.lat ??
+    rawVerifiedSign?.location?.lat ??
+    rawVerifiedSign?.location?.latitude ??
+    null;
   const rawLon =
     raw.longitude ??
     rawAny.lon ??
@@ -37,6 +68,12 @@ export function revalidationTaskToBountyQuest(
     rawAny.location?.lon ??
     rawAny.location?.lng ??
     rawAny.location?.longitude ??
+    rawVerifiedSign?.longitude ??
+    rawVerifiedSign?.lon ??
+    rawVerifiedSign?.lng ??
+    rawVerifiedSign?.location?.lon ??
+    rawVerifiedSign?.location?.lng ??
+    rawVerifiedSign?.location?.longitude ??
     null;
 
   const parsedLat = rawLat != null ? Number(rawLat) : NaN;
@@ -80,14 +117,47 @@ export function revalidationTaskToBountyQuest(
         ? Number(raw.sign_type_id)
         : raw.signTypeId != null
           ? Number(raw.signTypeId)
-          : null,
+          : rawSignType?.id != null
+            ? Number(rawSignType.id)
+            : null,
     signCode,
     signName,
-    signCropUrl: raw.sign_crop_url ?? raw.signCropUrl ?? rawAny.cropUrl ?? rawAny.crop_url ?? null,
-    bestFrameUrl: null,
-    roadName: raw.road_name ?? raw.roadName ?? null,
-    displayAddress: raw.display_address ?? raw.displayAddress ?? null,
-    nearestLocation: rawAny.nearestLocation ?? rawAny.nearest_location ?? null,
+    signCropUrl:
+      raw.sign_crop_url ??
+      raw.signCropUrl ??
+      rawAny.cropUrl ??
+      rawAny.crop_url ??
+      rawVerifiedSign?.signCropUrl ??
+      rawVerifiedSign?.sign_crop_url ??
+      rawVerifiedSign?.cropUrl ??
+      rawVerifiedSign?.crop_url ??
+      null,
+    bestFrameUrl:
+      rawAny.bestFrameUrl ??
+      rawAny.best_frame_url ??
+      rawAny.frameUrl ??
+      rawAny.frame_url ??
+      rawVerifiedSign?.bestFrameUrl ??
+      rawVerifiedSign?.frameUrl ??
+      null,
+    roadName:
+      raw.road_name ??
+      raw.roadName ??
+      rawVerifiedSign?.roadName ??
+      rawVerifiedSign?.road_name ??
+      null,
+    displayAddress:
+      raw.display_address ??
+      raw.displayAddress ??
+      rawVerifiedSign?.displayAddress ??
+      rawVerifiedSign?.display_address ??
+      null,
+    nearestLocation:
+      rawAny.nearestLocation ??
+      rawAny.nearest_location ??
+      rawVerifiedSign?.nearestLocation ??
+      rawVerifiedSign?.nearest_location ??
+      null,
     latitude,
     longitude,
     distanceMeters,
@@ -100,45 +170,38 @@ export function revalidationTaskToBountyQuest(
 }
 
 /**
- * Sorts quest items by distance ascending using existing distanceMeters or user coordinates,
- * placing items without valid coordinates at the end while preserving original order on ties.
+ * Normalizes text for accent-insensitive Vietnamese search matching.
  */
-export function sortQuestsByNearest(
+export function normalizeQuestSearchText(value?: string | null): string {
+  if (!value) return '';
+  return value
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/đ/g, 'd')
+    .replace(/Đ/g, 'D')
+    .toLowerCase()
+    .trim();
+}
+
+/**
+ * Filters bounty quest items by location keywords across resolved address, road name,
+ * and nearest location fields (accent-insensitive).
+ */
+export function filterQuestsByLocation(
   list: BountyQuestItem[],
-  userCoords?: BountyCoords,
+  query?: string | null,
 ): BountyQuestItem[] {
-  const hasUserCoords =
-    userCoords?.latitude != null &&
-    userCoords?.longitude != null &&
-    isValidCoordinate([userCoords.longitude, userCoords.latitude]);
+  const normalizedQuery = normalizeQuestSearchText(query);
+  if (!normalizedQuery) return list;
 
-  const resolveDistance = (item: BountyQuestItem): number => {
-    if (typeof item.distanceMeters === 'number' && Number.isFinite(item.distanceMeters)) {
-      return item.distanceMeters;
-    }
-    if (
-      hasUserCoords &&
-      item.latitude != null &&
-      item.longitude != null &&
-      isValidCoordinate([item.longitude, item.latitude])
-    ) {
-      return calculateDistanceMeters(
-        [userCoords!.longitude!, userCoords!.latitude!],
-        [item.longitude, item.latitude],
-      );
-    }
-    return Number.POSITIVE_INFINITY;
-  };
+  const tokens = normalizedQuery.split(/\s+/).filter(Boolean);
+  if (tokens.length === 0) return list;
 
-  return list
-    .map((item, index) => {
-      const dist = resolveDistance(item);
-      const enriched =
-        item.distanceMeters == null && Number.isFinite(dist)
-          ? { ...item, distanceMeters: dist }
-          : item;
-      return { item: enriched, dist, index };
-    })
-    .sort((a, b) => (a.dist !== b.dist ? a.dist - b.dist : a.index - b.index))
-    .map((entry) => entry.item);
+  return list.filter((item) => {
+    const haystack = normalizeQuestSearchText(
+      [item.nearestLocation, item.displayAddress, item.roadName].filter(Boolean).join(' '),
+    );
+    if (!haystack) return false;
+    return tokens.every((token) => haystack.includes(token));
+  });
 }

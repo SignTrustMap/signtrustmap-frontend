@@ -1,17 +1,18 @@
 import { useCallback, useEffect, useMemo } from 'react';
 
 import { useInfiniteRevalidationTasks } from '@/feature/revalidation/hooks/use-revalidation';
+import { useResolvedQuestAddresses } from '@/feature/work/hooks/use-resolved-quest-addresses';
 import { BountyQuestListView } from '@/feature/work/components/bounty-quest-list-view';
 import {
+  filterQuestsByLocation,
   revalidationTaskToBountyQuest,
-  sortQuestsByNearest,
   type BountyCoords,
 } from '@/feature/work/utils/bounty-quest-helpers';
 import type { BountyQuestItem } from '@/types/bountyBoardType';
 
 export interface RevalidationQuestsListProps {
   coords: BountyCoords;
-  sortByNearest: boolean;
+  searchQuery?: string;
   refreshSignal: number;
   claimingTargetId?: string | null;
   onClaim: (quest: BountyQuestItem) => void;
@@ -24,28 +25,19 @@ export interface RevalidationQuestsListProps {
  */
 export function RevalidationQuestsList({
   coords,
-  sortByNearest,
+  searchQuery,
   refreshSignal,
   claimingTargetId,
   onClaim,
   onRefreshLocation,
 }: RevalidationQuestsListProps) {
-  const queryParams = useMemo(() => {
-    const hasCoords = coords.latitude != null && coords.longitude != null;
-    if (sortByNearest && hasCoords) {
-      return {
-        pageSize: 20,
-        status: 'OPEN',
-        sort: 'distance' as const,
-        lat: coords.latitude,
-        lon: coords.longitude,
-      };
-    }
-    return {
+  const queryParams = useMemo(
+    () => ({
       pageSize: 20,
       status: 'OPEN',
-    };
-  }, [coords.latitude, coords.longitude, sortByNearest]);
+    }),
+    [],
+  );
 
   const {
     data,
@@ -63,7 +55,7 @@ export function RevalidationQuestsList({
     }
   }, [refreshSignal, refetch]);
 
-  const quests = useMemo(() => {
+  const baseQuests = useMemo(() => {
     const seenIds = new Set<string>();
     const mapped: BountyQuestItem[] = [];
 
@@ -75,8 +67,15 @@ export function RevalidationQuestsList({
       }
     }
 
-    return sortByNearest ? sortQuestsByNearest(mapped, coords) : mapped;
-  }, [data?.pages, coords, sortByNearest]);
+    return mapped;
+  }, [data?.pages, coords]);
+
+  const resolvedQuests = useResolvedQuestAddresses(baseQuests);
+
+  const quests = useMemo(
+    () => filterQuestsByLocation(resolvedQuests, searchQuery),
+    [resolvedQuests, searchQuery],
+  );
 
   const handleEndReached = useCallback(() => {
     if (hasNextPage && !isFetchingNextPage) {
@@ -84,11 +83,20 @@ export function RevalidationQuestsList({
     }
   }, [hasNextPage, isFetchingNextPage, fetchNextPage]);
 
+  const trimmedSearch = searchQuery?.trim() ?? '';
+  const hasSearchQuery = trimmedSearch.length > 0;
+
   return (
     <BountyQuestListView
       claimingTargetId={claimingTargetId}
-      emptySubtitle="Hiện chưa có biển báo nào cần kiểm tra lại. Vui lòng kéo xuống để tải lại danh sách."
-      emptyTitle="Không có biển báo cần kiểm tra lại"
+      emptySubtitle={
+        hasSearchQuery
+          ? `Không có biển cần kiểm tra lại nào khớp với "${trimmedSearch}". Hãy thử tên đường hoặc khu vực khác.`
+          : 'Hiện chưa có biển báo nào cần kiểm tra lại. Vui lòng kéo xuống để tải lại danh sách.'
+      }
+      emptyTitle={
+        hasSearchQuery ? 'Không tìm thấy nhiệm vụ phù hợp' : 'Không có biển báo cần kiểm tra lại'
+      }
       isFetchingNextPage={isFetchingNextPage}
       isLoading={isLoading && !data}
       isRefetching={isRefetching}

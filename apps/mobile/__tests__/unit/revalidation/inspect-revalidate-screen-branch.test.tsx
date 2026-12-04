@@ -312,4 +312,36 @@ describe('InspectRevalidateScreen Branch Coverage', () => {
     await fireEvent.press(screen.getByLabelText('Sử dụng GPS thiết bị hiện tại'));
     await waitFor(() => expect(mockFetchFreshGpsLocation).toHaveBeenCalledTimes(2));
   });
+
+  it('hides GPS proximity and daily limit error messages until the user selects a conclusion option', async () => {
+    mockFetchFreshGpsLocation.mockResolvedValue({
+      latitude: 10.8,
+      longitude: 106.75,
+      accuracy: 5,
+    });
+    mockCheckIn.mockResolvedValue({
+      distanceMeters: 6400,
+      isWithinProximity: false,
+      dailyLimitReached: true,
+      remainingSubmissionsToday: 0,
+    });
+
+    const screen = await render(<InspectRevalidateScreen />);
+
+    await waitFor(() => {
+      expect(screen.getByText('Cách vị trí biển báo cũ 6400m')).toBeTruthy();
+    });
+
+    // No error alerts or limit errors before choosing an option
+    expect(screen.queryByText(/Bằng chứng cách xa 6400m/)).toBeNull();
+    expect(screen.queryByText(/Nhiệm vụ đã đủ lượt nộp hôm nay/)).toBeNull();
+    expect(screen.getByLabelText('Vui lòng chọn kết luận tái thẩm định')).toBeTruthy();
+
+    // Selecting an option reveals the validation error messages
+    await fireEvent.press(screen.getByLabelText('Vẫn hoạt động'));
+
+    expect(screen.getByText('Bằng chứng cách xa 6400m. Tối đa cho phép 50m.')).toBeTruthy();
+    expect(screen.getByText('Nhiệm vụ đã đủ lượt nộp hôm nay (3/3).')).toBeTruthy();
+    expect(screen.getByLabelText('Đã đạt giới hạn 3 lượt nộp/ngày')).toBeTruthy();
+  });
 });

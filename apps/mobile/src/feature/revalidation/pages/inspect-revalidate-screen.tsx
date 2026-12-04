@@ -373,16 +373,19 @@ export function InspectRevalidateScreen() {
     isOpeningGallery ||
     isDailyLimitReached;
 
+  const hasSelectedStatus = Boolean(evidenceType);
+  const showProximityError = hasSelectedStatus && isWithinProximity === false;
+
   // Dynamic submit button label based on current validation state
   let submitButtonLabel = needsMediaUpload
     ? 'Gửi bằng chứng tái thẩm định'
     : 'Gửi kết quả tái thẩm định';
   if (isSubmitting) {
     submitButtonLabel = needsMediaUpload ? 'Đang gửi bằng chứng…' : 'Đang gửi kết quả…';
-  } else if (isDailyLimitReached) {
-    submitButtonLabel = 'Đã đạt giới hạn 3 lượt nộp/ngày';
   } else if (!evidenceType) {
     submitButtonLabel = 'Vui lòng chọn kết luận tái thẩm định';
+  } else if (isDailyLimitReached) {
+    submitButtonLabel = 'Đã đạt giới hạn 3 lượt nộp/ngày';
   } else if (needsMediaUpload && !selectedMedia) {
     submitButtonLabel = 'Tải lên ảnh hoặc video bằng chứng';
   } else if (needsMediaUpload && isMediaCapturedBeforeTask) {
@@ -1246,11 +1249,11 @@ export function InspectRevalidateScreen() {
                 styles.gpsGuardrailCard,
                 {
                   backgroundColor: theme.backgroundElement,
-                  borderWidth: isWithinProximity !== null ? 1 : 0,
+                  borderWidth: isWithinProximity === true || showProximityError ? 1 : 0,
                   borderColor:
                     isWithinProximity === true
                       ? '#10B981'
-                      : isWithinProximity === false
+                      : showProximityError
                         ? '#EF4444'
                         : 'transparent',
                 },
@@ -1261,14 +1264,14 @@ export function InspectRevalidateScreen() {
                   color={
                     isWithinProximity === true
                       ? '#10B981'
-                      : isWithinProximity === false
+                      : showProximityError
                         ? '#EF4444'
                         : theme.primary
                   }
                   name={
                     isWithinProximity === true
                       ? 'crosshairs-gps'
-                      : isWithinProximity === false
+                      : showProximityError
                         ? 'map-marker-distance'
                         : 'crosshairs-question'
                   }
@@ -1288,7 +1291,7 @@ export function InspectRevalidateScreen() {
                   </Text>
                 </View>
               </View>
-              {isWithinProximity !== false ? (
+              {!showProximityError ? (
                 <Text style={[styles.gpsCardSubtitle, { color: theme.textSecondary }]}>
                   {isWithinProximity === true
                     ? 'Nằm trong bán kính hợp lệ (< 50m).'
@@ -1300,7 +1303,7 @@ export function InspectRevalidateScreen() {
                 </Text>
               ) : null}
 
-              {checkInResult ? (
+              {checkInResult && (!checkInResult.dailyLimitReached || hasSelectedStatus) ? (
                 <View style={styles.checkInStatusBadge}>
                   <MaterialCommunityIcons
                     color={checkInResult.dailyLimitReached ? '#EF4444' : '#10B981'}
@@ -1337,12 +1340,12 @@ export function InspectRevalidateScreen() {
                 </AppButton>
               ) : null}
             </View>
-            {!needsMediaUpload && pickerError ? (
+            {hasSelectedStatus && !needsMediaUpload && pickerError ? (
               <Text accessibilityRole="alert" style={styles.errorAlertText}>
                 {pickerError}
               </Text>
             ) : null}
-            {isWithinProximity === false && distanceFromTarget !== null ? (
+            {showProximityError && distanceFromTarget !== null ? (
               <View style={styles.gpsErrorRow}>
                 <MaterialCommunityIcons color="#EF4444" name="alert-circle-outline" size={16} />
                 <Text accessibilityRole="alert" style={styles.gpsErrorText}>

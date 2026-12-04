@@ -2,13 +2,16 @@ import { useEffect, useMemo } from 'react';
 
 import { useAvailableBountyQuests } from '@/feature/work/hooks/use-bounty-board';
 import { BountyQuestListView } from '@/feature/work/components/bounty-quest-list-view';
-import { sortQuestsByNearest, type BountyCoords } from '@/feature/work/utils/bounty-quest-helpers';
+import {
+  filterQuestsByLocation,
+  type BountyCoords,
+} from '@/feature/work/utils/bounty-quest-helpers';
 import type { BountyQuestItem } from '@/types/bountyBoardType';
 
 export interface CandidateQuestsListProps {
   coords: BountyCoords;
   isCoordsReady: boolean;
-  sortByNearest: boolean;
+  searchQuery?: string;
   refreshSignal: number;
   claimingTargetId?: string | null;
   onClaim: (quest: BountyQuestItem) => void;
@@ -21,7 +24,7 @@ export interface CandidateQuestsListProps {
 export function CandidateQuestsList({
   coords,
   isCoordsReady,
-  sortByNearest,
+  searchQuery,
   refreshSignal,
   claimingTargetId,
   onClaim,
@@ -50,16 +53,23 @@ export function CandidateQuestsList({
     }
   }, [refreshSignal, refetch]);
 
-  const sortedQuests = useMemo(() => {
-    const list = availableQuests ?? [];
-    return sortByNearest ? sortQuestsByNearest(list, coords) : list;
-  }, [availableQuests, coords, sortByNearest]);
+  const filteredQuests = useMemo(
+    () => filterQuestsByLocation(availableQuests ?? [], searchQuery),
+    [availableQuests, searchQuery],
+  );
+
+  const trimmedSearch = searchQuery?.trim() ?? '';
+  const hasSearchQuery = trimmedSearch.length > 0;
 
   return (
     <BountyQuestListView
       claimingTargetId={claimingTargetId}
-      emptySubtitle="Hiện chưa có biển báo mới nào cần xác thực trong phạm vi 15 km. Vui lòng kéo xuống để tìm lại."
-      emptyTitle="Không có nhiệm vụ nào gần đây"
+      emptySubtitle={
+        hasSearchQuery
+          ? `Không có biển báo nào tại "${trimmedSearch}". Hãy thử từ khóa địa điểm khác.`
+          : 'Hiện chưa có biển báo mới nào cần xác thực trong phạm vi 15 km. Vui lòng kéo xuống để tìm lại.'
+      }
+      emptyTitle={hasSearchQuery ? 'Không tìm thấy nhiệm vụ phù hợp' : 'Không có nhiệm vụ nào gần đây'}
       isLoading={isLoading && !availableQuests}
       isRefetching={isRefetching}
       loadingMessage="Đang tìm nhiệm vụ gần bạn..."
@@ -68,7 +78,7 @@ export function CandidateQuestsList({
         onRefreshLocation();
         void refetch();
       }}
-      quests={sortedQuests}
+      quests={filteredQuests}
     />
   );
 }

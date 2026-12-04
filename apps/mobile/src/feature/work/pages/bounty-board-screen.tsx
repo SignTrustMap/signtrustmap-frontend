@@ -15,6 +15,8 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 
 import { Fonts, Rounded, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { useDebounce } from '@/hooks/use-debounce';
+import { AppInput } from '@/components/input';
 import { AppToast } from '@/components/toast';
 import { moderateScale, moderateVerticalScale } from '@/utils/responsive';
 import { fetchFreshGpsLocation } from '@/feature/navigation/utils/gps';
@@ -49,7 +51,8 @@ export function BountyBoardScreen() {
 
   const [activeTab, setActiveTab] = useState<TabKey>(initialTab);
   const [targetTypeFilter, setTargetTypeFilter] = useState<FilterKey>(initialFilter);
-  const [sortByNearest, setSortByNearest] = useState(false);
+  const [locationSearch, setLocationSearch] = useState('');
+  const debouncedLocationSearch = useDebounce(locationSearch.trim(), 350);
   const [availableRefreshSignal, setAvailableRefreshSignal] = useState(0);
   const [selectedQuestToClaim, setSelectedQuestToClaim] = useState<BountyQuestItem | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
@@ -126,16 +129,6 @@ export function BountyBoardScreen() {
     if (!myClaims) return [];
     return myClaims.filter((c) => c.status === 'CLAIMED');
   }, [myClaims]);
-
-  const handleToggleSortByNearest = useCallback(() => {
-    setSortByNearest((prev) => {
-      const next = !prev;
-      if (next) {
-        void refreshLocation();
-      }
-      return next;
-    });
-  }, [refreshLocation]);
 
   // Mutations
   const claimMutation = useClaimBountyQuest();
@@ -311,32 +304,42 @@ export function BountyBoardScreen() {
               Biển cần kiểm tra lại
             </Text>
           </Pressable>
-
-          <Pressable
-            accessibilityLabel="Sắp xếp theo vị trí gần bạn nhất"
-            accessibilityRole="button"
-            accessibilityState={{ selected: sortByNearest }}
-            onPress={handleToggleSortByNearest}
-            style={[
-              styles.chip,
-              styles.sortChip,
-              {
-                backgroundColor: sortByNearest ? theme.primary : theme.backgroundElement,
-                borderColor: sortByNearest ? theme.primary : theme.border,
-              },
-            ]}
-            testID="bounty-sort-nearest-chip"
-          >
-            <MaterialCommunityIcons
-              color={sortByNearest ? '#FFFFFF' : theme.primary}
-              name="map-marker-distance"
-              size={14}
-            />
-            <Text style={[styles.chipText, { color: sortByNearest ? '#FFFFFF' : theme.text }]}>
-              Gần bạn nhất
-            </Text>
-          </Pressable>
           </ScrollView>
+
+          <View style={styles.searchContainer}>
+            <AppInput
+              accessibilityLabel="Tìm kiếm nhiệm vụ theo địa điểm"
+              containerStyle={[
+                styles.searchInputShell,
+                { backgroundColor: theme.backgroundElement },
+              ]}
+              leadingIcon={
+                <MaterialCommunityIcons color={theme.placeholder} name="magnify" size={18} />
+              }
+              onChangeText={setLocationSearch}
+              placeholder="Tìm theo tên đường, phường, khu vực..."
+              returnKeyType="search"
+              testID="bounty-location-search-input"
+              trailingIcon={
+                locationSearch.length > 0 ? (
+                  <Pressable
+                    accessibilityLabel="Xóa tìm kiếm địa điểm"
+                    accessibilityRole="button"
+                    hitSlop={8}
+                    onPress={() => setLocationSearch('')}
+                  >
+                    <MaterialCommunityIcons
+                      color={theme.placeholder}
+                      name="close-circle"
+                      size={18}
+                    />
+                  </Pressable>
+                ) : undefined
+              }
+              type="search"
+              value={locationSearch}
+            />
+          </View>
         </View>
       )}
 
@@ -350,7 +353,7 @@ export function BountyBoardScreen() {
             onClaim={(q) => setSelectedQuestToClaim(q)}
             onRefreshLocation={refreshLocation}
             refreshSignal={availableRefreshSignal}
-            sortByNearest={sortByNearest}
+            searchQuery={debouncedLocationSearch}
           />
         ) : (
           <RevalidationQuestsList
@@ -359,7 +362,7 @@ export function BountyBoardScreen() {
             onClaim={(q) => setSelectedQuestToClaim(q)}
             onRefreshLocation={refreshLocation}
             refreshSignal={availableRefreshSignal}
-            sortByNearest={sortByNearest}
+            searchQuery={debouncedLocationSearch}
           />
         )
       ) : isLoadingClaims && !myClaims ? (
@@ -494,19 +497,23 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: Spacing.three,
-    paddingVertical: moderateVerticalScale(Spacing.two),
+    paddingTop: moderateVerticalScale(Spacing.two),
+    paddingBottom: moderateVerticalScale(Spacing.one),
     gap: Spacing.one,
+  },
+  searchContainer: {
+    paddingHorizontal: Spacing.three,
+    paddingBottom: moderateVerticalScale(Spacing.two),
+  },
+  searchInputShell: {
+    minHeight: moderateVerticalScale(42),
+    borderRadius: Rounded.md,
   },
   chip: {
     paddingHorizontal: moderateScale(Spacing.two),
     paddingVertical: moderateVerticalScale(6),
     borderRadius: Rounded.round,
     borderWidth: 1,
-  },
-  sortChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
   },
   chipText: {
     fontFamily: Fonts.sans,

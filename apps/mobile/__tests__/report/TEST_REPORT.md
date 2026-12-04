@@ -1,8 +1,8 @@
 # Automated Test & Coverage Report
 
-> **Generated:** 2026-12-04 11:46:19 UTC  
+> **Generated:** 2026-12-04 12:46:29 UTC  
 > **Overall Status:** ✅ PASSED  
-> **Execution Duration:** 6.45s  
+> **Execution Duration:** 20.94s  
 > **Target Package:** `apps/mobile`  
 
 ---
@@ -11,8 +11,8 @@
 
 | Category | Total | Passed | Failed | Skipped | Pass Rate |
 | :--- | :---: | :---: | :---: | :---: | :---: |
-| **Test Suites** | 3 | 3 | 0 | 0 | 100.0% |
-| **Tests** | 16 | 16 | 0 | 0 | 100.0% |
+| **Test Suites** | 2 | 2 | 0 | 0 | 100.0% |
+| **Tests** | 19 | 19 | 0 | 0 | 100.0% |
 
 ## 2. Code Coverage Overview
 
@@ -270,7 +270,6 @@
 
 | Test Suite | Tests | Duration | Status |
 | :--- | :---: | :---: | :---: |
-| `apps/mobile/__tests__/unit/revalidation/revalidation-map-screen.test.tsx` | 12 / 12 | 4.65s | ✅ Pass |
-| `apps/mobile/__tests__/unit/revalidation/revalidation-map-views.test.tsx` | 3 / 3 | 0.71s | ✅ Pass |
-| `apps/mobile/__tests__/unit/revalidation/revalidation-map-screen-branch.test.tsx` | 1 / 1 | 0.73s | ✅ Pass |
+| `apps/mobile/__tests__/unit/revalidation/inspect-revalidate-screen-branch.test.tsx` | 4 / 4 | 14.43s | ✅ Pass |
+| `apps/mobile/__tests__/unit/revalidation/inspect-revalidate-screen.test.tsx` | 15 / 15 | 5.57s | ✅ Pass |
 
