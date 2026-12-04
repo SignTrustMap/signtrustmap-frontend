@@ -1,5 +1,5 @@
 import { StyleSheet } from 'react-native';
-import { Fonts, MaxContentWidth, Rounded, Spacing } from '@/constants/theme';
+import { Fonts, Rounded, Spacing } from '@/constants/theme';
 
 export const styles = StyleSheet.create({
   screen: {
@@ -195,32 +195,6 @@ export const styles = StyleSheet.create({
     fontWeight: '600',
     textAlign: 'center',
   },
-  cameraTileInner: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 8,
-    borderWidth: 1.5,
-    borderStyle: 'dashed',
-    gap: 6,
-  },
-  cameraTileIconBox: {
-    width: 42,
-    height: 42,
-    borderRadius: 21,
-    backgroundColor: '#0671EB',
-    alignItems: 'center',
-    justifyContent: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.15,
-    shadowRadius: 4,
-    elevation: 3,
-  },
-  cameraTileText: {
-    fontSize: 11,
-    fontWeight: '700',
-  },
   // GPS Guardrail
   gpsGuardrailCard: {
     borderRadius: 12,
@@ -394,116 +368,6 @@ export const styles = StyleSheet.create({
     color: '#FFFFFF',
     fontSize: 15,
     fontWeight: '800',
-  },
-  // Gallery Modal Styles
-  galleryModalRoot: {
-    flex: 1,
-    justifyContent: 'flex-end',
-  },
-  galleryBackdrop: {
-    ...StyleSheet.absoluteFill,
-    backgroundColor: 'rgba(15, 23, 42, 0.5)',
-    zIndex: 0,
-  },
-  galleryBackdropSpacer: {
-    flex: 1,
-    width: '100%',
-    zIndex: 1,
-  },
-  galleryScreen: {
-    height: '85%',
-    width: '100%',
-    maxWidth: MaxContentWidth,
-    alignSelf: 'center',
-    borderTopLeftRadius: Rounded.xlg,
-    borderTopRightRadius: Rounded.xlg,
-    overflow: 'hidden',
-    zIndex: 1,
-  },
-  galleryHandleArea: {
-    minHeight: 24,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  galleryHandle: {
-    width: 36,
-    height: 4,
-    borderRadius: 2,
-  },
-  galleryHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: Spacing.three,
-    paddingBottom: Spacing.two,
-    borderBottomWidth: 1,
-  },
-  galleryHeading: {
-    flex: 1,
-  },
-  galleryTitle: {
-    fontSize: 18,
-    fontWeight: '800',
-  },
-  gallerySubtitle: {
-    fontSize: 12,
-  },
-  galleryCloseButton: {
-    width: 40,
-    height: 40,
-    borderRadius: Rounded.round,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  galleryErrorText: {
-    color: '#DC2626',
-    padding: Spacing.three,
-    fontSize: 12,
-    fontWeight: '600',
-  },
-  galleryGrid: {
-    padding: 2,
-  },
-  galleryEmptyContent: {
-    flexGrow: 1,
-  },
-  galleryEmptyState: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: Spacing.four,
-  },
-  galleryEmptyText: {
-    fontSize: 14,
-    fontWeight: '500',
-  },
-  galleryItem: {
-    width: '33.333%',
-    aspectRatio: 1,
-    padding: 2,
-    position: 'relative',
-  },
-  galleryImage: {
-    width: '100%',
-    height: '100%',
-    borderRadius: 4,
-  },
-  galleryVideoBadge: {
-    position: 'absolute',
-    bottom: 6,
-    right: 6,
-    backgroundColor: 'rgba(0,0,0,0.65)',
-    borderRadius: 4,
-    padding: 2,
-  },
-  gallerySelectingOverlay: {
-    ...StyleSheet.absoluteFill,
-    backgroundColor: 'rgba(0,0,0,0.4)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  galleryFooterLoader: {
-    padding: Spacing.three,
   },
   checkInStatusBadge: {
     flexDirection: 'row',

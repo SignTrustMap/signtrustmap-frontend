@@ -48,7 +48,45 @@ import {
 } from '../types/survey-media';
 
 const ANDROID_GALLERY_PAGE_SIZE = 60;
+const ALBUM_TIMESTAMP_BATCH_SIZE = 8;
 const CAMERA_TILE_ID = '__camera_tile__';
+
+async function getAlbumLatestTimestamp(albumId: string): Promise<number> {
+  try {
+    const page = await LegacyMediaLibrary.getAssetsAsync({
+      album: albumId,
+      first: 1,
+      mediaType: [LegacyMediaLibrary.MediaType.photo, LegacyMediaLibrary.MediaType.video],
+      sortBy: [[LegacyMediaLibrary.SortBy.modificationTime, false]],
+    });
+    const latestAsset = page?.assets?.[0];
+    return latestAsset?.modificationTime ?? latestAsset?.creationTime ?? 0;
+  } catch {
+    return 0;
+  }
+}
+
+async function sortAlbumsByLatestMedia(
+  albums: LegacyMediaLibrary.Album[],
+): Promise<LegacyMediaLibrary.Album[]> {
+  const entries: Array<{ album: LegacyMediaLibrary.Album; latestTimestamp: number }> = [];
+
+  for (let i = 0; i < albums.length; i += ALBUM_TIMESTAMP_BATCH_SIZE) {
+    const batch = albums.slice(i, i + ALBUM_TIMESTAMP_BATCH_SIZE);
+    const batchResults = await Promise.all(
+      batch.map(async (album) => ({
+        album,
+        latestTimestamp: await getAlbumLatestTimestamp(album.id),
+      })),
+    );
+    entries.push(...batchResults);
+  }
+
+  entries.sort(
+    (a, b) => b.latestTimestamp - a.latestTimestamp || a.album.title.localeCompare(b.album.title),
+  );
+  return entries.map((entry) => entry.album);
+}
 
 type GalleryGridItem =
   | { id: typeof CAMERA_TILE_ID; isCamera: true }
@@ -60,6 +98,7 @@ export type AndroidGalleryModalProps = {
   onConfirm: (assets: SelectedSurveyMedia[]) => void;
   initialSelectedAssetIds?: string[];
   currentSelectedAssets?: SelectedSurveyMedia[];
+  maxSelection?: number;
 };
 
 export function AndroidGalleryModal({
@@ -68,6 +107,7 @@ export function AndroidGalleryModal({
   onConfirm,
   initialSelectedAssetIds = [],
   currentSelectedAssets = [],
+  maxSelection = 3,
 }: AndroidGalleryModalProps) {
   const theme = useTheme();
   const [assets, setAssets] = useState<MediaLibraryAsset[]>([]);
@@ -81,6 +121,7 @@ export function AndroidGalleryModal({
   const [isProcessing, setIsProcessing] = useState(false);
   const isLoadingRef = useRef(false);
   const selectedAlbumRef = useRef<string | undefined>(undefined);
+  const cameraCapturedIdsRef = useRef<Set<string>>(new Set());
 
   const loadAlbums = async () => {
     try {
@@ -88,7 +129,8 @@ export function AndroidGalleryModal({
         includeSmartAlbums: true,
       });
       const validAlbums = (userAlbums || []).filter((a) => (a.assetCount ?? 0) > 0);
-      setAlbums(validAlbums);
+      const sortedAlbums = await sortAlbumsByLatestMedia(validAlbums);
+      setAlbums(sortedAlbums);
     } catch (err) {
       console.warn('[Surveyor] Unable to load media albums:', err);
     }
@@ -144,8 +186,9 @@ export function AndroidGalleryModal({
       setHasNextPage(false);
       setError(undefined);
       selectedAlbumRef.current = undefined;
+      cameraCapturedIdsRef.current.clear();
       setSelectedAlbumId(undefined);
-      setSelectedAssetIds(initialSelectedAssetIds);
+      setSelectedAssetIds(initialSelectedAssetIds.slice(0, maxSelection));
       void loadAlbums();
       void loadPage(undefined, null);
     }
@@ -227,10 +270,15 @@ export function AndroidGalleryModal({
         (cameraAsset as any).location = effectiveCoords;
       }
 
+      cameraCapturedIdsRef.current.add(assetId);
       setAssets((current) => [cameraAsset, ...current]);
       setSelectedAssetIds((prev) => {
         if (prev.includes(assetId)) return prev;
-        if (prev.length >= 3) {
+        if (maxSelection === 1) {
+          setError(undefined);
+          return [assetId];
+        }
+        if (prev.length >= maxSelection) {
           setError(MAX_UPLOAD_FILES_EXCEEDED_MESSAGE);
           return prev;
         }
@@ -252,7 +300,12 @@ export function AndroidGalleryModal({
         return prev.filter((id) => id !== assetId);
       }
 
-      if (prev.length >= 3) {
+      if (maxSelection === 1) {
+        setError(undefined);
+        return [assetId];
+      }
+
+      if (prev.length >= maxSelection) {
         setError(MAX_UPLOAD_FILES_EXCEEDED_MESSAGE);
         return prev;
       }
@@ -269,7 +322,7 @@ export function AndroidGalleryModal({
 
     try {
       const selectedMap = new Map(assets.map((a) => [a.id, a]));
-      const chosenIds = selectedAssetIds.slice(0, 3);
+      const chosenIds = selectedAssetIds.slice(0, maxSelection);
       const processed: SelectedSurveyMedia[] = [];
 
       for (const assetId of chosenIds) {
@@ -434,6 +487,7 @@ export function AndroidGalleryModal({
               duration: asset.duration,
               assetId: asset.id,
               gps: gpsCoordinates ?? null,
+              ...(cameraCapturedIdsRef.current.has(asset.id) ? { isLiveCapture: true } : {}),
             });
           }
         } catch (err) {
@@ -466,7 +520,7 @@ export function AndroidGalleryModal({
     >
       <View style={styles.galleryModalRoot}>
         <Pressable
-          accessibilityLabel="Đóng vùng ngoài thư viện ảnh"
+          accessibilityLabel="Đóng thư viện ảnh"
           accessibilityRole="button"
           onPress={onClose}
           style={styles.galleryBackdrop}
@@ -488,22 +542,21 @@ export function AndroidGalleryModal({
             <View style={styles.galleryHeading}>
               <Text style={[styles.galleryTitle, { color: theme.text }]}>Chọn ảnh hoặc video</Text>
               <Text style={[styles.gallerySubtitle, { color: theme.textSecondary }]}>
-                Tối đa 3 tệp phương tiện (ảnh hoặc video)
+                {maxSelection === 1
+                  ? 'Chọn 1 tệp phương tiện (ảnh hoặc video)'
+                  : `Tối đa ${maxSelection} tệp phương tiện (ảnh hoặc video)`}
               </Text>
             </View>
-            <Pressable
-              accessibilityLabel="Đóng thư viện ảnh"
-              accessibilityRole="button"
+            <AppButton
+              accessibilityLabel="Đóng"
               hitSlop={8}
               onPress={onClose}
-              style={({ pressed }) => [
-                styles.galleryCloseButton,
-                { opacity: pressed ? 0.65 : 1 },
-              ]}
+              style={styles.galleryCloseButton}
               testID="gallery-close-button"
+              variant="ghost"
             >
               <MaterialCommunityIcons color={theme.text} name="close" size={22} />
-            </Pressable>
+            </AppButton>
           </View>
 
           {/* Album Selector Filter */}
@@ -621,7 +674,9 @@ export function AndroidGalleryModal({
           <View style={[styles.galleryFooterBar, { borderTopColor: theme.border, backgroundColor: theme.backgroundElement }]}>
             <Text style={[styles.gallerySelectedCountText, { color: theme.text }]}>
               {selectedAssetIds.length > 0
-                ? `Đã chọn ${selectedAssetIds.length} tệp (tối đa 3)`
+                ? maxSelection === 1
+                  ? 'Đã chọn 1 tệp'
+                  : `Đã chọn ${selectedAssetIds.length} tệp (tối đa ${maxSelection})`
                 : 'Chưa chọn tệp nào'}
             </Text>
             <AppButton
@@ -632,7 +687,7 @@ export function AndroidGalleryModal({
               style={styles.galleryConfirmButton}
             />
           </View>
-        </SafeAreaView>
+          </SafeAreaView>
       </View>
     </Modal>
   );
@@ -708,7 +763,10 @@ const styles = StyleSheet.create({
   galleryCloseButton: {
     width: 40,
     height: 40,
+    minHeight: 40,
     borderRadius: Rounded.round,
+    paddingHorizontal: 0,
+    paddingVertical: 0,
     alignItems: 'center',
     justifyContent: 'center',
   },

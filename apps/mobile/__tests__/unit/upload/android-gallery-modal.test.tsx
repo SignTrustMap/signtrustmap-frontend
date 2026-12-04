@@ -183,7 +183,7 @@ describe('AndroidGalleryModal Component', () => {
       Promise.resolve({
         localUri: asset.uri,
         location: { latitude: 10.7769, longitude: 106.7009 },
-      })
+      }),
     );
     (FileSystem.getInfoAsync as jest.Mock).mockResolvedValue({
       exists: true,
@@ -197,11 +197,7 @@ describe('AndroidGalleryModal Component', () => {
 
   it('loads media library assets on visible and renders list', async () => {
     const { getByText, getAllByLabelText } = await render(
-      <AndroidGalleryModal
-        visible={true}
-        onClose={mockOnClose}
-        onConfirm={mockOnConfirm}
-      />
+      <AndroidGalleryModal visible={true} onClose={mockOnClose} onConfirm={mockOnConfirm} />,
     );
 
     expect(getByText('Chọn ảnh hoặc video')).toBeTruthy();
@@ -218,14 +214,12 @@ describe('AndroidGalleryModal Component', () => {
   });
 
   it('displays error when loading media library fails', async () => {
-    (LegacyMediaLibrary.getAssetsAsync as jest.Mock).mockRejectedValue(new Error('Permission denied'));
+    (LegacyMediaLibrary.getAssetsAsync as jest.Mock).mockRejectedValue(
+      new Error('Permission denied'),
+    );
 
     const { getByText } = await render(
-      <AndroidGalleryModal
-        visible={true}
-        onClose={mockOnClose}
-        onConfirm={mockOnConfirm}
-      />
+      <AndroidGalleryModal visible={true} onClose={mockOnClose} onConfirm={mockOnConfirm} />,
     );
 
     await waitFor(() => {
@@ -235,11 +229,7 @@ describe('AndroidGalleryModal Component', () => {
 
   it('enforces maximum 3 files selection limit', async () => {
     const { getByText, getAllByLabelText } = await render(
-      <AndroidGalleryModal
-        visible={true}
-        onClose={mockOnClose}
-        onConfirm={mockOnConfirm}
-      />
+      <AndroidGalleryModal visible={true} onClose={mockOnClose} onConfirm={mockOnConfirm} />,
     );
 
     const selectButtons = getAllByLabelText(/^Chọn /);
@@ -272,11 +262,7 @@ describe('AndroidGalleryModal Component', () => {
     });
 
     const { getByText, getAllByLabelText } = await render(
-      <AndroidGalleryModal
-        visible={true}
-        onClose={mockOnClose}
-        onConfirm={mockOnConfirm}
-      />
+      <AndroidGalleryModal visible={true} onClose={mockOnClose} onConfirm={mockOnConfirm} />,
     );
 
     const selectButtons = getAllByLabelText(/^Chọn /);
@@ -295,7 +281,7 @@ describe('AndroidGalleryModal Component', () => {
         expect.arrayContaining([
           expect.objectContaining({ assetId: 'asset-1', type: 'image' }),
           expect.objectContaining({ assetId: 'asset-2', type: 'video' }),
-        ])
+        ]),
       );
     });
   });
@@ -307,11 +293,7 @@ describe('AndroidGalleryModal Component', () => {
     });
 
     const { getByText, getAllByLabelText } = await render(
-      <AndroidGalleryModal
-        visible={true}
-        onClose={mockOnClose}
-        onConfirm={mockOnConfirm}
-      />
+      <AndroidGalleryModal visible={true} onClose={mockOnClose} onConfirm={mockOnConfirm} />,
     );
 
     const selectButtons = getAllByLabelText(/^Chọn /);
@@ -337,11 +319,7 @@ describe('AndroidGalleryModal Component', () => {
     });
 
     const { getByText, getAllByLabelText } = await render(
-      <AndroidGalleryModal
-        visible={true}
-        onClose={mockOnClose}
-        onConfirm={mockOnConfirm}
-      />
+      <AndroidGalleryModal visible={true} onClose={mockOnClose} onConfirm={mockOnConfirm} />,
     );
 
     const selectButtons = getAllByLabelText(/^Chọn /);
@@ -360,37 +338,68 @@ describe('AndroidGalleryModal Component', () => {
     expect(mockOnConfirm).not.toHaveBeenCalled();
   });
 
-  it('closes modal when X close button or backdrop is pressed', async () => {
-    const { getByLabelText, getByTestId, queryByText } = await render(
-      <AndroidGalleryModal
-        visible={true}
-        onClose={mockOnClose}
-        onConfirm={mockOnConfirm}
-      />
+  it('closes modal when close icon button or outside backdrop is pressed', async () => {
+    const { getByLabelText, getByTestId } = await render(
+      <AndroidGalleryModal visible={true} onClose={mockOnClose} onConfirm={mockOnConfirm} />,
     );
 
-    expect(queryByText('Đóng')).toBeNull();
+    expect(getByTestId('mc-icon-close')).toBeTruthy();
 
     await act(async () => {
-      fireEvent.press(getByLabelText('Đóng thư viện ảnh'));
+      fireEvent.press(getByLabelText('Đóng'));
     });
 
     expect(mockOnClose).toHaveBeenCalledTimes(1);
 
     await act(async () => {
-      fireEvent.press(getByTestId('gallery-backdrop'));
+      fireEvent.press(getByLabelText('Đóng thư viện ảnh'));
     });
 
     expect(mockOnClose).toHaveBeenCalledTimes(2);
   });
 
-  it('renders camera capture button on first square and launches camera when pressed', async () => {
-    const { getByLabelText, getByText } = await render(
+  it('supports single-file selection when maxSelection is 1', async () => {
+    const { getByText, getByLabelText, getAllByLabelText } = await render(
       <AndroidGalleryModal
         visible={true}
+        maxSelection={1}
         onClose={mockOnClose}
         onConfirm={mockOnConfirm}
-      />
+      />,
+    );
+
+    expect(getByText('Chọn 1 tệp phương tiện (ảnh hoặc video)')).toBeTruthy();
+
+    await waitFor(() => {
+      expect(getAllByLabelText(/^Chọn /).length).toBe(4);
+    });
+
+    const selectButtons = getAllByLabelText(/^Chọn /);
+    await act(async () => {
+      fireEvent.press(selectButtons[0]);
+    });
+    expect(getByText('Đã chọn 1 tệp')).toBeTruthy();
+
+    // Selecting another item replaces the single selection instead of adding a second
+    await act(async () => {
+      fireEvent.press(selectButtons[2]);
+    });
+    expect(getByText('Đã chọn 1 tệp')).toBeTruthy();
+
+    await act(async () => {
+      fireEvent.press(getByLabelText('Xác nhận chọn 1 tệp'));
+    });
+
+    await waitFor(() => {
+      expect(mockOnConfirm).toHaveBeenCalledWith([
+        expect.objectContaining({ assetId: 'asset-3', type: 'image' }),
+      ]);
+    });
+  });
+
+  it('renders camera capture button on first square and launches camera when pressed', async () => {
+    const { getByLabelText, getByText } = await render(
+      <AndroidGalleryModal visible={true} onClose={mockOnClose} onConfirm={mockOnConfirm} />,
     );
 
     const cameraButton = getByLabelText('Chụp ảnh mới');
@@ -404,7 +413,7 @@ describe('AndroidGalleryModal Component', () => {
     expect(ImagePicker.requestCameraPermissionsAsync).toHaveBeenCalled();
     expect(ImagePicker.launchCameraAsync).toHaveBeenCalled();
     expect(LegacyMediaLibrary.createAssetAsync).toHaveBeenCalledWith(
-      'file:///data/user/0/cache/camera-photo.jpg'
+      'file:///data/user/0/cache/camera-photo.jpg',
     );
     await waitFor(() => {
       expect(getByText(/Đã chọn 1 tệp/)).toBeTruthy();
@@ -413,11 +422,7 @@ describe('AndroidGalleryModal Component', () => {
 
   it('renders albums and filters assets when an album pill is selected', async () => {
     const { getByLabelText } = await render(
-      <AndroidGalleryModal
-        visible={true}
-        onClose={mockOnClose}
-        onConfirm={mockOnConfirm}
-      />
+      <AndroidGalleryModal visible={true} onClose={mockOnClose} onConfirm={mockOnConfirm} />,
     );
 
     await waitFor(() => {
@@ -432,17 +437,13 @@ describe('AndroidGalleryModal Component', () => {
       expect.objectContaining({
         album: 'album-screenshots',
         sortBy: [['modificationTime', false]],
-      })
+      }),
     );
   });
 
   it('resets album filter when switching from an album back to "Tất cả"', async () => {
     const { getByLabelText } = await render(
-      <AndroidGalleryModal
-        visible={true}
-        onClose={mockOnClose}
-        onConfirm={mockOnConfirm}
-      />
+      <AndroidGalleryModal visible={true} onClose={mockOnClose} onConfirm={mockOnConfirm} />,
     );
 
     await waitFor(() => {
@@ -457,7 +458,7 @@ describe('AndroidGalleryModal Component', () => {
     expect(LegacyMediaLibrary.getAssetsAsync).toHaveBeenCalledWith(
       expect.objectContaining({
         album: 'album-screenshots',
-      })
+      }),
     );
 
     // Switch back to "Tất cả"
@@ -468,7 +469,49 @@ describe('AndroidGalleryModal Component', () => {
     expect(LegacyMediaLibrary.getAssetsAsync).toHaveBeenLastCalledWith(
       expect.not.objectContaining({
         album: expect.anything(),
-      })
+      }),
     );
+  });
+
+  it('sorts albums by latest media modificationTime descending', async () => {
+    (LegacyMediaLibrary.getAlbumsAsync as jest.Mock).mockResolvedValueOnce([
+      { id: 'album-old', title: 'Old Album', assetCount: 5 },
+      { id: 'album-fallback', title: 'Fallback Album', assetCount: 2 },
+      { id: 'album-new', title: 'New Demo', assetCount: 3 },
+    ]);
+
+    (LegacyMediaLibrary.getAssetsAsync as jest.Mock).mockImplementation(async (options?: any) => {
+      if (options?.album === 'album-old' && options?.first === 1) {
+        return {
+          assets: [{ id: 'a-old', modificationTime: 1000 }],
+          endCursor: '1',
+          hasNextPage: false,
+        };
+      }
+      if (options?.album === 'album-new' && options?.first === 1) {
+        return {
+          assets: [{ id: 'a-new', modificationTime: 5000 }],
+          endCursor: '1',
+          hasNextPage: false,
+        };
+      }
+      if (options?.album === 'album-fallback' && options?.first === 1) {
+        throw new Error('album query failed');
+      }
+      return { assets: mockAssets, endCursor: '4', hasNextPage: false };
+    });
+
+    const { getAllByLabelText } = await render(
+      <AndroidGalleryModal visible={true} onClose={mockOnClose} onConfirm={mockOnConfirm} />,
+    );
+
+    await waitFor(() => {
+      const albumButtons = getAllByLabelText(/^Album /);
+      expect(albumButtons.map((btn) => btn.props.accessibilityLabel)).toEqual([
+        'Album New Demo',
+        'Album Old Album',
+        'Album Fallback Album',
+      ]);
+    });
   });
 });

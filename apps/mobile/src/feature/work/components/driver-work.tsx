@@ -1,26 +1,18 @@
-import { useMemo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 
-import { Fonts, Rounded, Spacing } from '@/constants/theme';
+import { Fonts, Spacing } from '@/constants/theme';
 import { useSession } from '@/context/session-provider';
 import { useTheme } from '@/hooks/use-theme';
 import { useGetNavigationSessions } from '@/feature/navigation/hooks/use-navigation';
-import {
-  getFallbackMissionsForRole,
-  isTaskForRole,
-  useGetMyTaskCompletions,
-} from '@/feature/work/hooks/use-daily-tasks';
 import { WorkActionBadge } from './work-action-badge';
 
 export interface DriverWorkProps {
   driverSessionsTotal?: number;
-  incompleteMissionsCount?: number;
 }
 
 export function DriverWork({
   driverSessionsTotal: propDriverSessionsTotal,
-  incompleteMissionsCount: propMissionsCount,
 }: DriverWorkProps = {}) {
   const router = useRouter();
   const theme = useTheme();
@@ -31,19 +23,6 @@ export function DriverWork({
   // Driver queries live directly within the Driver component
   const { data: driverSessions } = useGetNavigationSessions({ page: 1, pageSize: 1 }, isDriver);
   const driverSessionsTotal = propDriverSessionsTotal ?? driverSessions?.total ?? 0;
-
-  const { data: completionsData } = useGetMyTaskCompletions(
-    undefined,
-    isDriver && propMissionsCount === undefined,
-  );
-
-  const incompleteMissionsCount = useMemo(() => {
-    if (propMissionsCount !== undefined) return propMissionsCount;
-    const rawList = Array.isArray(completionsData) ? completionsData : [];
-    const matched = rawList.filter((item) => isTaskForRole(item.dailyTask, 'driver'));
-    const items = matched.length > 0 ? matched : getFallbackMissionsForRole('driver');
-    return items.filter((item) => !item.isCompleted && !item.claimed).length;
-  }, [completionsData, propMissionsCount]);
 
   return (
     <View style={styles.container}>

@@ -1,10 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
-  FlatList,
   KeyboardAvoidingView,
-  Linking,
   Modal,
   Platform,
   Pressable,
@@ -18,37 +15,40 @@ import { Image } from 'expo-image';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { SymbolView } from 'expo-symbols';
+import * as FileSystem from 'expo-file-system/legacy';
 import * as LegacyMediaLibrary from 'expo-media-library/legacy';
-import type { Asset as MediaLibraryAsset } from 'expo-media-library/legacy';
 import * as ImagePicker from 'expo-image-picker';
-import type { ImagePickerAsset } from 'expo-image-picker';
 
-import { useQueryClient } from '@tanstack/react-query';
 import {
-  CANNOT_OPEN_CAMERA_MESSAGE,
   CANNOT_OPEN_MEDIA_LIBRARY_MESSAGE,
-  CANNOT_READ_SELECTED_FILE_MESSAGE,
   COORDINATES_REQUIRED_EVIDENCE_MESSAGE,
   COULD_NOT_ACQUIRE_GPS_MESSAGE,
+  IMAGE_SIZE_EXCEEDED_MESSAGE,
   MEDIA_LIBRARY_PERMISSION_REQUIRED_PHOTOS_MESSAGE,
   SUBMIT_EVIDENCE_FAILED_MESSAGE,
   UNABLE_TO_GET_GPS_LOCATION_MESSAGE,
-  UNABLE_TO_LOAD_PHOTO_LIBRARY_SIMPLE_MESSAGE,
+  VIDEO_SIZE_EXCEEDED_MESSAGE,
 } from '@/constants/message';
 
 import { AppButton } from '@/components/button';
-import { GalleryAlbumFilter } from '@/components/gallery-album-filter';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useSession } from '@/context/session-provider';
+import { AndroidGalleryModal } from '@/feature/upload/components/android-gallery-modal';
+import type { SelectedSurveyMedia } from '@/feature/upload/types/survey-media';
+import type { ImageGpsCoordinates } from '@/feature/upload/utils/image-gps';
 import {
-  extractImageGpsCoordinates,
-  type ImageGpsCoordinates,
-} from '@/feature/upload/utils/image-gps';
+  captureTimeFromExif,
+  extractSelectedAssetGps,
+} from '@/feature/upload/utils/selected-asset-gps';
 import { extractVideoMetadataAsync } from '@/feature/upload/utils/video-gps';
 import { compressAndResizeSurveyImage } from '@/feature/upload/utils/survey-image';
-import { fetchFreshGpsLocation, fetchFreshGpsPosition } from '@/feature/navigation/utils/gps';
-import { ensureCameraPermission } from '@/services/camera-permission';
+import {
+  MAX_SURVEY_IMAGE_SIZE_BYTES,
+  MAX_SURVEY_VIDEO_SIZE_BYTES,
+  getVideoFileSizeBytes,
+} from '@/feature/upload/utils/video-processor';
+import { fetchFreshGpsLocation } from '@/feature/navigation/utils/gps';
 import { checkInRevalidationTask, resolveS3Url } from '@/api/revalidation/revalidation';
 import {
   useGetAllRevalidationTasks,
@@ -94,7 +94,6 @@ type SelectedMedia = {
   isCompressed?: boolean;
 };
 
-const ANDROID_GALLERY_PAGE_SIZE = 60;
 const MAX_PROXIMITY_METERS = 50;
 
 /**
@@ -205,7 +204,6 @@ export function InspectRevalidateScreen() {
   const router = useRouter();
   const theme = useTheme();
   const { session } = useSession();
-  const queryClient = useQueryClient();
   const params = useLocalSearchParams<InspectRevalidateParams>();
   const scrollViewRef = useRef<ScrollView>(null);
 
@@ -270,19 +268,8 @@ export function InspectRevalidateScreen() {
   const [isAmbiguousModalVisible, setIsAmbiguousModalVisible] = useState(false);
   const [confirmedSignId, setConfirmedSignId] = useState<string | undefined>(signId);
 
-  // Android custom gallery modal state
+  // Android gallery modal state
   const [isAndroidGalleryVisible, setIsAndroidGalleryVisible] = useState(false);
-  const [androidGalleryAssets, setAndroidGalleryAssets] = useState<MediaLibraryAsset[]>([]);
-  const [androidGalleryAlbums, setAndroidGalleryAlbums] = useState<LegacyMediaLibrary.Album[]>([]);
-  const [selectedAlbumId, setSelectedAlbumId] = useState<string>();
-  const [androidGalleryCursor, setAndroidGalleryCursor] = useState<string>();
-  const [androidGalleryHasNextPage, setAndroidGalleryHasNextPage] = useState(false);
-  const [androidGalleryError, setAndroidGalleryError] = useState<string>();
-  const [isAndroidGalleryLoading, setIsAndroidGalleryLoading] = useState(false);
-  const [selectingAndroidAssetId, setSelectingAndroidAssetId] = useState<string>();
-  const isLoadingAndroidGallery = useRef(false);
-  const selectedAlbumRef = useRef<string | undefined>(undefined);
-  const galleryRequestIdRef = useRef(0);
 
   // Proximity Calculation (prioritize server check-in distance if available)
   const distanceFromTarget =
@@ -401,244 +388,30 @@ export function InspectRevalidateScreen() {
     }
   };
 
-  const loadAndroidGalleryAlbums = async () => {
-    try {
-      if (typeof LegacyMediaLibrary.getAlbumsAsync !== 'function') {
-        setAndroidGalleryAlbums([]);
-        return;
-      }
-      const userAlbums = await LegacyMediaLibrary.getAlbumsAsync({
-        includeSmartAlbums: true,
-      });
-      const validAlbums = (userAlbums || []).filter((a) => (a.assetCount ?? 0) > 0);
-      setAndroidGalleryAlbums(validAlbums);
-    } catch (error) {
-      console.warn('[InspectRevalidate] Unable to load media albums:', error);
+  const handleConfirmAndroidAssets = useCallback((assets: SelectedSurveyMedia[]) => {
+    const asset = assets[0];
+    if (!asset) return;
+
+    setSelectedMedia({
+      uri: asset.uri,
+      type: asset.type,
+      fileName: asset.fileName,
+      mimeType: asset.mimeType ?? (asset.type === 'image' ? 'image/jpeg' : undefined),
+      capturedAt: asset.capturedAt,
+      duration: asset.duration,
+      assetId: asset.assetId,
+      isLiveCapture: asset.isLiveCapture ?? false,
+      isCompressed: asset.type === 'image',
+    });
+    setDetectedGps(asset.gps ?? null);
+    setIsAndroidGalleryVisible(false);
+
+    if (!asset.gps && asset.isLiveCapture) {
+      void handleUseCurrentLocation();
     }
-  };
+  }, []);
 
-  // Android media library pagination loader
-  const loadAndroidGalleryPage = async (after?: string, targetAlbum?: string | null) => {
-    if (after && isLoadingAndroidGallery.current) return;
-    const requestId = ++galleryRequestIdRef.current;
-    isLoadingAndroidGallery.current = true;
-    setIsAndroidGalleryLoading(true);
-    setAndroidGalleryError(undefined);
-
-    try {
-      const effectiveAlbum =
-        targetAlbum !== undefined
-          ? targetAlbum === null
-            ? undefined
-            : targetAlbum
-          : selectedAlbumRef.current;
-
-      const sortField =
-        LegacyMediaLibrary.SortBy.modificationTime ?? LegacyMediaLibrary.SortBy.creationTime;
-
-      const options: LegacyMediaLibrary.AssetsOptions = {
-        after,
-        first: ANDROID_GALLERY_PAGE_SIZE,
-        mediaType: [LegacyMediaLibrary.MediaType.photo, LegacyMediaLibrary.MediaType.video],
-        sortBy: [[sortField, false]],
-      };
-      if (effectiveAlbum) {
-        options.album = effectiveAlbum;
-      }
-
-      const page = await LegacyMediaLibrary.getAssetsAsync(options);
-
-      if (requestId !== galleryRequestIdRef.current) return;
-
-      setAndroidGalleryAssets((current) => (after ? [...current, ...page.assets] : page.assets));
-      setAndroidGalleryCursor(page.endCursor);
-      setAndroidGalleryHasNextPage(page.hasNextPage);
-    } catch (error) {
-      if (requestId !== galleryRequestIdRef.current) return;
-      console.warn('[InspectRevalidate] Unable to load Android gallery:', error);
-      setAndroidGalleryError(UNABLE_TO_LOAD_PHOTO_LIBRARY_SIMPLE_MESSAGE);
-    } finally {
-      if (requestId === galleryRequestIdRef.current) {
-        isLoadingAndroidGallery.current = false;
-        setIsAndroidGalleryLoading(false);
-      }
-    }
-  };
-
-  const openAndroidGallery = async () => {
-    const permission = await LegacyMediaLibrary.requestPermissionsAsync(false, ['photo', 'video']);
-    if (permission.status !== 'granted') {
-      setPickerError(MEDIA_LIBRARY_PERMISSION_REQUIRED_PHOTOS_MESSAGE);
-      return;
-    }
-    selectedAlbumRef.current = undefined;
-    setSelectedAlbumId(undefined);
-    setAndroidGalleryAssets([]);
-    setAndroidGalleryCursor(undefined);
-    setAndroidGalleryHasNextPage(false);
-    setAndroidGalleryError(undefined);
-    setIsAndroidGalleryVisible(true);
-    void loadAndroidGalleryAlbums();
-    await loadAndroidGalleryPage(undefined, null);
-  };
-
-  const handleSelectAlbum = (albumId?: string) => {
-    if (selectedAlbumRef.current === albumId) return;
-    selectedAlbumRef.current = albumId;
-    setSelectedAlbumId(albumId);
-    setAndroidGalleryAssets([]);
-    setAndroidGalleryCursor(undefined);
-    setAndroidGalleryHasNextPage(false);
-    setAndroidGalleryError(undefined);
-    void loadAndroidGalleryPage(undefined, albumId ?? null);
-  };
-
-  const handleSelectAndroidAsset = async (asset: MediaLibraryAsset) => {
-    if (selectingAndroidAssetId) return;
-    setSelectingAndroidAssetId(asset.id);
-    setAndroidGalleryError(undefined);
-
-    try {
-      const assetInfo = await LegacyMediaLibrary.getAssetInfoAsync(asset);
-      const isVideo = asset.mediaType === LegacyMediaLibrary.MediaType.video;
-
-      const exif = assetInfo.exif as Record<string, unknown> | undefined;
-      const exifCoordinates = extractImageGpsCoordinates(exif);
-      const gpsCoordinates = isValidGpsCoordinates(assetInfo.location)
-        ? {
-            latitude: assetInfo.location.latitude,
-            longitude: assetInfo.location.longitude,
-          }
-        : exifCoordinates;
-
-      if (isVideo) {
-        const videoMeta = await extractVideoMetadataAsync({
-          id: asset.id,
-          uri: assetInfo.localUri ?? asset.uri,
-          filename: asset.filename,
-          duration: asset.duration,
-          creationTime: asset.creationTime,
-          location: gpsCoordinates,
-          exif,
-        });
-
-        setSelectedMedia({
-          uri: assetInfo.localUri ?? asset.uri,
-          type: 'video',
-          fileName: asset.filename,
-          duration: videoMeta.durationSeconds,
-          capturedAt: videoMeta.capturedAt,
-          assetId: asset.id,
-          isLiveCapture: false,
-        });
-        setDetectedGps(
-          videoMeta.hasDeviceGps
-            ? {
-                latitude: videoMeta.startCoordinate[1],
-                longitude: videoMeta.startCoordinate[0],
-              }
-            : null,
-        );
-      } else {
-        let finalImageUri = assetInfo.localUri ?? asset.uri;
-        let finalImageName = asset.filename;
-        try {
-          const compressed = await compressAndResizeSurveyImage(finalImageUri);
-          if (compressed.uri) {
-            finalImageUri = compressed.uri;
-            if (
-              !finalImageName.toLowerCase().endsWith('.jpg') &&
-              !finalImageName.toLowerCase().endsWith('.jpeg')
-            ) {
-              finalImageName = `${finalImageName.replace(/\.[^/.]+$/, '')}.jpg`;
-            }
-          }
-        } catch (compErr) {
-          console.warn('[InspectRevalidate] Pre-compression skipped:', compErr);
-        }
-
-        setSelectedMedia({
-          uri: finalImageUri,
-          type: 'image',
-          fileName: finalImageName,
-          mimeType: 'image/jpeg',
-          capturedAt:
-            asset.creationTime > 0 ? new Date(asset.creationTime).toISOString() : undefined,
-          assetId: asset.id,
-          isLiveCapture: false,
-          isCompressed: true,
-        });
-        setDetectedGps(gpsCoordinates ?? null);
-      }
-
-      setIsAndroidGalleryVisible(false);
-    } catch (error) {
-      console.warn('[InspectRevalidate] Unable to process selected asset:', error);
-      setAndroidGalleryError(CANNOT_READ_SELECTED_FILE_MESSAGE);
-    } finally {
-      setSelectingAndroidAssetId(undefined);
-    }
-  };
-
-  // Launch camera to snap photo on-site
-  const handleLaunchCamera = async () => {
-    setPickerError(undefined);
-    try {
-      const hasPermission = await ensureCameraPermission();
-      if (!hasPermission) {
-        return;
-      }
-
-      const result = await ImagePicker.launchCameraAsync({
-        allowsEditing: false,
-        quality: 0.65,
-        exif: true,
-      });
-
-      if (!result.canceled && result.assets[0]) {
-        const asset: ImagePickerAsset = result.assets[0];
-        const gps = extractImageGpsCoordinates(asset.exif);
-
-        let finalImageUri = asset.uri;
-        let finalImageName = asset.fileName || 'anh-kiem-tra.jpg';
-        try {
-          const compressed = await compressAndResizeSurveyImage(finalImageUri);
-          if (compressed.uri) {
-            finalImageUri = compressed.uri;
-            if (
-              !finalImageName.toLowerCase().endsWith('.jpg') &&
-              !finalImageName.toLowerCase().endsWith('.jpeg')
-            ) {
-              finalImageName = `${finalImageName.replace(/\.[^/.]+$/, '')}.jpg`;
-            }
-          }
-        } catch (compErr) {
-          console.warn('[InspectRevalidate] Camera image compression skipped:', compErr);
-        }
-
-        setSelectedMedia({
-          uri: finalImageUri,
-          type: 'image',
-          fileName: finalImageName,
-          mimeType: 'image/jpeg',
-          capturedAt: new Date().toISOString(),
-          isLiveCapture: true,
-          isCompressed: true,
-        });
-
-        if (gps) {
-          setDetectedGps(gps);
-        } else {
-          void handleUseCurrentLocation();
-        }
-      }
-    } catch (err) {
-      console.warn('[InspectRevalidate] Camera error:', err);
-      setPickerError(CANNOT_OPEN_CAMERA_MESSAGE);
-    }
-  };
-
-  // Generic Gallery Picker
+  // Gallery Picker (matches survey submission screen config, single selection)
   const handleOpenGallery = async () => {
     if (isOpeningGallery || isSubmitting) return;
     setIsOpeningGallery(true);
@@ -646,27 +419,88 @@ export function InspectRevalidateScreen() {
 
     try {
       if (Platform.OS === 'android') {
-        await openAndroidGallery();
+        const permission = await LegacyMediaLibrary.requestPermissionsAsync(false, ['photo', 'video']);
+        if (permission.status !== 'granted') {
+          setPickerError(MEDIA_LIBRARY_PERMISSION_REQUIRED_PHOTOS_MESSAGE);
+          return;
+        }
+        setIsAndroidGalleryVisible(true);
         return;
       }
 
       const result = await ImagePicker.launchImageLibraryAsync({
         allowsMultipleSelection: false,
+        selectionLimit: 1,
+        defaultTab: 'photos',
         exif: true,
         mediaTypes: ['images', 'videos'],
-        quality: 0.7,
+        presentationStyle: ImagePicker.UIImagePickerPresentationStyle?.PAGE_SHEET,
+        quality: 1,
       });
 
       if (!result.canceled && result.assets[0]) {
         const asset = result.assets[0];
         const isVideo = asset.type === 'video';
-        const gps = extractImageGpsCoordinates(asset.exif);
 
-        let finalImageUri = asset.uri;
-        let finalImageName = asset.fileName || (isVideo ? 'video.mp4' : 'anh-kiem-tra.jpg');
-        let finalMimeType = asset.mimeType || (isVideo ? 'video/mp4' : 'image/jpeg');
+        let fileSize = typeof asset.fileSize === 'number' && asset.fileSize > 0 ? asset.fileSize : 0;
+        if (!fileSize && Platform.OS !== 'web' && asset.uri) {
+          try {
+            const info = await FileSystem.getInfoAsync(asset.uri);
+            if (info?.exists && typeof info.size === 'number') {
+              fileSize = info.size;
+            }
+          } catch {}
+        }
+        if (!fileSize && isVideo && asset.uri) {
+          fileSize = await getVideoFileSizeBytes(asset.uri).catch(() => 0);
+        }
 
-        if (!isVideo) {
+        if (isVideo && fileSize > MAX_SURVEY_VIDEO_SIZE_BYTES) {
+          setPickerError(VIDEO_SIZE_EXCEEDED_MESSAGE);
+          return;
+        }
+        if (!isVideo && fileSize > MAX_SURVEY_IMAGE_SIZE_BYTES) {
+          setPickerError(IMAGE_SIZE_EXCEEDED_MESSAGE);
+          return;
+        }
+
+        const gpsCoordinates = await extractSelectedAssetGps(asset);
+
+        if (isVideo) {
+          const videoMeta = await extractVideoMetadataAsync({
+            id: asset.assetId ?? undefined,
+            uri: asset.uri,
+            filename: asset.fileName,
+            duration: asset.duration ? asset.duration / 1000 : undefined,
+            location: gpsCoordinates
+              ? { latitude: gpsCoordinates.latitude, longitude: gpsCoordinates.longitude }
+              : null,
+            exif: asset.exif as Record<string, unknown> | undefined,
+          });
+
+          setSelectedMedia({
+            uri: asset.uri,
+            type: 'video',
+            fileName: asset.fileName || 'video.mp4',
+            mimeType: asset.mimeType || 'video/mp4',
+            duration: videoMeta.durationSeconds,
+            capturedAt: videoMeta.capturedAt,
+            assetId: asset.assetId ?? undefined,
+            isLiveCapture: false,
+          });
+          setDetectedGps(
+            videoMeta.hasDeviceGps
+              ? {
+                  latitude: videoMeta.startCoordinate[1],
+                  longitude: videoMeta.startCoordinate[0],
+                }
+              : gpsCoordinates ?? null,
+          );
+        } else {
+          let finalImageUri = asset.uri;
+          let finalImageName = asset.fileName || 'anh-kiem-tra.jpg';
+          let finalMimeType = asset.mimeType || 'image/jpeg';
+
           try {
             const compressed = await compressAndResizeSurveyImage(finalImageUri);
             if (compressed.uri) {
@@ -682,19 +516,20 @@ export function InspectRevalidateScreen() {
           } catch (compErr) {
             console.warn('[InspectRevalidate] Gallery image compression skipped:', compErr);
           }
-        }
 
-        setSelectedMedia({
-          uri: finalImageUri,
-          type: isVideo ? 'video' : 'image',
-          fileName: finalImageName,
-          mimeType: finalMimeType,
-          duration: asset.duration ? asset.duration / 1000 : undefined,
-          capturedAt: new Date().toISOString(),
-          isLiveCapture: false,
-          isCompressed: !isVideo,
-        });
-        setDetectedGps(gps ?? null);
+          setSelectedMedia({
+            uri: finalImageUri,
+            type: 'image',
+            fileName: finalImageName,
+            mimeType: finalMimeType,
+            duration: asset.duration ? asset.duration / 1000 : undefined,
+            capturedAt: captureTimeFromExif(asset.exif) ?? new Date().toISOString(),
+            assetId: asset.assetId ?? undefined,
+            isLiveCapture: false,
+            isCompressed: true,
+          });
+          setDetectedGps(gpsCoordinates ?? null);
+        }
       }
     } catch (err) {
       console.warn('[InspectRevalidate] Gallery error:', err);
@@ -824,169 +659,32 @@ export function InspectRevalidateScreen() {
     }
   };
 
+  const currentSelectedSurveyAssets: SelectedSurveyMedia[] = selectedMedia
+    ? [
+        {
+          uri: selectedMedia.uri,
+          type: selectedMedia.type,
+          fileName: selectedMedia.fileName,
+          mimeType: selectedMedia.mimeType,
+          capturedAt: selectedMedia.capturedAt,
+          duration: selectedMedia.duration,
+          assetId: selectedMedia.assetId,
+          gps: detectedGps,
+          isLiveCapture: selectedMedia.isLiveCapture,
+        },
+      ]
+    : [];
+
   return (
     <View style={[styles.screen, { backgroundColor: theme.background }]}>
-      {/* =================================================================== */}
-      {/* ANDROID MEDIA LIBRARY BOTTOM SHEET MODAL                            */}
-      {/* =================================================================== */}
-      <Modal
-        animationType="slide"
-        onRequestClose={() => setIsAndroidGalleryVisible(false)}
-        statusBarTranslucent
-        transparent
+      <AndroidGalleryModal
+        currentSelectedAssets={currentSelectedSurveyAssets}
+        initialSelectedAssetIds={selectedMedia?.assetId ? [selectedMedia.assetId] : []}
+        maxSelection={1}
+        onClose={() => setIsAndroidGalleryVisible(false)}
+        onConfirm={handleConfirmAndroidAssets}
         visible={isAndroidGalleryVisible}
-      >
-        <View style={styles.galleryModalRoot}>
-          <Pressable
-            accessibilityLabel="Đóng vùng ngoài thư viện ảnh"
-            accessibilityRole="button"
-            onPress={() => setIsAndroidGalleryVisible(false)}
-            style={styles.galleryBackdrop}
-            testID="revalidation-gallery-backdrop"
-          />
-          <Pressable
-            accessible={false}
-            onPress={() => setIsAndroidGalleryVisible(false)}
-            style={styles.galleryBackdropSpacer}
-          />
-          <SafeAreaView
-            edges={['bottom']}
-            style={[styles.galleryScreen, { backgroundColor: theme.backgroundElement }]}
-          >
-            <View style={styles.galleryHandleArea}>
-              <View style={[styles.galleryHandle, { backgroundColor: theme.border }]} />
-            </View>
-            <View style={[styles.galleryHeader, { borderBottomColor: theme.border }]}>
-              <View style={styles.galleryHeading}>
-                <Text style={[styles.galleryTitle, { color: theme.text }]}>
-                  Chọn hình ảnh / video bằng chứng
-                </Text>
-                <Text style={[styles.gallerySubtitle, { color: theme.textSecondary }]}>
-                  Dữ liệu tọa độ GPS gốc sẽ được kiểm tra đối chiếu
-                </Text>
-              </View>
-              <Pressable
-                accessibilityLabel="Đóng thư viện ảnh"
-                accessibilityRole="button"
-                hitSlop={8}
-                onPress={() => setIsAndroidGalleryVisible(false)}
-                style={({ pressed }) => [
-                  styles.galleryCloseButton,
-                  { opacity: pressed ? 0.65 : 1 },
-                ]}
-                testID="revalidation-gallery-close-button"
-              >
-                <MaterialCommunityIcons color={theme.text} name="close" size={22} />
-              </Pressable>
-            </View>
-
-            {/* Album Selector Filter */}
-            <GalleryAlbumFilter
-              albums={androidGalleryAlbums}
-              onSelectAlbum={handleSelectAlbum}
-              selectedAlbumId={selectedAlbumId}
-            />
-
-            {androidGalleryError ? (
-              <Text accessibilityRole="alert" style={styles.galleryErrorText}>
-                {androidGalleryError}
-              </Text>
-            ) : null}
-
-            <FlatList
-              contentContainerStyle={styles.galleryGrid}
-              data={[{ id: '__camera__', isCameraTile: true }, ...androidGalleryAssets]}
-              keyExtractor={(item) => item.id}
-              ListFooterComponent={
-                androidGalleryHasNextPage ? (
-                  <ActivityIndicator color={theme.primary} style={styles.galleryFooterLoader} />
-                ) : androidGalleryAssets.length === 0 ? (
-                  <View style={styles.galleryEmptyState}>
-                    {isAndroidGalleryLoading ? (
-                      <ActivityIndicator color={theme.primary} size="large" />
-                    ) : null}
-                    <Text style={[styles.galleryEmptyText, { color: theme.textSecondary }]}>
-                      {isAndroidGalleryLoading
-                        ? 'Đang tải tệp phương tiện…'
-                        : 'Không tìm thấy ảnh hoặc video nào'}
-                    </Text>
-                  </View>
-                ) : null
-              }
-              numColumns={3}
-              onEndReached={() => {
-                if (androidGalleryHasNextPage && androidGalleryCursor) {
-                  void loadAndroidGalleryPage(androidGalleryCursor);
-                }
-              }}
-              onEndReachedThreshold={0.5}
-              renderItem={({ item }) => {
-                if ('isCameraTile' in item && item.isCameraTile) {
-                  return (
-                    <Pressable
-                      accessibilityLabel="Mở máy ảnh"
-                      accessibilityRole="button"
-                      onPress={() => {
-                        setIsAndroidGalleryVisible(false);
-                        void handleLaunchCamera();
-                      }}
-                      style={({ pressed }) => [styles.galleryItem, { opacity: pressed ? 0.7 : 1 }]}
-                    >
-                      <View
-                        style={[
-                          styles.cameraTileInner,
-                          {
-                            backgroundColor: theme.backgroundElement,
-                            borderColor: theme.border,
-                          },
-                        ]}
-                      >
-                        <View style={styles.cameraTileIconBox}>
-                          <MaterialCommunityIcons color="#FFFFFF" name="camera" size={22} />
-                        </View>
-                        <Text style={[styles.cameraTileText, { color: theme.text }]}>Máy ảnh</Text>
-                      </View>
-                    </Pressable>
-                  );
-                }
-
-                const asset = item as MediaLibraryAsset;
-                const isSelecting = selectingAndroidAssetId === asset.id;
-                const isVideo = asset.mediaType === LegacyMediaLibrary.MediaType.video;
-
-                return (
-                  <Pressable
-                    accessibilityLabel={`Select ${asset.filename}`}
-                    accessibilityRole="button"
-                    disabled={Boolean(selectingAndroidAssetId)}
-                    onPress={() => void handleSelectAndroidAsset(asset)}
-                    style={({ pressed }) => [
-                      styles.galleryItem,
-                      { opacity: pressed || isSelecting ? 0.65 : 1 },
-                    ]}
-                  >
-                    <Image
-                      contentFit="cover"
-                      source={{ uri: asset.uri }}
-                      style={styles.galleryImage}
-                    />
-                    {isVideo ? (
-                      <View style={styles.galleryVideoBadge}>
-                        <MaterialCommunityIcons color="#FFFFFF" name="video" size={14} />
-                      </View>
-                    ) : null}
-                    {isSelecting ? (
-                      <View style={styles.gallerySelectingOverlay}>
-                        <ActivityIndicator color="#FFFFFF" />
-                      </View>
-                    ) : null}
-                  </Pressable>
-                );
-              }}
-            />
-          </SafeAreaView>
-        </View>
-      </Modal>
+      />
 
       {/* =================================================================== */}
       {/* 409 AMBIGUOUS TARGET SIGN RESOLUTION MODAL                          */}

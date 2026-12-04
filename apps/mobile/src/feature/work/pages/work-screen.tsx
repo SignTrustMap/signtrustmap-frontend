@@ -1,5 +1,5 @@
 import { useRouter } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -11,11 +11,6 @@ import { SurveyorWork, SurveyorFab } from '@/feature/work/components/surveyor-wo
 import { OfflineMapModal } from '@/components/offline-map-modal';
 import { CreditBalanceCard } from '@/components/credit-balance-card';
 import { WorkDailyTipCard } from '@/feature/work/components/work-daily-tip-card';
-import {
-  getFallbackMissionsForRole,
-  isTaskForRole,
-  useGetMyTaskCompletions,
-} from '@/feature/work/hooks/use-daily-tasks';
 import { useTheme } from '@/hooks/use-theme';
 
 type CurrentRole = 'driver' | 'surveyor' | 'reviewer';
@@ -60,16 +55,6 @@ export function WorkScreen({ currentRole }: { currentRole: CurrentRole }) {
   }
 
   const selectedRole = availableRoles.includes(activeRole) ? activeRole : 'driver';
-
-  // Missions completions for action badge
-  const { data: completionsData } = useGetMyTaskCompletions();
-
-  const incompleteMissionsCount = useMemo(() => {
-    const rawList = Array.isArray(completionsData) ? completionsData : [];
-    const matched = rawList.filter((item) => isTaskForRole(item.dailyTask, selectedRole));
-    const items = matched.length > 0 ? matched : getFallbackMissionsForRole(selectedRole);
-    return items.filter((item) => !item.isCompleted && !item.claimed).length;
-  }, [completionsData, selectedRole]);
 
   return (
     <View style={[styles.screen, { backgroundColor: theme.background }]}>
@@ -140,14 +125,11 @@ export function WorkScreen({ currentRole }: { currentRole: CurrentRole }) {
 
           {/* Role-Specific Work Actions (Section 1: Tính năng khác & Section 2: Nhiệm vụ và tiện ích) */}
           {selectedRole === 'surveyor' ? (
-            <SurveyorWork
-              incompleteMissionsCount={incompleteMissionsCount}
-              onOpenOfflineMap={() => setIsOfflineMapModalOpen(true)}
-            />
+            <SurveyorWork onOpenOfflineMap={() => setIsOfflineMapModalOpen(true)} />
           ) : selectedRole === 'reviewer' ? (
-            <ReviewerWork incompleteMissionsCount={incompleteMissionsCount} />
+            <ReviewerWork />
           ) : (
-            <DriverWork incompleteMissionsCount={incompleteMissionsCount} />
+            <DriverWork />
           )}
 
           {/* Credit Balance Card */}

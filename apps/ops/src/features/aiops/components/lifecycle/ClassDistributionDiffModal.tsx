@@ -14,14 +14,21 @@ export function ClassDistributionDiffModal({
   loading,
   onClose,
 }: ClassDistributionDiffModalProps) {
-  const [activeSubTab, setActiveSubTab] = useState<'added' | 'changed' | 'removed'>('added')
+  const addedClasses = diffData?.added_classes || []
+  const changedClasses = diffData?.changed_classes || []
+  const removedClasses = diffData?.removed_classes || []
+
+  const [activeSubTab, setActiveSubTab] = useState<'added' | 'changed' | 'removed'>(() =>
+    addedClasses.length === 0 && changedClasses.length > 0 ? 'changed' : 'added'
+  )
   const [searchQuery, setSearchQuery] = useState('')
   const [currentPage, setCurrentPage] = useState(1)
   const [pageSize, setPageSize] = useState(10)
 
-  const addedClasses = diffData?.added_classes || []
-  const changedClasses = diffData?.changed_classes || []
-  const removedClasses = diffData?.removed_classes || []
+  const hasSupportShots = useMemo(
+    () => addedClasses.some((c) => (c.support_shot_count ?? 0) > 0),
+    [addedClasses]
+  )
 
   const filteredAdded = useMemo(() => {
     if (!searchQuery.trim()) return addedClasses
@@ -91,14 +98,27 @@ export function ClassDistributionDiffModal({
           className="w-full max-w-4xl max-h-[85vh] flex flex-col bg-white dark:bg-[#0A171C] border border-[#E8E4E3] dark:border-white/10 rounded-xl shadow-2xl overflow-hidden text-left my-auto animate-in zoom-in-95"
         >
           {/* Header */}
-        <div className="px-5 py-4 border-b border-gray-200 dark:border-white/10 shrink-0">
-          <span className="text-xs font-mono font-bold uppercase tracking-wider text-gray-400">
-            Biến động tập mẫu
-          </span>
-          <h3 className="text-base font-bold text-gray-900 dark:text-white mt-0.5">
-            So sánh với phiên bản {diffData?.compared_version_tag || 'active'}
-          </h3>
-        </div>
+          <div className="px-5 py-3.5 border-b border-gray-200 dark:border-white/10 shrink-0 flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <h3 className="text-base font-bold text-gray-900 dark:text-white truncate">
+                So sánh với {diffData?.compared_version_tag || 'phiên bản active'}
+              </h3>
+              {diffData && (
+                <span className="px-2 py-0.5 rounded-md text-xs font-mono font-semibold bg-gray-100 dark:bg-white/10 text-gray-600 dark:text-gray-300 shrink-0">
+                  {diffData.unchanged_classes_count} class giữ nguyên
+                </span>
+              )}
+            </div>
+
+            <button
+              type="button"
+              aria-label="Đóng"
+              onClick={onClose}
+              className="w-7 h-7 shrink-0 rounded-lg text-base font-bold text-gray-400 hover:text-gray-800 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-white/10 flex items-center justify-center transition-colors cursor-pointer"
+            >
+              ×
+            </button>
+          </div>
 
         {/* Sub-tabs & Search */}
         <div className="px-5 py-3 border-b border-gray-200 dark:border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shrink-0 bg-gray-50/30 dark:bg-white/[0.01]">
@@ -169,29 +189,57 @@ export function ClassDistributionDiffModal({
               <table className="w-full text-left text-xs">
                 <thead className="sticky top-0 bg-gray-50 dark:bg-[#061115] border-b border-gray-200 dark:border-white/10 text-[11px] text-gray-500 dark:text-gray-400 font-mono z-10 shadow-2xs">
                   <tr>
-                    <th className="py-2.5 px-4 font-semibold w-28">Mã biển</th>
-                    <th className="py-2.5 px-4 font-semibold">Tên tiếng Việt</th>
-                    <th className="py-2.5 px-4 font-semibold">Tên tiếng Anh</th>
-                    <th className="py-2.5 px-4 font-semibold text-right w-28">Số mẫu</th>
+                    <th className="py-2.5 px-4 font-semibold w-36">Mã biển</th>
+                    <th className="py-2.5 px-4 font-semibold">Tên biển</th>
+                    <th className="py-2.5 px-4 font-semibold w-32">Nguồn</th>
+                    <th className="py-2.5 px-4 font-semibold text-right w-28">Mẫu verified</th>
+                    {hasSupportShots && (
+                      <th className="py-2.5 px-4 font-semibold text-right w-28">Support shot</th>
+                    )}
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100 dark:divide-white/5">
-                  {(paginatedList as typeof addedClasses).map((item) => (
-                    <tr key={item.sign_code} className="hover:bg-gray-50/80 dark:hover:bg-white/[0.02] transition-colors">
-                      <td className="py-2.5 px-4 font-mono font-bold text-gray-900 dark:text-white whitespace-nowrap">
-                        {item.sign_code}
-                      </td>
-                      <td className="py-2.5 px-4 text-gray-800 dark:text-gray-200 font-medium">
-                        {item.name_vi}
-                      </td>
-                      <td className="py-2.5 px-4 text-gray-400">
-                        {item.name_en || '-'}
-                      </td>
-                      <td className="py-2.5 px-4 text-right font-mono font-bold text-emerald-600 dark:text-emerald-400 whitespace-nowrap">
-                        +{item.current_verified_count}
-                      </td>
-                    </tr>
-                  ))}
+                  {(paginatedList as typeof addedClasses).map((item) => {
+                    const shotCount = item.support_shot_count ?? 0
+                    return (
+                      <tr key={item.sign_code} className="hover:bg-gray-50/80 dark:hover:bg-white/[0.02] transition-colors">
+                        <td className="py-2.5 px-4 font-mono font-bold text-gray-900 dark:text-white whitespace-nowrap">
+                          <div className="flex items-center gap-2.5">
+                            {item.preview_image_url && (
+                              <img
+                                src={item.preview_image_url}
+                                alt={item.sign_code}
+                                className="w-7 h-7 rounded object-contain bg-neutral-100 dark:bg-black/40 border border-gray-200 dark:border-white/10 shrink-0"
+                              />
+                            )}
+                            <span>{item.sign_code}</span>
+                          </div>
+                        </td>
+                        <td className="py-2.5 px-4 text-gray-800 dark:text-gray-200 font-medium">
+                          {item.name_vi || item.name_en || '-'}
+                        </td>
+                        <td className="py-2.5 px-4 text-gray-500 dark:text-gray-400 font-mono whitespace-nowrap">
+                          {item.source === 'both'
+                            ? 'Verified & Shot'
+                            : item.source === 'support_shot'
+                            ? 'Support shot'
+                            : 'Verified'}
+                        </td>
+                        <td className="py-2.5 px-4 text-right font-mono font-bold text-emerald-600 dark:text-emerald-400 whitespace-nowrap">
+                          +{item.current_verified_count}
+                        </td>
+                        {hasSupportShots && (
+                          <td className="py-2.5 px-4 text-right font-mono font-bold whitespace-nowrap">
+                            {shotCount > 0 ? (
+                              <span className="text-[#007b8b] dark:text-[#00c4de]">+{shotCount}</span>
+                            ) : (
+                              <span className="text-gray-300 dark:text-gray-600">-</span>
+                            )}
+                          </td>
+                        )}
+                      </tr>
+                    )
+                  })}
                 </tbody>
               </table>
             )
@@ -205,10 +253,10 @@ export function ClassDistributionDiffModal({
                 <thead className="sticky top-0 bg-gray-50 dark:bg-[#061115] border-b border-gray-200 dark:border-white/10 text-[11px] text-gray-500 dark:text-gray-400 font-mono z-10 shadow-2xs">
                   <tr>
                     <th className="py-2.5 px-4 font-semibold w-28">Mã biển</th>
-                    <th className="py-2.5 px-4 font-semibold">Tên tiếng Việt</th>
-                    <th className="py-2.5 px-4 font-semibold text-right w-28">Mẫu trước</th>
-                    <th className="py-2.5 px-4 font-semibold text-right w-28">Mẫu hiện có</th>
-                    <th className="py-2.5 px-4 font-semibold text-right w-28">Chênh lệch</th>
+                    <th className="py-2.5 px-4 font-semibold">Tên biển</th>
+                    <th className="py-2.5 px-4 font-semibold text-right w-24">Trước</th>
+                    <th className="py-2.5 px-4 font-semibold text-right w-24">Hiện tại</th>
+                    <th className="py-2.5 px-4 font-semibold text-right w-28">Thay đổi</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100 dark:divide-white/5">
@@ -255,8 +303,7 @@ export function ClassDistributionDiffModal({
                 <thead className="sticky top-0 bg-gray-50 dark:bg-[#061115] border-b border-gray-200 dark:border-white/10 text-[11px] text-gray-500 dark:text-gray-400 font-mono z-10 shadow-2xs">
                   <tr>
                     <th className="py-2.5 px-4 font-semibold w-28">Mã biển</th>
-                    <th className="py-2.5 px-4 font-semibold">Tên tiếng Việt</th>
-                    <th className="py-2.5 px-4 font-semibold">Tên tiếng Anh</th>
+                    <th className="py-2.5 px-4 font-semibold">Tên biển</th>
                     <th className="py-2.5 px-4 font-semibold text-right w-36">Mẫu model cũ</th>
                   </tr>
                 </thead>
@@ -267,10 +314,7 @@ export function ClassDistributionDiffModal({
                         {item.sign_code}
                       </td>
                       <td className="py-2.5 px-4 text-gray-800 dark:text-gray-200 font-medium">
-                        {item.name_vi}
-                      </td>
-                      <td className="py-2.5 px-4 text-gray-400">
-                        {item.name_en || '-'}
+                        {item.name_vi || item.name_en || '-'}
                       </td>
                       <td className="py-2.5 px-4 text-right font-mono text-rose-600 dark:text-rose-400 font-bold whitespace-nowrap">
                         {item.previous_samples_count}

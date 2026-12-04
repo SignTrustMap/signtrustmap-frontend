@@ -39,16 +39,28 @@ export interface TopUpPackage {
   priceVnd: string
   creditAmount: number
   isActive: boolean
-  isPopular?: boolean
-  bonusCredits?: number
 }
 
 export interface PaymentGatewayOption {
-  id: 'VIETQR' | 'MOMO' | 'MOCK'
+  id: 'VIETQR' | 'MOMO'
   name: string
-  detail: string
-  iconSymbol: string
-  badge?: string
+}
+
+export interface MyPaymentOrderDetail {
+  id: string
+  orderCode: string
+  packageId: number
+  amountVnd: number
+  gateway: string
+  status: 'PENDING' | 'SUCCESS' | 'FAILED' | 'EXPIRED' | string
+  paidAt?: string | null
+  createdAt: string
+  package?: {
+    id: number
+    packageName: string
+    creditAmount: number
+    priceVnd: number
+  } | null
 }
 
 export interface TopUpOrderResponse {
@@ -77,33 +89,15 @@ export interface TopUpOrderResponse {
 }
 
 export const DEFAULT_TOP_UP_PACKAGES: TopUpPackage[] = [
-  { id: 1, packageName: 'Gói Khởi đầu', priceVnd: '50000.00', creditAmount: 500, isActive: true, bonusCredits: 0 },
-  { id: 2, packageName: 'Gói Tiêu chuẩn', priceVnd: '100000.00', creditAmount: 1000, isActive: true, bonusCredits: 50 },
-  { id: 3, packageName: 'Gói Chuyên nghiệp', priceVnd: '200000.00', creditAmount: 2000, isActive: true, bonusCredits: 150 },
-  { id: 4, packageName: 'Gói Doanh nghiệp', priceVnd: '500000.00', creditAmount: 5000, isActive: true, bonusCredits: 500 },
+  { id: 1, packageName: 'Gói Khởi đầu', priceVnd: '50000.00', creditAmount: 50, isActive: true },
+  { id: 2, packageName: 'Gói Tiêu chuẩn', priceVnd: '100000.00', creditAmount: 100, isActive: true },
+  { id: 3, packageName: 'Gói Chuyên nghiệp', priceVnd: '200000.00', creditAmount: 200, isActive: true },
+  { id: 4, packageName: 'Gói Doanh nghiệp', priceVnd: '500000.00', creditAmount: 500, isActive: true },
 ]
 
 export const AVAILABLE_PAYMENT_GATEWAYS: PaymentGatewayOption[] = [
-  {
-    id: 'VIETQR',
-    name: 'Chuyển khoản VietQR',
-    detail: 'Quét mã VietQR chuyển khoản nhanh 24/7 liên ngân hàng',
-    iconSymbol: '▦',
-    badge: 'Khuyên dùng',
-  },
-  {
-    id: 'MOMO',
-    name: 'Ví điện tử MoMo',
-    detail: 'Thanh toán trực tiếp qua MoMo hoặc quét mã MoMo QR',
-    iconSymbol: '▰',
-  },
-  {
-    id: 'MOCK',
-    name: 'Thanh toán Sandbox Thử nghiệm',
-    detail: 'Tạo đơn nạp & cộng Credits trực tiếp vào ví để kiểm thử',
-    iconSymbol: '⚡',
-    badge: 'Sandbox',
-  },
+  { id: 'VIETQR', name: 'Chuyển khoản VietQR' },
+  { id: 'MOMO', name: 'Ví MoMo' },
 ]
 
 export const walletService = {
@@ -134,19 +128,13 @@ export const walletService = {
     try {
       const data = await http.get<TopUpPackage[]>(API_ENDPOINTS.WALLET.PACKAGES)
       if (Array.isArray(data) && data.length > 0) {
-        return data.map((pkg) => ({
-          ...pkg,
-          bonusCredits: pkg.creditAmount >= 5000 ? 500 : pkg.creditAmount >= 2000 ? 150 : pkg.creditAmount >= 1000 ? 50 : 0,
-        }))
+        return data
       }
     } catch {
       try {
-        const fallback = await http.get<TopUpPackage[]>('/api/v1/payments/packages')
+        const fallback = await http.get<TopUpPackage[]>(API_ENDPOINTS.PAYMENTS.PACKAGES)
         if (Array.isArray(fallback) && fallback.length > 0) {
-          return fallback.map((pkg) => ({
-            ...pkg,
-            bonusCredits: pkg.creditAmount >= 5000 ? 500 : pkg.creditAmount >= 2000 ? 150 : pkg.creditAmount >= 1000 ? 50 : 0,
-          }))
+          return fallback
         }
       } catch {
         // use default fallback
@@ -175,5 +163,12 @@ export const walletService = {
       gateway,
       ...(idempotencyKey ? { idempotencyKey } : {}),
     })
+  },
+
+  /**
+   * Get my payment order status by orderCode
+   */
+  getMyOrder: async (orderCode: string): Promise<MyPaymentOrderDetail> => {
+    return http.get<MyPaymentOrderDetail>(API_ENDPOINTS.PAYMENTS.MY_ORDER_DETAIL(orderCode))
   },
 }

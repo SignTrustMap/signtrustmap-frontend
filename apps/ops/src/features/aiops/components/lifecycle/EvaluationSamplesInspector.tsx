@@ -16,6 +16,7 @@ interface ClassFilterTag {
 interface EvaluationSamplesInspectorProps {
   data: ClassifierEvaluationSamplesResponse | null
   loading: boolean
+  signNameByCode?: Record<string, string>
   changeType: SampleChangeTypeFilter
   onChangeType: (next: SampleChangeTypeFilter) => void
   trueClassFilter?: ClassFilterTag | null
@@ -86,6 +87,7 @@ function SampleImageThumb({
 export function EvaluationSamplesInspector({
   data,
   loading,
+  signNameByCode,
   changeType,
   onChangeType,
   trueClassFilter,
@@ -99,6 +101,11 @@ export function EvaluationSamplesInspector({
   onPageSizeChange,
 }: EvaluationSamplesInspectorProps) {
   const [previewSample, setPreviewSample] = useState<EvaluationSampleDiffItem | null>(null)
+
+  const resolveSignName = (signCode?: string | null, fallbackName?: string | null) => {
+    const key = signCode?.trim().toUpperCase()
+    return (key && signNameByCode?.[key]) || fallbackName || ''
+  }
 
   const summary = data?.summary
   const items = data?.items || []
@@ -257,6 +264,9 @@ export function EvaluationSamplesInspector({
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5">
           {items.map((item) => {
             const badge = getChangeBadge(item.change_type)
+            const trueName = resolveSignName(item.true_class.sign_code, item.true_class.class_name)
+            const beforeName = resolveSignName(item.before.sign_code, item.before.class_name)
+            const afterName = resolveSignName(item.after.sign_code, item.after.class_name)
             return (
               <div
                 key={item.eval_id}
@@ -286,8 +296,8 @@ export function EvaluationSamplesInspector({
                       <div className="text-xs font-mono font-bold text-gray-900 dark:text-white">
                         {item.true_class.sign_code}
                       </div>
-                      <div className="text-xs text-gray-600 dark:text-gray-300 line-clamp-2">
-                        {item.true_class.class_name}
+                      <div className="text-xs text-gray-600 dark:text-gray-300 line-clamp-2" title={trueName}>
+                        {trueName}
                       </div>
                     </div>
                   </div>
@@ -309,9 +319,14 @@ export function EvaluationSamplesInspector({
                         {item.before.is_correct ? 'Đúng' : 'Sai'}
                       </span>
                     </div>
-                    <div className="font-bold text-gray-900 dark:text-white truncate" title={item.before.class_name}>
+                    <div className="font-bold text-gray-900 dark:text-white truncate" title={beforeName}>
                       {item.before.sign_code}
                     </div>
+                    {beforeName && (
+                      <div className="text-[11px] font-sans text-gray-600 dark:text-gray-300 line-clamp-2" title={beforeName}>
+                        {beforeName}
+                      </div>
+                    )}
                     <div className="text-[11px] text-gray-500 dark:text-gray-400">
                       Conf: {(item.before.confidence * 100).toFixed(1)}%
                     </div>
@@ -332,9 +347,14 @@ export function EvaluationSamplesInspector({
                         {item.after.is_correct ? 'Đúng' : 'Sai'}
                       </span>
                     </div>
-                    <div className="font-bold text-gray-900 dark:text-white truncate" title={item.after.class_name}>
+                    <div className="font-bold text-gray-900 dark:text-white truncate" title={afterName}>
                       {item.after.sign_code}
                     </div>
+                    {afterName && (
+                      <div className="text-[11px] font-sans text-gray-600 dark:text-gray-300 line-clamp-2" title={afterName}>
+                        {afterName}
+                      </div>
+                    )}
                     <div className="text-[11px] text-gray-500 dark:text-gray-400">
                       Conf: {(item.after.confidence * 100).toFixed(1)}%
                     </div>
@@ -383,7 +403,7 @@ export function EvaluationSamplesInspector({
                     {previewSample.true_class.sign_code}
                   </div>
                   <div className="text-xs text-gray-500 dark:text-gray-400 truncate">
-                    {previewSample.true_class.class_name}
+                    {resolveSignName(previewSample.true_class.sign_code, previewSample.true_class.class_name)}
                   </div>
                 </div>
                 <button
@@ -405,14 +425,20 @@ export function EvaluationSamplesInspector({
               <div className="px-4 py-3 border-t border-gray-200 dark:border-white/10 grid grid-cols-2 gap-3 text-xs font-mono">
                 <div>
                   <span className="text-gray-400 block text-[10px] uppercase">Trước</span>
-                  <span className="font-bold text-gray-900 dark:text-white">
+                  <span className="font-bold text-gray-900 dark:text-white block">
                     {previewSample.before.sign_code} · {(previewSample.before.confidence * 100).toFixed(1)}% · {previewSample.before.is_correct ? 'Đúng' : 'Sai'}
+                  </span>
+                  <span className="text-[11px] font-sans text-gray-500 dark:text-gray-400 line-clamp-2">
+                    {resolveSignName(previewSample.before.sign_code, previewSample.before.class_name)}
                   </span>
                 </div>
                 <div>
                   <span className="text-gray-400 block text-[10px] uppercase">Sau</span>
-                  <span className="font-bold text-gray-900 dark:text-white">
+                  <span className="font-bold text-gray-900 dark:text-white block">
                     {previewSample.after.sign_code} · {(previewSample.after.confidence * 100).toFixed(1)}% · {previewSample.after.is_correct ? 'Đúng' : 'Sai'}
+                  </span>
+                  <span className="text-[11px] font-sans text-gray-500 dark:text-gray-400 line-clamp-2">
+                    {resolveSignName(previewSample.after.sign_code, previewSample.after.class_name)}
                   </span>
                 </div>
               </div>

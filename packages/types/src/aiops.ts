@@ -116,34 +116,42 @@ export interface ClassesResponse {
 }
 
 export interface SystemConfigResponse {
-  active_learning: {
-    default_top_k: number
-    default_strategy: string
-    default_aggregation: string
-    no_detection_score: number
-    min_batch_size_detector: number
-    min_batch_size_classifier: number
-    discrepancy_threshold: number
-    auto_trigger_training: boolean
-    dataset_store_path: string
-  }
   detector: {
     active_model: string
-    default_conf: number
+    conf_thresh: number
   }
   classifier: {
     active_model: string
-    default_conf: number
+    conf_thresh: number
     prompt_template: string
+    temperature: number
+  }
+  timo: {
+    alpha: number
+    beta: number
+  }
+  few_shot_support: {
+    shots_per_class: number
+    num_anchors: number
+    num_medoids: number
+    min_crop_size: number
+    min_sharpness: number
+  }
+  active_learning: {
+    strategy: string
+    query_budget: number
+    aggregation: string
+    no_detection_score: number
+    min_samples_detector: number
+    min_samples_classifier: number
+    discrepancy_thresh: number
+    auto_trigger_retrain: boolean
+    r3_cec_k_neighbors: number
+    r3_cec_temperature: number
   }
   system: {
-    default_device: number
-    model_idle_timeout_seconds: number
-    log_level: string
-  }
-  storage: {
-    minio_endpoint: string
-    minio_bucket: string
+    model_idle_timeout: number
+    cuda_device: number
   }
 }
 

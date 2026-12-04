@@ -27,7 +27,6 @@ const MissingSignsPage = lazy(() => import('@/features/catalog/MissingSignsPage'
 const SpatialOverridesPage = lazy(() => import('@/features/spatial/SpatialOverridesPage'))
 const AdminEscalationsPage = lazy(() => import('@/features/escalations/AdminEscalationsPage'))
 const CreditRulesPage = lazy(() => import('@/features/economy/CreditRulesPage'))
-const CreditsApprovalPage = lazy(() => import('@/features/credits/CreditsApprovalPage'))
 const AiopsPage = lazy(() => import('@/features/aiops/AiopsPage'))
 const ClassifierVersionDetailPage = lazy(() => import('@/features/aiops/ClassifierVersionDetailPage'))
 const SpatialDataExportPage = lazy(() => import('@/features/exports/SpatialDataExportPage'))
@@ -119,7 +118,7 @@ function ProtectedLayout() {
 
           {/* ─── Economy ───────────────────────────────────────────── */}
           <Route
-            path="/credits/rules"
+            path="/credits"
             element={
               <AdminGuard>
                 <CreditRulesPage />
@@ -127,19 +126,19 @@ function ProtectedLayout() {
             }
           />
           <Route
-            path="/credits/payments"
+            path="/credits/rules"
             element={
-              <StaffGuard>
-                <CreditsApprovalPage />
-              </StaffGuard>
+              <AdminGuard>
+                <CreditRulesPage defaultTab="rules" />
+              </AdminGuard>
             }
           />
           <Route
-            path="/credits"
+            path="/credits/payments"
             element={
-              <StaffGuard>
-                <CreditsApprovalPage />
-              </StaffGuard>
+              <AdminGuard>
+                <CreditRulesPage defaultTab="orders" />
+              </AdminGuard>
             }
           />
 

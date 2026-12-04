@@ -23,13 +23,22 @@ jest.mock('expo-symbols', () => ({
   SymbolView: 'SymbolView',
 }));
 
+jest.mock('@/services/camera-permission', () => ({
+  ensureCameraPermission: jest.fn(() => Promise.resolve(true)),
+}));
+
 jest.mock('@/feature/upload/utils/survey-image', () => ({
   compressAndResizeSurveyImage: jest.fn((uri: string) =>
     Promise.resolve({ uri: `${uri}-downsized.jpg`, width: 1280, height: 960 }),
   ),
 }));
 
+jest.mock('expo-file-system/legacy', () => ({
+  getInfoAsync: jest.fn(() => Promise.resolve({ exists: true, size: 1024 * 100 })),
+}));
+
 jest.mock('expo-image-picker', () => ({
+  UIImagePickerPresentationStyle: { PAGE_SHEET: 'pageSheet' },
   getCameraPermissionsAsync: jest.fn(() => Promise.resolve({ granted: true, canAskAgain: true })),
   requestCameraPermissionsAsync: jest.fn(() => Promise.resolve({ granted: true, canAskAgain: true })),
   launchCameraAsync: jest.fn(() =>
@@ -48,6 +57,17 @@ jest.mock('expo-image-picker', () => ({
 }));
 
 jest.mock('expo-media-library/legacy', () => ({
+  createAssetAsync: jest.fn((uri: string) =>
+    Promise.resolve({
+      id: 'captured-asset-1',
+      uri,
+      filename: 'camera-raw.jpg',
+      mediaType: 'photo',
+      creationTime: 1700000000000,
+      modificationTime: 1700000000000,
+      duration: 0,
+    }),
+  ),
   getAssetsAsync: jest.fn(() =>
     Promise.resolve({
       assets: [
@@ -297,10 +317,13 @@ describe('InspectRevalidateScreen', () => {
         fireEvent.press(pickBtn);
       });
 
-      // 3. Tap camera tile inside gallery modal
-      const cameraBtn = getByLabelText('Mở máy ảnh');
+      // 3. Tap camera tile inside gallery modal and confirm selection
+      const cameraBtn = getByLabelText('Chụp ảnh mới');
       await act(async () => {
         fireEvent.press(cameraBtn);
+      });
+      await act(async () => {
+        fireEvent.press(getByLabelText('Xác nhận chọn 1 tệp'));
       });
 
       // Verify compressAndResizeSurveyImage was invoked on raw camera URI
@@ -321,7 +344,7 @@ describe('InspectRevalidateScreen', () => {
             evidenceType: 'STILL_ACTIVE',
           }),
           mediaFile: expect.objectContaining({
-            fileName: 'camera-raw.jpg',
+            fileName: expect.stringMatching(/camera-raw\.jpg$/),
           }),
         }),
       );
@@ -393,7 +416,10 @@ describe('InspectRevalidateScreen', () => {
         fireEvent.press(getByLabelText(/Chọn ảnh từ thư viện/i));
       });
       await act(async () => {
-        fireEvent.press(getByLabelText('Mở máy ảnh'));
+        fireEvent.press(getByLabelText('Chụp ảnh mới'));
+      });
+      await act(async () => {
+        fireEvent.press(getByLabelText('Xác nhận chọn 1 tệp'));
       });
 
       // Submit
@@ -452,11 +478,11 @@ describe('InspectRevalidateScreen', () => {
 
       // Tap outside backdrop closes the modal
       await act(async () => {
-        fireEvent.press(getByTestId('revalidation-gallery-backdrop'));
+        fireEvent.press(getByTestId('gallery-backdrop'));
       });
 
       await waitFor(() => {
-        expect(queryByText('Chọn hình ảnh / video bằng chứng')).toBeNull();
+        expect(queryByText('Chọn ảnh hoặc video')).toBeNull();
       });
 
       // Re-open and close with X button
@@ -465,15 +491,15 @@ describe('InspectRevalidateScreen', () => {
       });
 
       await waitFor(() => {
-        expect(getByTestId('revalidation-gallery-close-button')).toBeTruthy();
+        expect(getByTestId('gallery-close-button')).toBeTruthy();
       });
 
       await act(async () => {
-        fireEvent.press(getByTestId('revalidation-gallery-close-button'));
+        fireEvent.press(getByTestId('gallery-close-button'));
       });
 
       await waitFor(() => {
-        expect(queryByText('Chọn hình ảnh / video bằng chứng')).toBeNull();
+        expect(queryByText('Chọn ảnh hoặc video')).toBeNull();
       });
     } finally {
       Platform.OS = originalOS;

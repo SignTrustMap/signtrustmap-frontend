@@ -13,6 +13,7 @@ import {
   type ClassifierSupportDiffResponse,
   type ClassEvaluationDeltaItem,
 } from '@/api/services/aiops.service'
+import { catalogService } from '@/api/services/catalog.service'
 import { OverallMetricsDiffStrip } from './components/lifecycle/OverallMetricsDiffStrip'
 import { RebuildPipelineStepper } from './components/lifecycle/RebuildPipelineStepper'
 import { ClassDeltaDivergingChart } from './components/lifecycle/ClassDeltaDivergingChart'
@@ -81,6 +82,7 @@ export default function ClassifierVersionDetailPage() {
   // Samples Inspector State
   const [samplesData, setSamplesData] = useState<ClassifierEvaluationSamplesResponse | null>(null)
   const [samplesLoading, setSamplesLoading] = useState(false)
+  const [signNameByCode, setSignNameByCode] = useState<Record<string, string>>({})
 
   const [changeType, setChangeType] = useState<SampleChangeTypeFilter>('improved')
   const [trueClassFilter, setTrueClassFilter] = useState<{ classIndex: number; label: string } | null>(null)
@@ -213,7 +215,7 @@ export default function ClassifierVersionDetailPage() {
     () =>
       versions.map((v) => ({
         value: String(v.id),
-        label: v.is_active ? `${v.version_tag} · Active` : v.version_tag,
+        label: v.version_tag,
       })),
     [versions]
   )
@@ -359,6 +361,29 @@ export default function ClassifierVersionDetailPage() {
       fetchSamples()
     }
   }, [metaLoading, canCompare, fetchSamples])
+
+  // Fetch Catalog sign names (nameVi / nameEn) for Eval Samples display
+  useEffect(() => {
+    let active = true
+    catalogService
+      .getAllSignTypes()
+      .then((res) => {
+        if (!active || !Array.isArray(res?.items)) return
+        const map: Record<string, string> = {}
+        for (const item of res.items) {
+          const code = item.signCode?.trim().toUpperCase()
+          const name = item.nameVi?.trim() || item.nameEn?.trim()
+          if (code && name) {
+            map[code] = name
+          }
+        }
+        setSignNameByCode(map)
+      })
+      .catch(() => {})
+    return () => {
+      active = false
+    }
+  }, [])
 
   const scrollToSamplesIfNeeded = () => {
     const el = samplesSectionRef.current
@@ -678,6 +703,7 @@ export default function ClassifierVersionDetailPage() {
             <EvaluationSamplesInspector
               data={samplesData}
               loading={metaLoading || samplesLoading}
+              signNameByCode={signNameByCode}
               changeType={changeType}
               onChangeType={(next) => {
                 userPickedFilterRef.current = true
