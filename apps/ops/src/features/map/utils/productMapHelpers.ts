@@ -198,7 +198,7 @@ export function createRouteSignMarker({
   t,
   onSelect,
 }: CreateRouteSignMarkerParams): L.Marker {
-  const iconUrl = sign.imageUrl || '/leaflet/marker-icon.png'
+  const iconUrl = (sign.imageUrl || '/leaflet/marker-icon.png').replace(/&/g, '&amp;').replace(/"/g, '&quot;')
   const defaultSignTitle = t ? t('map_page.sign_marker.traffic_sign') : ''
   const signTitle = sign.name || sign.signCode || defaultSignTitle
   const signCode = sign.signCode || ''
