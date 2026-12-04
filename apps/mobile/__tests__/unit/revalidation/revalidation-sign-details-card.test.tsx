@@ -400,4 +400,34 @@ describe('RevalidationSignDetailsCard Component', () => {
 
     expect(getByLabelText('Inspect submitted sign photo')).toBeTruthy();
   });
+
+  it('upgrades http://s3.signmap.site urls to https:// and hides empty text while loading evidences', async () => {
+    const signHttpCrop: any = {
+      ...mockBaseSign,
+      imageUrl: 'http://s3.signmap.site/stm-catalog-images/representative/P.102.svg',
+      actualCropUrl: 'http://s3.signmap.site/stm-sign-crops/reval/crop.jpg',
+    };
+
+    const { getAllByTestId } = await render(
+      <RevalidationSignDetailsCard onClose={mockOnClose} sign={signHttpCrop} />,
+    );
+    const images = getAllByTestId('expo-image');
+    const uris = images.map((img) => img.props.source?.uri);
+    expect(uris).toContain('https://s3.signmap.site/stm-catalog-images/representative/P.102.svg');
+    expect(uris).toContain('https://s3.signmap.site/stm-sign-crops/reval/crop.jpg');
+
+    // When crop is absent and evidences are still loading, "Chưa có ảnh khảo sát" is not shown yet
+    (revalidationHooks.useGetTaskEvidences as jest.Mock).mockReturnValue({
+      data: [],
+      isLoading: true,
+    });
+    const signNoCrop: any = {
+      ...mockBaseSign,
+      actualCropUrl: undefined,
+    };
+    const { queryByText } = await render(
+      <RevalidationSignDetailsCard onClose={mockOnClose} sign={signNoCrop} />,
+    );
+    expect(queryByText('Chưa có ảnh khảo sát')).toBeNull();
+  });
 });

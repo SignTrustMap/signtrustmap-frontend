@@ -16,7 +16,6 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { SymbolView } from 'expo-symbols';
 import * as FileSystem from 'expo-file-system/legacy';
-import * as LegacyMediaLibrary from 'expo-media-library/legacy';
 import * as ImagePicker from 'expo-image-picker';
 
 import {
@@ -43,6 +42,7 @@ import {
 } from '@/feature/upload/utils/selected-asset-gps';
 import { extractVideoMetadataAsync } from '@/feature/upload/utils/video-gps';
 import { compressAndResizeSurveyImage } from '@/feature/upload/utils/survey-image';
+import { ensureMediaLibraryPermission } from '@/services/media-library-permission';
 import {
   MAX_SURVEY_IMAGE_SIZE_BYTES,
   MAX_SURVEY_VIDEO_SIZE_BYTES,
@@ -79,6 +79,7 @@ export type InspectRevalidateParams = {
   roadName?: string;
   displayAddress?: string;
   lastVerifiedAt?: string;
+  taskCreatedAt?: string;
   questClaimId?: string;
 };
 
@@ -129,6 +130,20 @@ export function isValidGpsCoordinates(
     Math.abs(coords.longitude) <= 180 &&
     !(coords.latitude === 0 && coords.longitude === 0),
   );
+}
+
+/**
+ * Checks whether evidence media was captured earlier than the revalidation task's created_at timestamp.
+ */
+export function isCapturedBeforeTaskCreation(
+  capturedAt?: string | null,
+  taskCreatedAt?: string | null,
+): boolean {
+  if (!capturedAt || !taskCreatedAt) return false;
+  const capturedMs = new Date(capturedAt).getTime();
+  const taskCreatedMs = new Date(taskCreatedAt).getTime();
+  if (!Number.isFinite(capturedMs) || !Number.isFinite(taskCreatedMs)) return false;
+  return capturedMs < taskCreatedMs;
 }
 
 export type RevalidationSignStatus = RevalidationEvidenceType;
@@ -206,22 +221,42 @@ export function InspectRevalidateScreen() {
   const { session } = useSession();
   const params = useLocalSearchParams<InspectRevalidateParams>();
   const scrollViewRef = useRef<ScrollView>(null);
+  const isNavigatingBackRef = useRef(false);
 
   // Carried target sign metadata
   const signId = params.signId || '';
   const taskId = params.taskId;
-  const { data: allRevalTasks = [] } = useGetAllRevalidationTasks(!taskId && Boolean(signId));
+  const { data: allRevalTasks = [] } = useGetAllRevalidationTasks(
+    (!taskId || taskId === 'sign-target' || !params.taskCreatedAt) && Boolean(signId),
+  );
+  const matchedTask = useMemo(() => {
+    if (taskId && taskId !== 'sign-target') {
+      const byTaskId = allRevalTasks.find((t) => t.id === taskId);
+      if (byTaskId) return byTaskId;
+    }
+    if (!signId) return undefined;
+    return allRevalTasks.find((t) => t.verifiedSignId === signId || t.id === signId);
+  }, [taskId, signId, allRevalTasks]);
   const resolvedTaskId = useMemo(() => {
     if (taskId && taskId !== 'sign-target') return taskId;
-    if (!signId) return taskId || '';
-    const matched = allRevalTasks.find((t) => t.verifiedSignId === signId || t.id === signId);
-    return matched?.id || taskId || signId;
-  }, [taskId, signId, allRevalTasks]);
+    return matchedTask?.id || taskId || signId || '';
+  }, [taskId, signId, matchedTask]);
   const targetTaskId = resolvedTaskId || taskId || signId;
+  console.log('[InspectRevalidate] Params:', targetTaskId, params, matchedTask);
+
+  const taskCreatedAt = params.taskCreatedAt || matchedTask?.lastVerifiedDate;
   const signCode = params.signCode || 'Biển báo giao thông';
   const signName = params.name || params.nameVi || params.nameEn || 'Kiểm tra biển báo';
-  const targetLat = params.latitude ? parseFloat(params.latitude) : undefined;
-  const targetLon = params.longitude ? parseFloat(params.longitude) : undefined;
+  const parsedParamLat = params.latitude ? parseFloat(params.latitude) : undefined;
+  const parsedParamLon = params.longitude ? parseFloat(params.longitude) : undefined;
+  const targetLat =
+    parsedParamLat !== undefined && Number.isFinite(parsedParamLat)
+      ? parsedParamLat
+      : matchedTask?.latitude;
+  const targetLon =
+    parsedParamLon !== undefined && Number.isFinite(parsedParamLon)
+      ? parsedParamLon
+      : matchedTask?.longitude;
   const targetImageUrl = params.imageUrl ? resolveS3Url(params.imageUrl) : undefined;
   const targetCropUrl = params.actualCropUrl ? resolveS3Url(params.actualCropUrl) : undefined;
   const rawScore = params.freshnessScore ? parseFloat(params.freshnessScore) : 65;
@@ -244,9 +279,10 @@ export function InspectRevalidateScreen() {
       : 'Đã tải vị trí mục tiêu');
   const roadName = params.roadName || params.displayAddress || 'Tuyến đường hiện tại';
 
-  // Media selection & GPS state
+  // Media selection & GPS state (deviceGps for on-site check-in; mediaGps for uploaded CHANGED evidence)
   const [selectedMedia, setSelectedMedia] = useState<SelectedMedia>();
-  const [detectedGps, setDetectedGps] = useState<ImageGpsCoordinates | null>(null);
+  const [deviceGps, setDeviceGps] = useState<ImageGpsCoordinates | null>(null);
+  const [mediaGps, setMediaGps] = useState<ImageGpsCoordinates | null>(null);
   const [isOpeningGallery, setIsOpeningGallery] = useState(false);
   const [isLocatingDevice, setIsLocatingDevice] = useState(false);
   const [pickerError, setPickerError] = useState<string>();
@@ -271,6 +307,35 @@ export function InspectRevalidateScreen() {
   // Android gallery modal state
   const [isAndroidGalleryVisible, setIsAndroidGalleryVisible] = useState(false);
 
+  const needsMediaUpload = evidenceType === 'CHANGED';
+  const detectedGps = needsMediaUpload && selectedMedia ? mediaGps : deviceGps;
+
+  // Enforce on-site GPS check immediately when opening revalidation screen
+  useEffect(() => {
+    let isMounted = true;
+    setIsLocatingDevice(true);
+    void (async () => {
+      try {
+        const loc = await fetchFreshGpsLocation();
+        if (isMounted && loc) {
+          setDeviceGps({
+            latitude: loc.latitude,
+            longitude: loc.longitude,
+            accuracy: loc.accuracy,
+            heading: loc.heading,
+          });
+        }
+      } catch {
+        // Ignore initial auto-locate failure; user can retry via GPS button
+      } finally {
+        if (isMounted) setIsLocatingDevice(false);
+      }
+    })();
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
   // Proximity Calculation (prioritize server check-in distance if available)
   const distanceFromTarget =
     checkInResult?.distanceMeters ??
@@ -286,39 +351,66 @@ export function InspectRevalidateScreen() {
         : null;
 
   const isDailyLimitReached = Boolean(checkInResult?.dailyLimitReached);
+  const isLibraryMediaSelected = Boolean(
+    needsMediaUpload && selectedMedia && !selectedMedia.isLiveCapture,
+  );
+  const isMediaCapturedBeforeTask =
+    needsMediaUpload &&
+    isCapturedBeforeTaskCreation(selectedMedia?.capturedAt, taskCreatedAt);
 
-  // Validation rules: Location, media, and selected evidence status are required
+  // Validation rules:
+  // 1) Status is always required first.
+  // 2) GPS check-in (<= 50m & not daily-limited) is enforced for ALL statuses.
+  // 3) Evidence media upload is ONLY required when status === 'CHANGED'.
   const isLocationValid = Boolean(
     detectedGps && isWithinProximity === true && !isDailyLimitReached,
   );
   const isSubmitDisabled =
-    !selectedMedia ||
-    !isLocationValid ||
     !evidenceType ||
+    (needsMediaUpload && (!selectedMedia || isMediaCapturedBeforeTask)) ||
+    !isLocationValid ||
     isSubmitting ||
     isOpeningGallery ||
     isDailyLimitReached;
 
+  const hasSelectedStatus = Boolean(evidenceType);
+  const showProximityError = hasSelectedStatus && isWithinProximity === false;
+
   // Dynamic submit button label based on current validation state
-  let submitButtonLabel = 'Gửi bằng chứng tái thẩm định';
+  let submitButtonLabel = needsMediaUpload
+    ? 'Gửi bằng chứng tái thẩm định'
+    : 'Gửi kết quả tái thẩm định';
   if (isSubmitting) {
-    submitButtonLabel = 'Đang gửi bằng chứng…';
+    submitButtonLabel = needsMediaUpload ? 'Đang gửi bằng chứng…' : 'Đang gửi kết quả…';
+  } else if (!evidenceType) {
+    submitButtonLabel = 'Vui lòng chọn kết luận tái thẩm định';
   } else if (isDailyLimitReached) {
-    submitButtonLabel = 'Đã đạt giới hạn 3 lượt nộp/24h';
-  } else if (!selectedMedia) {
+    submitButtonLabel = 'Đã đạt giới hạn 3 lượt nộp/ngày';
+  } else if (needsMediaUpload && !selectedMedia) {
     submitButtonLabel = 'Tải lên ảnh hoặc video bằng chứng';
+  } else if (needsMediaUpload && isMediaCapturedBeforeTask) {
+    submitButtonLabel = 'Ảnh chụp trước khi nhiệm vụ được tạo';
   } else if (!detectedGps) {
-    submitButtonLabel = 'Cần vị trí (Chọn GPS thiết bị)';
+    submitButtonLabel = isLibraryMediaSelected
+      ? 'Ảnh thư viện thiếu EXIF GPS'
+      : isLocatingDevice
+        ? 'Đang lấy tín hiệu GPS…'
+        : 'Cần xác thực GPS hiện tại';
   } else if (isWithinProximity === false) {
     submitButtonLabel = `Vị trí quá xa (${distanceFromTarget}m > 50m)`;
-  } else if (!evidenceType) {
-    submitButtonLabel = 'Vui lòng chọn kết luận.';
   }
 
-  // Trigger GPS eligibility check-in when coordinates become available
+  // Trigger GPS eligibility check-in when coordinates become available (clear stale result on change)
   useEffect(() => {
-    if (detectedGps && targetTaskId && session?.accessToken) {
+    if (!detectedGps) {
+      setCheckInResult(null);
+      setIsCheckingIn(false);
+      return;
+    }
+
+    if (targetTaskId && session?.accessToken) {
       let isCurrent = true;
+      setCheckInResult(null);
       setIsCheckingIn(true);
       checkInRevalidationTask(
         targetTaskId,
@@ -347,9 +439,18 @@ export function InspectRevalidateScreen() {
 
   /**
    * Top navigation Back button:
-   * Navigates back to the revalidation map and explicitly snaps to the selected sign coordinate!
+   * Pops back cleanly when RevalidationMapScreen is still in the stack (avoiding MapLibre remount/JS crash),
+   * or falls back to router.replace with snap coordinates when opened without back history.
    */
   const handleNavigateBack = useCallback(() => {
+    if (isNavigatingBackRef.current) return;
+    isNavigatingBackRef.current = true;
+
+    if (typeof router.canGoBack === 'function' && router.canGoBack()) {
+      router.back();
+      return;
+    }
+
     if (targetLat !== undefined && targetLon !== undefined) {
       router.replace({
         pathname: '/work/revalidation-map',
@@ -365,19 +466,39 @@ export function InspectRevalidateScreen() {
     }
   }, [router, signId, targetLat, targetLon]);
 
-  // Use live GPS position as fallback when camera strips EXIF GPS
+  const handleSelectEvidenceType = useCallback((nextType: RevalidationEvidenceType) => {
+    setEvidenceType(nextType);
+    if (nextType !== 'CHANGED') {
+      setSelectedMedia(undefined);
+      setMediaGps(null);
+      setPickerError(undefined);
+    }
+  }, []);
+
+  // Use live GPS position for on-site verification or as fallback for live camera captures (never override library photos)
   const handleUseCurrentLocation = async () => {
+    if (needsMediaUpload && selectedMedia && !selectedMedia.isLiveCapture) {
+      setPickerError(
+        'Ảnh từ thư viện bắt buộc dùng EXIF GPS gốc trong ảnh, không thể ghi đè bằng GPS hiện tại.',
+      );
+      return;
+    }
+
     setIsLocatingDevice(true);
     setPickerError(undefined);
     try {
       const loc = await fetchFreshGpsLocation();
       if (loc) {
-        setDetectedGps({
+        const nextCoords: ImageGpsCoordinates = {
           latitude: loc.latitude,
           longitude: loc.longitude,
           accuracy: loc.accuracy,
           heading: loc.heading,
-        });
+        };
+        setDeviceGps(nextCoords);
+        if (needsMediaUpload && selectedMedia?.isLiveCapture) {
+          setMediaGps(nextCoords);
+        }
       } else {
         setPickerError(COULD_NOT_ACQUIRE_GPS_MESSAGE);
       }
@@ -388,28 +509,38 @@ export function InspectRevalidateScreen() {
     }
   };
 
-  const handleConfirmAndroidAssets = useCallback((assets: SelectedSurveyMedia[]) => {
-    const asset = assets[0];
-    if (!asset) return;
+  const handleConfirmAndroidAssets = useCallback(
+    (assets: SelectedSurveyMedia[]) => {
+      const asset = assets[0];
+      if (!asset) return;
 
-    setSelectedMedia({
-      uri: asset.uri,
-      type: asset.type,
-      fileName: asset.fileName,
-      mimeType: asset.mimeType ?? (asset.type === 'image' ? 'image/jpeg' : undefined),
-      capturedAt: asset.capturedAt,
-      duration: asset.duration,
-      assetId: asset.assetId,
-      isLiveCapture: asset.isLiveCapture ?? false,
-      isCompressed: asset.type === 'image',
-    });
-    setDetectedGps(asset.gps ?? null);
-    setIsAndroidGalleryVisible(false);
-
-    if (!asset.gps && asset.isLiveCapture) {
-      void handleUseCurrentLocation();
-    }
-  }, []);
+      setSelectedMedia({
+        uri: asset.uri,
+        type: asset.type,
+        fileName: asset.fileName,
+        mimeType: asset.mimeType ?? (asset.type === 'image' ? 'image/jpeg' : undefined),
+        capturedAt: asset.capturedAt,
+        duration: asset.duration,
+        assetId: asset.assetId,
+        isLiveCapture: asset.isLiveCapture ?? false,
+        isCompressed: asset.type === 'image',
+      });
+      if (asset.gps) {
+        setMediaGps(asset.gps);
+      } else if (asset.isLiveCapture) {
+        if (deviceGps) {
+          setMediaGps(deviceGps);
+        } else {
+          setMediaGps(null);
+          void handleUseCurrentLocation();
+        }
+      } else {
+        setMediaGps(null);
+      }
+      setIsAndroidGalleryVisible(false);
+    },
+    [deviceGps],
+  );
 
   // Gallery Picker (matches survey submission screen config, single selection)
   const handleOpenGallery = async () => {
@@ -419,7 +550,7 @@ export function InspectRevalidateScreen() {
 
     try {
       if (Platform.OS === 'android') {
-        const permission = await LegacyMediaLibrary.requestPermissionsAsync(false, ['photo', 'video']);
+        const permission = await ensureMediaLibraryPermission();
         if (permission.status !== 'granted') {
           setPickerError(MEDIA_LIBRARY_PERMISSION_REQUIRED_PHOTOS_MESSAGE);
           return;
@@ -442,7 +573,8 @@ export function InspectRevalidateScreen() {
         const asset = result.assets[0];
         const isVideo = asset.type === 'video';
 
-        let fileSize = typeof asset.fileSize === 'number' && asset.fileSize > 0 ? asset.fileSize : 0;
+        let fileSize =
+          typeof asset.fileSize === 'number' && asset.fileSize > 0 ? asset.fileSize : 0;
         if (!fileSize && Platform.OS !== 'web' && asset.uri) {
           try {
             const info = await FileSystem.getInfoAsync(asset.uri);
@@ -488,13 +620,13 @@ export function InspectRevalidateScreen() {
             assetId: asset.assetId ?? undefined,
             isLiveCapture: false,
           });
-          setDetectedGps(
+          setMediaGps(
             videoMeta.hasDeviceGps
               ? {
                   latitude: videoMeta.startCoordinate[1],
                   longitude: videoMeta.startCoordinate[0],
                 }
-              : gpsCoordinates ?? null,
+              : (gpsCoordinates ?? null),
           );
         } else {
           let finalImageUri = asset.uri;
@@ -523,12 +655,12 @@ export function InspectRevalidateScreen() {
             fileName: finalImageName,
             mimeType: finalMimeType,
             duration: asset.duration ? asset.duration / 1000 : undefined,
-            capturedAt: captureTimeFromExif(asset.exif) ?? new Date().toISOString(),
+            capturedAt: captureTimeFromExif(asset.exif),
             assetId: asset.assetId ?? undefined,
             isLiveCapture: false,
             isCompressed: true,
           });
-          setDetectedGps(gpsCoordinates ?? null);
+          setMediaGps(gpsCoordinates ?? null);
         }
       }
     } catch (err) {
@@ -567,24 +699,38 @@ export function InspectRevalidateScreen() {
       return;
     }
 
+    if (needsMediaUpload && !selectedMedia) {
+      setSubmitError('Vui lòng tải lên ảnh hoặc video bằng chứng khi biển báo đã thay đổi.');
+      setIsSubmitting(false);
+      return;
+    }
+
+    if (needsMediaUpload && isCapturedBeforeTaskCreation(selectedMedia?.capturedAt, taskCreatedAt)) {
+      setSubmitError(
+        'Ảnh được chụp trước khi nhiệm vụ tái thẩm định được tạo. Vui lòng chọn ảnh chụp mới hơn.',
+      );
+      setIsSubmitting(false);
+      return;
+    }
+
     const effectiveConfirmedSignId =
       (typeof overrideConfirmedSignId === 'string' ? overrideConfirmedSignId : undefined) ||
       confirmedSignId ||
       signId;
 
     try {
-      let uploadMedia = selectedMedia;
+      let uploadMedia = needsMediaUpload ? selectedMedia : undefined;
       if (
-        selectedMedia &&
-        selectedMedia.type === 'image' &&
-        selectedMedia.uri &&
-        !selectedMedia.isCompressed
+        uploadMedia &&
+        uploadMedia.type === 'image' &&
+        uploadMedia.uri &&
+        !uploadMedia.isCompressed
       ) {
         try {
-          const compressed = await compressAndResizeSurveyImage(selectedMedia.uri);
-          if (compressed.uri && compressed.uri !== selectedMedia.uri) {
+          const compressed = await compressAndResizeSurveyImage(uploadMedia.uri);
+          if (compressed.uri && compressed.uri !== uploadMedia.uri) {
             uploadMedia = {
-              ...selectedMedia,
+              ...uploadMedia,
               uri: compressed.uri,
               mimeType: 'image/jpeg',
               isCompressed: true,
@@ -602,7 +748,7 @@ export function InspectRevalidateScreen() {
           longitude: lon,
           accuracyMeters: detectedGps?.accuracy,
           headingDegrees: detectedGps?.heading,
-          isLiveCapture: uploadMedia?.isLiveCapture ?? uploadMedia?.type === 'image',
+          isLiveCapture: uploadMedia ? Boolean(uploadMedia.isLiveCapture) : true,
           confirmedSignId: effectiveConfirmedSignId,
           capturedAt: uploadMedia?.capturedAt || new Date().toISOString(),
           note: customNote.trim() || undefined,
@@ -923,174 +1069,7 @@ export function InspectRevalidateScreen() {
             </View>
 
             {/* =============================================================== */}
-            {/* 2. MEDIA EVIDENCE UPLOADER & PREVIEW                             */}
-            {/* =============================================================== */}
-            <Pressable
-              accessibilityLabel={selectedMedia ? 'Đổi tệp đã chọn' : 'Chọn ảnh từ thư viện.'}
-              accessibilityRole="button"
-              disabled={isOpeningGallery || isSubmitting}
-              onPress={handleOpenGallery}
-              style={[
-                styles.uploadPlaceholder,
-                {
-                  backgroundColor: theme.neutral,
-                  borderColor: selectedMedia ? '#0671EB' : theme.border,
-                  padding: selectedMedia ? 0 : Spacing.four,
-                },
-              ]}
-            >
-              {selectedMedia ? (
-                selectedMedia.type === 'video' ? (
-                  <View style={styles.videoPreview}>
-                    <MaterialCommunityIcons color="#FFFFFF" name="video" size={36} />
-                    <Text numberOfLines={2} style={styles.videoFileName}>
-                      {selectedMedia.fileName ?? 'Đã chọn video bằng chứng'}
-                    </Text>
-                  </View>
-                ) : (
-                  <Image
-                    accessibilityLabel="Bằng chứng đã chọn"
-                    contentFit="cover"
-                    source={{ uri: selectedMedia.uri }}
-                    style={styles.selectedImage}
-                  />
-                )
-              ) : (
-                <>
-                  <SymbolView
-                    fallback={
-                      <MaterialCommunityIcons color={theme.placeholder} name="image" size={38} />
-                    }
-                    name={{
-                      android: 'image',
-                      ios: 'photo',
-                      web: 'image',
-                    }}
-                    size={38}
-                    tintColor={theme.placeholder}
-                  />
-                  <Text style={[styles.uploadLabel, { color: theme.textSecondary }]}>
-                    {isOpeningGallery ? 'Đang mở thư viện...' : 'Chọn ảnh từ thư viện'}
-                  </Text>
-                </>
-              )}
-            </Pressable>
-
-            {pickerError ? (
-              <Text accessibilityRole="alert" style={styles.errorAlertText}>
-                {pickerError}
-              </Text>
-            ) : null}
-
-            {/* =============================================================== */}
-            {/* 3. REAL-TIME PROXIMITY & GPS GUARDRAIL                          */}
-            {/* =============================================================== */}
-            <Text
-              style={[
-                styles.sectionHeading,
-                { color: theme.text, marginTop: Spacing.two, marginBottom: 2 },
-              ]}
-            >
-              Tọa độ
-            </Text>
-            <View
-              style={[
-                styles.gpsGuardrailCard,
-                {
-                  backgroundColor: theme.backgroundElement,
-                  borderWidth: isWithinProximity !== null ? 1 : 0,
-                  borderColor:
-                    isWithinProximity === true
-                      ? '#10B981'
-                      : isWithinProximity === false
-                        ? '#EF4444'
-                        : 'transparent',
-                },
-              ]}
-            >
-              <View style={styles.gpsCardHeader}>
-                <MaterialCommunityIcons
-                  color={
-                    isWithinProximity === true
-                      ? '#10B981'
-                      : isWithinProximity === false
-                        ? '#EF4444'
-                        : theme.primary
-                  }
-                  name={
-                    isWithinProximity === true
-                      ? 'crosshairs-gps'
-                      : isWithinProximity === false
-                        ? 'map-marker-distance'
-                        : 'crosshairs-question'
-                  }
-                  size={22}
-                />
-                <View style={styles.gpsCardTitleCol}>
-                  <Text style={[styles.gpsCardTitle, { color: theme.text }]}>
-                    {distanceFromTarget !== null
-                      ? `Cách vị trí biển báo cũ ${distanceFromTarget}m`
-                      : detectedGps
-                        ? `GPS: ${detectedGps.latitude.toFixed(5)}, ${detectedGps.longitude.toFixed(5)}`
-                        : 'Chưa phát hiện tọa độ GPS'}
-                  </Text>
-                </View>
-              </View>
-              {isWithinProximity !== false ? (
-                <Text style={[styles.gpsCardSubtitle, { color: theme.textSecondary }]}>
-                  {isWithinProximity === true
-                    ? 'Nằm trong bán kính hợp lệ (< 50m).'
-                    : 'Chụp ảnh tại hiện trường hoặc nhấn bên dưới để chọn theo GPS thiết bị.'}
-                </Text>
-              ) : null}
-
-              {checkInResult ? (
-                <View style={styles.checkInStatusBadge}>
-                  <MaterialCommunityIcons
-                    color={checkInResult.dailyLimitReached ? '#EF4444' : '#10B981'}
-                    name={checkInResult.dailyLimitReached ? 'alert-octagon' : 'check-decagram'}
-                    size={16}
-                  />
-                  <Text
-                    style={[
-                      styles.checkInStatusText,
-                      { color: checkInResult.dailyLimitReached ? '#EF4444' : '#10B981' },
-                    ]}
-                  >
-                    {checkInResult.dailyLimitReached
-                      ? 'Nhiệm vụ đã đủ lượt nộp hôm nay (3/3).'
-                      : `Còn ${checkInResult.remainingSubmissionsToday} lượt hôm nay`}
-                  </Text>
-                </View>
-              ) : null}
-
-              {/* Stamp Live GPS Fallback Button */}
-              {!detectedGps || isWithinProximity === false ? (
-                <AppButton
-                  accessibilityLabel="Sử dụng GPS thiết bị hiện tại"
-                  disabled={isLocatingDevice || isSubmitting}
-                  onPress={handleUseCurrentLocation}
-                  style={styles.stampGpsBtn}
-                  variant="surface"
-                >
-                  {isLocatingDevice && <ActivityIndicator color={theme.primary} size="small" />}
-                  <Text style={[styles.stampGpsBtnText, { color: theme.primary }]}>
-                    {isLocatingDevice ? 'Đang lấy tín hiệu GPS…' : 'Chọn theo GPS hiện tại'}
-                  </Text>
-                </AppButton>
-              ) : null}
-            </View>
-            {isWithinProximity === false && distanceFromTarget !== null ? (
-              <View style={styles.gpsErrorRow}>
-                <MaterialCommunityIcons color="#EF4444" name="alert-circle-outline" size={16} />
-                <Text accessibilityRole="alert" style={styles.gpsErrorText}>
-                  {`Bằng chứng cách xa ${distanceFromTarget}m. Tối đa cho phép ${MAX_PROXIMITY_METERS}m.`}
-                </Text>
-              </View>
-            ) : null}
-
-            {/* =============================================================== */}
-            {/* 4. REVALIDATION STATUS & NOTES                                  */}
+            {/* 2. REVALIDATION STATUS (SELECT CONCLUSION FIRST)                */}
             {/* =============================================================== */}
             <View style={styles.inputLabelRow}>
               <Text style={[styles.inputLabel, { color: theme.text }]}>Kết luận tái thẩm định</Text>
@@ -1105,7 +1084,7 @@ export function InspectRevalidateScreen() {
                     accessibilityLabel={opt.label}
                     accessibilityRole="button"
                     key={opt.id}
-                    onPress={() => setEvidenceType(opt.id)}
+                    onPress={() => handleSelectEvidenceType(opt.id)}
                     style={[
                       styles.statusOptionCard,
                       {
@@ -1154,16 +1133,223 @@ export function InspectRevalidateScreen() {
               })}
             </View>
 
-            {evidenceType === 'CHANGED' ? (
+            {evidenceType && !needsMediaUpload ? (
               <View
                 style={[
                   styles.aiNoticeCard,
-                  { backgroundColor: '#FFFBEB', borderColor: '#FDE68A' },
+                  { backgroundColor: '#EFF6FF', borderColor: '#BFDBFE' },
                 ]}
               >
-                <Text style={styles.aiNoticeText}>
-                  Hệ thống AI sẽ tự động phân tích ảnh thực địa bạn chụp để nhận diện loại biển báo
-                  mới.
+                <Text style={[styles.aiNoticeText, { color: '#1E40AF' }]}>
+                  {evidenceType === 'STILL_ACTIVE'
+                    ? 'Biển báo vẫn giữ nguyên không cần tải ảnh lên — chỉ cần xác thực GPS hiện tại trong bán kính 50m.'
+                    : 'Không cần tải ảnh lên cho trạng thái này — chỉ cần xác thực GPS hiện tại trong bán kính 50m.'}
+                </Text>
+              </View>
+            ) : null}
+
+            {/* =============================================================== */}
+            {/* 3. MEDIA EVIDENCE UPLOADER (ONLY WHEN CHANGED IS SELECTED)      */}
+            {/* =============================================================== */}
+            {needsMediaUpload ? (
+              <>
+                <View
+                  style={[
+                    styles.aiNoticeCard,
+                    { backgroundColor: '#FFFBEB', borderColor: '#FDE68A' },
+                  ]}
+                >
+                  <Text style={styles.aiNoticeText}>
+                    Vui lòng tải ảnh thực địa khi biển báo đã thay đổi. Hệ thống AI sẽ tự động phân
+                    tích để nhận diện loại biển báo mới.
+                  </Text>
+                </View>
+
+                <Pressable
+                  accessibilityLabel={selectedMedia ? 'Đổi tệp đã chọn' : 'Chọn ảnh từ thư viện.'}
+                  accessibilityRole="button"
+                  disabled={isOpeningGallery || isSubmitting}
+                  onPress={handleOpenGallery}
+                  style={[
+                    styles.uploadPlaceholder,
+                    {
+                      backgroundColor: theme.neutral,
+                      borderColor: selectedMedia ? '#0671EB' : theme.border,
+                      padding: selectedMedia ? 0 : Spacing.four,
+                    },
+                  ]}
+                >
+                  {selectedMedia ? (
+                    selectedMedia.type === 'video' ? (
+                      <View style={styles.videoPreview}>
+                        <MaterialCommunityIcons color="#FFFFFF" name="video" size={36} />
+                        <Text numberOfLines={2} style={styles.videoFileName}>
+                          {selectedMedia.fileName ?? 'Đã chọn video bằng chứng'}
+                        </Text>
+                      </View>
+                    ) : (
+                      <Image
+                        accessibilityLabel="Bằng chứng đã chọn"
+                        contentFit="cover"
+                        source={{ uri: selectedMedia.uri }}
+                        style={styles.selectedImage}
+                      />
+                    )
+                  ) : (
+                    <>
+                      <SymbolView
+                        fallback={
+                          <MaterialCommunityIcons color={theme.placeholder} name="image" size={38} />
+                        }
+                        name={{
+                          android: 'image',
+                          ios: 'photo',
+                          web: 'image',
+                        }}
+                        size={38}
+                        tintColor={theme.placeholder}
+                      />
+                      <Text style={[styles.uploadLabel, { color: theme.textSecondary }]}>
+                        {isOpeningGallery ? 'Đang mở thư viện...' : 'Chọn ảnh từ thư viện'}
+                      </Text>
+                    </>
+                  )}
+                </Pressable>
+
+                {pickerError ? (
+                  <Text accessibilityRole="alert" style={styles.errorAlertText}>
+                    {pickerError}
+                  </Text>
+                ) : null}
+
+                {isMediaCapturedBeforeTask ? (
+                  <View style={styles.gpsErrorRow}>
+                    <MaterialCommunityIcons color="#EF4444" name="clock-alert-outline" size={16} />
+                    <Text accessibilityRole="alert" style={styles.gpsErrorText}>
+                      Ảnh được chụp trước thời điểm tạo nhiệm vụ. Vui lòng chọn ảnh mới hơn.
+                    </Text>
+                  </View>
+                ) : null}
+              </>
+            ) : null}
+
+            {/* =============================================================== */}
+            {/* 4. REAL-TIME PROXIMITY & GPS GUARDRAIL                          */}
+            {/* =============================================================== */}
+            <Text
+              style={[
+                styles.sectionHeading,
+                { color: theme.text, marginTop: Spacing.two, marginBottom: 2 },
+              ]}
+            >
+              Tọa độ
+            </Text>
+            <View
+              style={[
+                styles.gpsGuardrailCard,
+                {
+                  backgroundColor: theme.backgroundElement,
+                  borderWidth: isWithinProximity === true || showProximityError ? 1 : 0,
+                  borderColor:
+                    isWithinProximity === true
+                      ? '#10B981'
+                      : showProximityError
+                        ? '#EF4444'
+                        : 'transparent',
+                },
+              ]}
+            >
+              <View style={styles.gpsCardHeader}>
+                <MaterialCommunityIcons
+                  color={
+                    isWithinProximity === true
+                      ? '#10B981'
+                      : showProximityError
+                        ? '#EF4444'
+                        : theme.primary
+                  }
+                  name={
+                    isWithinProximity === true
+                      ? 'crosshairs-gps'
+                      : showProximityError
+                        ? 'map-marker-distance'
+                        : 'crosshairs-question'
+                  }
+                  size={22}
+                />
+                <View style={styles.gpsCardTitleCol}>
+                  <Text style={[styles.gpsCardTitle, { color: theme.text }]}>
+                    {distanceFromTarget !== null
+                      ? `Cách vị trí biển báo cũ ${distanceFromTarget}m`
+                      : detectedGps
+                        ? `GPS: ${detectedGps.latitude.toFixed(5)}, ${detectedGps.longitude.toFixed(5)}`
+                        : isLibraryMediaSelected
+                          ? 'Ảnh thư viện thiếu tọa độ EXIF GPS'
+                          : isLocatingDevice
+                            ? 'Đang lấy tọa độ GPS thiết bị…'
+                            : 'Chưa phát hiện tọa độ GPS'}
+                  </Text>
+                </View>
+              </View>
+              {!showProximityError ? (
+                <Text style={[styles.gpsCardSubtitle, { color: theme.textSecondary }]}>
+                  {isWithinProximity === true
+                    ? 'Nằm trong bán kính hợp lệ (< 50m).'
+                    : isLibraryMediaSelected
+                      ? 'Ảnh từ thư viện bắt buộc có EXIF GPS gốc (≤ 50m). Không hỗ trợ ghi đè bằng GPS thiết bị.'
+                      : needsMediaUpload && selectedMedia?.isLiveCapture
+                        ? 'Camera chưa ghi nhận EXIF GPS. Nhấn bên dưới để lấy GPS thiết bị.'
+                        : 'Bắt buộc đứng trong bán kính 50m quanh biển báo để tái thẩm định.'}
+                </Text>
+              ) : null}
+
+              {checkInResult && (!checkInResult.dailyLimitReached || hasSelectedStatus) ? (
+                <View style={styles.checkInStatusBadge}>
+                  <MaterialCommunityIcons
+                    color={checkInResult.dailyLimitReached ? '#EF4444' : '#10B981'}
+                    name={checkInResult.dailyLimitReached ? 'alert-octagon' : 'check-decagram'}
+                    size={16}
+                  />
+                  <Text
+                    style={[
+                      styles.checkInStatusText,
+                      { color: checkInResult.dailyLimitReached ? '#EF4444' : '#10B981' },
+                    ]}
+                  >
+                    {checkInResult.dailyLimitReached
+                      ? 'Nhiệm vụ đã đủ lượt nộp hôm nay (3/3).'
+                      : `Còn ${checkInResult.remainingSubmissionsToday} lượt hôm nay`}
+                  </Text>
+                </View>
+              ) : null}
+
+              {/* Live GPS Check Button: always available unless a library photo is selected (never override library EXIF GPS) */}
+              {!isLibraryMediaSelected &&
+              (!needsMediaUpload || !selectedMedia || !detectedGps || isWithinProximity === false) ? (
+                <AppButton
+                  accessibilityLabel="Sử dụng GPS thiết bị hiện tại"
+                  disabled={isLocatingDevice || isSubmitting}
+                  onPress={handleUseCurrentLocation}
+                  style={styles.stampGpsBtn}
+                  variant="surface"
+                >
+                  {isLocatingDevice && <ActivityIndicator color={theme.primary} size="small" />}
+                  <Text style={[styles.stampGpsBtnText, { color: theme.primary }]}>
+                    {isLocatingDevice ? 'Đang lấy tín hiệu GPS…' : 'Chọn theo GPS hiện tại'}
+                  </Text>
+                </AppButton>
+              ) : null}
+            </View>
+            {hasSelectedStatus && !needsMediaUpload && pickerError ? (
+              <Text accessibilityRole="alert" style={styles.errorAlertText}>
+                {pickerError}
+              </Text>
+            ) : null}
+            {showProximityError && distanceFromTarget !== null ? (
+              <View style={styles.gpsErrorRow}>
+                <MaterialCommunityIcons color="#EF4444" name="alert-circle-outline" size={16} />
+                <Text accessibilityRole="alert" style={styles.gpsErrorText}>
+                  {`Bằng chứng cách xa ${distanceFromTarget}m. Tối đa cho phép ${MAX_PROXIMITY_METERS}m.`}
                 </Text>
               </View>
             ) : null}

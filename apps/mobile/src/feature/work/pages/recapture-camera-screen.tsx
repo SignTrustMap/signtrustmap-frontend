@@ -1,14 +1,12 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { Image as ExpoImage } from 'expo-image';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import * as DocumentPicker from 'expo-document-picker';
 import * as FileSystem from 'expo-file-system/legacy';
 import * as ImagePicker from 'expo-image-picker';
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
-  Linking,
   Platform,
   ScrollView,
   StyleSheet,
@@ -19,34 +17,43 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AppButton } from '@/components/button';
+import { MEDIA_LIBRARY_PERMISSION_REQUIRED_PHOTOS_MESSAGE } from '@/constants/message';
 import { Fonts, MaxContentWidth, Rounded, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { resolveS3Url } from '@/api/reviews/review-workflow';
 import { useSubmitRecaptureMutation } from '@/feature/review/hooks/use-recapture';
+import { useReviewerSignNavigation } from '@/feature/review/hooks/use-reviewer-sign-navigation';
 import { calculateDistanceMeters } from '@/feature/navigation/utils/geo';
 import { fetchFreshGpsPosition } from '@/feature/navigation/utils/gps';
+import { AndroidGalleryModal } from '@/feature/upload/components/android-gallery-modal';
+import { useReverseGeocode } from '@/feature/upload/hooks/use-reverse-geocode';
+import type { SelectedSurveyMedia } from '@/feature/upload/types/survey-media';
 import { extractImageGpsCoordinates } from '@/feature/upload/utils/image-gps';
 import { extractGpsFromImageFile } from '@/feature/upload/utils/image-file-gps';
-import { ensureCameraPermission } from '@/services/camera-permission';
-
-function formatDistance(meters: number): string {
-  if (meters < 1000) return `${Math.round(meters)}m`;
-  return `${(meters / 1000).toFixed(1)}km`;
-}
+import { ensureMediaLibraryPermission } from '@/services/media-library-permission';
 
 interface SelectedPhoto {
   uri: string;
   fileName?: string;
   mimeType?: string;
+  assetId?: string;
   gps?: { latitude: number; longitude: number };
   source: 'camera' | 'library';
   hasExifGps: boolean;
 }
 
 const REASON_LABELS: Record<string, { label: string; color: string; bg: string }> = {
-  MISSING_TYPE_RECAPTURE_REQUESTED: { label: 'Chụp lại biển lạ', color: '#007b8b', bg: 'rgba(0, 123, 139, 0.12)' },
+  MISSING_TYPE_RECAPTURE_REQUESTED: {
+    label: 'Chụp lại biển lạ',
+    color: '#007b8b',
+    bg: 'rgba(0, 123, 139, 0.12)',
+  },
   BLURRY: { label: 'Ảnh mờ, rung tay', color: '#DC2626', bg: 'rgba(220, 38, 38, 0.1)' },
-  POOR_LIGHTING: { label: 'Ngược sáng, thiếu sáng', color: '#D97706', bg: 'rgba(217, 119, 6, 0.1)' },
+  POOR_LIGHTING: {
+    label: 'Ngược sáng, thiếu sáng',
+    color: '#D97706',
+    bg: 'rgba(217, 119, 6, 0.1)',
+  },
   WRONG_ANGLE: { label: 'Góc chụp nghiêng', color: '#D97706', bg: 'rgba(217, 119, 6, 0.1)' },
   OCCLUDED: { label: 'Vật cản che khuất', color: '#9333EA', bg: 'rgba(147, 51, 234, 0.1)' },
   MISSING_CONTEXT: { label: 'Thiếu ảnh toàn cảnh', color: '#2563EB', bg: 'rgba(37, 99, 235, 0.1)' },
@@ -86,27 +93,35 @@ export function RecaptureCameraScreen() {
     targetLat: string;
     targetLon: string;
     signTitle?: string;
-    signCode?: string;
     reason?: string;
-    note?: string;
     oldSignCropUrl?: string;
   }>();
 
   const candidateId = params.candidateId;
   const targetLat = Number(params.targetLat);
   const targetLon = Number(params.targetLon);
+  const hasValidTargetCoords = Number.isFinite(targetLat) && Number.isFinite(targetLon);
   const signTitle = params.signTitle || 'Biển báo mới đề xuất';
-  const signCode = params.signCode || '';
   const reason = params.reason || 'BLURRY';
-  const note = params.note || '';
   const oldSignCropUrl = resolveS3Url(params.oldSignCropUrl);
 
   const [currentPosition, setCurrentPosition] = useState<[number, number] | null>(null);
   const [photo, setPhoto] = useState<SelectedPhoto | null>(null);
+  const [isAndroidGalleryVisible, setIsAndroidGalleryVisible] = useState(false);
+  const [isOpeningGallery, setIsOpeningGallery] = useState(false);
 
   const submitMutation = useSubmitRecaptureMutation();
+  const { isNavigatingToSign, navigateToSign } = useReviewerSignNavigation();
 
-  // Định kỳ cập nhật toạ độ GPS của thiết bị khi mở app
+  const targetReverseGeocode = useReverseGeocode(
+    hasValidTargetCoords ? { latitude: targetLat, longitude: targetLon } : null,
+  );
+  const resolvedTargetAddress =
+    targetReverseGeocode.data?.displayAddress ||
+    targetReverseGeocode.data?.roadName ||
+    (hasValidTargetCoords ? `${targetLat.toFixed(5)}°, ${targetLon.toFixed(5)}°` : '');
+
+  // Định kỳ cập nhật toạ độ GPS của thiết bị khi mở màn hình
   useEffect(() => {
     let isMounted = true;
     async function updateGps() {
@@ -124,8 +139,6 @@ export function RecaptureCameraScreen() {
   }, []);
 
   // Toạ độ hiệu lực: Chỉ lấy từ chính bức ảnh đã chọn
-  // - Nếu chụp từ Camera: GPS thiết bị tại thời điểm chụp
-  // - Nếu chọn từ Thư viện: GPS trích xuất từ metadata EXIF của bức ảnh (không dùng GPS thiết bị)
   const effectiveCoords: { latitude: number; longitude: number } | null = useMemo(() => {
     if (photo?.gps) {
       return photo.gps;
@@ -156,103 +169,93 @@ export function RecaptureCameraScreen() {
 
   const isDeviceNear = deviceDistanceMeters != null && deviceDistanceMeters <= 100;
 
-  const handleOpenDirections = (lat: number, lon: number) => {
-    const scheme = Platform.select({
-      ios: `maps://0,0?q=${lat},${lon}`,
-      android: `geo:0,0?q=${lat},${lon}`,
-      default: `https://www.google.com/maps/search/?api=1&query=${lat},${lon}`,
+  const handleOpenDirections = useCallback(() => {
+    void navigateToSign({
+      latitude: hasValidTargetCoords ? targetLat : null,
+      longitude: hasValidTargetCoords ? targetLon : null,
+      title: signTitle,
+      subtitle: resolvedTargetAddress,
+      signId: candidateId,
+      returnPath: '/work/recaptures',
     });
-    void Linking.openURL(scheme);
-  };
+  }, [
+    candidateId,
+    hasValidTargetCoords,
+    navigateToSign,
+    resolvedTargetAddress,
+    signTitle,
+    targetLat,
+    targetLon,
+  ]);
 
-  // 1. Chụp ảnh trực tiếp tại hiện trường (bắt buộc mở app chụp để đính kèm GPS thiết bị)
-  const handleLaunchCamera = async () => {
-    try {
-      const hasPermission = await ensureCameraPermission();
-      if (!hasPermission) {
-        Alert.alert('Cần quyền máy ảnh', 'Vui lòng cấp quyền truy cập máy ảnh để chụp lại biển báo.');
+  const handleConfirmAndroidAssets = useCallback(
+    async (assets: SelectedSurveyMedia[]) => {
+      const asset = assets[0];
+      if (!asset) return;
+
+      let gps = asset.gps ? { latitude: asset.gps.latitude, longitude: asset.gps.longitude } : null;
+
+      if (!gps && asset.isLiveCapture) {
+        const freshGps = await fetchFreshGpsPosition(3000);
+        if (freshGps) {
+          gps = { latitude: freshGps[1], longitude: freshGps[0] };
+        } else if (currentPosition) {
+          gps = { latitude: currentPosition[1], longitude: currentPosition[0] };
+        }
+      }
+
+      if (!gps) {
+        Alert.alert(
+          asset.isLiveCapture ? 'Không lấy được vị trí GPS' : 'Ảnh không có toạ độ GPS',
+          asset.isLiveCapture
+            ? 'Không thể xác định vị trí hiện tại của thiết bị. Vui lòng bật định vị GPS trên điện thoại để chụp ảnh tại hiện trường.'
+            : 'Bức ảnh này không chứa thông tin định vị (EXIF metadata). Vui lòng chọn ảnh gốc có lưu vị trí hoặc chụp ảnh trực tiếp tại hiện trường.',
+        );
         return;
       }
 
-      const result = await ImagePicker.launchCameraAsync({
-        quality: 0.9,
-        allowsEditing: false,
-        exif: true,
+      setPhoto({
+        uri: asset.uri,
+        fileName: asset.fileName || `recapture-${Date.now()}.jpg`,
+        mimeType: asset.mimeType || 'image/jpeg',
+        assetId: asset.assetId,
+        gps,
+        source: asset.isLiveCapture ? 'camera' : 'library',
+        hasExifGps: !asset.isLiveCapture,
       });
+      setIsAndroidGalleryVisible(false);
+    },
+    [currentPosition],
+  );
 
-      if (!result.canceled && result.assets[0]) {
-        const a = result.assets[0];
-        // Chụp tại chỗ: Lấy toạ độ GPS của thiết bị tại thời điểm đứng ở hiện trường
-        const freshGps = await fetchFreshGpsPosition(3000);
-        const deviceGps = freshGps
-          ? { latitude: freshGps[1], longitude: freshGps[0] }
-          : extractImageGpsCoordinates(a.exif) ||
-            (currentPosition ? { latitude: currentPosition[1], longitude: currentPosition[0] } : undefined);
+  // Mở AndroidGalleryModal (kiểm tra quyền đã cấp trước để tránh bật trùng sheet Limited Access trên Android 14+)
+  const handleOpenGallery = async () => {
+    if (isOpeningGallery || submitMutation.isPending) return;
+    setIsOpeningGallery(true);
 
-        if (!deviceGps) {
-          Alert.alert(
-            'Không lấy được vị trí GPS',
-            'Không thể xác định vị trí hiện tại của thiết bị. Vui lòng bật định vị GPS trên điện thoại để chụp ảnh tại hiện trường.',
-          );
-          return;
-        }
-
-        setPhoto({
-          uri: a.uri,
-          fileName: a.fileName || `recapture-camera-${Date.now()}.jpg`,
-          mimeType: a.mimeType || 'image/jpeg',
-          gps: deviceGps,
-          source: 'camera',
-          hasExifGps: false,
-        });
-      }
-    } catch (err) {
-      console.error('[Recapture] Camera launch error:', err);
-      Alert.alert('Lỗi', 'Không thể mở máy ảnh trên thiết bị.');
-    }
-  };
-
-  // 2. Chọn ảnh từ thiết bị (Android dùng Storage Access Framework để giữ nguyên 100% EXIF GPS)
-  const handlePickImage = async () => {
     try {
       if (Platform.OS === 'android') {
-        const result = await DocumentPicker.getDocumentAsync({
-          type: ['image/jpeg', 'image/png', 'image/webp', 'image/*'],
-          copyToCacheDirectory: true,
-        });
-
-        if (result.canceled || !result.assets?.[0]) return;
-        const a = result.assets[0];
-
-        const fileGps = await extractGpsFromImageFile(a.uri);
-        if (!fileGps) {
-          Alert.alert(
-            'Ảnh không có toạ độ GPS',
-            'Bức ảnh này không chứa thông tin định vị (EXIF metadata). Vui lòng chọn ảnh gốc có lưu vị trí hoặc sử dụng tính năng "Chụp ảnh" trực tiếp tại hiện trường.',
-          );
+        const permission = await ensureMediaLibraryPermission();
+        if (permission.status !== 'granted') {
+          Alert.alert('Cần quyền thư viện ảnh', MEDIA_LIBRARY_PERMISSION_REQUIRED_PHOTOS_MESSAGE);
           return;
         }
-
-        setPhoto({
-          uri: a.uri,
-          fileName: a.name || `recapture-file-${Date.now()}.jpg`,
-          mimeType: a.mimeType || 'image/jpeg',
-          gps: fileGps,
-          source: 'library',
-          hasExifGps: true,
-        });
+        setIsAndroidGalleryVisible(true);
         return;
       }
 
-      // iOS: Thư viện ảnh hỗ trợ đầy đủ EXIF
+      // iOS / Web: Thư viện ảnh hỗ trợ EXIF
       const result = await ImagePicker.launchImageLibraryAsync({
-        quality: 1,
-        allowsEditing: false,
-        mediaTypes: ['images'],
+        allowsMultipleSelection: false,
+        selectionLimit: 1,
+        defaultTab: 'photos',
         exif: true,
+        mediaTypes: ['images'],
+        presentationStyle: ImagePicker.UIImagePickerPresentationStyle?.PAGE_SHEET,
+        quality: 1,
       });
 
-      if (!result.canceled && result.assets[0]) {
+      if (!result.canceled && result.assets?.[0]) {
         const a = result.assets[0];
         let exifGps = extractImageGpsCoordinates(a.exif);
         if (!exifGps) {
@@ -262,7 +265,7 @@ export function RecaptureCameraScreen() {
         if (!exifGps) {
           Alert.alert(
             'Ảnh không có toạ độ GPS',
-            'Bức ảnh này không chứa thông tin định vị (EXIF metadata). Vui lòng chọn ảnh gốc có lưu vị trí hoặc sử dụng tính năng "Chụp ảnh" trực tiếp tại hiện trường.',
+            'Bức ảnh này không chứa thông tin định vị (EXIF metadata). Vui lòng chọn ảnh gốc có lưu vị trí hoặc chụp ảnh trực tiếp tại hiện trường.',
           );
           return;
         }
@@ -271,6 +274,7 @@ export function RecaptureCameraScreen() {
           uri: a.uri,
           fileName: a.fileName || `recapture-lib-${Date.now()}.jpg`,
           mimeType: a.mimeType || 'image/jpeg',
+          assetId: a.assetId ?? undefined,
           gps: exifGps,
           source: 'library',
           hasExifGps: true,
@@ -279,10 +283,12 @@ export function RecaptureCameraScreen() {
     } catch (err) {
       console.error('[Recapture] Pick image error:', err);
       Alert.alert('Lỗi', 'Không thể chọn ảnh từ thiết bị.');
+    } finally {
+      setIsOpeningGallery(false);
     }
   };
 
-  // 3. Nộp ảnh chụp lại (Kiểm tra điều kiện khi nộp)
+  // Nộp ảnh chụp lại
   const handleSubmit = async () => {
     if (!candidateId) {
       Alert.alert('Lỗi', 'Không tìm thấy mã hồ sơ biển báo.');
@@ -349,8 +355,32 @@ export function RecaptureCameraScreen() {
     bg: 'rgba(220, 38, 38, 0.1)',
   };
 
+  const currentSelectedSurveyAssets: SelectedSurveyMedia[] = photo
+    ? [
+        {
+          uri: photo.uri,
+          type: 'image',
+          fileName: photo.fileName,
+          mimeType: photo.mimeType,
+          assetId: photo.assetId,
+          gps: photo.gps,
+          isLiveCapture: photo.source === 'camera',
+        },
+      ]
+    : [];
+
   return (
     <View style={[styles.screen, { backgroundColor: theme.background }]}>
+      <AndroidGalleryModal
+        currentSelectedAssets={currentSelectedSurveyAssets}
+        initialSelectedAssetIds={photo?.assetId ? [photo.assetId] : []}
+        maxSelection={1}
+        mediaType="photo"
+        onClose={() => setIsAndroidGalleryVisible(false)}
+        onConfirm={handleConfirmAndroidAssets}
+        visible={isAndroidGalleryVisible}
+      />
+
       <SafeAreaView edges={['top']} style={styles.safeArea}>
         {/* Top Header */}
         <View
@@ -381,42 +411,37 @@ export function RecaptureCameraScreen() {
         </View>
 
         <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-          {/* Card 1: Thông tin biển báo cần chụp lại & Ghi chú thẩm định */}
+          {/* Card 1: Thông tin biển báo cần chụp lại */}
           <View
             style={[
               styles.infoCard,
               { backgroundColor: theme.backgroundElement, borderColor: theme.border },
             ]}
           >
-            {/* Header: Ảnh biển bên trái + Thông tin biển bên phải */}
             <View style={styles.infoTop}>
-              <View style={[styles.oldImageWrapper, { backgroundColor: theme.neutral, borderColor: theme.border }]}>
+              <View
+                style={[
+                  styles.oldImageWrapper,
+                  { backgroundColor: theme.neutral, borderColor: theme.border },
+                ]}
+              >
                 {oldSignCropUrl ? (
-                  <ExpoImage contentFit="cover" source={{ uri: oldSignCropUrl }} style={styles.oldImage} />
+                  <ExpoImage
+                    contentFit="cover"
+                    source={{ uri: oldSignCropUrl }}
+                    style={styles.oldImage}
+                  />
                 ) : (
-                  <MaterialCommunityIcons color={theme.placeholder} name="image-outline" size={26} />
+                  <MaterialCommunityIcons
+                    color={theme.placeholder}
+                    name="image-outline"
+                    size={26}
+                  />
                 )}
               </View>
 
               <View style={styles.infoText}>
-                {/* Badges: Mã biển + Lý do chụp lại (Tối giản, không icon, không lặp từ) */}
                 <View style={styles.badgeRow}>
-                  {signCode ? (
-                    <View
-                      style={[
-                        styles.codeBadge,
-                        {
-                          backgroundColor: theme.secondary,
-                          borderColor: `${theme.primary}40`,
-                        },
-                      ]}
-                    >
-                      <Text style={[styles.codeBadgeText, { color: theme.primary }]}>
-                        {signCode}
-                      </Text>
-                    </View>
-                  ) : null}
-
                   <View style={[styles.reasonBadge, { backgroundColor: reasonMeta.bg }]}>
                     <Text style={[styles.reasonBadgeText, { color: reasonMeta.color }]}>
                       {reasonMeta.label}
@@ -424,96 +449,62 @@ export function RecaptureCameraScreen() {
                   </View>
                 </View>
 
-                {/* Tên biển báo (Tối đa 2 dòng) */}
                 <Text numberOfLines={2} style={[styles.targetTitle, { color: theme.text }]}>
                   {signTitle}
                 </Text>
 
-                {/* Toạ độ GPS & Khoảng cách (Đơn giản, dạng text, không icon gây rối mắt) */}
-                <Text style={[styles.coordsDistanceText, { color: theme.grey }]}>
-                  {!Number.isNaN(targetLat) && !Number.isNaN(targetLon)
-                    ? `${targetLat.toFixed(5)}°, ${targetLon.toFixed(5)}°`
-                    : ''}
-                  {deviceDistanceMeters != null
-                    ? ` • Cách ${formatDistance(deviceDistanceMeters)}`
-                    : ''}
-                </Text>
+                {resolvedTargetAddress ? (
+                  <Text numberOfLines={2} style={[styles.addressText, { color: theme.grey }]}>
+                    {resolvedTargetAddress}
+                  </Text>
+                ) : null}
               </View>
             </View>
-
-            {/* Hộp Ghi chú của thẩm định viên (Full-width, rõ ràng, không bị che khuất) */}
-            {note ? (
-              <View
-                style={[
-                  styles.reviewerNoteBox,
-                  {
-                    backgroundColor: theme.neutral,
-                    borderColor: theme.border,
-                  },
-                ]}
-              >
-                <Text style={[styles.reviewerNoteText, { color: theme.text }]}>
-                  <Text style={[styles.reviewerNoteBold, { color: theme.textSecondary }]}>
-                    Ghi chú: {' '}
-                  </Text>
-                  {note}
-                </Text>
-              </View>
-            ) : null}
           </View>
 
           {/* Thanh trạng thái cự ly (< 100m) & Nút Chỉ đường */}
-          {deviceDistanceMeters != null && (
-            <View
-              style={[
-                styles.proximityCard,
-                {
-                  backgroundColor: isDeviceNear
-                    ? 'rgba(22, 163, 74, 0.08)'
-                    : theme.secondary,
-                  borderColor: isDeviceNear
-                    ? 'rgba(22, 163, 74, 0.25)'
-                    : `${theme.primary}30`,
-                },
-              ]}
-            >
-              <View style={styles.proximityContent}>
-                <Text
-                  style={[
-                    styles.proximityTitle,
-                    { color: isDeviceNear ? '#16A34A' : theme.primary },
-                  ]}
-                >
-                  {isDeviceNear
-                    ? `Đủ điều kiện chụp (cách ${formatDistance(deviceDistanceMeters)})`
-                    : `Cần đến gần hơn (< 100m) • Hiện cách ${formatDistance(deviceDistanceMeters)}`}
-                </Text>
-                <Text style={[styles.proximityDesc, { color: theme.grey }]}>
-                  {isDeviceNear
-                    ? 'Bạn đang trong bán kính 100m quanh biển báo.'
-                    : 'Quy định yêu cầu chụp trong bán kính 100m từ vị trí gốc.'}
-                </Text>
-              </View>
-
-              {!isDeviceNear && (
-                <TouchableOpacity
-                  accessibilityLabel="Chỉ đường tới biển báo"
-                  activeOpacity={0.7}
-                  onPress={() => handleOpenDirections(targetLat, targetLon)}
-                  style={[
-                    styles.directNavButton,
-                    { backgroundColor: theme.surface, borderColor: `${theme.primary}40` },
-                  ]}
-                >
-                  <Text style={[styles.directNavButtonText, { color: theme.primary }]}>
-                    Chỉ đường
-                  </Text>
-                </TouchableOpacity>
-              )}
+          <View
+            style={[
+              styles.proximityCard,
+              {
+                backgroundColor: isDeviceNear ? 'rgba(22, 163, 74, 0.08)' : theme.secondary,
+                borderColor: isDeviceNear ? 'rgba(22, 163, 74, 0.25)' : `${theme.primary}30`,
+              },
+            ]}
+          >
+            <View style={styles.proximityContent}>
+              <Text
+                style={[styles.proximityTitle, { color: isDeviceNear ? '#16A34A' : theme.primary }]}
+              >
+                {isDeviceNear ? 'Đủ điều kiện chụp (< 100m)' : 'Cần đến gần hơn (< 100m)'}
+              </Text>
+              <Text style={[styles.proximityDesc, { color: theme.grey }]}>
+                {isDeviceNear
+                  ? 'Bạn đang trong bán kính 100m quanh biển báo.'
+                  : 'Quy định yêu cầu chụp trong bán kính 100m từ vị trí gốc.'}
+              </Text>
             </View>
-          )}
 
-          {/* Card 2: Khu vực tải/chụp 1 ảnh thực địa duy nhất */}
+            {!isDeviceNear && (
+              <TouchableOpacity
+                accessibilityLabel="Chỉ đường tới biển báo"
+                accessibilityRole="button"
+                activeOpacity={0.7}
+                disabled={isNavigatingToSign}
+                onPress={handleOpenDirections}
+                style={[
+                  styles.directNavButton,
+                  { backgroundColor: theme.surface, borderColor: `${theme.primary}40` },
+                ]}
+              >
+                <Text style={[styles.directNavButtonText, { color: theme.primary }]}>
+                  {isNavigatingToSign ? 'Đang mở...' : 'Chỉ đường'}
+                </Text>
+              </TouchableOpacity>
+            )}
+          </View>
+
+          {/* Card 2: Khu vực tải/chụp 1 ảnh thực địa duy nhất (placeholder là nút bấm trực tiếp) */}
           <View
             style={[
               styles.uploadCard,
@@ -529,88 +520,64 @@ export function RecaptureCameraScreen() {
               </Text>
             </View>
 
-            {photo ? (
-              <View style={styles.previewContainer}>
-                <ExpoImage contentFit="cover" source={{ uri: photo.uri }} style={styles.previewImage} />
-
-                {/* Badge trạng thái toạ độ trên ảnh */}
-                <View style={styles.previewOverlayBadge}>
-                  <MaterialCommunityIcons
-                    color={photo.source === 'library' ? '#16A34A' : theme.primary}
-                    name={photo.source === 'library' ? 'check-circle' : 'crosshairs-gps'}
-                    size={14}
+            <TouchableOpacity
+              accessibilityLabel={photo ? 'Đổi ảnh thực địa' : 'Chọn ảnh thực địa'}
+              accessibilityRole="button"
+              activeOpacity={0.75}
+              disabled={isOpeningGallery || submitMutation.isPending}
+              onPress={() => void handleOpenGallery()}
+              style={[
+                photo ? styles.previewContainer : styles.emptyPickBox,
+                !photo && { backgroundColor: theme.neutral, borderColor: theme.border },
+              ]}
+            >
+              {photo ? (
+                <>
+                  <ExpoImage
+                    contentFit="cover"
+                    source={{ uri: photo.uri }}
+                    style={styles.previewImage}
                   />
-                  <Text
-                    style={[
-                      styles.previewBadgeText,
-                      { color: photo.source === 'library' ? '#16A34A' : theme.primary },
-                    ]}
-                  >
-                    {photo.source === 'library'
-                      ? `GPS từ metadata ảnh (${photo.gps?.latitude.toFixed(4)}°, ${photo.gps?.longitude.toFixed(4)}°)`
-                      : `GPS chụp tại chỗ (${photo.gps?.latitude.toFixed(4)}°, ${photo.gps?.longitude.toFixed(4)}°)`}
+
+                  <View style={styles.previewOverlayBadge}>
+                    <MaterialCommunityIcons
+                      color={photo.source === 'library' ? '#16A34A' : theme.primary}
+                      name={photo.source === 'library' ? 'check-circle' : 'crosshairs-gps'}
+                      size={14}
+                    />
+                    <Text
+                      style={[
+                        styles.previewBadgeText,
+                        { color: photo.source === 'library' ? '#16A34A' : theme.primary },
+                      ]}
+                    >
+                      {photo.source === 'library'
+                        ? `GPS từ metadata ảnh (${photo.gps?.latitude.toFixed(4)}°, ${photo.gps?.longitude.toFixed(4)}°)`
+                        : `GPS chụp tại chỗ (${photo.gps?.latitude.toFixed(4)}°, ${photo.gps?.longitude.toFixed(4)}°)`}
+                    </Text>
+                  </View>
+
+                  <View style={styles.changePhotoHint}>
+                    <MaterialCommunityIcons color="#FFFFFF" name="image-edit-outline" size={14} />
+                    <Text style={styles.changePhotoHintText}>Nhấn để đổi ảnh</Text>
+                  </View>
+                </>
+              ) : (
+                <>
+                  <MaterialCommunityIcons
+                    color={theme.placeholder}
+                    name="camera-plus-outline"
+                    size={42}
+                  />
+                  <Text style={[styles.emptyPickTitle, { color: theme.text }]}>
+                    {isOpeningGallery ? 'Đang mở thư viện...' : 'Chọn hoặc chụp ảnh thực địa'}
                   </Text>
-                </View>
-
-                {/* Hàng nút thay đổi ảnh */}
-                <View style={styles.previewActionsRow}>
-                  <AppButton
-                    accessibilityLabel="Chụp lại ảnh"
-                    onPress={handleLaunchCamera}
-                    style={styles.actionSmallBtn}
-                    variant="surface"
-                  >
-                    <MaterialCommunityIcons color={theme.text} name="camera-retake-outline" size={16} />
-                    <Text style={[styles.actionSmallBtnText, { color: theme.text }]}>Chụp lại</Text>
-                  </AppButton>
-
-                  <AppButton
-                    accessibilityLabel="Đổi ảnh khác"
-                    onPress={handlePickImage}
-                    style={styles.actionSmallBtn}
-                    variant="surface"
-                  >
-                    <MaterialCommunityIcons color={theme.text} name="image-edit-outline" size={16} />
-                    <Text style={[styles.actionSmallBtnText, { color: theme.text }]}>Đổi ảnh</Text>
-                  </AppButton>
-                </View>
-              </View>
-            ) : (
-              <View style={[styles.emptyPickBox, { backgroundColor: theme.neutral, borderColor: theme.border }]}>
-                <MaterialCommunityIcons color={theme.placeholder} name="camera-plus-outline" size={42} />
-                <Text style={[styles.emptyPickTitle, { color: theme.text }]}>
-                  Chưa có ảnh nào được chọn
-                </Text>
-                <Text style={[styles.emptyPickDesc, { color: theme.grey }]}>
-                  Chụp tại hiện trường hoặc chọn ảnh có toạ độ GPS từ máy.
-                </Text>
-
-                <View style={styles.pickButtonsRow}>
-                  <AppButton
-                    accessibilityLabel="Chụp ảnh mới tại hiện trường"
-                    onPress={handleLaunchCamera}
-                    style={[styles.pickButtonPrimary, { backgroundColor: theme.primary }]}
-                    variant="primary"
-                  >
-                    <MaterialCommunityIcons color="#FFFFFF" name="camera" size={18} />
-                    <Text style={styles.pickButtonPrimaryText}>Chụp ảnh</Text>
-                  </AppButton>
-
-                  <AppButton
-                    accessibilityLabel="Chọn ảnh từ thiết bị"
-                    onPress={handlePickImage}
-                    style={[
-                      styles.pickButtonSurface,
-                      { borderColor: `${theme.primary}50`, backgroundColor: theme.surface },
-                    ]}
-                    variant="surface"
-                  >
-                    <MaterialCommunityIcons color={theme.primary} name="image-multiple-outline" size={18} />
-                    <Text style={[styles.pickButtonSurfaceText, { color: theme.primary }]}>Chọn ảnh</Text>
-                  </AppButton>
-                </View>
-              </View>
-            )}
+                  <Text style={[styles.emptyPickDesc, { color: theme.grey }]}>
+                    Nhấn vào đây để chụp tại hiện trường hoặc chọn ảnh từ album có toạ độ GPS.
+                  </Text>
+                </>
+              )}
+            </TouchableOpacity>
           </View>
 
           {/* Card 3: Nút Nộp ảnh */}
@@ -731,17 +698,6 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     gap: 6,
   },
-  codeBadge: {
-    paddingHorizontal: 6,
-    paddingVertical: 1.5,
-    borderRadius: Rounded.sm,
-    borderWidth: 1,
-  },
-  codeBadgeText: {
-    fontSize: 11,
-    fontFamily: Fonts.body,
-    fontWeight: '700',
-  },
   reasonBadge: {
     paddingHorizontal: 7,
     paddingVertical: 2,
@@ -758,24 +714,11 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     lineHeight: 20,
   },
-  coordsDistanceText: {
-    fontSize: 11,
-    fontFamily: Fonts.mono,
-    marginTop: 1,
-  },
-  reviewerNoteBox: {
-    paddingHorizontal: Spacing.two,
-    paddingVertical: 8,
-    borderRadius: Rounded.sm,
-    borderWidth: 1,
-  },
-  reviewerNoteText: {
+  addressText: {
     fontSize: 12,
     fontFamily: Fonts.body,
-    lineHeight: 17,
-  },
-  reviewerNoteBold: {
-    fontWeight: '700',
+    lineHeight: 16,
+    marginTop: 1,
   },
   proximityCard: {
     flexDirection: 'row',
@@ -842,7 +785,9 @@ const styles = StyleSheet.create({
     lineHeight: 16,
   },
   previewContainer: {
-    gap: Spacing.two,
+    position: 'relative',
+    overflow: 'hidden',
+    borderRadius: Rounded.md,
     marginTop: 4,
   },
   previewImage: {
@@ -872,24 +817,23 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.body,
     fontWeight: '700',
   },
-  previewActionsRow: {
-    flexDirection: 'row',
-    gap: Spacing.two,
-  },
-  actionSmallBtn: {
-    flex: 1,
+  changePhotoHint: {
+    position: 'absolute',
+    bottom: 8,
+    right: 8,
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    minHeight: 40,
-    paddingHorizontal: Spacing.two,
-    borderRadius: Rounded.md,
+    gap: 4,
+    backgroundColor: 'rgba(15, 23, 42, 0.72)',
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: Rounded.round,
   },
-  actionSmallBtnText: {
-    fontSize: 13,
+  changePhotoHintText: {
+    fontSize: 11,
     fontFamily: Fonts.body,
-    fontWeight: '700',
+    fontWeight: '600',
+    color: '#FFFFFF',
   },
   emptyPickBox: {
     alignItems: 'center',
@@ -897,7 +841,7 @@ const styles = StyleSheet.create({
     borderRadius: Rounded.md,
     borderWidth: 1.5,
     borderStyle: 'dashed',
-    paddingVertical: Spacing.four,
+    paddingVertical: Spacing.five,
     paddingHorizontal: Spacing.three,
     gap: Spacing.one,
     marginTop: 4,
@@ -907,50 +851,13 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.body,
     fontWeight: '700',
     marginTop: 4,
+    textAlign: 'center',
   },
   emptyPickDesc: {
     fontSize: 12,
     fontFamily: Fonts.body,
     textAlign: 'center',
     lineHeight: 16,
-    marginBottom: 6,
-  },
-  pickButtonsRow: {
-    flexDirection: 'row',
-    gap: Spacing.two,
-    width: '100%',
-  },
-  pickButtonPrimary: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    minHeight: 44,
-    borderRadius: Rounded.md,
-    backgroundColor: '#007B8B',
-  },
-  pickButtonPrimaryText: {
-    fontSize: 13,
-    fontFamily: Fonts.body,
-    fontWeight: '700',
-    color: '#FFFFFF',
-  },
-  pickButtonSurface: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    minHeight: 44,
-    borderRadius: Rounded.md,
-    borderWidth: 1,
-  },
-  pickButtonSurfaceText: {
-    fontSize: 13,
-    fontFamily: Fonts.body,
-    fontWeight: '700',
-    color: '#007B8B',
   },
   submitSection: {
     marginTop: Spacing.two,

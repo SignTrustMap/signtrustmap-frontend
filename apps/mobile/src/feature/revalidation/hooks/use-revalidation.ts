@@ -1,4 +1,10 @@
-import { skipToken, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  skipToken,
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
 
 import {
   checkInRevalidationTask,
@@ -64,6 +70,34 @@ export function useGetRevalidationTasks(
     queryFn: enabled
       ? ({ signal }) => getRevalidationTasks(params, signal)
       : skipToken,
+    enabled,
+    staleTime: 30_000,
+  });
+}
+
+export function useInfiniteRevalidationTasks(
+  params?: Omit<GetRevalidationTasksParams, 'page'>,
+  enabled = true,
+) {
+  return useInfiniteQuery({
+    queryKey: ['revalidation-tasks', 'infinite', params],
+    initialPageParam: 1,
+    queryFn: enabled
+      ? ({ pageParam, signal }) =>
+          getRevalidationTasks(
+            {
+              ...params,
+              page: pageParam,
+              pageSize: params?.pageSize ?? 20,
+            },
+            signal,
+          )
+      : skipToken,
+    getNextPageParam: (lastPage) => {
+      const currentPage = lastPage.page ?? 1;
+      const totalPages = lastPage.totalPages ?? 1;
+      return currentPage < totalPages ? currentPage + 1 : undefined;
+    },
     enabled,
     staleTime: 30_000,
   });
@@ -215,6 +249,7 @@ export function useSubmitRevalidationEvidence() {
       void queryClient.invalidateQueries({ queryKey: ['all-revalidation-tasks'] });
       void queryClient.invalidateQueries({ queryKey: ['revalidation-tasks'] });
       void queryClient.invalidateQueries({ queryKey: ['revalidation-evidence-queue'] });
+      void queryClient.invalidateQueries({ queryKey: ['bounty-board'] });
       void queryClient.invalidateQueries({ queryKey: ['wallet-balance'] });
       void queryClient.invalidateQueries({ queryKey: ['daily-tasks'] });
     },

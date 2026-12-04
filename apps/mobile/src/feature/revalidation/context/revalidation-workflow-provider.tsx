@@ -82,8 +82,7 @@ export function RevalidationWorkflowProvider({ children }: { children: ReactNode
   const rawSegments = (segments ?? []) as string[];
   const isRevalReviewActive =
     rawSegments.includes('revalidation-review') ||
-    rawSegments.includes('revalidation-summary') ||
-    rawSegments.includes('inspect-revalidate');
+    rawSegments.includes('revalidation-summary');
 
   const isReviewer = Boolean(session?.account?.roles?.includes('reviewer'));
   const isQueryEnabled = Boolean(session?.accessToken && isReviewer && isRevalReviewActive);
@@ -107,29 +106,50 @@ export function RevalidationWorkflowProvider({ children }: { children: ReactNode
   const [isSubmittingVote, setIsSubmittingVote] = useState(false);
   const inFlightVotesRef = useRef<Set<string>>(new Set());
   const hasInitializedRef = useRef(false);
+  const lastSyncedQueueRef = useRef<RevalidationQueueEvidenceItem[] | undefined>(undefined);
 
-  // Sync with incoming queue response initially
+  // Sync incoming queue items whenever queueResponse updates (including newly uploaded evidence)
   useEffect(() => {
     if (!isQueryEnabled) {
       if (reviewHistory.length === 0) {
         hasInitializedRef.current = false;
+        lastSyncedQueueRef.current = undefined;
       }
       return;
     }
 
-    if (queueResponse?.items && !hasInitializedRef.current && reviewHistory.length === 0) {
-      setQueueItems((prev) => {
-        if (queueResponse.items.length > 0) {
-          const incomingIds = new Set(queueResponse.items.map((it) => it.evidenceId));
-          const preserved = prev.filter((it) => !incomingIds.has(it.evidenceId));
-          return [...queueResponse.items, ...preserved];
-        }
-        return prev;
-      });
-      setTotalCount((prev) => Math.max(prev, queueResponse.total || queueResponse.items.length));
-      hasInitializedRef.current = true;
+    if (!queueResponse?.items || lastSyncedQueueRef.current === queueResponse.items) {
+      return;
     }
-  }, [isQueryEnabled, queueResponse, reviewHistory.length]);
+    lastSyncedQueueRef.current = queueResponse.items;
+
+    const historyIds = new Set(reviewHistory.map((h) => h.item.evidenceId));
+    const incomingItems = queueResponse.items;
+
+    setQueueItems((prev) => {
+      const existingIds = new Set(prev.map((it) => it.evidenceId));
+      const brandNew = incomingItems.filter(
+        (it) => !existingIds.has(it.evidenceId) && !historyIds.has(it.evidenceId),
+      );
+
+      if (!hasInitializedRef.current && reviewHistory.length === 0) {
+        const incomingIdSet = new Set(incomingItems.map((it) => it.evidenceId));
+        const preserved = prev.filter((it) => !incomingIdSet.has(it.evidenceId));
+        return [...incomingItems, ...preserved];
+      }
+
+      if (brandNew.length > 0) {
+        return [...brandNew, ...prev];
+      }
+
+      return prev;
+    });
+
+    setTotalCount((prev) =>
+      Math.max(prev, queueResponse.total || incomingItems.length),
+    );
+    hasInitializedRef.current = true;
+  }, [isQueryEnabled, queueResponse, reviewHistory]);
 
   const currentItem = queueItems[0];
   const nextItem = queueItems[1];
@@ -396,8 +416,20 @@ export function RevalidationWorkflowProvider({ children }: { children: ReactNode
         const evidences = Array.isArray(task.evidences) ? task.evidences : [];
         if (evidences.length === 0) return 'no_evidence';
 
+        const sortedEvidences = [...evidences].sort((a, b) => {
+          const timeA = a.submittedAt ? new Date(a.submittedAt).getTime() : 0;
+          const timeB = b.submittedAt ? new Date(b.submittedAt).getTime() : 0;
+          if (timeB !== timeA) return timeB - timeA;
+          return Number(Boolean(b.mediaUrl)) - Number(Boolean(a.mediaUrl));
+        });
+
         const candidateEvidence =
-          evidences.find((ev) => !currentUserId || ev.surveyorId !== currentUserId) ?? evidences[0];
+          sortedEvidences.find(
+            (ev) => Boolean(ev.mediaUrl) && (!currentUserId || ev.surveyorId !== currentUserId),
+          ) ??
+          sortedEvidences.find((ev) => !currentUserId || ev.surveyorId !== currentUserId) ??
+          sortedEvidences.find((ev) => Boolean(ev.mediaUrl)) ??
+          sortedEvidences[0];
 
         if (!candidateEvidence) return 'no_evidence';
 
@@ -409,6 +441,9 @@ export function RevalidationWorkflowProvider({ children }: { children: ReactNode
             signCode: task.code || '',
             nameVi: task.name,
             signCropUrl: task.signCropUrl || task.historicalCropUrl,
+            actualFrameUrl: task.actualFrameUrl || task.frameUrl || task.bestFrameUrl,
+            frameUrl: task.frameUrl || task.actualFrameUrl || task.bestFrameUrl,
+            bestFrameUrl: task.bestFrameUrl || task.frameUrl || task.actualFrameUrl,
             lastVerifiedAt: task.lastVerifiedDate,
             freshnessScore: task.currentTrustScore,
           },
@@ -530,6 +565,7 @@ export function RevalidationWorkflowProvider({ children }: { children: ReactNode
     setRecheckingIndex(undefined);
     setRecheckingPreviousReview(undefined);
     hasInitializedRef.current = false;
+    lastSyncedQueueRef.current = undefined;
     void refetch();
   }, [refetch]);
 

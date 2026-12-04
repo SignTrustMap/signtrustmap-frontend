@@ -3,9 +3,10 @@ import { Animated } from 'react-native';
 import { fireEvent, render, waitFor } from '@testing-library/react-native';
 
 const mockReplace = jest.fn();
+const mockPush = jest.fn();
 let mockParams: any = {};
 jest.mock('expo-router', () => ({
-  useRouter: () => ({ replace: mockReplace }),
+  useRouter: () => ({ push: mockPush, replace: mockReplace }),
   useLocalSearchParams: () => mockParams,
 }));
 
@@ -45,22 +46,58 @@ jest.mock('@/feature/navigation/utils/gps', () => ({
   fetchFreshGpsPosition: (...args: any[]) => mockFetchGps(...args),
 }));
 
-jest.mock('@/feature/navigation/hooks/use-signs', () => ({
-  useGetSignsInBounds: () => ({
-    data: [
-      { id: 's-stale', signCode: 'P.102', name: 'Cấm ngược chiều', roadName: 'Lê Lợi', coordinate: [106.7, 10.77], freshnessScore: 0.2 },
-      { id: 's-mod', signCode: 'W.201', name: 'Đường cong', coordinate: [106.71, 10.78], freshnessScore: 0.6 },
-      { id: 's-fresh', signCode: 'I.401', name: 'Ưu tiên', coordinate: [106.72, 10.79], freshnessScore: 0.95 },
-    ],
-  }),
-}));
-
 jest.mock('@/feature/revalidation/hooks/use-revalidation', () => ({
-  useGetAllRevalidationTasks: () => ({
-    data: [{ id: 't-stale', verifiedSignId: 's-stale', signCode: 'P.102', name: 'Cấm ngược chiều', latitude: 10.77, longitude: 106.7, freshnessScore: 0.2 }],
+  useGetRevalidationTasksInBounds: () => ({
+    data: [
+      {
+        id: 't-stale',
+        verifiedSignId: 's-stale',
+        code: 'P.102',
+        name: 'Cấm ngược chiều',
+        roadName: 'Lê Lợi',
+        latitude: 10.77,
+        longitude: 106.7,
+        currentTrustScore: 0.2,
+        priority: 'HIGH',
+        status: 'OPEN',
+        category: 'PROHIBITION',
+        staleDays: 20,
+        reason: 'Stale',
+        rewardCredits: 100,
+      },
+      {
+        id: 't-mod',
+        verifiedSignId: 's-mod',
+        code: 'W.201',
+        name: 'Đường cong',
+        latitude: 10.78,
+        longitude: 106.71,
+        currentTrustScore: 0.6,
+        priority: 'MEDIUM',
+        status: 'OPEN',
+        category: 'WARNING',
+        staleDays: 10,
+        reason: 'Medium',
+        rewardCredits: 50,
+      },
+      {
+        id: 't-fresh',
+        verifiedSignId: 's-fresh',
+        code: 'I.401',
+        name: 'Ưu tiên',
+        latitude: 10.79,
+        longitude: 106.72,
+        currentTrustScore: 0.95,
+        priority: 'LOW',
+        status: 'OPEN',
+        category: 'INDICATION',
+        staleDays: 5,
+        reason: 'Low',
+        rewardCredits: 30,
+      },
+    ],
     isLoading: false,
   }),
-  useGetRevalidationTasksInBounds: () => ({ data: [] }),
 }));
 
 let capturedMapProps: any = {};
@@ -116,11 +153,11 @@ describe('RevalidationMapScreen Branch Coverage', () => {
     await waitFor(() => expect(capturedMapProps.focusCoordinate).toEqual([106.7, 10.77]));
     expect(screen.queryByTestId('mock-details-card')).toBeNull();
 
-    // Urgency filter drawer toggle & filter tabs
-    await fireEvent.press(screen.getByLabelText('Hiển thị bộ lọc mức độ khẩn cấp'));
-    await fireEvent.press(screen.getByLabelText(/cần kiểm tra khẩn cấp/));
-    await fireEvent.press(screen.getByLabelText(/mức độ trung bình/));
-    await fireEvent.press(screen.getByLabelText(/biển báo tươi mới/));
+    // Priority filter drawer toggle & filter tabs
+    await fireEvent.press(screen.getByLabelText('Hiển thị bộ lọc mức độ ưu tiên'));
+    await fireEvent.press(screen.getByLabelText(/ưu tiên cao/));
+    await fireEvent.press(screen.getByLabelText(/ưu tiên trung bình/));
+    await fireEvent.press(screen.getByLabelText(/ưu tiên thấp/));
     await fireEvent.press(screen.getByLabelText(/Lọc tất cả/));
     await fireEvent.press(screen.getByLabelText('Ẩn bộ lọc'));
 
@@ -137,7 +174,7 @@ describe('RevalidationMapScreen Branch Coverage', () => {
     await fireEvent.press(screen.getAllByLabelText(/Đến biển báo/)[0]);
     await waitFor(() => expect(screen.getByTestId('trigger-reval')).toBeTruthy());
     await fireEvent.press(screen.getByTestId('trigger-reval'));
-    expect(mockReplace).toHaveBeenCalledWith(expect.objectContaining({ pathname: '/work/inspect-revalidate' }));
+    expect(mockPush).toHaveBeenCalledWith(expect.objectContaining({ pathname: '/work/inspect-revalidate' }));
 
     // Search input matching signs & places + clear button
     await fireEvent.changeText(screen.getByLabelText('Tìm kiếm vị trí trên bản đồ tái thẩm định'), 'P.102');

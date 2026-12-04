@@ -100,6 +100,29 @@ export function determineSignCategory(signCode?: string): RouteSign['category'] 
   return 'OTHER'
 }
 
+const catalogImageCache = new Map<string, string>()
+
+export function registerCatalogSignImages(
+  items: Array<{ signCode?: string; representativeImageKey?: string | null }>
+): void {
+  for (const item of items) {
+    const code = normalizeSignCodeCase(item.signCode)
+    if (code && item.representativeImageKey) {
+      const resolved = resolveImageUrl(item.representativeImageKey, code)
+      if (resolved) catalogImageCache.set(code, resolved)
+    }
+  }
+}
+
+export function getCatalogSignImageUrl(signCode?: string): string | undefined {
+  const code = normalizeSignCodeCase(signCode)
+  return code ? catalogImageCache.get(code) : undefined
+}
+
+export function hasCatalogSignImagesLoaded(): boolean {
+  return catalogImageCache.size > 0
+}
+
 /**
  * Convert backend VerifiedMapSign into client RouteSign.
  */
@@ -107,16 +130,16 @@ export function toRouteSign(sign: VerifiedMapSign): RouteSign {
   const signCode = sign.signType?.signCode ?? ''
   const nameEn = sign.signType?.nameEn ?? ''
   const nameVi = sign.signType?.nameVi ?? ''
-  const representativeImage = sign.signType?.representativeImageKey?.trim()
-  const imageUrl = representativeImage && (
-    /^https?:\/\//i.test(representativeImage) ? representativeImage : resolveImageUrl(representativeImage)
-  )
   const name = nameVi || nameEn || signCode || 'Biển báo giao thông'
+  const repKey = sign.signType?.representativeImageKey?.trim()
+  const imageUrl = repKey
+    ? (/^https?:\/\//i.test(repKey) ? repKey : resolveImageUrl(repKey, signCode))
+    : getCatalogSignImageUrl(signCode) || resolveRepresentativeSignUrl(nameEn, signCode)
 
   return {
     id: sign.id,
     coordinate: [sign.longitude, sign.latitude],
-    imageUrl: imageUrl || resolveRepresentativeSignUrl(nameEn, signCode),
+    imageUrl,
     actualCropUrl: resolveImageUrl(sign.signCropUrl),
     name,
     signCode,

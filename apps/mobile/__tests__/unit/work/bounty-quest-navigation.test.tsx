@@ -169,6 +169,7 @@ describe('Bounty quest navigation', () => {
     const quest: BountyQuestItem = {
       targetType: 'CANDIDATE_VALIDATION',
       targetId: 'cand-101',
+      timeLimitMinutes: 90,
       title: 'Verify Cấm rẽ trái (P.123a)',
       signCode: 'P.123a',
       signName: 'Cấm rẽ trái',
@@ -197,7 +198,7 @@ describe('Bounty quest navigation', () => {
     expect(getByText('Đường Lê Lợi, Quận 1')).toBeTruthy();
     expect(getByText('Cách 1.3 km')).toBeTruthy();
     expect(getByText('+15 điểm')).toBeTruthy();
-    expect(getByText('Thời gian làm 120 phút')).toBeTruthy();
+    expect(getByText('Thời gian làm 90 phút')).toBeTruthy();
 
     fireEvent.press(getByLabelText('Nhận nhiệm vụ'));
     expect(onClaim).toHaveBeenCalledWith(quest);

@@ -80,17 +80,25 @@ describe('ReviewGpsCheckInBar branch coverage', () => {
       />,
     );
     expect(screen.getByText('Nhiệm vụ đã hết hạn')).toBeTruthy();
+    expect(
+      screen.getByText('Bị trừ điểm uy tín do không hoàn thành đúng thời gian quy định.'),
+    ).toBeTruthy();
 
-    // 3. Past expiresAt date
+    // 3. Past expiresAt date with custom penaltyNotes
     await screen.rerender(
       <ReviewGpsCheckInBar
         checkIn={baseCheckIn}
         loading={false}
-        claim={{ ...baseClaim, expiresAt: new Date(Date.now() - 5000).toISOString() }}
+        claim={{
+          ...baseClaim,
+          expiresAt: new Date(Date.now() - 5000).toISOString(),
+          penaltyNotes: 'Quá hạn nhiệm vụ theo cấu hình hệ thống.',
+        }}
         onRefreshLocation={onRefresh}
       />,
     );
     expect(screen.getByText('Nhiệm vụ đã hết hạn')).toBeTruthy();
+    expect(screen.getByText('Quá hạn nhiệm vụ theo cấu hình hệ thống.')).toBeTruthy();
 
     // 4. Eligible with distance + active claim countdown tick
     await screen.rerender(

@@ -227,6 +227,45 @@ describe('NavigationMapView Component with Native MapLibre', () => {
     });
   });
 
+  it('prioritizes first carousel image and removes broken image on onError instead of leaving white blank box', async () => {
+    const signWithBrokenFrame: RouteSign = {
+      id: 'sign-broken-frame',
+      coordinate: [106.701, 10.777],
+      name: 'Biển báo lỗi ảnh đầu',
+      signCode: 'P.103',
+      imageUrl: 'https://cdn.example.com/p103.svg',
+      frameUrl: 'https://cdn.example.com/broken-frame.jpg',
+      actualCropUrl: 'https://cdn.example.com/valid-crop.jpg',
+    };
+
+    const screen = await render(<NavigationMapView signs={[signWithBrokenFrame]} />);
+
+    await act(async () => {
+      fireEvent.press(screen.getByLabelText('Xem chi tiết cho Biển báo lỗi ảnh đầu'));
+    });
+
+    const imagesBefore = screen.getAllByTestId('expo-image');
+    const brokenCarouselImg = imagesBefore.find(
+      (img) => img.props.source?.uri === 'https://cdn.example.com/broken-frame.jpg',
+    );
+    expect(brokenCarouselImg).toBeTruthy();
+    expect(brokenCarouselImg?.props.priority).toBe('high');
+    expect(brokenCarouselImg?.props.cachePolicy).toBe('memory-disk');
+    expect(brokenCarouselImg?.props.transition).toBe(0);
+
+    await act(async () => {
+      brokenCarouselImg?.props.onError();
+    });
+
+    const imagesAfter = screen.getAllByTestId('expo-image');
+    expect(
+      imagesAfter.some((img) => img.props.source?.uri === 'https://cdn.example.com/broken-frame.jpg'),
+    ).toBe(false);
+    expect(
+      imagesAfter.some((img) => img.props.source?.uri === 'https://cdn.example.com/valid-crop.jpg'),
+    ).toBe(true);
+  });
+
   it('renders empty carousel message when sign has no verified images', async () => {
     const signWithoutImages: RouteSign = {
       id: 'sign-no-img',

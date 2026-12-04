@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, useCallback } from 'react'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
-import { Crosshair, Minus, Plus, Stack } from '@phosphor-icons/react'
+import { Crosshair, Minus, Plus } from '@phosphor-icons/react'
 import { useTheme } from '@/context/ThemeContext'
 import { setupLeafletDefaultIcons } from '@shared/map'
 
@@ -73,7 +73,7 @@ export function ReviewerMiniMap({
   const tileLayerRef = useRef<L.TileLayer | null>(null)
   const pinMarkerRef = useRef<L.Marker | null>(null)
 
-  const [tileMode, setTileMode] = useState<'esri' | 'osm'>('esri')
+  const [tileMode] = useState<'esri' | 'osm'>('esri')
 
   // Initialize Map
   useEffect(() => {
@@ -232,10 +232,6 @@ export function ReviewerMiniMap({
     return () => clearTimeout(timer)
   }, [lat, lng, signCode, signName])
 
-  const handleToggleTileMode = useCallback(() => {
-    setTileMode((prev) => (prev === 'esri' ? 'osm' : 'esri'))
-  }, [])
-
   const handleZoomIn = useCallback(() => {
     mapInstanceRef.current?.zoomIn()
   }, [])
@@ -261,27 +257,6 @@ export function ReviewerMiniMap({
     >
       {/* Leaflet Canvas (isolate z-0 according to RULE.md) */}
       <div ref={mapContainerRef} className="w-full h-full z-0" />
-
-      {/* Top-Right: Map Layer Switcher (Pill Style, matching /product/map) */}
-      <div className="absolute top-3 right-3 z-[1000]">
-        <button
-          type="button"
-          onClick={handleToggleTileMode}
-          className={`flex items-center gap-2 px-3 py-1.5 rounded-xl border text-xs font-bold shadow-md hover:shadow-lg backdrop-blur-md transition-all cursor-pointer active:scale-95 ${
-            isDark
-              ? 'bg-[#071317]/90 hover:bg-[#0c1e24] text-gray-100 border-white/10'
-              : 'bg-white hover:bg-gray-50 text-gray-800 border-gray-200'
-          }`}
-          title={tileMode === 'esri' ? 'Chuyển sang OpenStreetMap' : 'Chuyển sang Esri Streets'}
-        >
-          <Stack
-            size={15}
-            weight="bold"
-            className="text-[#007b8b] dark:text-[#00c4de]"
-          />
-          <span>{tileMode === 'esri' ? 'Esri Streets' : 'OpenStreetMap'}</span>
-        </button>
-      </div>
 
       {/* Bottom-Right: Google Maps Control Stack (matching /product/map) */}
       <div className="absolute bottom-4 right-4 z-[1000] flex flex-col items-center gap-2 pointer-events-auto">

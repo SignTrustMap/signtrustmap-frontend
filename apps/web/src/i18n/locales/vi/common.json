@@ -500,7 +500,7 @@
     "subtitle": "Tra cứu danh mục biển báo chuẩn QCVN 41:2019/BGTVT, hình ảnh trực quan và phân loại đường bộ.",
     "btn_propose": "Đề xuất biển báo mới",
     "badge_standard": "Quy chuẩn QCVN 41:2019 / BGTVT",
-    "search_placeholder": "Tìm kiếm mã hiệu hoặc tên biển (ví dụ: P.102, Cấm đi ngược chiều, Tốc độ tối đa)...",
+    "search_placeholder": "Tìm theo mã hiệu hoặc tên biển...",
     "clear_search": "Xóa nội dung tìm kiếm",
     "btn_close": "Đóng",
     "filter_dropdown_label": "Phân loại biển báo",

@@ -98,8 +98,10 @@ export function useDeleteSavedRoute() {
       if (!session?.accessToken) throw new Error('Yêu cầu đăng nhập để xóa lộ trình');
       return deleteSavedRoute(id, session.accessToken);
     },
-    onSuccess: () => {
+    onSuccess: (_, deletedId) => {
       queryClient.invalidateQueries({ queryKey: ['saved-routes'] });
+      queryClient.removeQueries({ queryKey: ['saved-route', deletedId] });
+      queryClient.removeQueries({ queryKey: ['saved-route-signs', deletedId] });
     },
   });
 }

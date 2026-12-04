@@ -36,6 +36,8 @@ import { useSession } from '@/context/session-provider';
 import { useMyBountyClaims } from '@/feature/work/hooks/use-bounty-board';
 import { isActiveQuestClaim, mapQuestReviewErrorMessage } from '@/feature/work/utils/quest-display';
 import { extractCoordinateFromCandidate, resolveS3Url } from '@/api/reviews/review-workflow';
+import { getSignsInBounds } from '@/api/sign-map/sign-map';
+import { toRouteSign } from '@/feature/navigation/utils/signs';
 import { useInvalidateWalletAndStats } from '@/feature/credits/hooks/use-wallet';
 import type { CatalogSign } from '@/api/reviews/catalog';
 import { RevalidationSignPickerModal } from '../components/revalidation-sign-picker-modal';
@@ -68,6 +70,8 @@ import {
 export { revalActionDetails, type RevalidationReviewAction };
 
 type SheetType = RevalidationSheetType;
+
+const baselineWholeFrameCache = new Map<string, string>();
 
 export function RevalidationReviewScreen() {
   const router = useRouter();
@@ -120,6 +124,10 @@ export function RevalidationReviewScreen() {
   const [isEditingVote, setIsEditingVote] = useState(false);
   const [isResolvingClaimedTask, setIsResolvingClaimedTask] = useState(false);
   const [claimMissingReason, setClaimMissingReason] = useState<'no_evidence' | 'not_found' | null>(null);
+  const [resolvedBaselineFrame, setResolvedBaselineFrame] = useState<{
+    signId: string;
+    uri: string;
+  } | null>(null);
   const handledTargetIdRef = useRef<string | null>(null);
   const isMountedRef = useRef(true);
 
@@ -545,11 +553,114 @@ export function RevalidationReviewScreen() {
     [handleAgree, handleDecline, handleReport, handleSkip, isEditingVote, isRecheckMode, isSubmittingVote, pan],
   );
 
-  // Active displayed image URI
+  const verifiedAny = currentItem?.verifiedSign as Record<string, any> | undefined;
+  const currentVerifiedSignId = currentItem?.verifiedSign?.id;
+  const directBaselineFrameRaw: string | undefined =
+    verifiedAny?.actualFrameUrl ??
+    verifiedAny?.actualFrameURl ??
+    verifiedAny?.actual_frame_url ??
+    verifiedAny?.frameUrl ??
+    verifiedAny?.frame_url ??
+    verifiedAny?.bestFrameUrl ??
+    verifiedAny?.best_frame_url ??
+    verifiedAny?.scenePhotoUrl ??
+    verifiedAny?.scene_photo_url;
+
+  useEffect(() => {
+    if (!currentVerifiedSignId || directBaselineFrameRaw) return;
+    const cached = baselineWholeFrameCache.get(currentVerifiedSignId);
+    if (cached) {
+      setResolvedBaselineFrame((prev) =>
+        prev?.signId === currentVerifiedSignId && prev.uri === cached
+          ? prev
+          : { signId: currentVerifiedSignId, uri: cached },
+      );
+      return;
+    }
+
+    const coord =
+      (currentItem?.verifiedSign as any)?.location ??
+      (currentItem?.evidence as any)?.location ??
+      {};
+    const lat = Number(
+      coord.latitude ??
+        (currentItem?.verifiedSign as any)?.latitude ??
+        currentItem?.evidence?.latitude,
+    );
+    const lon = Number(
+      coord.longitude ??
+        (currentItem?.verifiedSign as any)?.longitude ??
+        currentItem?.evidence?.longitude,
+    );
+    if (
+      !Number.isFinite(lat) ||
+      !Number.isFinite(lon) ||
+      (lat === 0 && lon === 0)
+    ) {
+      return;
+    }
+
+    const controller = new AbortController();
+    const delta = 0.002;
+    void getSignsInBounds(
+      {
+        minLat: lat - delta,
+        maxLat: lat + delta,
+        minLon: lon - delta,
+        maxLon: lon + delta,
+      },
+      controller.signal,
+    )
+      .then((res) => {
+        if (controller.signal.aborted || !Array.isArray(res?.signs)) return;
+        const matched =
+          res.signs.find((s) => s.id === currentVerifiedSignId) ??
+          res.signs.find(
+            (s) =>
+              currentItem?.verifiedSign?.signCode &&
+              s.signType?.signCode === currentItem.verifiedSign.signCode,
+          );
+        if (!matched) return;
+        const routeSign = toRouteSign(matched as any);
+        const frameRaw =
+          routeSign.actualFrameUrl ||
+          routeSign.actualFrameURl ||
+          routeSign.frameUrl ||
+          (matched as any).bestFrameUrl;
+        if (frameRaw) {
+          baselineWholeFrameCache.set(currentVerifiedSignId, frameRaw);
+          setResolvedBaselineFrame({ signId: currentVerifiedSignId, uri: frameRaw });
+        }
+      })
+      .catch(() => {});
+
+    return () => {
+      controller.abort();
+    };
+  }, [
+    currentVerifiedSignId,
+    directBaselineFrameRaw,
+    currentItem?.verifiedSign,
+    currentItem?.evidence,
+  ]);
+
+  const baselineWholeFrameRaw =
+    directBaselineFrameRaw ||
+    (currentVerifiedSignId && resolvedBaselineFrame?.signId === currentVerifiedSignId
+      ? resolvedBaselineFrame.uri
+      : currentVerifiedSignId
+        ? baselineWholeFrameCache.get(currentVerifiedSignId)
+        : undefined);
+
+  // Active displayed image URI (baseline prefers full actualFrame/frameUrl over small crop)
   const rawImageUri =
     viewMode === 'evidence'
-      ? currentItem?.evidence.mediaUrl || currentItem?.verifiedSign.signCropUrl
-      : currentItem?.verifiedSign.signCropUrl || currentItem?.evidence.mediaUrl;
+      ? currentItem?.evidence.mediaUrl ||
+        baselineWholeFrameRaw ||
+        currentItem?.verifiedSign.signCropUrl
+      : baselineWholeFrameRaw ||
+        currentItem?.verifiedSign.signCropUrl ||
+        currentItem?.evidence.mediaUrl;
   const displayImageUri = resolveS3Url(rawImageUri);
 
   const scorePercent =
@@ -662,7 +773,9 @@ export function RevalidationReviewScreen() {
                 >
                   <Image
                     accessibilityLabel={currentItem.verifiedSign.signCode}
-                    contentFit="cover"
+                    contentFit={
+                      viewMode === 'baseline' && baselineWholeFrameRaw ? 'contain' : 'cover'
+                    }
                     source={{ uri: displayImageUri }}
                     style={styles.cardImage}
                     transition={180}

@@ -13,6 +13,11 @@ import {
   useGetMySurveyStats,
 } from '@/feature/upload/hooks/use-survey-submission';
 import { useGetMyRecaptures } from '@/feature/review/hooks/use-recapture';
+import {
+  getFallbackMissionsForRole,
+  isTaskForRole,
+  useGetMyTaskCompletions,
+} from '@/feature/work/hooks/use-daily-tasks';
 import { WorkActionBadge } from './work-action-badge';
 import { isReturnedSubmissionActionable } from '@/feature/work/utils/returned-submission-status';
 
@@ -23,6 +28,7 @@ export interface SurveyorWorkProps {
   returnedSubmissionsCount?: number;
   onOpenOfflineMap?: () => void;
   onOpenRevalidationMap?: () => void;
+  incompleteMissionsCount?: number;
 }
 
 export function SurveyorWork({
@@ -32,6 +38,7 @@ export function SurveyorWork({
   returnedSubmissionsCount: propReturnedSubmissionsCount,
   onOpenOfflineMap,
   onOpenRevalidationMap,
+  incompleteMissionsCount: propMissionsCount,
 }: SurveyorWorkProps = {}) {
   const router = useRouter();
   const theme = useTheme();
@@ -59,6 +66,19 @@ export function SurveyorWork({
     const items = mySubmissionsData?.items ?? [];
     return items.filter((item) => isReturnedSubmissionActionable(item)).length;
   }, [propReturnedSubmissionsCount, mySubmissionsData?.items]);
+
+  const { data: completionsData } = useGetMyTaskCompletions(
+    undefined,
+    isSurveyor && propMissionsCount === undefined,
+  );
+
+  const incompleteMissionsCount = useMemo(() => {
+    if (propMissionsCount !== undefined) return propMissionsCount;
+    const rawList = Array.isArray(completionsData) ? completionsData : [];
+    const matched = rawList.filter((item) => isTaskForRole(item.dailyTask, 'surveyor'));
+    const items = matched.length > 0 ? matched : getFallbackMissionsForRole('surveyor');
+    return items.filter((item) => !item.isCompleted && !item.claimed).length;
+  }, [completionsData, propMissionsCount]);
 
   const handleOpenReturnedSubmissions = () => {
     router.push('/work/returned-submissions-list');
@@ -92,7 +112,6 @@ export function SurveyorWork({
           {/* Standout Action: Recaptures Requested */}
           <WorkActionBadge
             accentColor="#F59E0B"
-            count={recapturesCount}
             icon="camera-retake-outline"
             label="Yêu cầu chụp lại ảnh"
             onPress={() => router.push('/work/recaptures')}

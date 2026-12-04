@@ -73,6 +73,8 @@ export interface GetUsersQuery {
   search?: string
   role?: string
   status?: string
+  sortBy?: 'createdAt' | 'updatedAt' | 'fullName' | 'email' | 'status'
+  sortOrder?: 'asc' | 'desc'
   page?: number
   pageSize?: number
   limit?: number
@@ -219,6 +221,8 @@ export const userService = {
     if (params?.search) queryParams.search = params.search
     if (params?.role && params.role !== 'all') queryParams.role = params.role.toUpperCase()
     if (params?.status && params.status !== 'all') queryParams.status = params.status.toUpperCase()
+    if (params?.sortBy) queryParams.sortBy = params.sortBy
+    if (params?.sortOrder) queryParams.sortOrder = params.sortOrder
     if (params?.page) queryParams.page = params.page
     if (params?.pageSize || params?.limit) queryParams.pageSize = params.pageSize || params.limit
 

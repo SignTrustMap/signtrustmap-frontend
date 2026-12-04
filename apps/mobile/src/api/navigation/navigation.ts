@@ -51,6 +51,12 @@ export type RouteSign = {
     lastVerifiedAt?: string;
     createdAt?: string;
     taskId?: string;
+    priority?: string;
+    urgency?: number;
+    rewardCredits?: number;
+    expiredAt?: string | null;
+    votesCount?: number;
+    isPromoted?: boolean;
     allowedVehicles?: VehicleType[];
 };
 

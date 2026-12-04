@@ -1,4 +1,5 @@
 import React from 'react'
+import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { ArrowRight } from '@phosphor-icons/react'
 import type { BackendCatalogSignType } from '@/api/services/catalog.service'
@@ -9,7 +10,11 @@ export interface CatalogGridViewProps {
   /** Filtered and paginated array of signs to render. */
   signs: BackendCatalogSignType[]
   /** Callback fired when a sign card is clicked. */
-  onSelectSign: (sign: BackendCatalogSignType) => void
+  onSelectSign?: (sign: BackendCatalogSignType) => void
+  /** Link builder so cards render as real router links. */
+  getSignHref?: (sign: BackendCatalogSignType) => string
+  /** Optional router state passed to detail route links. */
+  linkState?: unknown
   /** Theme mode indicator for dark/light styling. */
   isDark: boolean
   /** Resolves category visual styling and text. */
@@ -26,6 +31,8 @@ export interface CatalogGridViewProps {
 export const CatalogGridView: React.FC<CatalogGridViewProps> = ({
   signs,
   onSelectSign,
+  getSignHref,
+  linkState,
   isDark,
   getCategoryMeta,
   getSignPrimaryName,
@@ -46,26 +53,23 @@ export const CatalogGridView: React.FC<CatalogGridViewProps> = ({
         const isActive = sign.isActive !== false
         const primaryName = getSignPrimaryName(sign)
         const secondaryName = getSignSecondaryName(sign)
+        const cardClassName = `p-5 rounded-2xl border transition-all duration-200 cursor-pointer flex flex-col justify-between group hover:-translate-y-1 ${
+          isDark
+            ? 'bg-[#0A171C] border-white/10 hover:border-[#00c4de] hover:shadow-lg'
+            : 'bg-white border-gray-200 hover:border-[#007b8b] hover:shadow-lg'
+        }`
 
-        return (
-          <div
-            key={sign.id || sign.signCode}
-            onClick={() => onSelectSign(sign)}
-            className={`p-5 rounded-2xl border transition-all cursor-pointer flex flex-col justify-between group hover:-translate-y-1 duration-200 ${
-              isDark
-                ? 'bg-[#071317] border-white/10 hover:border-[#00c4de] hover:shadow-lg hover:shadow-[#00c4de]/5'
-                : 'bg-white border-[#E8E4E3] hover:border-[#007b8b] hover:shadow-md'
-            }`}
-          >
+        const cardBody = (
+          <>
             <div>
               <div className="flex items-start justify-between gap-3 mb-3">
                 <div className="flex flex-col gap-1.5 text-left">
                   <span
-                    className={`font-mono text-xs font-extrabold px-2.5 py-1 rounded-md border w-fit ${meta.badgeClass}`}
+                    className={`font-mono text-xs font-extrabold px-2.5 py-1 rounded-lg border w-fit ${meta.badgeClass}`}
                   >
                     {sign.signCode}
                   </span>
-                  <span className="text-[11px] font-bold text-gray-600 dark:text-gray-400 flex items-center gap-1.5">
+                  <span className="text-[11px] font-bold text-gray-600 dark:text-gray-400 flex items-center gap-1.5 mt-0.5">
                     <span className={`w-1.5 h-1.5 rounded-full ${meta.dot}`} />
                     {categoryLabel}
                   </span>
@@ -73,7 +77,7 @@ export const CatalogGridView: React.FC<CatalogGridViewProps> = ({
 
                 <div
                   className={`w-16 h-16 p-2 rounded-xl border flex items-center justify-center shrink-0 transition-transform group-hover:scale-105 duration-200 ${
-                    isDark ? 'bg-black/40 border-white/10' : 'bg-gray-50 border-gray-200 shadow-2xs'
+                    isDark ? 'bg-black/30 border-white/10' : 'bg-gray-50 border-gray-200 shadow-2xs'
                   }`}
                 >
                   <TrafficSignGraphic
@@ -107,14 +111,40 @@ export const CatalogGridView: React.FC<CatalogGridViewProps> = ({
                 }`}
               >
                 <span className={`w-1.5 h-1.5 rounded-full ${isActive ? 'bg-emerald-500' : 'bg-gray-400'}`} />
-                {isActive ? t('catalog.status_active', 'Hoạt động') : t('catalog.status_deprecated', 'Ngừng áp dụng')}
+                {isActive
+                  ? t('catalog.status_active', isEnglish ? 'Active' : 'Hoạt động')
+                  : t('catalog.status_inactive', isEnglish ? 'Inactive' : 'Không hoạt động')}
               </span>
 
               <span className="text-[#007b8b] dark:text-[#00c4de] text-xs font-bold flex items-center gap-1 group-hover:translate-x-0.5 transition-transform">
-                <span>{t('catalog.inspect', 'Xem chi tiết')}</span>
+                <span>{t('catalog.inspect', isEnglish ? 'Inspect' : 'Xem chi tiết')}</span>
                 <ArrowRight size={14} weight="bold" />
               </span>
             </div>
+          </>
+        )
+
+        if (getSignHref) {
+          return (
+            <Link
+              key={sign.id || sign.signCode}
+              to={getSignHref(sign)}
+              state={{ ...(typeof linkState === 'object' && linkState !== null ? linkState : {}), sign }}
+              onClick={() => onSelectSign?.(sign)}
+              className={cardClassName}
+            >
+              {cardBody}
+            </Link>
+          )
+        }
+
+        return (
+          <div
+            key={sign.id || sign.signCode}
+            onClick={() => onSelectSign?.(sign)}
+            className={cardClassName}
+          >
+            {cardBody}
           </div>
         )
       })}

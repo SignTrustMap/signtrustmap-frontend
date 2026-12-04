@@ -39,7 +39,19 @@ jest.mock('@/feature/navigation/utils/gps', () => ({
   fetchFreshGpsLocation: (...args: any[]) => mockFetchFreshGpsLocation(...args),
 }));
 
+const mockResolveLocation = jest.fn();
+jest.mock('@/api/spatial/spatial', () => {
+  const actual = jest.requireActual('@/api/spatial/spatial');
+  return {
+    ...actual,
+    resolveLocation: (...args: any[]) => mockResolveLocation(...args),
+  };
+});
+
 const mockRefetchAvailable = jest.fn();
+const mockRefetchRevalTasks = jest.fn();
+const mockRefetchEvidenceQueue = jest.fn();
+const mockFetchNextRevalPage = jest.fn();
 const mockRefetchClaims = jest.fn();
 const mockClaimMutate = jest.fn();
 const mockAbandonMutate = jest.fn();
@@ -47,10 +59,37 @@ const mockAbandonMutate = jest.fn();
 let mockAvailableData: any = [];
 let mockIsLoadingAvailable = false;
 let mockIsRefetchingAvailable = false;
+let mockRevalPages: any[] = [{ items: [], total: 0, page: 1, pageSize: 20, totalPages: 1 }];
+let mockEvidenceQueueData: any = { items: [], total: 0, page: 1, pageSize: 50, totalPages: 0 };
+let mockIsLoadingReval = false;
+let mockIsRefetchingReval = false;
+let mockHasNextRevalPage = false;
+let mockLastRevalParams: any = null;
 let mockClaimsData: any = [];
 let mockIsLoadingClaims = false;
 let mockIsRefetchingClaims = false;
 let mockModalProps: any = null;
+
+jest.mock('@/feature/revalidation/hooks/use-revalidation', () => ({
+  useInfiniteRevalidationTasks: (params: any) => {
+    mockLastRevalParams = params;
+    return {
+      data: mockRevalPages ? { pages: mockRevalPages } : undefined,
+      isLoading: mockIsLoadingReval,
+      isRefetching: mockIsRefetchingReval,
+      isFetchingNextPage: false,
+      hasNextPage: mockHasNextRevalPage,
+      fetchNextPage: mockFetchNextRevalPage,
+      refetch: mockRefetchRevalTasks,
+    };
+  },
+  useGetRevalidationEvidenceQueue: () => ({
+    data: mockEvidenceQueueData,
+    isLoading: false,
+    isRefetching: false,
+    refetch: mockRefetchEvidenceQueue,
+  }),
+}));
 
 jest.mock('@/feature/work/hooks/use-bounty-board', () => ({
   useAvailableBountyQuests: () => ({
@@ -81,6 +120,14 @@ jest.mock('@/feature/work/components/bounty-quest-card', () => {
     BountyQuestCard: (p: any) => (
       <Pressable testID={`quest-card-${p.quest.targetId}`} onPress={() => p.onClaim(p.quest)}>
         <Text>{p.quest.signName || p.quest.targetId}</Text>
+        {p.quest.signCropUrl ? (
+          <Text testID={`quest-img-${p.quest.targetId}`}>{p.quest.signCropUrl}</Text>
+        ) : null}
+        {p.quest.displayAddress || p.quest.roadName || p.quest.nearestLocation ? (
+          <Text testID={`quest-addr-${p.quest.targetId}`}>
+            {p.quest.displayAddress || p.quest.roadName || p.quest.nearestLocation}
+          </Text>
+        ) : null}
       </Pressable>
     ),
   };
@@ -128,6 +175,11 @@ jest.mock('@/components/toast', () => {
 });
 
 import { BountyBoardScreen } from '@/feature/work/pages/bounty-board-screen';
+import { clearResolvedQuestAddressCache } from '@/feature/work/hooks/use-resolved-quest-addresses';
+import {
+  filterQuestsByLocation,
+  revalidationTaskToBountyQuest,
+} from '@/feature/work/utils/bounty-quest-helpers';
 
 describe('BountyBoardScreen branch coverage', () => {
   const sampleQuests = [
@@ -140,10 +192,13 @@ describe('BountyBoardScreen branch coverage', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    clearResolvedQuestAddressCache();
     mockFetchFreshGpsLocation.mockResolvedValue({ latitude: 10.77, longitude: 106.7 });
+    mockResolveLocation.mockResolvedValue(null);
     mockAvailableData = sampleQuests;
     mockIsLoadingAvailable = false;
     mockIsRefetchingAvailable = false;
+    mockEvidenceQueueData = { items: [], total: 0, page: 1, pageSize: 50, totalPages: 0 };
     mockClaimsData = sampleClaims;
     mockIsLoadingClaims = false;
     mockIsRefetchingClaims = false;
@@ -190,10 +245,10 @@ describe('BountyBoardScreen branch coverage', () => {
 
     await waitFor(() => expect(screen.getByTestId('quest-card-q1')).toBeTruthy());
 
-    // Switch filter chips
-    await fireEvent.press(screen.getByText('Biển báo mới'));
+    // Switch filter chips ("Tất cả" removed; defaults to "Biển báo mới")
+    expect(screen.queryByText('Tất cả')).toBeNull();
     await fireEvent.press(screen.getByText('Biển cần kiểm tra lại'));
-    await fireEvent.press(screen.getByText('Tất cả'));
+    await fireEvent.press(screen.getByText('Biển báo mới'));
 
     // Refresh on available tab
     await fireEvent.press(screen.getByLabelText('Làm mới vị trí'));
@@ -232,77 +287,296 @@ describe('BountyBoardScreen branch coverage', () => {
     expect(screen.getByText('Đã hủy nhiệm vụ')).toBeTruthy();
   });
 
-  it('sorts FlatList quests by nearest current position when "Gần bạn nhất" chip is toggled', async () => {
+  it('loads all OPEN revalidation tasks from GET /revalidation/tasks in FlatList and claims REVALIDATION_TASK', async () => {
     mockFetchFreshGpsLocation.mockResolvedValue({ latitude: 10.77, longitude: 106.7 });
-    mockAvailableData = [
+    mockRevalPages = [
       {
-        targetType: 'CANDIDATE_VALIDATION',
-        targetId: 'q-far',
-        signName: 'Biển xa',
-        distanceMeters: 2400,
-        latitude: 10.8,
-        longitude: 106.75,
-      },
-      {
-        targetType: 'CANDIDATE_VALIDATION',
-        targetId: 'q-no-coord',
-        signName: 'Biển chưa rõ vị trí',
-        distanceMeters: null,
-        latitude: null,
-        longitude: null,
-      },
-      {
-        targetType: 'REVALIDATION_TASK',
-        targetId: 'q-near-coord',
-        signName: 'Biển gần qua tọa độ',
-        distanceMeters: null,
-        latitude: 10.7705,
-        longitude: 106.7005,
-      },
-      {
-        targetType: 'CANDIDATE_VALIDATION',
-        targetId: 'q-mid',
-        signName: 'Biển trung bình',
-        distanceMeters: 450,
-        latitude: 10.774,
-        longitude: 106.702,
+        items: [
+          {
+            id: 'rev-task-1',
+            verified_sign_id: 'sign-1',
+            sign_code: 'P.102',
+            name_vi: 'Cấm đi ngược chiều',
+            latitude: 10.8358,
+            longitude: 106.8089,
+            reward_credits: 120,
+            status: 'OPEN',
+            priority: 'HIGH',
+          },
+          {
+            id: 'rev-task-2',
+            verified_sign_id: 'sign-2',
+            sign_code: 'W.205d',
+            name_vi: 'Giao nhau nhánh rẽ trái',
+            latitude: 10.7705,
+            longitude: 106.7005,
+            reward_credits: 80,
+            status: 'OPEN',
+            priority: 'MEDIUM',
+          },
+        ],
+        total: 2,
+        page: 1,
+        pageSize: 20,
+        totalPages: 1,
       },
     ];
 
     const screen = await render(<BountyBoardScreen />);
-    await waitFor(() => expect(screen.getByTestId('quest-card-q-far')).toBeTruthy());
+    expect(screen.queryByText('Gần bạn nhất')).toBeNull();
+    await fireEvent.press(screen.getByText('Biển cần kiểm tra lại'));
 
-    const getRenderedOrder = () =>
-      screen.getAllByTestId(/^quest-card-/).map((node) => node.props.testID);
-
-    // Initial server order
-    expect(getRenderedOrder()).toEqual([
-      'quest-card-q-far',
-      'quest-card-q-no-coord',
-      'quest-card-q-near-coord',
-      'quest-card-q-mid',
-    ]);
-
-    // Toggle "Gần bạn nhất" chip on -> sorts nearest first (coords fallback + distanceMeters), unknown last
-    await fireEvent.press(screen.getByText('Gần bạn nhất'));
     await waitFor(() => {
-      expect(getRenderedOrder()).toEqual([
-        'quest-card-q-near-coord',
-        'quest-card-q-mid',
-        'quest-card-q-far',
-        'quest-card-q-no-coord',
-      ]);
+      expect(screen.getByTestId('quest-card-rev-task-1')).toBeTruthy();
+      expect(screen.getByTestId('quest-card-rev-task-2')).toBeTruthy();
     });
 
-    // Toggle off -> restores original order
-    await fireEvent.press(screen.getByText('Gần bạn nhất'));
-    await waitFor(() => {
-      expect(getRenderedOrder()).toEqual([
-        'quest-card-q-far',
-        'quest-card-q-no-coord',
-        'quest-card-q-near-coord',
-        'quest-card-q-mid',
-      ]);
+    // Queries nearby tasks within 15km sorted by distance (including EVALUATING)
+    expect(mockLastRevalParams).toEqual({
+      pageSize: 20,
+      sort: 'distance',
+      lat: 10.77,
+      lon: 106.7,
+      radiusMeters: 15000,
     });
+
+    // Claiming dispatches targetType REVALIDATION_TASK
+    await fireEvent.press(screen.getByTestId('quest-card-rev-task-1'));
+    mockClaimMutate.mockResolvedValueOnce({ id: 'new-claim' });
+    await fireEvent.press(screen.getByTestId('modal-confirm'));
+    expect(mockClaimMutate).toHaveBeenCalledWith({
+      targetType: 'REVALIDATION_TASK',
+      targetId: 'rev-task-1',
+    });
+  });
+
+  it('filters candidate quests by debounced AppInput location search and supports quick clear', async () => {
+    mockAvailableData = [
+      {
+        targetType: 'CANDIDATE_VALIDATION',
+        targetId: 'cand-1',
+        signName: 'Cấm đỗ',
+        nearestLocation: 'Đường Lê Lợi, Quận 1, TP.HCM',
+      },
+      {
+        targetType: 'CANDIDATE_VALIDATION',
+        targetId: 'cand-2',
+        signName: 'Cấm rẽ trái',
+        nearestLocation: 'Xa lộ Hà Nội, Thủ Đức, TP.HCM',
+      },
+    ];
+
+    const screen = await render(<BountyBoardScreen />);
+    expect(screen.getByTestId('quest-card-cand-1')).toBeTruthy();
+    expect(screen.getByTestId('quest-card-cand-2')).toBeTruthy();
+
+    const searchInput = screen.getByTestId('bounty-location-search-input');
+    await fireEvent.changeText(searchInput, 'thu duc');
+
+    await waitFor(() => {
+      expect(screen.queryByTestId('quest-card-cand-1')).toBeNull();
+      expect(screen.getByTestId('quest-card-cand-2')).toBeTruthy();
+    });
+
+    await fireEvent.changeText(searchInput, 'khu vuc khong ton tai');
+    await waitFor(() => {
+      expect(screen.getByText('Không tìm thấy nhiệm vụ phù hợp')).toBeTruthy();
+    });
+
+    await fireEvent.press(screen.getByLabelText('Xóa tìm kiếm địa điểm'));
+    await waitFor(() => {
+      expect(screen.getByTestId('quest-card-cand-1')).toBeTruthy();
+      expect(screen.getByTestId('quest-card-cand-2')).toBeTruthy();
+    });
+  });
+
+  it('resolves coordinate-only revalidation addresses with cluster deduplication, populates modal, and matches location search', async () => {
+    mockFetchFreshGpsLocation.mockResolvedValue({ latitude: 10.85, longitude: 106.8 });
+    mockResolveLocation.mockResolvedValue({
+      latitude: 10.8637,
+      longitude: 106.8157,
+      roadName: 'Đường số 15',
+      displayAddress: 'Đường số 15, Phường Linh Trung, TP. Thủ Đức',
+    });
+
+    mockRevalPages = [
+      {
+        items: [
+          {
+            id: 'rev-cluster-1',
+            latitude: 10.86371,
+            longitude: 106.81571,
+            reward_credits: 120,
+            status: 'OPEN',
+            priority: 'HIGH',
+            verifiedSign: {
+              signCode: 'P.102',
+              signCropUrl: 'https://cdn.signmap.site/p102.jpg',
+              signType: { nameVi: 'Cấm đi ngược chiều' },
+            },
+          },
+          {
+            id: 'rev-cluster-2',
+            latitude: 10.86374,
+            longitude: 106.81574,
+            reward_credits: 120,
+            status: 'OPEN',
+            priority: 'MEDIUM',
+          },
+          {
+            id: 'rev-other-area',
+            sign_code: 'W.205d',
+            name_vi: 'Giao nhau',
+            road_name: 'Nguyễn Huệ',
+            display_address: 'Đường Nguyễn Huệ, Quận 1',
+            latitude: 10.855,
+            longitude: 106.805,
+            reward_credits: 60,
+            status: 'OPEN',
+            priority: 'LOW',
+          },
+        ],
+        total: 3,
+        page: 1,
+        pageSize: 20,
+        totalPages: 1,
+      },
+    ];
+
+    const screen = await render(<BountyBoardScreen />);
+    await fireEvent.press(screen.getByText('Biển cần kiểm tra lại'));
+
+    await waitFor(() => {
+      expect(screen.getByTestId('quest-addr-rev-cluster-1').props.children).toBe(
+        'Đường số 15, Phường Linh Trung, TP. Thủ Đức',
+      );
+      expect(screen.getByTestId('quest-addr-rev-cluster-2').props.children).toBe(
+        'Đường số 15, Phường Linh Trung, TP. Thủ Đức',
+      );
+    });
+
+    // Two nearby items sharing rounded coordinate cluster only trigger 1 spatial lookup
+    expect(mockResolveLocation).toHaveBeenCalledTimes(1);
+
+    // Search matches newly resolved address and passes displayAddress into confirm modal
+    await fireEvent.changeText(screen.getByTestId('bounty-location-search-input'), 'linh trung');
+    await waitFor(() => {
+      expect(screen.getByTestId('quest-card-rev-cluster-1')).toBeTruthy();
+      expect(screen.getByTestId('quest-card-rev-cluster-2')).toBeTruthy();
+      expect(screen.queryByTestId('quest-card-rev-other-area')).toBeNull();
+    });
+
+    await fireEvent.press(screen.getByTestId('quest-card-rev-cluster-1'));
+    expect(mockModalProps.quest.displayAddress).toBe(
+      'Đường số 15, Phường Linh Trung, TP. Thủ Đức',
+    );
+    expect(mockModalProps.quest.signName).toBe('Cấm đi ngược chiều');
+  });
+
+  it('extracts nested verifiedSign metadata and filters quests case/accent-insensitively', () => {
+    const mapped = revalidationTaskToBountyQuest({
+      id: 't-nested',
+      status: 'OPEN',
+      priority: 'HIGH',
+      latitude: 10.8,
+      longitude: 106.8,
+      verifiedSign: {
+        signCode: 'P.130',
+        signCropUrl: 'crops/p130.jpg',
+        roadName: 'Võ Văn Ngân',
+        displayAddress: 'Đường Võ Văn Ngân, Thủ Đức',
+        signType: { nameVi: 'Cấm dừng và đỗ xe' },
+      },
+    } as any);
+
+    expect(mapped.signCode).toBe('P.130');
+    expect(mapped.signName).toBe('Cấm dừng và đỗ xe');
+    expect(mapped.signCropUrl).toBe('crops/p130.jpg');
+    expect(mapped.displayAddress).toBe('Đường Võ Văn Ngân, Thủ Đức');
+    expect(filterQuestsByLocation([mapped], 'vo van ngan thu duc')).toHaveLength(1);
+    expect(filterQuestsByLocation([mapped], 'quan 1')).toHaveLength(0);
+  });
+
+  it('surfaces newly uploaded evidence photos from evidence queue within 15km and excludes tasks >15km', async () => {
+    mockFetchFreshGpsLocation.mockResolvedValue({ latitude: 10.7769, longitude: 106.6955 });
+    mockEvidenceQueueData = {
+      items: [
+        {
+          evidenceId: 'evi-fresh-1',
+          taskId: 'task-just-uploaded',
+          verifiedSign: {
+            id: 'sign-99',
+            signCode: 'P.102',
+            nameVi: 'Cấm đi ngược chiều',
+            signCropUrl: 'https://cdn.signmap.site/old-crop.jpg',
+          },
+          evidence: {
+            mediaUrl: 'https://cdn.signmap.site/new-uploaded-evidence.jpg',
+            evidenceType: 'CHANGED',
+            submittedAt: new Date().toISOString(),
+            latitude: 10.777,
+            longitude: 106.696,
+            distanceMeters: 4,
+          },
+          currentVoteCount: 0,
+          taskStatus: 'EVALUATING',
+          rewardCredits: 90,
+        },
+      ],
+      total: 1,
+      page: 1,
+      pageSize: 50,
+      totalPages: 1,
+    };
+    mockRevalPages = [
+      {
+        items: [
+          {
+            id: 'task-far-away',
+            sign_code: 'W.201',
+            name_vi: 'Biển ở xa >15km',
+            latitude: 11.0,
+            longitude: 106.9,
+            reward_credits: 120,
+            status: 'OPEN',
+            priority: 'HIGH',
+          },
+          {
+            id: 'task-nearby-open',
+            sign_code: 'R.301',
+            name_vi: 'Biển gần chưa nộp ảnh',
+            latitude: 10.778,
+            longitude: 106.697,
+            reward_credits: 50,
+            status: 'OPEN',
+            priority: 'MEDIUM',
+          },
+        ],
+        total: 2,
+        page: 1,
+        pageSize: 20,
+        totalPages: 1,
+      },
+    ];
+
+    const screen = await render(<BountyBoardScreen />);
+    await fireEvent.press(screen.getByText('Biển cần kiểm tra lại'));
+
+    await waitFor(() => {
+      expect(screen.getByTestId('quest-card-task-just-uploaded')).toBeTruthy();
+      expect(screen.getByTestId('quest-card-task-nearby-open')).toBeTruthy();
+    });
+
+    // Excludes tasks farther than 15km
+    expect(screen.queryByTestId('quest-card-task-far-away')).toBeNull();
+
+    // Displays newly uploaded evidence image instead of "Chưa có ảnh"
+    expect(screen.getByTestId('quest-img-task-just-uploaded').props.children).toBe(
+      'https://cdn.signmap.site/new-uploaded-evidence.jpg',
+    );
+
+    // Task with submitted evidence appears before OPEN task without evidence
+    const order = screen.getAllByTestId(/^quest-card-/).map((n) => n.props.testID);
+    expect(order[0]).toBe('quest-card-task-just-uploaded');
   });
 });

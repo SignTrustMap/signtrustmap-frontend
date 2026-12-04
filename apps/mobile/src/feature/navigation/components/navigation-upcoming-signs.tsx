@@ -24,20 +24,22 @@ function UpcomingSignRow({ sign }: { sign: UpcomingSignItem }) {
   // 3. actualFrameUrl / actualFrameURl / frameUrl: full scene / dashcam photo
   const candidateUrls = useMemo(() => {
     const urls: string[] = [];
-    if (sign.actualCropUrl) urls.push(sign.actualCropUrl);
     if (sign.imageUrl && !urls.includes(sign.imageUrl)) urls.push(sign.imageUrl);
+    if (sign.actualCropUrl) urls.push(sign.actualCropUrl);
     if (sign.actualFrameUrl && !urls.includes(sign.actualFrameUrl)) urls.push(sign.actualFrameUrl);
     if (sign.actualFrameURl && !urls.includes(sign.actualFrameURl)) urls.push(sign.actualFrameURl);
     if (sign.frameUrl && !urls.includes(sign.frameUrl)) urls.push(sign.frameUrl);
     const anySign = sign as any;
-    if (anySign.scenePhotoUrl && !urls.includes(anySign.scenePhotoUrl)) urls.push(anySign.scenePhotoUrl);
+    if (anySign.scenePhotoUrl && !urls.includes(anySign.scenePhotoUrl))
+      urls.push(anySign.scenePhotoUrl);
     return urls.filter((u) => Boolean(u && typeof u === 'string' && u.trim().length > 0));
   }, [sign]);
 
   const [urlIndex, setUrlIndex] = useState(0);
   const [hasAllFailed, setHasAllFailed] = useState(false);
 
-  const activeUri = !hasAllFailed && urlIndex < candidateUrls.length ? candidateUrls[urlIndex] : null;
+  const activeUri =
+    !hasAllFailed && urlIndex < candidateUrls.length ? candidateUrls[urlIndex] : null;
 
   const handleImageError = () => {
     if (urlIndex + 1 < candidateUrls.length) {

@@ -51,12 +51,15 @@ const ANDROID_GALLERY_PAGE_SIZE = 60;
 const ALBUM_TIMESTAMP_BATCH_SIZE = 8;
 const CAMERA_TILE_ID = '__camera_tile__';
 
-async function getAlbumLatestTimestamp(albumId: string): Promise<number> {
+async function getAlbumLatestTimestamp(
+  albumId: string,
+  mediaTypes: LegacyMediaLibrary.MediaTypeValue[],
+): Promise<number> {
   try {
     const page = await LegacyMediaLibrary.getAssetsAsync({
       album: albumId,
       first: 1,
-      mediaType: [LegacyMediaLibrary.MediaType.photo, LegacyMediaLibrary.MediaType.video],
+      mediaType: mediaTypes,
       sortBy: [[LegacyMediaLibrary.SortBy.modificationTime, false]],
     });
     const latestAsset = page?.assets?.[0];
@@ -68,6 +71,7 @@ async function getAlbumLatestTimestamp(albumId: string): Promise<number> {
 
 async function sortAlbumsByLatestMedia(
   albums: LegacyMediaLibrary.Album[],
+  mediaTypes: LegacyMediaLibrary.MediaTypeValue[],
 ): Promise<LegacyMediaLibrary.Album[]> {
   const entries: Array<{ album: LegacyMediaLibrary.Album; latestTimestamp: number }> = [];
 
@@ -76,7 +80,7 @@ async function sortAlbumsByLatestMedia(
     const batchResults = await Promise.all(
       batch.map(async (album) => ({
         album,
-        latestTimestamp: await getAlbumLatestTimestamp(album.id),
+        latestTimestamp: await getAlbumLatestTimestamp(album.id, mediaTypes),
       })),
     );
     entries.push(...batchResults);
@@ -99,6 +103,7 @@ export type AndroidGalleryModalProps = {
   initialSelectedAssetIds?: string[];
   currentSelectedAssets?: SelectedSurveyMedia[];
   maxSelection?: number;
+  mediaType?: 'all' | 'photo';
 };
 
 export function AndroidGalleryModal({
@@ -108,6 +113,7 @@ export function AndroidGalleryModal({
   initialSelectedAssetIds = [],
   currentSelectedAssets = [],
   maxSelection = 3,
+  mediaType = 'all',
 }: AndroidGalleryModalProps) {
   const theme = useTheme();
   const [assets, setAssets] = useState<MediaLibraryAsset[]>([]);
@@ -122,6 +128,13 @@ export function AndroidGalleryModal({
   const isLoadingRef = useRef(false);
   const selectedAlbumRef = useRef<string | undefined>(undefined);
   const cameraCapturedIdsRef = useRef<Set<string>>(new Set());
+  const allowedMediaTypes = useMemo<LegacyMediaLibrary.MediaTypeValue[]>(
+    () =>
+      mediaType === 'photo'
+        ? [LegacyMediaLibrary.MediaType.photo]
+        : [LegacyMediaLibrary.MediaType.photo, LegacyMediaLibrary.MediaType.video],
+    [mediaType],
+  );
 
   const loadAlbums = async () => {
     try {
@@ -129,7 +142,7 @@ export function AndroidGalleryModal({
         includeSmartAlbums: true,
       });
       const validAlbums = (userAlbums || []).filter((a) => (a.assetCount ?? 0) > 0);
-      const sortedAlbums = await sortAlbumsByLatestMedia(validAlbums);
+      const sortedAlbums = await sortAlbumsByLatestMedia(validAlbums, allowedMediaTypes);
       setAlbums(sortedAlbums);
     } catch (err) {
       console.warn('[Surveyor] Unable to load media albums:', err);
@@ -156,7 +169,7 @@ export function AndroidGalleryModal({
       const options: LegacyMediaLibrary.AssetsOptions = {
         after,
         first: ANDROID_GALLERY_PAGE_SIZE,
-        mediaType: [LegacyMediaLibrary.MediaType.photo, LegacyMediaLibrary.MediaType.video],
+        mediaType: allowedMediaTypes,
         sortBy: [[LegacyMediaLibrary.SortBy.modificationTime, false]],
       };
       if (effectiveAlbum) {
@@ -540,11 +553,17 @@ export function AndroidGalleryModal({
           </View>
           <View style={[styles.galleryHeader, { borderBottomColor: theme.border }]}>
             <View style={styles.galleryHeading}>
-              <Text style={[styles.galleryTitle, { color: theme.text }]}>Chọn ảnh hoặc video</Text>
+              <Text style={[styles.galleryTitle, { color: theme.text }]}>
+                {mediaType === 'photo' ? 'Chọn ảnh' : 'Chọn ảnh hoặc video'}
+              </Text>
               <Text style={[styles.gallerySubtitle, { color: theme.textSecondary }]}>
-                {maxSelection === 1
-                  ? 'Chọn 1 tệp phương tiện (ảnh hoặc video)'
-                  : `Tối đa ${maxSelection} tệp phương tiện (ảnh hoặc video)`}
+                {mediaType === 'photo'
+                  ? maxSelection === 1
+                    ? 'Chọn 1 ảnh thực địa'
+                    : `Tối đa ${maxSelection} ảnh`
+                  : maxSelection === 1
+                    ? 'Chọn 1 tệp phương tiện (ảnh hoặc video)'
+                    : `Tối đa ${maxSelection} tệp phương tiện (ảnh hoặc video)`}
               </Text>
             </View>
             <AppButton

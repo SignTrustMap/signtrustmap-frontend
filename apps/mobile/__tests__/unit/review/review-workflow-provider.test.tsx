@@ -460,6 +460,56 @@ describe('ReviewWorkflowProvider and useReviewWorkflow', () => {
     });
   });
 
+  it('does not double-count totalSubmissions when ensureCandidateInQueue runs for a candidate already in pendingSubmissions', async () => {
+    mockRefetchQueue.mockResolvedValue({
+      data: {
+        submissions: [getMockSubmissions()[0]],
+        total: 1,
+      },
+    });
+    mockGetCandidateSignDetails
+      .mockResolvedValueOnce({
+        candidate: {
+          id: 'sub-1',
+          submissionId: 'sub-1',
+          status: 'PENDING_REVIEW',
+          createdAt: '2026-11-25T10:00:00Z',
+        },
+      })
+      .mockResolvedValueOnce({
+        candidate: {
+          id: 'sub-claimed-2',
+          submissionId: 'sub-claimed-2',
+          status: 'PENDING_REVIEW',
+          createdAt: '2026-11-25T10:00:00Z',
+        },
+      });
+
+    const { result } = await renderHook(() => useReviewWorkflow(), {
+      wrapper: createWrapper(),
+    });
+
+    await act(async () => {
+      await result.current.refresh();
+    });
+    expect(result.current.pendingSubmissions).toHaveLength(1);
+    expect(result.current.totalSubmissions).toBe(1);
+
+    // Calling ensureCandidateInQueue for existing sub-1 must keep totalSubmissions === 1
+    await act(async () => {
+      await result.current.ensureCandidateInQueue?.('sub-1');
+    });
+    expect(result.current.pendingSubmissions).toHaveLength(1);
+    expect(result.current.totalSubmissions).toBe(1);
+
+    // Calling ensureCandidateInQueue for a genuinely new candidate increments totalSubmissions to 2
+    await act(async () => {
+      await result.current.ensureCandidateInQueue?.('sub-claimed-2');
+    });
+    expect(result.current.pendingSubmissions).toHaveLength(2);
+    expect(result.current.totalSubmissions).toBe(2);
+  });
+
   it('uses PUT updateVote instead of DELETE+POST when editing a vote in recheck mode', async () => {
     const { result } = await renderHook(() => useReviewWorkflow(), {
       wrapper: createWrapper(),

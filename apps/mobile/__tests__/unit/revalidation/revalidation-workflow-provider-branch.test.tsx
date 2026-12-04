@@ -137,4 +137,37 @@ describe('RevalidationWorkflowProvider Branch Coverage', () => {
       result.current.resetWorkflow();
     });
   });
+
+  it('merges newly arriving evidence into queueItems even after inspect-revalidate and initial sync', async () => {
+    mockUseSegments.mockReturnValue(['work', 'inspect-revalidate']);
+    mockQueueData = { items: [item1], total: 1 };
+
+    const wrapper = makeWrapper();
+    const { result, rerender } = await renderHook(() => useRevalidationWorkflow(), {
+      wrapper,
+    });
+
+    // Disabled on inspect-revalidate so queueItems is still empty
+    expect(result.current.queueItems).toHaveLength(0);
+
+    // Navigate to revalidation-review -> syncs item1
+    mockUseSegments.mockReturnValue(['work', 'revalidation-review']);
+    await rerender(undefined);
+    await waitFor(() => expect(result.current.queueItems).toHaveLength(1));
+
+    // A brand-new evidence item arrives on refetch while already initialized
+    const item3: any = {
+      evidenceId: 'ev-3',
+      taskId: 't-3',
+      evidence: { mediaUrl: 'ev3.jpg' },
+      verifiedSign: { signCode: 'R.301', nameVi: 'Hướng đi' },
+    };
+    mockQueueData = { items: [item3, item1], total: 2 };
+    await rerender(undefined);
+
+    await waitFor(() => {
+      expect(result.current.queueItems.map((it) => it.evidenceId)).toEqual(['ev-3', 'ev-1']);
+      expect(result.current.totalCount).toBe(2);
+    });
+  });
 });

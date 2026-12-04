@@ -323,8 +323,12 @@ export function ReviewWorkflowProvider({ children }: { children: ReactNode }) {
     // Only load initial queue when actively on a review screen, preventing background
     // cache invalidations and calls when browsing other work tabs or app sections
     if (!isReviewActive) {
-      if (!isRecheckingSubmission && pendingSubmissions.length === 0) {
+      if (!isRecheckingSubmission && pendingSubmissions.length === 0 && hasLoadedRef.current) {
         hasLoadedRef.current = false;
+        setReviewHistory([]);
+        setInitialQueueSubmissions([]);
+        setTotalSubmissions(0);
+        setSessionReviewCount(0);
       }
       return;
     }
@@ -578,6 +582,9 @@ export function ReviewWorkflowProvider({ children }: { children: ReactNode }) {
           ...injectedSubmissionsRef.current.filter((s) => s.id !== submission.id),
         ];
 
+        const alreadyInPending = pendingSubmissions.some((s) => s.id === submission.id);
+        const wasInHistory = reviewHistory.some((h) => h.submission.id === submission.id);
+
         // A freshly claimed / reopened candidate from Bounty Board starts a new active review
         // (never re-enters stale "ĐÃ BÁO CÁO" recheck mode from an earlier round).
         setReviewHistory((prev) => prev.filter((h) => h.submission.id !== submission.id));
@@ -590,7 +597,14 @@ export function ReviewWorkflowProvider({ children }: { children: ReactNode }) {
           submission,
           ...prev.filter((s) => s.id !== submission.id),
         ]);
-        setTotalSubmissions((prev) => Math.max(prev, pendingSubmissions.length + 1));
+        const nextPendingLength = alreadyInPending
+          ? pendingSubmissions.length
+          : pendingSubmissions.length + 1;
+        setTotalSubmissions((prev) =>
+          alreadyInPending || wasInHistory
+            ? Math.max(prev, nextPendingLength)
+            : Math.max(prev + 1, nextPendingLength),
+        );
         setIsCheckingSubmission(false);
         setIsRecheckingSubmission(false);
         setRecheckingReviewIndex(undefined);

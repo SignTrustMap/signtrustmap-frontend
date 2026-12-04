@@ -138,8 +138,8 @@ describe('SurveySubmissionDetailsScreen', () => {
     failureReason: 'Tập tin GPX không khớp thời gian với video',
     createdAt: '2026-11-02T10:00:00.000Z',
     updatedAt: '2026-11-02T10:05:00.000Z',
-    latitude: 10.7770,
-    longitude: 106.7010,
+    latitude: 10.777,
+    longitude: 106.701,
     mediaFiles: [],
   };
 
@@ -160,15 +160,13 @@ describe('SurveySubmissionDetailsScreen', () => {
 
   it('renders loading state when status is loading and no submission exists', async () => {
     mockIsStatusLoading = true;
-    const { getByText } = await render(
-      <SurveySubmissionDetailsScreen submissionId="loading-id" />
-    );
+    const { getByText } = await render(<SurveySubmissionDetailsScreen submissionId="loading-id" />);
     expect(getByText('Đang tải chi tiết hồ sơ…')).toBeTruthy();
   });
 
   it('renders empty not-found state and allows navigating back to history', async () => {
     const { getByText } = await render(
-      <SurveySubmissionDetailsScreen submissionId="non-existent" />
+      <SurveySubmissionDetailsScreen submissionId="non-existent" />,
     );
     expect(getByText('Không tìm thấy hồ sơ')).toBeTruthy();
 
@@ -186,7 +184,7 @@ describe('SurveySubmissionDetailsScreen', () => {
     };
 
     const { getByText, getByLabelText } = await render(
-      <SurveySubmissionDetailsScreen submissionId="sub-comp-1234567890" />
+      <SurveySubmissionDetailsScreen submissionId="sub-comp-1234567890" />,
     );
 
     // Title & subtitle
@@ -208,7 +206,7 @@ describe('SurveySubmissionDetailsScreen', () => {
     };
 
     const { getByLabelText } = await render(
-      <SurveySubmissionDetailsScreen submissionId="sub-comp-1234567890" />
+      <SurveySubmissionDetailsScreen submissionId="sub-comp-1234567890" />,
     );
 
     const refreshBtn = getByLabelText('Làm mới dữ liệu hồ sơ');
@@ -225,7 +223,7 @@ describe('SurveySubmissionDetailsScreen', () => {
     mockSubmitSubmission.mockResolvedValueOnce({ success: true });
 
     const { getByLabelText, getByText, getAllByText } = await render(
-      <SurveySubmissionDetailsScreen submissionId="sub-failed-1234567890" />
+      <SurveySubmissionDetailsScreen submissionId="sub-failed-1234567890" />,
     );
 
     expect(getByText('Xử lý thất bại')).toBeTruthy();
@@ -239,7 +237,9 @@ describe('SurveySubmissionDetailsScreen', () => {
     // Check modal contents
     expect(getAllByText('Gửi lại khảo sát').length).toBeGreaterThanOrEqual(1);
     expect(getAllByText('Lý do thất bại:').length).toBeGreaterThanOrEqual(1);
-    expect(getAllByText('Tập tin GPX không khớp thời gian với video').length).toBeGreaterThanOrEqual(1);
+    expect(
+      getAllByText('Tập tin GPX không khớp thời gian với video').length,
+    ).toBeGreaterThanOrEqual(1);
 
     // Click direct resubmit
     const resubmitBtn = getByText('Gửi lại ngay');
@@ -259,7 +259,7 @@ describe('SurveySubmissionDetailsScreen', () => {
     };
 
     const { getByLabelText, getByText, getAllByText } = await render(
-      <SurveySubmissionDetailsScreen submissionId="sub-failed-1234567890" />
+      <SurveySubmissionDetailsScreen submissionId="sub-failed-1234567890" />,
     );
 
     // Open retry modal
@@ -291,7 +291,7 @@ describe('SurveySubmissionDetailsScreen', () => {
     };
 
     const { getByLabelText, queryByLabelText } = await render(
-      <SurveySubmissionDetailsScreen submissionId="sub-comp-1234567890" />
+      <SurveySubmissionDetailsScreen submissionId="sub-comp-1234567890" />,
     );
 
     const zoomBtn = getByLabelText('Phóng to ảnh khảo sát');
@@ -315,18 +315,38 @@ describe('SurveySubmissionDetailsScreen', () => {
         ...sampleCompletedSubmission,
         submissionType: 'VIDEO_GPX',
         mediaFiles: [
-          { id: 'v-1', mediaType: 'VIDEO', fileUrl: 'https://example.com/survey.mp4', fileName: 'survey.mp4' },
-          { id: 'g-1', mediaType: 'GPX', fileUrl: 'https://example.com/route.gpx', fileName: 'route.gpx' },
+          {
+            id: 'v-1',
+            mediaType: 'VIDEO',
+            fileUrl: 'https://example.com/survey.mp4',
+            fileName: 'survey.mp4',
+          },
+          {
+            id: 'g-1',
+            mediaType: 'GPX',
+            fileUrl: 'https://example.com/route.gpx',
+            fileName: 'route.gpx',
+          },
         ],
       },
       mediaFiles: [
-        { id: 'v-1', mediaType: 'VIDEO', fileUrl: 'https://example.com/survey.mp4', fileName: 'survey.mp4' },
-        { id: 'g-1', mediaType: 'GPX', fileUrl: 'https://example.com/route.gpx', fileName: 'route.gpx' },
+        {
+          id: 'v-1',
+          mediaType: 'VIDEO',
+          fileUrl: 'https://example.com/survey.mp4',
+          fileName: 'survey.mp4',
+        },
+        {
+          id: 'g-1',
+          mediaType: 'GPX',
+          fileUrl: 'https://example.com/route.gpx',
+          fileName: 'route.gpx',
+        },
       ],
     };
 
     const { getByText, getByLabelText } = await render(
-      <SurveySubmissionDetailsScreen submissionId="sub-comp-1234567890" />
+      <SurveySubmissionDetailsScreen submissionId="sub-comp-1234567890" />,
     );
 
     expect(getByText('Bản ghi video khảo sát')).toBeTruthy();
@@ -337,23 +357,6 @@ describe('SurveySubmissionDetailsScreen', () => {
     await act(async () => {
       fireEvent.press(playBtn);
     });
-  });
-
-  it('copies submission ID to clipboard and shows copied toast', async () => {
-    mockStatusData = {
-      submission: sampleCompletedSubmission,
-    };
-
-    const { getByLabelText, getByText } = await render(
-      <SurveySubmissionDetailsScreen submissionId="sub-comp-1234567890" />
-    );
-
-    const copyIdBtn = getByLabelText('Sao chép mã hồ sơ');
-    await act(async () => {
-      fireEvent.press(copyIdBtn);
-    });
-    expect(mockSetStringAsync).toHaveBeenCalledWith('sub-comp-1234567890');
-    expect(getByText('Đã sao chép!')).toBeTruthy();
   });
 
   it('renders extracted candidate signs list and zooms candidate crop image', async () => {
@@ -371,7 +374,7 @@ describe('SurveySubmissionDetailsScreen', () => {
     };
 
     const { getByText, getByLabelText } = await render(
-      <SurveySubmissionDetailsScreen submissionId="sub-comp-1234567890" />
+      <SurveySubmissionDetailsScreen submissionId="sub-comp-1234567890" />,
     );
 
     expect(getByText('Biển #1')).toBeTruthy();

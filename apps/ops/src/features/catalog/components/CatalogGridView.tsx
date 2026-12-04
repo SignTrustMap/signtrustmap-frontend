@@ -89,7 +89,7 @@ export const CatalogGridView: React.FC<CatalogGridViewProps> = ({
                 }`}
               >
                 <span className={`w-1.5 h-1.5 rounded-full ${isActive ? 'bg-emerald-500' : 'bg-gray-400'}`} />
-                {isActive ? t('catalog.status_active', 'Hoạt động') : t('catalog.status_deprecated', 'Ngừng áp dụng')}
+                {isActive ? t('catalog.status_active', 'Hoạt động') : t('catalog.status_inactive', 'Không hoạt động')}
               </span>
 
               <span className="text-[#007b8b] dark:text-[#00c4de] text-xs font-bold flex items-center gap-1 group-hover:translate-x-0.5 transition-transform">

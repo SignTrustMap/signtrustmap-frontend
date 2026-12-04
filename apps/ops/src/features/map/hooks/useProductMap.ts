@@ -3,8 +3,14 @@ import type { TFunction } from 'i18next'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import { signsService } from '@/api/services/signs.service'
+import { catalogService } from '@/api/services/catalog.service'
 import { navigationService } from '@/api/services/navigation.service'
 import type { ApiPlace, NavigationRoute, RouteSign, VehicleModeId } from '@shared/types'
+import {
+  getCatalogSignImageUrl,
+  hasCatalogSignImagesLoaded,
+  registerCatalogSignImages,
+} from '../utils/signUrlHelpers'
 import {
   setupLeafletDefaultIcons,
   createRouteSignMarker,
@@ -77,6 +83,28 @@ export function useProductMap({ isDark, t }: UseProductMapProps) {
   }
 
   // ─── Fetch Signs in Current Viewport Bounds (/signs) ──────────────────────
+  // Load catalog sign representative images once so non-SVG signs (e.g. PNG) render accurately
+  useEffect(() => {
+    if (hasCatalogSignImagesLoaded()) return
+    let active = true
+    catalogService
+      .getAllSignTypes()
+      .then((res) => {
+        if (!active || !res?.items?.length) return
+        registerCatalogSignImages(res.items)
+        setMapSigns((prev) =>
+          prev.map((s) => {
+            const mappedUrl = getCatalogSignImageUrl(s.signCode)
+            return mappedUrl && mappedUrl !== s.imageUrl ? { ...s, imageUrl: mappedUrl } : s
+          })
+        )
+      })
+      .catch(() => { })
+    return () => {
+      active = false
+    }
+  }, [])
+
   const fetchViewportSigns = useCallback(async (targetMap: L.Map) => {
     try {
       setIsLoadingGis(true)
@@ -145,6 +173,7 @@ export function useProductMap({ isDark, t }: UseProductMapProps) {
       center: [10.7769, 106.7009],
       zoom: 15,
       zoomControl: false,
+      attributionControl: false,
     })
 
     // Esri World Street Map is the default tile layer (identical to mobile)
@@ -330,11 +359,11 @@ export function useProductMap({ isDark, t }: UseProductMapProps) {
     const signsToRender = activeRoute
       ? visibleSigns
       : filterSignsByCollision(
-          visibleSigns,
-          mapInstanceRef.current,
-          currentMarkers,
-          focusedSignIdRef.current
-        )
+        visibleSigns,
+        mapInstanceRef.current,
+        currentMarkers,
+        focusedSignIdRef.current
+      )
 
     const newSignIds = new Set(signsToRender.map((s) => s.id))
 
