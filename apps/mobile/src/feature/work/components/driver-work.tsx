@@ -51,7 +51,6 @@ export function DriverWork({
           {/* Standout Action: Driver Navigation History */}
           <WorkActionBadge
             accentColor={theme.primary}
-            count={driverSessionsTotal}
             icon="map-clock-outline"
             label="Lịch sử di chuyển"
             onPress={() => router.push('/work/navigation-history')}

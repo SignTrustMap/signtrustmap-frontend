@@ -14,7 +14,6 @@ import {
   Modal,
   Platform,
   Pressable,
-  ScrollView,
   StyleSheet,
   Text,
   View,
@@ -22,6 +21,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AppButton } from '@/components/button';
+import { GalleryAlbumFilter } from '@/components/gallery-album-filter';
 import {
   IMAGE_SIZE_EXCEEDED_MESSAGE,
   MAX_UPLOAD_FILES_EXCEEDED_MESSAGE,
@@ -208,9 +208,9 @@ export function AndroidGalleryModal({
   const handleLaunchCamera = async () => {
     if (isProcessing) return;
     try {
+      setError(undefined);
       const hasPermission = await ensureCameraPermission();
       if (!hasPermission) {
-        setError('Ứng dụng cần quyền camera để chụp ảnh.');
         return;
       }
 
@@ -524,98 +524,47 @@ export function AndroidGalleryModal({
           accessibilityRole="button"
           onPress={onClose}
           style={styles.galleryBackdrop}
+          testID="gallery-backdrop"
         />
-        <View pointerEvents="box-none" style={styles.gallerySheetPositioner}>
-          <SafeAreaView
-            edges={['bottom']}
-            style={[styles.galleryScreen, { backgroundColor: theme.backgroundElement }]}
-          >
-            <View style={styles.galleryHandleArea}>
-              <View style={[styles.galleryHandle, { backgroundColor: theme.border }]} />
+        <Pressable
+          accessible={false}
+          onPress={onClose}
+          style={styles.galleryBackdropSpacer}
+        />
+        <SafeAreaView
+          edges={['bottom']}
+          style={[styles.galleryScreen, { backgroundColor: theme.backgroundElement }]}
+        >
+          <View style={styles.galleryHandleArea}>
+            <View style={[styles.galleryHandle, { backgroundColor: theme.border }]} />
+          </View>
+          <View style={[styles.galleryHeader, { borderBottomColor: theme.border }]}>
+            <View style={styles.galleryHeading}>
+              <Text style={[styles.galleryTitle, { color: theme.text }]}>Chọn ảnh hoặc video</Text>
+              <Text style={[styles.gallerySubtitle, { color: theme.textSecondary }]}>
+                {maxSelection === 1
+                  ? 'Chọn 1 tệp phương tiện (ảnh hoặc video)'
+                  : `Tối đa ${maxSelection} tệp phương tiện (ảnh hoặc video)`}
+              </Text>
             </View>
-            <View style={[styles.galleryHeader, { borderBottomColor: theme.border }]}>
-              <View style={styles.galleryHeading}>
-                <Text style={[styles.galleryTitle, { color: theme.text }]}>Chọn ảnh hoặc video</Text>
-                <Text style={[styles.gallerySubtitle, { color: theme.textSecondary }]}>
-                  {maxSelection === 1
-                    ? 'Chọn 1 tệp phương tiện (ảnh hoặc video)'
-                    : `Tối đa ${maxSelection} tệp phương tiện (ảnh hoặc video)`}
-                </Text>
-              </View>
-              <AppButton
-                accessibilityLabel="Đóng"
-                hitSlop={8}
-                onPress={onClose}
-                style={styles.galleryCloseButton}
-                variant="ghost"
-              >
-                <MaterialCommunityIcons color={theme.text} name="close" size={22} />
-              </AppButton>
-            </View>
+            <AppButton
+              accessibilityLabel="Đóng"
+              hitSlop={8}
+              onPress={onClose}
+              style={styles.galleryCloseButton}
+              testID="gallery-close-button"
+              variant="ghost"
+            >
+              <MaterialCommunityIcons color={theme.text} name="close" size={22} />
+            </AppButton>
+          </View>
 
           {/* Album Selector Filter */}
-          <View style={[styles.albumFilterContainer, { borderBottomColor: theme.border }]}>
-            <ScrollView
-              contentContainerStyle={styles.albumFilterList}
-              horizontal
-              showsHorizontalScrollIndicator={false}
-            >
-              <Pressable
-                accessibilityLabel="Tất cả ảnh và video"
-                accessibilityRole="button"
-                onPress={() => handleSelectAlbum(undefined)}
-                style={[
-                  styles.albumPill,
-                  {
-                    backgroundColor: selectedAlbumId === undefined ? theme.primary : theme.backgroundElement,
-                    borderColor: selectedAlbumId === undefined ? theme.primary : theme.border,
-                  },
-                ]}
-              >
-                <Text
-                  style={[
-                    styles.albumPillText,
-                    {
-                      color: selectedAlbumId === undefined ? '#FFFFFF' : theme.text,
-                      fontWeight: selectedAlbumId === undefined ? '700' : '500',
-                    },
-                  ]}
-                >
-                  Tất cả
-                </Text>
-              </Pressable>
-              {albums.map((album) => {
-                const isSelected = selectedAlbumId === album.id;
-                return (
-                  <Pressable
-                    accessibilityLabel={`Album ${album.title}`}
-                    accessibilityRole="button"
-                    key={album.id}
-                    onPress={() => handleSelectAlbum(album.id)}
-                    style={[
-                      styles.albumPill,
-                      {
-                        backgroundColor: isSelected ? theme.primary : theme.backgroundElement,
-                        borderColor: isSelected ? theme.primary : theme.border,
-                      },
-                    ]}
-                  >
-                    <Text
-                      style={[
-                        styles.albumPillText,
-                        {
-                          color: isSelected ? '#FFFFFF' : theme.text,
-                          fontWeight: isSelected ? '700' : '500',
-                        },
-                      ]}
-                    >
-                      {album.title}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </ScrollView>
-          </View>
+          <GalleryAlbumFilter
+            albums={albums}
+            onSelectAlbum={handleSelectAlbum}
+            selectedAlbumId={selectedAlbumId}
+          />
 
           {error ? (
             <Text accessibilityRole="alert" style={styles.galleryErrorText}>
@@ -739,7 +688,6 @@ export function AndroidGalleryModal({
             />
           </View>
           </SafeAreaView>
-        </View>
       </View>
     </Modal>
   );
@@ -753,10 +701,12 @@ const styles = StyleSheet.create({
   galleryBackdrop: {
     ...StyleSheet.absoluteFill,
     backgroundColor: 'rgba(15, 23, 42, 0.48)',
+    zIndex: 0,
   },
-  gallerySheetPositioner: {
+  galleryBackdropSpacer: {
     flex: 1,
-    justifyContent: 'flex-end',
+    width: '100%',
+    zIndex: 1,
   },
   galleryScreen: {
     height: '85%',
@@ -772,6 +722,7 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.12,
     shadowRadius: 18,
     elevation: 8,
+    zIndex: 1,
   },
   galleryHandleArea: {
     minHeight: 28,
@@ -816,26 +767,8 @@ const styles = StyleSheet.create({
     borderRadius: Rounded.round,
     paddingHorizontal: 0,
     paddingVertical: 0,
-  },
-  albumFilterContainer: {
-    paddingVertical: Spacing.one,
-    borderBottomWidth: 1,
-  },
-  albumFilterList: {
-    paddingHorizontal: Spacing.three,
-    gap: Spacing.one,
-    flexDirection: 'row',
     alignItems: 'center',
-  },
-  albumPill: {
-    paddingHorizontal: Spacing.two,
-    paddingVertical: 6,
-    borderRadius: Rounded.round,
-    borderWidth: 1,
-  },
-  albumPillText: {
-    fontFamily: Fonts.body,
-    fontSize: 13,
+    justifyContent: 'center',
   },
   galleryErrorText: {
     color: '#B42318',

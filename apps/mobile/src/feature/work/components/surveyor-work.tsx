@@ -110,7 +110,6 @@ export function SurveyorWork({
 
           <WorkActionBadge
             accentColor={theme.primary}
-            count={returnedSubmissionsCount > 0 ? returnedSubmissionsCount : undefined}
             icon="camera-document-off"
             label="Ảnh bị trả về"
             onPress={handleOpenReturnedSubmissions}
@@ -140,7 +139,6 @@ export function SurveyorWork({
           {/* Survey / Vote History */}
           <WorkActionBadge
             accentColor={theme.primary}
-            count={pendingSurveyCount}
             icon="cloud-upload-outline"
             label="Lịch sử xác nhận"
             onPress={() => router.push('/work/survey-history')}

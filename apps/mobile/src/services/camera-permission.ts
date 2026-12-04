@@ -5,7 +5,7 @@ import * as ImagePicker from 'expo-image-picker';
  * Ensures camera permission is granted on Android and other platforms.
  * On Android, uses PermissionsAndroid.request directly to trigger the
  * native OS runtime dialog ("Cho phép Sign Trust Map chụp ảnh và quay video?"),
- * exactly matching how ensureLocationPermission prompts for GPS.
+ * without double-prompting ImagePicker on the same tap.
  */
 export async function ensureCameraPermission(): Promise<boolean> {
   if (Platform.OS === 'web') return true;
@@ -20,7 +20,7 @@ export async function ensureCameraPermission(): Promise<boolean> {
       const result = await PermissionsAndroid.request(
         PermissionsAndroid.PERMISSIONS.CAMERA,
       );
-      if (result === PermissionsAndroid.RESULTS.GRANTED) return true;
+      return result === PermissionsAndroid.RESULTS.GRANTED;
     } catch (err) {
       console.warn('[CameraPermission] Failed to request CAMERA permission via PermissionsAndroid:', err);
     }
