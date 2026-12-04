@@ -131,7 +131,7 @@ export function RevalidationMapView({
     }
     try {
       void cameraRef.current.setStop({
-        zoom: zoomLevel,
+        zoom: Math.min(zoomLevel, 17.5),
         duration: 600,
         easing: 'ease',
       });
@@ -159,7 +159,7 @@ export function RevalidationMapView({
       cameraRef.current.flyTo({
         center: focusCoordinate,
         duration: 700,
-        zoom: zoomLevel ?? 14.5,
+        zoom: Math.min(zoomLevel ?? 14.5, 17.5),
       });
     } catch {
       // Ignore if native camera ref is not yet ready; declarative Camera stop still applies.
@@ -227,10 +227,10 @@ export function RevalidationMapView({
         duration={isMapReadyRef.current ? 700 : 0}
         easing={isMapReadyRef.current ? 'fly' : undefined}
         key="reval-camera"
-        maxZoom={19}
+        maxZoom={17.5}
         minZoom={10}
         ref={cameraRef}
-        zoom={zoomLevel ?? 14.5}
+        zoom={Math.min(zoomLevel ?? 14.5, 17.5)}
       />
 
       {/* Render Verified Signs with Freshness Indicators */}

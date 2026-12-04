@@ -17,22 +17,21 @@ import { Fonts, Rounded, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { AppToast } from '@/components/toast';
 import { moderateScale, moderateVerticalScale } from '@/utils/responsive';
-import { calculateDistanceMeters, isValidCoordinate } from '@/feature/navigation/utils/geo';
 import { fetchFreshGpsLocation } from '@/feature/navigation/utils/gps';
 import {
   useAbandonBountyQuest,
-  useAvailableBountyQuests,
   useBountyBoardCoords,
   useClaimBountyQuest,
   useMyBountyClaims,
 } from '@/feature/work/hooks/use-bounty-board';
-import { BountyQuestCard } from '@/feature/work/components/bounty-quest-card';
+import { CandidateQuestsList } from '@/feature/work/components/candidate-quests-list';
+import { RevalidationQuestsList } from '@/feature/work/components/revalidation-quests-list';
 import { ActiveQuestItemCard } from '@/feature/work/components/active-quest-item-card';
 import { QuestClaimConfirmModal } from '@/feature/work/components/quest-claim-confirm-modal';
-import type { BountyQuestItem, QuestTargetType, ReviewerQuestClaim } from '@/types/bountyBoardType';
+import type { BountyQuestItem, ReviewerQuestClaim } from '@/types/bountyBoardType';
 
 type TabKey = 'available' | 'my-claims';
-type FilterKey = 'ALL' | 'CANDIDATE_VALIDATION' | 'REVALIDATION_TASK';
+type FilterKey = 'CANDIDATE_VALIDATION' | 'REVALIDATION_TASK';
 
 export function BountyBoardScreen() {
   const theme = useTheme();
@@ -44,14 +43,14 @@ export function BountyBoardScreen() {
 
   const initialTab: TabKey = searchParams?.tab === 'my-claims' ? 'my-claims' : 'available';
   const initialFilter: FilterKey =
-    searchParams?.targetType === 'CANDIDATE_VALIDATION' ||
     searchParams?.targetType === 'REVALIDATION_TASK'
-      ? searchParams.targetType
-      : 'ALL';
+      ? 'REVALIDATION_TASK'
+      : 'CANDIDATE_VALIDATION';
 
   const [activeTab, setActiveTab] = useState<TabKey>(initialTab);
   const [targetTypeFilter, setTargetTypeFilter] = useState<FilterKey>(initialFilter);
   const [sortByNearest, setSortByNearest] = useState(false);
+  const [availableRefreshSignal, setAvailableRefreshSignal] = useState(0);
   const [selectedQuestToClaim, setSelectedQuestToClaim] = useState<BountyQuestItem | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
@@ -108,23 +107,6 @@ export function BountyBoardScreen() {
     };
   }, [coordsQuery]);
 
-  // Available quests query
-  const availableParams = useMemo(() => {
-    return {
-      latitude: coords.latitude,
-      longitude: coords.longitude,
-      radiusKm: 15,
-      targetType: targetTypeFilter === 'ALL' ? undefined : (targetTypeFilter as QuestTargetType),
-    };
-  }, [coords.latitude, coords.longitude, targetTypeFilter]);
-
-  const {
-    data: availableQuests,
-    isLoading: isLoadingAvailable,
-    isRefetching: isRefetchingAvailable,
-    refetch: refetchAvailable,
-  } = useAvailableBountyQuests(availableParams, isCoordsReady);
-
   // My claims query
   const myClaimsParams = useMemo(() => {
     return {
@@ -144,46 +126,6 @@ export function BountyBoardScreen() {
     if (!myClaims) return [];
     return myClaims.filter((c) => c.status === 'CLAIMED');
   }, [myClaims]);
-
-  const sortedAvailableQuests = useMemo(() => {
-    const list = availableQuests ?? [];
-    if (!sortByNearest) return list;
-
-    const hasUserCoords =
-      coords.latitude != null &&
-      coords.longitude != null &&
-      isValidCoordinate([coords.longitude, coords.latitude]);
-
-    const resolveDistance = (item: BountyQuestItem): number => {
-      if (typeof item.distanceMeters === 'number' && Number.isFinite(item.distanceMeters)) {
-        return item.distanceMeters;
-      }
-      if (
-        hasUserCoords &&
-        item.latitude != null &&
-        item.longitude != null &&
-        isValidCoordinate([item.longitude, item.latitude])
-      ) {
-        return calculateDistanceMeters(
-          [coords.longitude!, coords.latitude!],
-          [item.longitude, item.latitude],
-        );
-      }
-      return Number.POSITIVE_INFINITY;
-    };
-
-    return list
-      .map((item, index) => {
-        const dist = resolveDistance(item);
-        const enriched =
-          item.distanceMeters == null && Number.isFinite(dist)
-            ? { ...item, distanceMeters: dist }
-            : item;
-        return { item: enriched, dist, index };
-      })
-      .sort((a, b) => (a.dist !== b.dist ? a.dist - b.dist : a.index - b.index))
-      .map((entry) => entry.item);
-  }, [availableQuests, coords.latitude, coords.longitude, sortByNearest]);
 
   const handleToggleSortByNearest = useCallback(() => {
     setSortByNearest((prev) => {
@@ -227,11 +169,11 @@ export function BountyBoardScreen() {
   };
 
   const handleRefresh = () => {
-    refreshLocation();
+    void refreshLocation();
     if (activeTab === 'available') {
-      refetchAvailable();
+      setAvailableRefreshSignal((prev) => prev + 1);
     } else {
-      refetchClaims();
+      void refetchClaims();
     }
   };
 
@@ -323,27 +265,6 @@ export function BountyBoardScreen() {
             style={styles.filterScroll}
           >
           <Pressable
-            onPress={() => setTargetTypeFilter('ALL')}
-            style={[
-              styles.chip,
-              {
-                backgroundColor:
-                  targetTypeFilter === 'ALL' ? theme.primary : theme.backgroundElement,
-                borderColor: targetTypeFilter === 'ALL' ? theme.primary : theme.border,
-              },
-            ]}
-          >
-            <Text
-              style={[
-                styles.chipText,
-                { color: targetTypeFilter === 'ALL' ? '#FFFFFF' : theme.text },
-              ]}
-            >
-              Tất cả
-            </Text>
-          </Pressable>
-
-          <Pressable
             onPress={() => setTargetTypeFilter('CANDIDATE_VALIDATION')}
             style={[
               styles.chip,
@@ -421,52 +342,24 @@ export function BountyBoardScreen() {
 
       {/* Content list */}
       {activeTab === 'available' ? (
-        isLoadingAvailable && !availableQuests ? (
-          <View style={styles.centered}>
-            <ActivityIndicator color={theme.primary} size="large" />
-            <Text style={[styles.loadingText, { color: theme.placeholder }]}>
-              Đang tìm nhiệm vụ gần bạn...
-            </Text>
-          </View>
+        targetTypeFilter === 'CANDIDATE_VALIDATION' ? (
+          <CandidateQuestsList
+            claimingTargetId={claimMutation.isPending ? selectedQuestToClaim?.targetId : null}
+            coords={coords}
+            isCoordsReady={isCoordsReady}
+            onClaim={(q) => setSelectedQuestToClaim(q)}
+            onRefreshLocation={refreshLocation}
+            refreshSignal={availableRefreshSignal}
+            sortByNearest={sortByNearest}
+          />
         ) : (
-          <FlatList
-            contentContainerStyle={styles.listContent}
-            data={sortedAvailableQuests}
-            keyExtractor={(item) => `${item.targetType}-${item.targetId}`}
-            ListEmptyComponent={
-              <View style={styles.emptyContainer}>
-                <MaterialCommunityIcons
-                  color={theme.placeholder}
-                  name="map-marker-question-outline"
-                  size={48}
-                />
-                <Text style={[styles.emptyTitle, { color: theme.text }]}>
-                  Không có nhiệm vụ nào gần đây
-                </Text>
-                <Text style={[styles.emptySubtitle, { color: theme.placeholder }]}>
-                  Hiện chưa có biển báo nào cần xác thực trong phạm vi 15 km. Vui lòng kéo xuống để
-                  tìm lại.
-                </Text>
-              </View>
-            }
-            refreshControl={
-              <RefreshControl
-                colors={[theme.primary]}
-                onRefresh={handleRefresh}
-                refreshing={isRefetchingAvailable}
-                tintColor={theme.primary}
-              />
-            }
-            renderItem={({ item }) => (
-              <BountyQuestCard
-                isClaiming={
-                  claimMutation.isPending && selectedQuestToClaim?.targetId === item.targetId
-                }
-                onClaim={(q) => setSelectedQuestToClaim(q)}
-                quest={item}
-              />
-            )}
-            showsVerticalScrollIndicator={false}
+          <RevalidationQuestsList
+            claimingTargetId={claimMutation.isPending ? selectedQuestToClaim?.targetId : null}
+            coords={coords}
+            onClaim={(q) => setSelectedQuestToClaim(q)}
+            onRefreshLocation={refreshLocation}
+            refreshSignal={availableRefreshSignal}
+            sortByNearest={sortByNearest}
           />
         )
       ) : isLoadingClaims && !myClaims ? (

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import {
+  ActivityIndicator,
   Animated,
   PanResponder,
   Pressable,
@@ -60,6 +61,7 @@ export function RevalidationSignDetailsCard({
   const insets = useSafeAreaInsets();
 
   const [isExpanded, setIsExpanded] = useState(true);
+  const [standardError, setStandardError] = useState(false);
   const [cropError, setCropError] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submittedMessage, setSubmittedMessage] = useState<string | null>(null);
@@ -111,6 +113,8 @@ export function RevalidationSignDetailsCard({
   const evidenceCount = evidences.length;
   const latestEvidence = evidenceCount > 0 ? evidences[0] : null;
 
+  const rawStandard = normalizeMediaUrl(sign.imageUrl);
+  const displayStandardUrl = rawStandard ? resolveS3Url(rawStandard) : undefined;
   const rawCrop =
     normalizeMediaUrl(sign.actualCropUrl) ||
     normalizeMediaUrl((sign as any).signCropUrl) ||
@@ -120,10 +124,17 @@ export function RevalidationSignDetailsCard({
     normalizeMediaUrl(latestEvidence?.mediaUrl);
   const displaySubmittedCrop = rawCrop ? resolveS3Url(rawCrop) : undefined;
   const hasSubmittedCrop = Boolean(displaySubmittedCrop && !cropError);
+  const activeStandardUrl =
+    !standardError && displayStandardUrl
+      ? displayStandardUrl
+      : hasSubmittedCrop
+        ? displaySubmittedCrop
+        : undefined;
 
   useEffect(() => {
+    setStandardError(false);
     setCropError(false);
-  }, [sign.id, displaySubmittedCrop]);
+  }, [sign.id, displayStandardUrl, displaySubmittedCrop]);
 
   // Entrance slide animation
   const slideAnim = useRef(new Animated.Value(50)).current;
@@ -271,11 +282,20 @@ export function RevalidationSignDetailsCard({
         >
           {/* Sign Icon in 40x40 circle */}
           <View style={[styles.compactIconBox, { backgroundColor: theme.background }]}>
-            {sign.imageUrl ? (
+            {activeStandardUrl ? (
               <Image
+                cachePolicy="memory-disk"
                 contentFit="contain"
-                source={{ uri: sign.imageUrl }}
+                key={activeStandardUrl}
+                onError={() => {
+                  if (!standardError && displayStandardUrl) {
+                    setStandardError(true);
+                  }
+                }}
+                priority="high"
+                source={{ uri: activeStandardUrl }}
                 style={styles.compactSignImg}
+                transition={0}
               />
             ) : (
               <MaterialCommunityIcons color="#0671EB" name="traffic-light" size={22} />
@@ -421,17 +441,26 @@ export function RevalidationSignDetailsCard({
               <View style={[styles.evidenceBox, { borderColor: 'transparent' }]}>
                 <Text style={[styles.evidenceBoxLabel, { color: theme.text }]}>BIỂN BÁO CHUẨN</Text>
                 <View style={styles.evidenceImageFrame}>
-                  {sign.imageUrl ? (
+                  {activeStandardUrl ? (
                     <Pressable
                       accessibilityLabel="Inspect official standard sign"
                       accessibilityRole="button"
-                      onPress={() => setInspectPhotoUrl(sign.imageUrl || null)}
+                      onPress={() => setInspectPhotoUrl(activeStandardUrl)}
                       style={styles.cropPressable}
                     >
                       <Image
+                        cachePolicy="memory-disk"
                         contentFit="contain"
-                        source={{ uri: sign.imageUrl }}
+                        key={activeStandardUrl}
+                        onError={() => {
+                          if (!standardError && displayStandardUrl) {
+                            setStandardError(true);
+                          }
+                        }}
+                        priority="high"
+                        source={{ uri: activeStandardUrl }}
                         style={styles.standardImg}
+                        transition={0}
                       />
                     </Pressable>
                   ) : (
@@ -463,13 +492,18 @@ export function RevalidationSignDetailsCard({
                       style={styles.cropPressable}
                     >
                       <Image
+                        cachePolicy="memory-disk"
                         contentFit="cover"
+                        key={displaySubmittedCrop}
                         onError={() => setCropError(true)}
+                        priority="high"
                         source={{ uri: displaySubmittedCrop }}
                         style={styles.cropImg}
-                        transition={200}
+                        transition={0}
                       />
                     </Pressable>
+                  ) : isLoadingEvidences ? (
+                    <ActivityIndicator color={theme.primary} size="small" />
                   ) : (
                     <View style={styles.noCropBox}>
                       <MaterialCommunityIcons

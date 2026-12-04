@@ -128,6 +128,10 @@ jest.mock('expo-media-library/legacy', () => ({
   getAssetInfoAsync: jest.fn(async (asset: any) => ({
     ...asset,
     localUri: asset.uri,
+    location: {
+      latitude: 10.77695,
+      longitude: 106.69555,
+    },
   })),
 }));
 
@@ -367,6 +371,17 @@ describe('Revalidation Feature End-to-End Integration Tests', () => {
           { status: 201 },
         );
       }),
+      http.post('*/revalidation/tasks/:taskId/check-in', async () => {
+        return HttpResponse.json(
+          {
+            distanceMeters: 6,
+            isWithinProximity: true,
+            dailyLimitReached: false,
+            remainingSubmissionsToday: 10,
+          },
+          { status: 200 },
+        );
+      }),
       http.post('*/revalidation/tasks/:taskId/evidence', async ({ params }) => {
         return HttpResponse.json(
           {
@@ -545,7 +560,7 @@ describe('Revalidation Feature End-to-End Integration Tests', () => {
 
     it('renders carried target sign context and blocks submit without media and location', async () => {
       const queryClient = createIntegrationQueryClient();
-      const { getByText, getByLabelText } = await render(
+      const { getByText, getAllByText, getByLabelText } = await render(
         <QueryClientProvider client={queryClient}>
           <SessionProvider>
             <InspectRevalidateScreen />
@@ -555,13 +570,18 @@ describe('Revalidation Feature End-to-End Integration Tests', () => {
 
       // Sign code and road name
       expect(getByText('P.102')).toBeTruthy();
-      expect(getByText('Đường Lê Lợi, Quận 1')).toBeTruthy();
+      expect(getAllByText('Đường Lê Lợi, Quận 1').length).toBeGreaterThan(0);
 
-      // Submit button should initially prompt for photo/video
+      // Submit button should initially prompt for status conclusion first
+      expect(getByLabelText('Vui lòng chọn kết luận tái thẩm định')).toBeTruthy();
+
+      await act(async () => {
+        fireEvent.press(getByLabelText('Đã thay đổi'));
+      });
       expect(getByLabelText('Tải lên ảnh hoặc video bằng chứng')).toBeTruthy();
     });
 
-    it('completes on-site inspection flow: stamps GPS, selects status, enters note, and submits evidence', async () => {
+    it('completes on-site inspection flow: selects status, uploads evidence when CHANGED, stamps GPS, enters note, and submits evidence', async () => {
       // Mock device location 10 meters away from target sign
       mockFetchFreshGpsPosition.mockResolvedValue([106.69555, 10.77695]);
 
@@ -574,7 +594,12 @@ describe('Revalidation Feature End-to-End Integration Tests', () => {
         </QueryClientProvider>,
       );
 
-      // 1. Open Android Gallery and select an asset
+      // 1. Select status "Đã thay đổi" (CHANGED) first to reveal evidence uploader
+      await act(async () => {
+        fireEvent.press(getByLabelText('Đã thay đổi'));
+      });
+
+      // 2. Open Android Gallery and select an asset
       const uploadArea = getByLabelText('Chọn ảnh từ thư viện.');
       await act(async () => {
         fireEvent.press(uploadArea);
@@ -588,27 +613,15 @@ describe('Revalidation Feature End-to-End Integration Tests', () => {
         fireEvent.press(getByLabelText('Xác nhận chọn 1 tệp'));
       });
 
-      // 2. Stamp live device GPS
-      const stampGpsBtn = getByLabelText('Sử dụng GPS thiết bị hiện tại');
-      await act(async () => {
-        fireEvent.press(stampGpsBtn);
-      });
-
-      // Proximity distance should now be calculated and valid
+      // Proximity distance should now be calculated and valid from EXIF GPS
       await waitFor(() => {
         expect(getByText(/Cách vị trí biển báo cũ \d+m/)).toBeTruthy();
-      });
-
-      // 3. Select status "Đã gỡ bỏ" (REMOVED)
-      const removedOption = getByLabelText('Đã gỡ bỏ');
-      await act(async () => {
-        fireEvent.press(removedOption);
       });
 
       // 4. Enter notes
       const notesInput = getByLabelText('Ghi chú của người kiểm tra');
       await act(async () => {
-        fireEvent.changeText(notesInput, 'Biển báo đã bị tháo do sửa chữa nút giao');
+        fireEvent.changeText(notesInput, 'Biển báo đã được thay thế bằng biển mới');
       });
 
       // 5. Submit evidence
@@ -623,11 +636,10 @@ describe('Revalidation Feature End-to-End Integration Tests', () => {
         const [uploadUrl, fileUri, options] = mockUploadAsync.mock.calls[0];
         expect(uploadUrl).toContain('/revalidation/tasks/task-reval-101/evidence');
         expect(fileUri).toBe('file:///data/field-inspection.jpg');
-        expect(options.parameters.evidenceType).toBe('REMOVED');
+        expect(options.parameters.evidenceType).toBe('CHANGED');
       });
 
-      // Verify success banner and route redirection
-      expect(await findByText(/Đã gửi bằng chứng!/)).toBeTruthy();
+      // Verify route redirection to submission-complete
       await waitFor(
         () => {
           expect(mockReplace).toHaveBeenCalledWith(
@@ -661,7 +673,10 @@ describe('Revalidation Feature End-to-End Integration Tests', () => {
         </QueryClientProvider>,
       );
 
-      // Open Android Gallery and select an asset
+      // Select CHANGED status first, open Android Gallery and select an asset
+      await act(async () => {
+        fireEvent.press(getByLabelText('Đã thay đổi'));
+      });
       await act(async () => {
         fireEvent.press(getByLabelText('Chọn ảnh từ thư viện.'));
       });
@@ -671,11 +686,6 @@ describe('Revalidation Feature End-to-End Integration Tests', () => {
       });
       await act(async () => {
         fireEvent.press(getByLabelText('Xác nhận chọn 1 tệp'));
-      });
-      const stampGpsBtn = await findByLabelText('Sử dụng GPS thiết bị hiện tại');
-      await act(async () => {
-        fireEvent.press(stampGpsBtn);
-        fireEvent.press(getByLabelText('Đã gỡ bỏ'));
       });
 
       const submitBtn = await waitFor(() => getByLabelText('Gửi bằng chứng tái thẩm định'));

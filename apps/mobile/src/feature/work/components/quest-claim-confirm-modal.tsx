@@ -157,7 +157,7 @@ export function QuestClaimConfirmModal({
                       key={`quest-preview-camera-${quest.targetId}`}
                       center={[quest.longitude!, quest.latitude!]}
                       duration={0}
-                      maxZoom={19}
+                      maxZoom={17.5}
                       minZoom={10}
                       zoom={15.5}
                     />

@@ -74,6 +74,7 @@ function RevalidationSignMarkerComponent({
         {activeUrl && !hasError ? (
           <ExpoImage
             accessibilityLabel={sign.name || sign.signCode}
+            cachePolicy="memory-disk"
             contentFit="contain"
             key={activeUrl}
             onError={() => {

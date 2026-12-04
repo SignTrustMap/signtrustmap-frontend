@@ -4,7 +4,6 @@ import { View } from 'react-native';
 import { RevalidationMapScreen } from '@/feature/revalidation/pages/revalidation-map-screen';
 import * as navigationGps from '@/feature/navigation/utils/gps';
 import * as revalHooks from '@/feature/revalidation/hooks/use-revalidation';
-import * as signsHooks from '@/feature/navigation/hooks/use-signs';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 
 // Mocks
@@ -82,13 +81,8 @@ jest.mock('@/feature/revalidation/components/revalidation-map-view', () => {
 });
 
 jest.mock('@/feature/revalidation/hooks/use-revalidation', () => ({
-  useGetAllRevalidationTasks: jest.fn(),
   useGetRevalidationTasksInBounds: jest.fn(),
   useGetTaskEvidences: jest.fn(() => ({ data: [], isLoading: false })),
-}));
-
-jest.mock('@/feature/navigation/hooks/use-signs', () => ({
-  useGetSignsInBounds: jest.fn(),
 }));
 
 jest.mock('@/feature/navigation/utils/gps', () => ({
@@ -121,25 +115,26 @@ describe('RevalidationMapScreen', () => {
     capturedMapProps = {};
     (useRouter as jest.Mock).mockReturnValue(mockRouter);
     (useLocalSearchParams as jest.Mock).mockReturnValue({});
-    (revalHooks.useGetAllRevalidationTasks as jest.Mock).mockReturnValue({
+    (revalHooks.useGetRevalidationTasksInBounds as jest.Mock).mockReturnValue({
       data: [
         {
           id: 'task-1',
-          signId: 'sign-map-101',
-          targetLatitude: 10.7769,
-          targetLongitude: 106.7009,
-          freshnessScore: 45,
-          status: 'PENDING',
+          verifiedSignId: 'sign-map-101',
+          code: 'P.102',
+          name: 'Cấm đi ngược chiều',
+          nameEn: 'No Entry',
+          category: 'PROHIBITION',
+          priority: 'HIGH',
+          status: 'OPEN',
+          staleDays: 10,
+          latitude: 10.7769,
+          longitude: 106.7009,
+          currentTrustScore: 45,
+          reason: 'Stale sign',
+          rewardCredits: 120,
+          historicalCropUrl: 'https://cdn.signmap.site/crops/p102.jpg',
         },
       ],
-      isLoading: false,
-    });
-    (revalHooks.useGetRevalidationTasksInBounds as jest.Mock).mockReturnValue({
-      data: [],
-      isLoading: false,
-    });
-    (signsHooks.useGetSignsInBounds as jest.Mock).mockReturnValue({
-      data: [mockSign],
       isLoading: false,
     });
     (navigationGps.fetchFreshGpsPosition as jest.Mock).mockResolvedValue([106.7009, 10.7769]);
@@ -154,7 +149,7 @@ describe('RevalidationMapScreen', () => {
 
     expect(getByLabelText('Quay lại Công việc')).toBeTruthy();
     expect(getByPlaceholderText('Tìm vị trí, địa điểm kiểm tra...')).toBeTruthy();
-    expect(getByLabelText('Hiển thị bộ lọc mức độ khẩn cấp')).toBeTruthy();
+    expect(getByLabelText('Hiển thị bộ lọc mức độ ưu tiên')).toBeTruthy();
     expect(getByLabelText('Thay đổi mức thu phóng bản đồ')).toBeTruthy();
     expect(getByLabelText('Đến vị trí hiện tại')).toBeTruthy();
   });
@@ -184,30 +179,30 @@ describe('RevalidationMapScreen', () => {
     expect(searchInput.props.value).toBe('Chợ Bến Thành');
   });
 
-  it('toggles urgency filter drawer and selects filter options', async () => {
+  it('toggles priority filter drawer and selects filter options', async () => {
     const { getByLabelText } = await render(<RevalidationMapScreen />);
 
-    const filterBtn = getByLabelText('Hiển thị bộ lọc mức độ khẩn cấp');
+    const filterBtn = getByLabelText('Hiển thị bộ lọc mức độ ưu tiên');
     await act(async () => {
       fireEvent.press(filterBtn);
     });
 
-    // Toggle filter to fresh
-    const freshFilter = getByLabelText(/Lọc .* biển báo tươi mới/);
+    // Toggle filter to low priority
+    const lowFilter = getByLabelText(/Lọc .* biển báo ưu tiên thấp/);
     await act(async () => {
-      fireEvent.press(freshFilter);
+      fireEvent.press(lowFilter);
     });
-    expect(freshFilter).toBeTruthy();
+    expect(lowFilter).toBeTruthy();
 
-    // Toggle filter to moderate
-    const moderateFilter = getByLabelText(/Lọc .* biển báo mức độ trung bình/);
+    // Toggle filter to medium priority
+    const mediumFilter = getByLabelText(/Lọc .* biển báo ưu tiên trung bình/);
     await act(async () => {
-      fireEvent.press(moderateFilter);
+      fireEvent.press(mediumFilter);
     });
-    expect(moderateFilter).toBeTruthy();
+    expect(mediumFilter).toBeTruthy();
 
     // Close drawer
-    const closeFilterBtn = getByLabelText('Ẩn bộ lọc mức độ khẩn cấp');
+    const closeFilterBtn = getByLabelText('Ẩn bộ lọc mức độ ưu tiên');
     await act(async () => {
       fireEvent.press(closeFilterBtn);
     });
@@ -327,7 +322,7 @@ describe('RevalidationMapScreen', () => {
       expect(capturedMapProps.focusRequestId).toBeGreaterThan(0);
     });
 
-    expect(signsHooks.useGetSignsInBounds).toHaveBeenCalledWith(
+    expect(revalHooks.useGetRevalidationTasksInBounds).toHaveBeenCalledWith(
       expect.objectContaining({
         minLon: expect.any(Number),
         minLat: expect.any(Number),
@@ -340,5 +335,60 @@ describe('RevalidationMapScreen', () => {
     expect(capturedMapProps.selectedSignId).toBeUndefined();
     expect(queryByText('Kiểm tra thực địa')).toBeNull();
     expect(queryByText('Tất cả biển báo')).toBeNull();
+  });
+
+  it('debounces manual bounds updates and ignores bounds updates triggered while snapping to a sign', async () => {
+    jest.useFakeTimers();
+    try {
+      await render(<RevalidationMapScreen />);
+
+      const initialBounds = { minLon: 106.68, minLat: 10.76, maxLon: 106.72, maxLat: 10.79 };
+      const snapBounds = { minLon: 106.699, minLat: 10.775, maxLon: 106.702, maxLat: 10.778 };
+      const panBounds = { minLon: 106.71, minLat: 10.78, maxLon: 106.75, maxLat: 10.81 };
+
+      // 1. Initial bounds from map load applies immediately
+      await act(async () => {
+        capturedMapProps.onBoundsChange?.(initialBounds);
+      });
+      expect(revalHooks.useGetRevalidationTasksInBounds).toHaveBeenLastCalledWith(
+        initialBounds,
+        true,
+      );
+
+      // 2. Snap to sign: subsequent camera bounds update during snap window must be ignored
+      await act(async () => {
+        capturedMapProps.onSignPress?.(mockSign);
+      });
+      await act(async () => {
+        jest.advanceTimersByTime(700);
+        capturedMapProps.onBoundsChange?.(snapBounds);
+        jest.advanceTimersByTime(500);
+      });
+      expect(revalHooks.useGetRevalidationTasksInBounds).toHaveBeenLastCalledWith(
+        initialBounds,
+        true,
+      );
+
+      // 3. After snap window passes, manual pan updates bounds with 400ms debounce
+      await act(async () => {
+        jest.advanceTimersByTime(300);
+        capturedMapProps.onBoundsChange?.(panBounds);
+        jest.advanceTimersByTime(200);
+      });
+      expect(revalHooks.useGetRevalidationTasksInBounds).toHaveBeenLastCalledWith(
+        initialBounds,
+        true,
+      );
+
+      await act(async () => {
+        jest.advanceTimersByTime(250);
+      });
+      expect(revalHooks.useGetRevalidationTasksInBounds).toHaveBeenLastCalledWith(
+        panBounds,
+        true,
+      );
+    } finally {
+      jest.useRealTimers();
+    }
   });
 });

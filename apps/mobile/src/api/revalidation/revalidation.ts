@@ -70,6 +70,7 @@ export async function getRevalidationTasksInBounds(
     min_lon: String(bounds.minLon),
     max_lat: String(bounds.maxLat),
     max_lon: String(bounds.maxLon),
+    page: String(bounds.page ?? 1),
     pageSize: String(bounds.pageSize ?? 50),
   });
   if (bounds.status) params.append('status', bounds.status);

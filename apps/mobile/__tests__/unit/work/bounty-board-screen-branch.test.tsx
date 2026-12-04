@@ -40,6 +40,8 @@ jest.mock('@/feature/navigation/utils/gps', () => ({
 }));
 
 const mockRefetchAvailable = jest.fn();
+const mockRefetchRevalTasks = jest.fn();
+const mockFetchNextRevalPage = jest.fn();
 const mockRefetchClaims = jest.fn();
 const mockClaimMutate = jest.fn();
 const mockAbandonMutate = jest.fn();
@@ -47,10 +49,30 @@ const mockAbandonMutate = jest.fn();
 let mockAvailableData: any = [];
 let mockIsLoadingAvailable = false;
 let mockIsRefetchingAvailable = false;
+let mockRevalPages: any[] = [{ items: [], total: 0, page: 1, pageSize: 20, totalPages: 1 }];
+let mockIsLoadingReval = false;
+let mockIsRefetchingReval = false;
+let mockHasNextRevalPage = false;
+let mockLastRevalParams: any = null;
 let mockClaimsData: any = [];
 let mockIsLoadingClaims = false;
 let mockIsRefetchingClaims = false;
 let mockModalProps: any = null;
+
+jest.mock('@/feature/revalidation/hooks/use-revalidation', () => ({
+  useInfiniteRevalidationTasks: (params: any) => {
+    mockLastRevalParams = params;
+    return {
+      data: mockRevalPages ? { pages: mockRevalPages } : undefined,
+      isLoading: mockIsLoadingReval,
+      isRefetching: mockIsRefetchingReval,
+      isFetchingNextPage: false,
+      hasNextPage: mockHasNextRevalPage,
+      fetchNextPage: mockFetchNextRevalPage,
+      refetch: mockRefetchRevalTasks,
+    };
+  },
+}));
 
 jest.mock('@/feature/work/hooks/use-bounty-board', () => ({
   useAvailableBountyQuests: () => ({
@@ -190,10 +212,10 @@ describe('BountyBoardScreen branch coverage', () => {
 
     await waitFor(() => expect(screen.getByTestId('quest-card-q1')).toBeTruthy());
 
-    // Switch filter chips
-    await fireEvent.press(screen.getByText('Biển báo mới'));
+    // Switch filter chips ("Tất cả" removed; defaults to "Biển báo mới")
+    expect(screen.queryByText('Tất cả')).toBeNull();
     await fireEvent.press(screen.getByText('Biển cần kiểm tra lại'));
-    await fireEvent.press(screen.getByText('Tất cả'));
+    await fireEvent.press(screen.getByText('Biển báo mới'));
 
     // Refresh on available tab
     await fireEvent.press(screen.getByLabelText('Làm mới vị trí'));
@@ -303,6 +325,72 @@ describe('BountyBoardScreen branch coverage', () => {
         'quest-card-q-near-coord',
         'quest-card-q-mid',
       ]);
+    });
+  });
+
+  it('loads all OPEN revalidation tasks from GET /revalidation/tasks in FlatList and claims REVALIDATION_TASK', async () => {
+    mockFetchFreshGpsLocation.mockResolvedValue({ latitude: 10.77, longitude: 106.7 });
+    mockRevalPages = [
+      {
+        items: [
+          {
+            id: 'rev-task-1',
+            verified_sign_id: 'sign-1',
+            sign_code: 'P.102',
+            name_vi: 'Cấm đi ngược chiều',
+            latitude: 10.8358,
+            longitude: 106.8089,
+            reward_credits: 120,
+            status: 'OPEN',
+            priority: 'HIGH',
+          },
+          {
+            id: 'rev-task-2',
+            verified_sign_id: 'sign-2',
+            sign_code: 'W.205d',
+            name_vi: 'Giao nhau nhánh rẽ trái',
+            latitude: 10.7705,
+            longitude: 106.7005,
+            reward_credits: 80,
+            status: 'OPEN',
+            priority: 'MEDIUM',
+          },
+        ],
+        total: 2,
+        page: 1,
+        pageSize: 20,
+        totalPages: 1,
+      },
+    ];
+
+    const screen = await render(<BountyBoardScreen />);
+    await fireEvent.press(screen.getByText('Biển cần kiểm tra lại'));
+
+    await waitFor(() => {
+      expect(screen.getByTestId('quest-card-rev-task-1')).toBeTruthy();
+      expect(screen.getByTestId('quest-card-rev-task-2')).toBeTruthy();
+    });
+
+    // Queries all OPEN tasks without radius cutoff
+    expect(mockLastRevalParams).toEqual({
+      pageSize: 20,
+      status: 'OPEN',
+    });
+
+    // Nearest sort passes lat/lon/sort and reorders by distance
+    await fireEvent.press(screen.getByText('Gần bạn nhất'));
+    await waitFor(() => {
+      const order = screen.getAllByTestId(/^quest-card-/).map((n) => n.props.testID);
+      expect(order).toEqual(['quest-card-rev-task-2', 'quest-card-rev-task-1']);
+    });
+
+    // Claiming dispatches targetType REVALIDATION_TASK
+    await fireEvent.press(screen.getByTestId('quest-card-rev-task-1'));
+    mockClaimMutate.mockResolvedValueOnce({ id: 'new-claim' });
+    await fireEvent.press(screen.getByTestId('modal-confirm'));
+    expect(mockClaimMutate).toHaveBeenCalledWith({
+      targetType: 'REVALIDATION_TASK',
+      targetId: 'rev-task-1',
     });
   });
 });

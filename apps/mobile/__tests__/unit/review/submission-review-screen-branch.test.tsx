@@ -416,6 +416,7 @@ describe('SubmissionReviewScreen Branch Coverage', () => {
     const screen = await render(<SubmissionReviewScreen />);
 
     await waitFor(() => {
+      expect(screen.getByText('REVIEWING 1 OF 1')).toBeTruthy();
       expect(screen.getByText('Chưa đủ điều kiện vị trí')).toBeTruthy();
       expect(screen.getByText('Xác nhận GPS')).toBeTruthy();
       expect(screen.getByText('Không thấy')).toBeTruthy();

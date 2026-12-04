@@ -139,7 +139,6 @@ export function ReviewerWork({
             accessibilityLabel="Nhận nhiệm vụ thẩm định tại chỗ"
             accentColor={theme.primary}
             icon="compass-outline"
-            count={availableQuestsCount}
             label="Nhiệm vụ thẩm định"
             onPress={() => router.push('/work/bounty-board')}
             testID="reviewer-work-bounty-badge"

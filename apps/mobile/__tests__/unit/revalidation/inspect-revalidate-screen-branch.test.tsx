@@ -172,6 +172,9 @@ describe('InspectRevalidateScreen Branch Coverage', () => {
     await fireEvent.press(screen.getByLabelText('Quay lại bản đồ tái thẩm định'));
     expect(mockReplace).toHaveBeenCalledWith(expect.objectContaining({ pathname: '/work/revalidation-map' }));
 
+    // Select CHANGED first (only CHANGED requires uploading evidence)
+    await fireEvent.press(screen.getByLabelText('Đã thay đổi'));
+
     // Android permission denied -> error
     await fireEvent.press(screen.getByLabelText('Chọn ảnh từ thư viện.'));
     expect(screen.getByRole('alert')).toBeTruthy();
@@ -198,8 +201,7 @@ describe('InspectRevalidateScreen Branch Coverage', () => {
     await fireEvent.press(screen.getByLabelText('Xác nhận chọn 1 tệp'));
     await waitFor(() => expect(mockCheckIn).toHaveBeenCalled());
 
-    // Select CHANGED status + enter note
-    await fireEvent.press(screen.getByLabelText('Đã thay đổi'));
+    // Enter note
     await fireEvent.changeText(screen.getByLabelText('Ghi chú của người kiểm tra'), 'Đã đổi biển mới');
 
     // Submit 409 ambiguous -> opens modal -> tap candidate -> 429 limit -> generic error -> success
@@ -243,6 +245,7 @@ describe('InspectRevalidateScreen Branch Coverage', () => {
     await fireEvent.press(screen.getByLabelText('Quay lại bản đồ tái thẩm định'));
     expect(mockBack).toHaveBeenCalled();
 
+    await fireEvent.press(screen.getByLabelText('Đã thay đổi'));
     await fireEvent.press(screen.getByLabelText('Chọn ảnh từ thư viện.'));
     expect(ImagePicker.launchImageLibraryAsync).toHaveBeenCalledWith({
       allowsMultipleSelection: false,

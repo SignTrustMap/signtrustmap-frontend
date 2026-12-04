@@ -304,6 +304,9 @@ describe('InspectRevalidateScreen', () => {
     });
 
     await act(async () => {
+      fireEvent.press(getByLabelText('Đã thay đổi'));
+    });
+    await act(async () => {
       fireEvent.press(getByLabelText(/Chọn ảnh từ thư viện/i));
     });
     await act(async () => {
@@ -341,11 +344,65 @@ describe('InspectRevalidateScreen', () => {
     }
   });
 
-  it('disables submit button when no evidence media has been selected', async () => {
-    const { getByText } = await render(<InspectRevalidateScreen />);
+  it('requires selecting status first and prompts for media upload only when CHANGED is selected', async () => {
+    const { getByLabelText, getByText, queryByLabelText } = await render(
+      <InspectRevalidateScreen />,
+    );
 
-    // Since no media is picked yet, submit button text should indicate uploading evidence
+    // Status is required first; uploader is hidden until CHANGED is selected
+    expect(getByText('Vui lòng chọn kết luận tái thẩm định')).toBeTruthy();
+    expect(queryByLabelText(/Chọn ảnh từ thư viện/i)).toBeNull();
+
+    await act(async () => {
+      fireEvent.press(getByLabelText('Vẫn hoạt động'));
+    });
+    expect(queryByLabelText(/Chọn ảnh từ thư viện/i)).toBeNull();
+
+    await act(async () => {
+      fireEvent.press(getByLabelText('Đã thay đổi'));
+    });
+    expect(getByLabelText(/Chọn ảnh từ thư viện/i)).toBeTruthy();
     expect(getByText('Tải lên ảnh hoặc video bằng chứng')).toBeTruthy();
+  });
+
+  it('enforces on-site device GPS (<= 50m) for STILL_ACTIVE and submits without requiring media upload', async () => {
+    (navigationGps.fetchFreshGpsLocation as jest.Mock).mockResolvedValueOnce({
+      latitude: 10.7769,
+      longitude: 106.7009,
+      accuracy: 6,
+      heading: 90,
+    });
+    mockSubmitRevalidation.mockResolvedValueOnce({ id: 'ev-still-active' });
+
+    const { getByLabelText, getByText, queryByLabelText } = await render(
+      <InspectRevalidateScreen />,
+    );
+
+    await act(async () => {
+      fireEvent.press(getByLabelText('Vẫn hoạt động'));
+    });
+    expect(queryByLabelText(/Chọn ảnh từ thư viện/i)).toBeNull();
+
+    await waitFor(() => {
+      expect(getByText('Gửi kết quả tái thẩm định')).toBeTruthy();
+    });
+
+    await act(async () => {
+      fireEvent.press(getByText('Gửi kết quả tái thẩm định'));
+    });
+
+    expect(mockSubmitRevalidation).toHaveBeenCalledWith(
+      expect.objectContaining({
+        taskIdOrSignId: 'task-55',
+        data: expect.objectContaining({
+          evidenceType: 'STILL_ACTIVE',
+          latitude: 10.7769,
+          longitude: 106.7009,
+          isLiveCapture: true,
+        }),
+        mediaFile: undefined,
+      }),
+    );
   });
 
   it('displays proximity distance and prevents submit when location is too far (> 50m)', async () => {
@@ -388,10 +445,10 @@ describe('InspectRevalidateScreen', () => {
     try {
       const { getByLabelText, getByText } = await render(<InspectRevalidateScreen />);
 
-      // 1. Select status option (e.g. STILL_ACTIVE)
-      const activeOption = getByLabelText('Vẫn hoạt động');
+      // 1. Select CHANGED status option (only CHANGED reveals photo uploader)
+      const changedOption = getByLabelText('Đã thay đổi');
       await act(async () => {
-        fireEvent.press(activeOption);
+        fireEvent.press(changedOption);
       });
 
       // 2. Open Android gallery modal
@@ -424,7 +481,7 @@ describe('InspectRevalidateScreen', () => {
           taskIdOrSignId: 'task-55',
           data: expect.objectContaining({
             confirmedSignId: 'sign-101',
-            evidenceType: 'STILL_ACTIVE',
+            evidenceType: 'CHANGED',
           }),
           mediaFile: expect.objectContaining({
             fileName: expect.stringMatching(/camera-raw\.jpg$/),
@@ -519,6 +576,9 @@ describe('InspectRevalidateScreen', () => {
       );
 
       await act(async () => {
+        fireEvent.press(getByLabelText('Đã thay đổi'));
+      });
+      await act(async () => {
         fireEvent.press(getByLabelText(/Chọn ảnh từ thư viện/i));
       });
       await act(async () => {
@@ -596,9 +656,6 @@ describe('InspectRevalidateScreen', () => {
         fireEvent.press(getByLabelText('Xác nhận chọn 1 tệp'));
       });
       await act(async () => {
-        fireEvent.press(getByLabelText('Vẫn hoạt động'));
-      });
-      await act(async () => {
         fireEvent.press(getByText('Gửi bằng chứng tái thẩm định'));
       });
 
@@ -626,6 +683,10 @@ describe('InspectRevalidateScreen', () => {
     try {
       const { getByLabelText, getByText } = await render(<InspectRevalidateScreen />);
 
+      await act(async () => {
+        fireEvent.press(getByLabelText('Đã thay đổi'));
+      });
+
       const pickBtn = getByLabelText(/Chọn ảnh từ thư viện/i);
       await act(async () => {
         fireEvent.press(pickBtn);
@@ -647,9 +708,9 @@ describe('InspectRevalidateScreen', () => {
     try {
       const { getByLabelText, getByText } = await render(<InspectRevalidateScreen />);
 
-      // Select status option
+      // Select CHANGED status option
       await act(async () => {
-        fireEvent.press(getByLabelText('Vẫn hoạt động'));
+        fireEvent.press(getByLabelText('Đã thay đổi'));
       });
 
       // Open Android gallery modal and tap camera
@@ -686,6 +747,9 @@ describe('InspectRevalidateScreen', () => {
         <InspectRevalidateScreen />,
       );
 
+      await act(async () => {
+        fireEvent.press(getByLabelText('Đã thay đổi'));
+      });
       await act(async () => {
         fireEvent.press(getByLabelText(/Chọn ảnh từ thư viện/i));
       });

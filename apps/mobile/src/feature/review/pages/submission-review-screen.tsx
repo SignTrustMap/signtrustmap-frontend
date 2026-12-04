@@ -394,12 +394,9 @@ export function SubmissionReviewScreen({ state = 'ready' }: SubmissionReviewScre
     navigateToSign,
   ]);
 
-  const totalInQueue = Math.max(
-    totalSubmissions,
-    reviewHistory.length + pendingSubmissions.length,
-    1,
-  );
-  const reviewPosition = Math.min(reviewHistory.length + (submission ? 1 : 0), totalInQueue);
+  const totalInQueue = Math.max(totalSubmissions, pendingSubmissions.length, 1);
+  const reviewedInQueue = Math.max(0, totalInQueue - pendingSubmissions.length);
+  const reviewPosition = Math.min(reviewedInQueue + (submission ? 1 : 0), totalInQueue);
 
   const activeRemedySigns: RemedySign[] = useMemo(() => {
     const candidateSignId = (submission as any)?.predictedSignTypeId;

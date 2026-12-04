@@ -245,7 +245,7 @@ describe('NavigationMapView branch coverage', () => {
     expect(screen.getByLabelText('Đóng xem ảnh')).toBeTruthy();
 
     await act(async () => {
-      fireEvent.press(screen.getByLabelText('Xem ảnh Ảnh thực địa'));
+      fireEvent.press(screen.getAllByLabelText('Xem ảnh Ảnh thực địa')[0]);
     });
     expect(screen.getByLabelText('Đóng xem ảnh')).toBeTruthy();
 

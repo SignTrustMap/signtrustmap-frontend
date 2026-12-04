@@ -197,7 +197,7 @@ export function RevalidationMapView({
       center: initialCenter,
       container: mapContainerRef.current,
       doubleClickZoom: true,
-      maxZoom: 19,
+      maxZoom: 17.5,
       minZoom: 10,
       pitchWithRotate: false,
       style: openStreetMapStyle,

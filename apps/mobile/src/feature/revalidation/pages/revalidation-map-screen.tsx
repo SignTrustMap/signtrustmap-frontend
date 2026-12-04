@@ -24,15 +24,10 @@ import { SearchSuggestionSkeleton } from '@/components/skeleton';
 import { searchPlaces, type ApiPlace } from '@/api/navigation/places';
 import type { RouteSign } from '@/api/navigation/navigation';
 import type { MapCoordinate } from '@/types/navigationType';
-import type { FindSignsInBoundsParams } from '@/types/signMapType';
 import type { FindTasksInBoundsParams } from '@/types/revalidationType';
-import { useGetSignsInBounds } from '@/feature/navigation/hooks/use-signs';
 import { fetchFreshGpsPosition } from '@/feature/navigation/utils/gps';
 import { revalidationTaskToRouteSign } from '@/api/revalidation/revalidation';
-import {
-  useGetAllRevalidationTasks,
-  useGetRevalidationTasksInBounds,
-} from '../hooks/use-revalidation';
+import { useGetRevalidationTasksInBounds } from '../hooks/use-revalidation';
 
 import { RevalidationMapView } from '../components/revalidation-map-view';
 import { getFreshnessInfo } from '../components/revalidation-sign-marker';
@@ -42,7 +37,27 @@ import {
   styles,
 } from '@/feature/revalidation/styles/revalidation-map-screen.styles';
 
-type FreshnessFilter = 'ALL' | 'NEEDS_REVALIDATION' | 'MODERATE' | 'FRESH';
+type PriorityFilter = 'ALL' | 'HIGH' | 'MEDIUM' | 'LOW';
+
+const BOUNDS_UPDATE_DEBOUNCE_MS = 400;
+const SIGN_SNAP_SUPPRESS_BOUNDS_MS = 1400;
+
+function getPriorityBucket(priority?: string): 'HIGH' | 'MEDIUM' | 'LOW' {
+  const upper = (priority ?? '').toUpperCase();
+  if (upper.includes('URGENT') || upper.includes('CRITICAL') || upper.includes('HIGH')) {
+    return 'HIGH';
+  }
+  if (upper.includes('LOW')) {
+    return 'LOW';
+  }
+  return 'MEDIUM';
+}
+
+const PRIORITY_ORDER: Record<'HIGH' | 'MEDIUM' | 'LOW', number> = {
+  HIGH: 0,
+  MEDIUM: 1,
+  LOW: 2,
+};
 
 const ZOOM_THRESHOLDS = [
   {
@@ -87,7 +102,7 @@ type RevalidationMapParams = {
   snapLat?: string;
   snapRequestId?: string;
   signJson?: string;
-  filter?: FreshnessFilter;
+  filter?: PriorityFilter;
 };
 
 export function RevalidationMapScreen() {
@@ -110,7 +125,51 @@ export function RevalidationMapScreen() {
     return null;
   }, [params.signJson]);
 
-  const [bounds, setBounds] = useState<FindSignsInBoundsParams>();
+  const [bounds, setBounds] = useState<FindTasksInBoundsParams>();
+  const boundsDebounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const suppressBoundsUntilRef = useRef(0);
+  const hasInitialBoundsRef = useRef(false);
+
+  useEffect(() => {
+    return () => {
+      if (boundsDebounceTimerRef.current) {
+        clearTimeout(boundsDebounceTimerRef.current);
+        boundsDebounceTimerRef.current = null;
+      }
+    };
+  }, []);
+
+  const suppressBoundsForSignSnap = useCallback(() => {
+    if (boundsDebounceTimerRef.current) {
+      clearTimeout(boundsDebounceTimerRef.current);
+      boundsDebounceTimerRef.current = null;
+    }
+    suppressBoundsUntilRef.current = Date.now() + SIGN_SNAP_SUPPRESS_BOUNDS_MS;
+  }, []);
+
+  const handleBoundsChange = useCallback((nextBounds: FindTasksInBoundsParams) => {
+    if (!hasInitialBoundsRef.current) {
+      hasInitialBoundsRef.current = true;
+      setBounds(nextBounds);
+      return;
+    }
+
+    if (Date.now() < suppressBoundsUntilRef.current) {
+      return;
+    }
+
+    if (boundsDebounceTimerRef.current) {
+      clearTimeout(boundsDebounceTimerRef.current);
+    }
+    boundsDebounceTimerRef.current = setTimeout(() => {
+      boundsDebounceTimerRef.current = null;
+      if (Date.now() < suppressBoundsUntilRef.current) {
+        return;
+      }
+      setBounds(nextBounds);
+    }, BOUNDS_UPDATE_DEBOUNCE_MS);
+  }, []);
+
   const [overrideSign, setOverrideSign] = useState<RouteSign | null | undefined>(undefined);
   const [userCoordinate, setUserCoordinate] = useState<MapCoordinate>();
 
@@ -132,8 +191,15 @@ export function RevalidationMapScreen() {
     initialFocusCoord,
   );
   const [focusRequestId, setFocusRequestId] = useState(initialFocusCoord ? 1 : 0);
-  const [activeFilter, setActiveFilter] = useState<FreshnessFilter>(() => {
-    if (params.filter) return params.filter;
+  const [activeFilter, setActiveFilter] = useState<PriorityFilter>(() => {
+    if (
+      params.filter === 'HIGH' ||
+      params.filter === 'MEDIUM' ||
+      params.filter === 'LOW' ||
+      params.filter === 'ALL'
+    ) {
+      return params.filter;
+    }
     return 'ALL';
   });
 
@@ -197,11 +263,7 @@ export function RevalidationMapScreen() {
   const [signListHeight, setSignListHeight] = useState(0);
   const [buttonsTranslateY] = useState(() => new Animated.Value(0));
 
-  // Fetch all revalidation tasks from backend (global, independent of viewport)
-  const { data: allRevalTasks = [], isLoading: isLoadingAllTasks } =
-    useGetAllRevalidationTasks(true);
-
-  const effectiveBounds = useMemo<FindSignsInBoundsParams>(() => {
+  const taskBounds = useMemo<FindTasksInBoundsParams>(() => {
     if (bounds) return bounds;
     const center = focusCoordinate ?? userCoordinate ?? [106.6955, 10.7769];
     const delta = 0.025;
@@ -213,50 +275,20 @@ export function RevalidationMapScreen() {
     };
   }, [bounds, focusCoordinate, userCoordinate]);
 
-  // Fetch verified signs within current map bounds
-  const { data: boundsSigns = [] } = useGetSignsInBounds(effectiveBounds, true);
+  // Fetch active revalidation tasks directly within current map bounds
+  const { data: revalTasks = [], isLoading: isLoadingTasks } = useGetRevalidationTasksInBounds(
+    taskBounds,
+    true,
+  );
 
-  const taskBounds = useMemo<FindTasksInBoundsParams>(() => {
-    return {
-      minLat: effectiveBounds.minLat,
-      minLon: effectiveBounds.minLon,
-      maxLat: effectiveBounds.maxLat,
-      maxLon: effectiveBounds.maxLon,
-    };
-  }, [effectiveBounds]);
-
-  // Fetch revalidation tasks within current map bounds
-  const { data: revalTasks = [] } = useGetRevalidationTasksInBounds(taskBounds, true);
-
-  // Unified list of signs: verified map signs + converted revalidation tasks
+  // Map revalidation tasks directly to RouteSign items (no extra /signs merge state)
   const rawSigns = useMemo(() => {
     const signMap = new Map<string, RouteSign>();
 
-    for (const sign of boundsSigns) {
-      signMap.set(sign.id, sign);
-    }
-
-    const mergeTask = (task: (typeof allRevalTasks)[number]) => {
+    for (const task of revalTasks) {
       const converted = revalidationTaskToRouteSign(task);
-      const existing = signMap.get(converted.id);
-      signMap.set(converted.id, {
-        ...(existing ?? {}),
-        ...converted,
-        imageUrl: converted.imageUrl || existing?.imageUrl || '',
-        actualCropUrl: converted.actualCropUrl || existing?.actualCropUrl,
-        name:
-          converted.name && converted.name !== 'Traffic Sign'
-            ? converted.name
-            : existing?.name || converted.name,
-        signCode:
-          converted.signCode && converted.signCode !== 'Traffic Sign'
-            ? converted.signCode
-            : existing?.signCode || converted.signCode,
-      });
-    };
-
-    for (const task of allRevalTasks) mergeTask(task);
-    for (const task of revalTasks) mergeTask(task);
+      signMap.set(converted.id, converted);
+    }
 
     if (initialSign) {
       const existing = signMap.get(initialSign.id);
@@ -264,11 +296,13 @@ export function RevalidationMapScreen() {
         ...(existing ?? {}),
         ...initialSign,
         taskId: initialSign.taskId ?? existing?.taskId,
+        createdAt: initialSign.createdAt ?? existing?.createdAt,
+        priority: initialSign.priority ?? existing?.priority,
       });
     }
 
     return Array.from(signMap.values());
-  }, [boundsSigns, allRevalTasks, revalTasks, initialSign]);
+  }, [revalTasks, initialSign]);
 
   // Derive selectedSign dynamically: user override > initialSign > selectedSignId
   const lastMatchedSignRef = useRef<RouteSign | null>(null);
@@ -352,6 +386,7 @@ export function RevalidationMapScreen() {
         Number.isFinite(selectedSign.coordinate[0]) &&
         Number.isFinite(selectedSign.coordinate[1])
       ) {
+        suppressBoundsForSignSnap();
         setFocusCoordinate(selectedSign.coordinate);
         setFocusRequestId((prev) => prev + 1);
         setZoomLevel(17.5);
@@ -360,7 +395,7 @@ export function RevalidationMapScreen() {
     } else if (!selectedSign) {
       lastSnappedSignIdRef.current = null;
     }
-  }, [selectedSign]);
+  }, [selectedSign, suppressBoundsForSignSnap]);
 
   // Smoothly animate floating buttons up/down relative to sign details card or sign list panel
   useEffect(() => {
@@ -396,6 +431,7 @@ export function RevalidationMapScreen() {
 
   // Snap to current location handler
   const handleSnapLocation = useCallback(() => {
+    suppressBoundsUntilRef.current = 0;
     if (userCoordinate) {
       setFocusCoordinate(userCoordinate);
       setFocusRequestId((prev) => prev + 1);
@@ -425,6 +461,13 @@ export function RevalidationMapScreen() {
   const handleSignPress = useCallback(
     (sign: RouteSign) => {
       lastSignPressTimeRef.current = Date.now();
+      const urlsToPrefetch = [sign.imageUrl, sign.actualCropUrl].filter(
+        (url): url is string => Boolean(url && url.trim()),
+      );
+      if (urlsToPrefetch.length > 0 && typeof ExpoImage.prefetch === 'function') {
+        void ExpoImage.prefetch(urlsToPrefetch).catch(() => {});
+      }
+      suppressBoundsForSignSnap();
       setOverrideSign((prev) => {
         const current = prev !== undefined ? prev : selectedSign;
         return current?.id === sign.id ? null : sign;
@@ -433,7 +476,7 @@ export function RevalidationMapScreen() {
       setFocusRequestId((prev) => prev + 1);
       setIsZoomMenuOpen(false);
     },
-    [selectedSign],
+    [selectedSign, suppressBoundsForSignSnap],
   );
 
   const handleMapPress = useCallback(() => {
@@ -448,6 +491,7 @@ export function RevalidationMapScreen() {
 
   const handleSelectPlace = useCallback((place: ApiPlace) => {
     if (place.latitude != null && place.longitude != null) {
+      suppressBoundsUntilRef.current = 0;
       setSearchQuery(place.title);
       setIsSearchDropdownOpen(false);
       Keyboard.dismiss();
@@ -472,65 +516,50 @@ export function RevalidationMapScreen() {
       .slice(0, 5);
   }, [debouncedSearchQuery, rawSigns]);
 
-  // Filter signs based on active freshness tab
+  // Filter tasks based on active priority tab
   const filteredSigns = useMemo(() => {
     return rawSigns.filter((sign) => {
       if (selectedSign && sign.id === selectedSign.id) return true;
-      const { isStale, isModerate, isFresh } = getFreshnessInfo(sign);
-      if (activeFilter === 'NEEDS_REVALIDATION') return isStale;
-      if (activeFilter === 'MODERATE') return isModerate;
-      if (activeFilter === 'FRESH') return isFresh;
-      return true;
+      if (activeFilter === 'ALL') return true;
+      return getPriorityBucket(sign.priority) === activeFilter;
     });
   }, [rawSigns, activeFilter, selectedSign]);
 
-  // Signs that need revalidation, sorted by freshness score ascending (worst first)
-  const staleSigns = useMemo(() => {
-    const staleMap = new Map<string, RouteSign>();
+  // Statistics for priority filter drawer
+  const highPriorityCount = useMemo(
+    () => rawSigns.filter((s) => getPriorityBucket(s.priority) === 'HIGH').length,
+    [rawSigns],
+  );
 
-    // 1. Ensure all revalidation tasks from backend are present
-    for (const task of allRevalTasks) {
-      const sign = revalidationTaskToRouteSign(task);
-      staleMap.set(sign.id, sign);
-    }
+  const mediumPriorityCount = useMemo(
+    () => rawSigns.filter((s) => getPriorityBucket(s.priority) === 'MEDIUM').length,
+    [rawSigns],
+  );
 
-    // 2. Also include any other stale signs in rawSigns (e.g. from viewport or initialSign)
-    for (const sign of rawSigns) {
-      if (getFreshnessInfo(sign).isStale) {
-        const existing = staleMap.get(sign.id);
-        staleMap.set(sign.id, {
-          ...(existing ?? {}),
-          ...sign,
-          taskId: sign.taskId ?? existing?.taskId,
-        });
-      }
-    }
-
-    return Array.from(staleMap.values()).sort(
-      (a, b) => (a.freshnessScore ?? 0) - (b.freshnessScore ?? 0),
-    );
-  }, [allRevalTasks, rawSigns]);
-
-  // Statistics for header summary
-  const staleCount = useMemo(() => {
-    return staleSigns.length;
-  }, [staleSigns]);
-
-  const moderateCount = useMemo(() => {
-    return rawSigns.filter((s) => getFreshnessInfo(s).isModerate).length;
-  }, [rawSigns]);
-
-  const freshCount = useMemo(() => {
-    return rawSigns.filter((s) => getFreshnessInfo(s).isFresh).length;
-  }, [rawSigns]);
+  const lowPriorityCount = useMemo(
+    () => rawSigns.filter((s) => getPriorityBucket(s.priority) === 'LOW').length,
+    [rawSigns],
+  );
 
   const displayListSigns = useMemo(() => {
-    if (activeFilter === 'NEEDS_REVALIDATION') return staleSigns;
-    return filteredSigns;
-  }, [activeFilter, staleSigns, filteredSigns]);
+    return [...filteredSigns].sort((a, b) => {
+      const pDiff =
+        PRIORITY_ORDER[getPriorityBucket(a.priority)] -
+        PRIORITY_ORDER[getPriorityBucket(b.priority)];
+      if (pDiff !== 0) return pDiff;
+      return (a.freshnessScore ?? 0) - (b.freshnessScore ?? 0);
+    });
+  }, [filteredSigns]);
 
   const handleSignListItemPress = useCallback((sign: RouteSign) => {
     setIsSignListOpen(false);
+    const urlsToPrefetch = [sign.imageUrl, sign.actualCropUrl].filter(
+      (url): url is string => Boolean(url && url.trim()),
+    );
+    if (urlsToPrefetch.length > 0 && typeof ExpoImage.prefetch === 'function') {
+      void ExpoImage.prefetch(urlsToPrefetch).catch(() => {});
+    }
+    suppressBoundsForSignSnap();
     setOverrideSign(sign);
     if (
       Array.isArray(sign.coordinate) &&
@@ -543,19 +572,11 @@ export function RevalidationMapScreen() {
       setActiveZoomId('detail');
     }
     setIsZoomMenuOpen(false);
-  }, []);
+  }, [suppressBoundsForSignSnap]);
 
   const handleRevalidateAction = (sign: RouteSign) => {
-    const matchedTask =
-      allRevalTasks.find((t) =>
-        sign.taskId ? t.id === sign.taskId : t.verifiedSignId === sign.id || t.id === sign.id,
-      ) ||
-      revalTasks.find((t) =>
-        sign.taskId ? t.id === sign.taskId : t.verifiedSignId === sign.id || t.id === sign.id,
-      );
-    const resolvedTaskId = sign.taskId || matchedTask?.id || sign.id || '';
-    const taskCreatedAt =
-      matchedTask?.lastVerifiedDate || (sign.taskId ? sign.lastVerifiedAt : '') || '';
+    const resolvedTaskId = sign.taskId || sign.id || '';
+    const taskCreatedAt = sign.createdAt || sign.lastVerifiedAt || '';
 
     router.push({
       pathname: '/work/inspect-revalidate',
@@ -586,7 +607,7 @@ export function RevalidationMapScreen() {
       <RevalidationMapView
         focusCoordinate={focusCoordinate}
         focusRequestId={focusRequestId}
-        onBoundsChange={setBounds}
+        onBoundsChange={handleBoundsChange}
         onMapPress={handleMapPress}
         onSignPress={handleSignPress}
         selectedSignId={selectedSign?.id}
@@ -843,7 +864,7 @@ export function RevalidationMapScreen() {
           <View style={styles.filterPanelHeader}>
             <View style={styles.filterPanelTitleRow}>
               <MaterialCommunityIcons color={theme.primary} name="filter-variant" size={16} />
-              <Text style={[styles.filterPanelTitle, { color: theme.text }]}>Mức độ khẩn cấp</Text>
+              <Text style={[styles.filterPanelTitle, { color: theme.text }]}>Mức độ ưu tiên</Text>
             </View>
             <Pressable
               accessibilityLabel="Ẩn bộ lọc"
@@ -897,14 +918,14 @@ export function RevalidationMapScreen() {
               </View>
             </Pressable>
 
-            {/* Cần kiểm tra */}
+            {/* Ưu tiên cao */}
             <Pressable
-              accessibilityLabel={`Lọc ${staleCount} biển báo cần kiểm tra khẩn cấp`}
+              accessibilityLabel={`Lọc ${highPriorityCount} biển báo ưu tiên cao`}
               accessibilityRole="button"
-              onPress={() => setActiveFilter('NEEDS_REVALIDATION')}
+              onPress={() => setActiveFilter('HIGH')}
               style={[
                 styles.filterOptionItem,
-                activeFilter === 'NEEDS_REVALIDATION' && [
+                activeFilter === 'HIGH' && [
                   styles.filterOptionItemActive,
                   { backgroundColor: 'rgba(225, 29, 72, 0.12)', borderColor: '#E11D48' },
                 ],
@@ -916,30 +937,30 @@ export function RevalidationMapScreen() {
                   numberOfLines={1}
                   style={[
                     styles.filterOptionLabel,
-                    { color: activeFilter === 'NEEDS_REVALIDATION' ? '#E11D48' : theme.text },
-                    activeFilter === 'NEEDS_REVALIDATION' && styles.filterOptionLabelActive,
+                    { color: activeFilter === 'HIGH' ? '#E11D48' : theme.text },
+                    activeFilter === 'HIGH' && styles.filterOptionLabelActive,
                   ]}
                 >
-                  Cần kiểm tra
+                  Ưu tiên cao
                 </Text>
               </View>
               <View
                 style={[styles.filterOptionBadge, { backgroundColor: 'rgba(225, 29, 72, 0.14)' }]}
               >
                 <Text style={[styles.filterOptionBadgeText, { color: '#E11D48' }]}>
-                  {staleCount}
+                  {highPriorityCount}
                 </Text>
               </View>
             </Pressable>
 
             {/* Trung bình */}
             <Pressable
-              accessibilityLabel={`Lọc ${moderateCount} biển báo mức độ trung bình`}
+              accessibilityLabel={`Lọc ${mediumPriorityCount} biển báo ưu tiên trung bình`}
               accessibilityRole="button"
-              onPress={() => setActiveFilter('MODERATE')}
+              onPress={() => setActiveFilter('MEDIUM')}
               style={[
                 styles.filterOptionItem,
-                activeFilter === 'MODERATE' && [
+                activeFilter === 'MEDIUM' && [
                   styles.filterOptionItemActive,
                   { backgroundColor: 'rgba(245, 158, 11, 0.12)', borderColor: '#F59E0B' },
                 ],
@@ -951,8 +972,8 @@ export function RevalidationMapScreen() {
                   numberOfLines={1}
                   style={[
                     styles.filterOptionLabel,
-                    { color: activeFilter === 'MODERATE' ? '#D97706' : theme.text },
-                    activeFilter === 'MODERATE' && styles.filterOptionLabelActive,
+                    { color: activeFilter === 'MEDIUM' ? '#D97706' : theme.text },
+                    activeFilter === 'MEDIUM' && styles.filterOptionLabelActive,
                   ]}
                 >
                   Trung bình
@@ -962,19 +983,19 @@ export function RevalidationMapScreen() {
                 style={[styles.filterOptionBadge, { backgroundColor: 'rgba(245, 158, 11, 0.14)' }]}
               >
                 <Text style={[styles.filterOptionBadgeText, { color: '#D97706' }]}>
-                  {moderateCount}
+                  {mediumPriorityCount}
                 </Text>
               </View>
             </Pressable>
 
-            {/* Tươi mới */}
+            {/* Ưu tiên thấp */}
             <Pressable
-              accessibilityLabel={`Lọc ${freshCount} biển báo tươi mới`}
+              accessibilityLabel={`Lọc ${lowPriorityCount} biển báo ưu tiên thấp`}
               accessibilityRole="button"
-              onPress={() => setActiveFilter('FRESH')}
+              onPress={() => setActiveFilter('LOW')}
               style={[
                 styles.filterOptionItem,
-                activeFilter === 'FRESH' && [
+                activeFilter === 'LOW' && [
                   styles.filterOptionItemActive,
                   { backgroundColor: 'rgba(16, 185, 129, 0.12)', borderColor: '#10B981' },
                 ],
@@ -986,18 +1007,18 @@ export function RevalidationMapScreen() {
                   numberOfLines={1}
                   style={[
                     styles.filterOptionLabel,
-                    { color: activeFilter === 'FRESH' ? '#059669' : theme.text },
-                    activeFilter === 'FRESH' && styles.filterOptionLabelActive,
+                    { color: activeFilter === 'LOW' ? '#059669' : theme.text },
+                    activeFilter === 'LOW' && styles.filterOptionLabelActive,
                   ]}
                 >
-                  Tươi mới
+                  Ưu tiên thấp
                 </Text>
               </View>
               <View
                 style={[styles.filterOptionBadge, { backgroundColor: 'rgba(16, 185, 129, 0.14)' }]}
               >
                 <Text style={[styles.filterOptionBadgeText, { color: '#059669' }]}>
-                  {freshCount}
+                  {lowPriorityCount}
                 </Text>
               </View>
             </Pressable>
@@ -1007,7 +1028,7 @@ export function RevalidationMapScreen() {
         {/* Protruding Handle on the Right of the Filter Drawer */}
         <Pressable
           accessibilityLabel={
-            isFilterExpanded ? 'Ẩn bộ lọc mức độ khẩn cấp' : 'Hiển thị bộ lọc mức độ khẩn cấp'
+            isFilterExpanded ? 'Ẩn bộ lọc mức độ ưu tiên' : 'Hiển thị bộ lọc mức độ ưu tiên'
           }
           accessibilityRole="button"
           hitSlop={8}
@@ -1031,9 +1052,9 @@ export function RevalidationMapScreen() {
                 styles.filterHandleDot,
                 {
                   backgroundColor:
-                    activeFilter === 'NEEDS_REVALIDATION'
+                    activeFilter === 'HIGH'
                       ? '#E11D48'
-                      : activeFilter === 'MODERATE'
+                      : activeFilter === 'MEDIUM'
                         ? '#F59E0B'
                         : '#10B981',
                 },
@@ -1124,7 +1145,7 @@ export function RevalidationMapScreen() {
 
         {/* Button 0: Toggle Sign List Panel */}
         <Pressable
-          accessibilityLabel={`Hiển thị danh sách ${staleSigns.length} biển báo cần tái thẩm định`}
+          accessibilityLabel={`Hiển thị danh sách ${displayListSigns.length} biển báo cần tái thẩm định`}
           accessibilityRole="button"
           onPress={() => {
             setIsSignListOpen((prev) => !prev);
@@ -1148,9 +1169,9 @@ export function RevalidationMapScreen() {
             name={isSignListOpen ? 'close' : 'format-list-bulleted'}
             size={22}
           />
-          {staleSigns.length > 0 && !isSignListOpen ? (
+          {displayListSigns.length > 0 && !isSignListOpen ? (
             <View style={[styles.zoomIndicatorBadge, { backgroundColor: '#E11D48' }]}>
-              <Text style={styles.zoomIndicatorText}>{staleSigns.length}</Text>
+              <Text style={styles.zoomIndicatorText}>{displayListSigns.length}</Text>
             </View>
           ) : null}
         </Pressable>
@@ -1237,12 +1258,12 @@ export function RevalidationMapScreen() {
               </View>
               <View>
                 <Text style={[styles.signListTitle, { color: theme.text }]}>
-                  {activeFilter === 'NEEDS_REVALIDATION'
-                    ? 'Cần tái thẩm định'
-                    : activeFilter === 'MODERATE'
-                      ? 'Mức độ trung bình'
-                      : activeFilter === 'FRESH'
-                        ? 'Biển báo tươi mới'
+                  {activeFilter === 'HIGH'
+                    ? 'Ưu tiên cao'
+                    : activeFilter === 'MEDIUM'
+                      ? 'Ưu tiên trung bình'
+                      : activeFilter === 'LOW'
+                        ? 'Ưu tiên thấp'
                         : 'Tất cả biển báo'}
                 </Text>
                 <Text style={[styles.signListSubtitle, { color: theme.grey }]}>
@@ -1265,7 +1286,7 @@ export function RevalidationMapScreen() {
           <View style={[styles.signListDivider, { backgroundColor: theme.border }]} />
 
           {/* Scrollable Sign List */}
-          {isLoadingAllTasks && displayListSigns.length === 0 ? (
+          {isLoadingTasks && displayListSigns.length === 0 ? (
             <View style={styles.signListEmpty}>
               <ActivityIndicator color={theme.primary} size="small" />
               <Text style={[styles.signListEmptyText, { color: theme.grey }]}>
@@ -1369,14 +1390,7 @@ export function RevalidationMapScreen() {
           onClose={() => setOverrideSign(null)}
           onRevalidate={handleRevalidateAction}
           sign={selectedSign}
-          taskId={
-            selectedSign.taskId ||
-            allRevalTasks.find(
-              (t) => t.verifiedSignId === selectedSign.id || t.id === selectedSign.id,
-            )?.id ||
-            revalTasks.find((t) => t.verifiedSignId === selectedSign.id || t.id === selectedSign.id)
-              ?.id
-          }
+          taskId={selectedSign.taskId || selectedSign.id}
         />
       ) : null}
     </View>
