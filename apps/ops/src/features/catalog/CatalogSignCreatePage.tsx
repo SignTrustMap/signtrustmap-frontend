@@ -223,8 +223,11 @@ export default function CatalogSignCreatePage() {
         prependCatalogCacheEntry(mapBackendSignTypeToEntry(created))
       }
 
-      toast.success(t('catalog.toast_published', 'Đã thêm biển báo mới thành công'))
-      navigate(backUrl)
+      toast.success(t('catalog.toast_published', 'Tạo biển thành công'))
+      const detailPath = created?.id
+        ? `/catalog/${created.id}`
+        : `/catalog/${encodeURIComponent(cleanCode)}`
+      navigate(detailPath, { state: { backTo: backUrl } })
     } catch (err: any) {
       console.error('Failed to publish sign to server:', err)
       const errMsg = err?.response?.data?.message || err?.message || 'Không thể thêm biển báo lên máy chủ'

@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react'
-import { CircleNotch, Trash, PushPin, Plus } from '@phosphor-icons/react'
+import { CircleNotch, Trash, PushPin, Plus, X } from '@phosphor-icons/react'
+import { ModalPortal } from '@/components/common/ModalPortal'
 import { useToast } from '@/context/ToastContext'
 import { catalogService } from '@/api/services/catalog.service'
 import { AiopsService } from '@/api/services/aiops.service'
@@ -120,11 +121,22 @@ export const CatalogSupportShotsSection: React.FC<CatalogSupportShotsSectionProp
     setIsAddShotOpen(true)
   }
 
-  const handleCloseAddShot = () => {
+  const handleCloseAddShot = useCallback(() => {
     if (isShotSubmitting) return
     handleClearShotImage()
     setIsAddShotOpen(false)
-  }
+  }, [isShotSubmitting])
+
+  useEffect(() => {
+    if (!isAddShotOpen) return
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        handleCloseAddShot()
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [isAddShotOpen, handleCloseAddShot])
 
   const handleShotFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
@@ -253,22 +265,30 @@ export const CatalogSupportShotsSection: React.FC<CatalogSupportShotsSectionProp
         </div>
       )}
 
-      {/* Inline add support shot form panel */}
+      {/* Add support shot modal */}
       {isAdmin && isAddShotOpen && (
-        <div className="rounded-xl border border-gray-200 dark:border-white/15 bg-gray-50/70 dark:bg-white/[0.02] p-4 flex flex-col gap-4">
-          <div className="flex items-center justify-between border-b border-gray-200 dark:border-white/10 pb-2.5">
-            <h4 className="text-xs font-bold text-gray-900 dark:text-white">
-              Thêm ảnh mẫu mới
-            </h4>
-            <button
-              type="button"
-              disabled={isShotSubmitting}
-              onClick={handleCloseAddShot}
-              className="px-3 py-1 rounded-lg bg-gray-100 dark:bg-white/10 hover:bg-gray-200 dark:hover:bg-white/15 text-gray-700 dark:text-gray-200 font-semibold text-[11px] cursor-pointer disabled:opacity-50"
-            >
-              Đóng
-            </button>
-          </div>
+        <ModalPortal>
+          <div
+            className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) handleCloseAddShot()
+            }}
+          >
+            <div className="bg-white dark:bg-[#0A171C] border border-gray-200 dark:border-white/15 rounded-2xl p-5 sm:p-6 max-w-2xl w-full shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto text-xs text-gray-800 dark:text-gray-200 text-left">
+              <div className="flex items-center justify-between border-b border-gray-100 dark:border-white/10 pb-3">
+                <h4 className="text-sm sm:text-base font-bold text-gray-900 dark:text-white">
+                  Thêm ảnh mẫu mới
+                </h4>
+                <button
+                  type="button"
+                  disabled={isShotSubmitting}
+                  onClick={handleCloseAddShot}
+                  className="p-1.5 rounded-lg text-gray-400 hover:text-gray-600 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-white/10 transition-colors cursor-pointer disabled:opacity-50"
+                  aria-label="Đóng"
+                >
+                  <X size={18} weight="bold" />
+                </button>
+              </div>
 
           <input
             type="file"
@@ -443,7 +463,9 @@ export const CatalogSupportShotsSection: React.FC<CatalogSupportShotsSectionProp
               </div>
             </div>
           </div>
-        </div>
+            </div>
+          </div>
+        </ModalPortal>
       )}
 
       {/* Support shots grid */}

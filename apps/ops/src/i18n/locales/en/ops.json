@@ -65,7 +65,7 @@
     "sign_types_unit": "sign types",
     "btn_add_sign": "Add New Sign",
     "btn_missing_signs": "Missing Sign Proposals",
-    "search_placeholder": "Search by code, sign name, or description...",
+    "search_placeholder": "Search by code or sign name...",
     "view_grid": "Card Grid",
     "view_table": "Data Table",
     "sort_code": "By Code",
@@ -87,6 +87,9 @@
     "th_version": "Version",
     "th_status": "Status",
     "status_active": "Active",
+    "status_inactive": "Inactive",
+    "status_all": "All",
+    "filter_status_label": "Status",
     "status_draft": "Draft",
     "status_deprecated": "Deprecated",
     "inspect": "Inspect",
@@ -142,7 +145,7 @@
     "unit_signs": "signs",
     "btn_cancel": "Cancel",
     "btn_publish": "Publish to Catalog",
-    "toast_published": "New catalog version published and synced with AI CLIP model!",
+    "toast_published": "Sign created successfully",
     "btn_close_esc": "Close (Esc)"
   },
   "missing_signs": {

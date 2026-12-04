@@ -39,10 +39,6 @@ export function HomeMiniMap() {
 
   const {
     mapContainerRef,
-    tileMode,
-    setTileMode,
-    getTileModeLabel,
-    isLoadingGis,
     userCoordinate,
     handleRecenter,
     handleCenterOnUser,
@@ -73,18 +69,14 @@ export function HomeMiniMap() {
         {/* Leaflet Canvas */}
         <div ref={mapContainerRef} className="w-full h-full z-0" />
 
-        {/* Google Maps Controls: Top-Right (Layer Switcher) & Bottom-Right (GPS + Zoom Stack) */}
+        {/* Google Maps Controls: Bottom-Right (GPS + Zoom Stack) */}
         <ProductMapFloatingControls
-          tileMode={tileMode}
-          onToggleTileMode={() => setTileMode((m) => (m === 'osm' ? 'esri' : 'osm'))}
           onRecenter={handleRecenter}
           onCenterOnUser={handleCenterOnUser}
           onZoomIn={handleZoomIn}
           onZoomOut={handleZoomOut}
           hasUserLocation={Boolean(userCoordinate)}
           hasActiveRoute={false}
-          getTileModeLabel={getTileModeLabel}
-          isLoadingGis={isLoadingGis}
           isDark={isDark}
         />
       </ErrorBoundary>

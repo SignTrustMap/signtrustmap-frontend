@@ -4,11 +4,10 @@ import { ModalPortal } from '@/components/common/ModalPortal'
 import { CustomSelect } from '@/components/common/CustomSelect'
 import { TrafficSignGraphic } from './TrafficSignGraphic'
 import {
-  BookOpen,
   MagnifyingGlass,
   CircleNotch,
-  Tag,
   Check,
+  X,
 } from '@phosphor-icons/react'
 import {
   catalogService,
@@ -20,6 +19,8 @@ import type { AvailableSignOption, MissingSignTypeReport } from '@/data'
 export interface MissingSignMergeModalProps {
   isOpen: boolean
   selectedReport: MissingSignTypeReport | null
+  pickerMode?: boolean
+  confirmLabel?: string
   selectedCatalogCode?: string
   initialNote?: string
   onClose: () => void
@@ -34,17 +35,22 @@ export interface MissingSignMergeModalProps {
 export function MissingSignMergeModal({
   isOpen,
   selectedReport,
+  pickerMode = false,
+  confirmLabel,
   initialNote = '',
   onClose,
   onSelectCatalogCode,
   onSubmit,
 }: MissingSignMergeModalProps) {
-  const { t } = useTranslation('ops')
+  const { t, i18n } = useTranslation('ops')
+  const isEn = i18n.language?.startsWith('en')
 
   const [search, setSearch] = useState('')
   const [debouncedSearch, setDebouncedSearch] = useState('')
   const [isDebouncing, setIsDebouncing] = useState(false)
   const [selectedCatId, setSelectedCatId] = useState<number | 'all'>('all')
+  const [statusFilter, setStatusFilter] = useState<'active' | 'inactive' | 'all'>('active')
+  const [sortBy, setSortBy] = useState<'code' | 'name'>('code')
   const [note, setNote] = useState(initialNote)
   const [selectedSign, setSelectedSign] = useState<CatalogSignTypeItem | null>(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
@@ -68,6 +74,9 @@ export function MissingSignMergeModal({
     if (isOpen) {
       setNote(initialNote || '')
       setSelectedSign(null)
+      setStatusFilter('active')
+      setSortBy('code')
+      setSelectedCatId('all')
       setIsSubmitting(false)
     }
   }, [isOpen, initialNote, selectedReport?.id])
@@ -113,35 +122,53 @@ export function MissingSignMergeModal({
     }
   }, [isOpen, hasLoaded])
 
+  const statusCounts = useMemo(() => {
+    let active = 0
+    let inactive = 0
+    for (const s of signTypes) {
+      if (s.isActive === false) inactive += 1
+      else active += 1
+    }
+    return { active, inactive, all: signTypes.length }
+  }, [signTypes])
+
   // Category dropdown options
   const categoryOptions = useMemo(() => {
+    const statusScoped = signTypes.filter((s) => {
+      if (statusFilter === 'active') return s.isActive !== false
+      if (statusFilter === 'inactive') return s.isActive === false
+      return true
+    })
+
     const allOption = {
       value: 'all',
       label: t('catalog.filter_all', 'Tất cả'),
-      count: signTypes.length,
+      count: statusScoped.length,
     }
 
     const catOptions = categories.map((cat) => {
-      const catCount = signTypes.filter(
+      const catCount = statusScoped.filter(
         (s) => s.categoryId === cat.id || s.category?.id === cat.id
       ).length
 
       return {
         value: String(cat.id),
-        label: cat.nameVi,
+        label: isEn ? cat.nameEn || cat.nameVi : cat.nameVi,
         count: catCount,
       }
     })
 
     return [allOption, ...catOptions]
-  }, [categories, signTypes, t])
+  }, [categories, signTypes, statusFilter, isEn, t])
 
-  // Filtered signs based on search & category
+  // Filtered & sorted signs
   const filteredSigns = useMemo(() => {
     const q = debouncedSearch.trim().toLowerCase()
 
-    return signTypes.filter((sign) => {
-      // 1. Category Filter
+    const list = signTypes.filter((sign) => {
+      if (statusFilter === 'active' && sign.isActive === false) return false
+      if (statusFilter === 'inactive' && sign.isActive !== false) return false
+
       if (selectedCatId !== 'all') {
         const matchesCat =
           sign.categoryId === selectedCatId ||
@@ -149,17 +176,24 @@ export function MissingSignMergeModal({
         if (!matchesCat) return false
       }
 
-      // 2. Search Query Filter
       if (!q) return true
 
       const matchCode = sign.signCode.toLowerCase().includes(q)
       const matchNameVi = sign.nameVi.toLowerCase().includes(q)
       const matchNameEn = (sign.nameEn || '').toLowerCase().includes(q)
-      const matchDesc = (sign.description || '').toLowerCase().includes(q)
 
-      return matchCode || matchNameVi || matchNameEn || matchDesc
+      return matchCode || matchNameVi || matchNameEn
     })
-  }, [signTypes, selectedCatId, debouncedSearch])
+
+    return [...list].sort((a, b) => {
+      if (sortBy === 'name') {
+        const nameA = isEn ? a.nameEn || a.nameVi : a.nameVi || a.nameEn
+        const nameB = isEn ? b.nameEn || b.nameVi : b.nameVi || b.nameEn
+        return nameA.localeCompare(nameB, 'vi')
+      }
+      return a.signCode.localeCompare(b.signCode, 'vi', { numeric: true })
+    })
+  }, [signTypes, statusFilter, selectedCatId, debouncedSearch, sortBy, isEn])
 
   const handleSelectSign = (sign: CatalogSignTypeItem) => {
     setSelectedSign((prev) => {
@@ -173,6 +207,11 @@ export function MissingSignMergeModal({
 
   const handleConfirmMerge = async () => {
     if (!selectedSign || isSubmitting) return
+    if (pickerMode) {
+      onSelectCatalogCode?.(selectedSign.signCode, selectedSign.id)
+      onClose()
+      return
+    }
     setIsSubmitting(true)
     try {
       await onSubmit?.(selectedSign.signCode, selectedSign.id, note.trim())
@@ -181,7 +220,7 @@ export function MissingSignMergeModal({
     }
   }
 
-  if (!isOpen || !selectedReport) return null
+  if (!isOpen || (!pickerMode && !selectedReport)) return null
 
   return (
     <ModalPortal>
@@ -193,35 +232,29 @@ export function MissingSignMergeModal({
           className="bg-white dark:bg-[#071317] border border-gray-200 dark:border-white/10 rounded-2xl shadow-2xl max-w-4xl w-full h-[84vh] max-h-[88vh] flex flex-col overflow-hidden text-gray-800 dark:text-gray-200"
           onClick={(e) => e.stopPropagation()}
         >
-          {/* ─── MODAL HEADER (Y hệt trang /review web) ────────────────── */}
+          {/* Header */}
           <div className="px-5 py-4 sm:px-6 border-b border-gray-200 dark:border-white/10 flex items-center justify-between shrink-0">
-            <div className="flex items-center gap-3 min-w-0">
-              <div className="w-10 h-10 rounded-xl bg-[#007b8b]/10 dark:bg-[#00c4de]/15 text-[#007b8b] dark:text-[#00c4de] flex items-center justify-center shrink-0">
-                <BookOpen size={22} weight="bold" />
-              </div>
-              <div className="flex items-center gap-2 flex-wrap min-w-0">
-                <h3 className="font-extrabold text-base sm:text-lg text-gray-900 dark:text-white">
-                  {t('reviewer.modal_catalog_title', 'Chọn đúng loại biển từ Danh mục')}
-                </h3>
-                <span className="text-[11px] font-mono font-bold px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
-                  {signTypes.length} {t('reviewer.catalog_signs_count', 'biển báo')}
-                </span>
-              </div>
+            <div className="flex items-center gap-2.5 flex-wrap min-w-0">
+              <h3 className="font-extrabold text-base sm:text-lg text-gray-900 dark:text-white">
+                {isEn ? 'Select Sign Type' : 'Chọn đúng loại biển từ Danh mục'}
+              </h3>
+              <span className="text-[11px] font-mono font-bold px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+                {signTypes.length} {isEn ? 'signs' : 'biển báo'}
+              </span>
             </div>
 
             <button
               type="button"
               onClick={onClose}
-              className="w-9 h-9 rounded-xl border border-gray-200 dark:border-white/10 flex items-center justify-center text-gray-400 hover:text-gray-700 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-white/5 transition-colors cursor-pointer"
+              className="w-9 h-9 rounded-xl border border-gray-200 dark:border-white/10 flex items-center justify-center text-gray-400 hover:text-gray-700 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-white/5 transition-colors cursor-pointer shrink-0"
             >
-              ✕
+              <X size={18} weight="bold" />
             </button>
           </div>
 
-          {/* ─── SEARCH & FILTER TOOLBAR (Y hệt trang /review web) ─────── */}
+          {/* Search & Filter Toolbar */}
           <div className="p-3.5 sm:p-4 border-b border-gray-200 dark:border-white/10 bg-gray-50/70 dark:bg-black/30 shrink-0 relative z-20">
-            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
-              {/* Search Input */}
+            <div className="flex flex-col lg:flex-row items-stretch lg:items-center gap-2.5">
               <div className="relative flex-1 min-w-0">
                 <MagnifyingGlass
                   size={18}
@@ -232,8 +265,8 @@ export function MissingSignMergeModal({
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                   placeholder={t(
-                    'reviewer.modal_search_placeholder',
-                    'Tìm theo mã hiệu P.102, W.244, tên biển báo hoặc từ khóa...'
+                    'catalog.search_placeholder',
+                    isEn ? 'Search by code or sign name...' : 'Tìm theo mã hiệu hoặc tên biển...'
                   )}
                   className="w-full pl-10 pr-9 py-2 text-xs sm:text-sm font-medium rounded-xl border bg-white dark:bg-black/50 border-gray-300 dark:border-white/15 text-gray-900 dark:text-white placeholder:text-gray-400 dark:placeholder:text-gray-500 outline-none focus:border-[#007b8b] dark:focus:border-[#00c4de] focus:ring-2 focus:ring-[#007b8b]/20 dark:focus:ring-[#00c4de]/20 transition-all"
                 />
@@ -242,18 +275,13 @@ export function MissingSignMergeModal({
                     type="button"
                     onClick={() => setSearch('')}
                     className="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs text-gray-400 hover:text-gray-600 dark:hover:text-white p-1 rounded-md cursor-pointer transition-colors"
-                    title={t('common.clear', 'Xóa')}
                   >
                     ✕
                   </button>
                 )}
               </div>
 
-              {/* Category Dropdown via CustomSelect */}
-              <div className="flex items-center gap-2 shrink-0">
-                <span className="text-xs text-gray-500 dark:text-gray-400 shrink-0 whitespace-nowrap hidden sm:inline">
-                  {t('catalog.filter_category_label', 'Phân loại')}:
-                </span>
+              <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap shrink-0">
                 <CustomSelect
                   direction="down"
                   align="right"
@@ -261,7 +289,34 @@ export function MissingSignMergeModal({
                   value={String(selectedCatId)}
                   onChange={(val) => setSelectedCatId(val === 'all' ? 'all' : Number(val))}
                   options={categoryOptions}
-                  className="w-full sm:w-56 md:w-64 shrink-0"
+                  className="w-full sm:w-44 shrink-0"
+                />
+
+                <CustomSelect
+                  direction="down"
+                  align="right"
+                  size="sm"
+                  value={statusFilter}
+                  onChange={(val) => setStatusFilter(val as 'active' | 'inactive' | 'all')}
+                  options={[
+                    { value: 'active', label: t('catalog.status_active', isEn ? 'Active' : 'Hoạt động'), count: statusCounts.active },
+                    { value: 'inactive', label: t('catalog.status_inactive', isEn ? 'Inactive' : 'Không hoạt động'), count: statusCounts.inactive },
+                    { value: 'all', label: t('catalog.status_all', isEn ? 'All' : 'Tất cả'), count: statusCounts.all },
+                  ]}
+                  className="w-full sm:w-40 shrink-0"
+                />
+
+                <CustomSelect
+                  direction="down"
+                  align="right"
+                  size="sm"
+                  value={sortBy}
+                  onChange={(val) => setSortBy(val as 'code' | 'name')}
+                  options={[
+                    { value: 'code', label: t('catalog.sort_code', isEn ? 'Sign code' : 'Mã biển') },
+                    { value: 'name', label: t('catalog.sort_name', isEn ? 'Sign name' : 'Tên biển') },
+                  ]}
+                  className="w-full sm:w-32 shrink-0"
                 />
               </div>
             </div>
@@ -352,30 +407,23 @@ export function MissingSignMergeModal({
                 <p className="text-xs text-gray-500">Đang tìm kiếm biển báo...</p>
               </div>
             ) : (
-              <div className="py-16 text-center space-y-3">
-                <div className="w-12 h-12 rounded-full bg-gray-100 dark:bg-white/5 text-gray-400 mx-auto flex items-center justify-center">
-                  <Tag size={24} />
-                </div>
+              <div className="py-16 text-center space-y-2">
                 <p className="text-sm font-bold text-gray-800 dark:text-gray-200">
-                  {t('reviewer.catalog_no_match', 'Không tìm thấy biển báo phù hợp')}
+                  {isEn ? 'No matching signs found' : 'Không tìm thấy biển báo phù hợp'}
                 </p>
-                <p className="text-xs text-gray-500 max-w-sm mx-auto">
-                  {t(
-                    'reviewer.catalog_no_match_desc',
-                    'Thử tìm với từ khóa khác hoặc xóa bộ lọc để xem toàn bộ danh mục QCVN 41.'
-                  )}
-                </p>
-                {search && (
+                {(search || selectedCatId !== 'all' || statusFilter !== 'active') && (
                   <button
                     type="button"
                     onClick={() => {
                       setSearch('')
                       setDebouncedSearch('')
                       setSelectedCatId('all')
+                      setStatusFilter('active')
+                      setSortBy('code')
                     }}
                     className="text-xs font-bold text-[#007b8b] dark:text-[#00c4de] hover:underline cursor-pointer pt-1"
                   >
-                    {t('reviewer.catalog_clear_filters', 'Xóa bộ lọc tìm kiếm')}
+                    {isEn ? 'Clear filters' : 'Xóa bộ lọc tìm kiếm'}
                   </button>
                 )}
               </div>
@@ -384,18 +432,20 @@ export function MissingSignMergeModal({
 
           {/* ─── MODAL FOOTER (Y hệt trang /review web) ────────────────── */}
           <div className="p-3 sm:p-4 border-t border-gray-200 dark:border-white/10 flex items-center justify-between flex-wrap gap-3 text-xs bg-gray-50/70 dark:bg-white/[0.01] shrink-0">
-            <div className="flex items-center gap-2 flex-1 min-w-[240px] max-w-md">
-              <span className="text-[11px] font-bold text-gray-700 dark:text-gray-300 shrink-0">
-                Ghi chú:
-              </span>
-              <input
-                type="text"
-                value={note}
-                onChange={(e) => setNote(e.target.value)}
-                placeholder="Nhập ghi chú gộp biển..."
-                className="w-full px-3 py-1.5 text-xs rounded-xl border bg-white dark:bg-black/50 border-gray-300 dark:border-white/15 text-gray-900 dark:text-white placeholder:text-gray-400 outline-none focus:border-[#007b8b] dark:focus:border-[#00c4de] transition-colors"
-              />
-            </div>
+            {!pickerMode && (
+              <div className="flex items-center gap-2 flex-1 min-w-[240px] max-w-md">
+                <span className="text-[11px] font-bold text-gray-700 dark:text-gray-300 shrink-0">
+                  Ghi chú:
+                </span>
+                <input
+                  type="text"
+                  value={note}
+                  onChange={(e) => setNote(e.target.value)}
+                  placeholder="Nhập ghi chú gộp biển..."
+                  className="w-full px-3 py-1.5 text-xs rounded-xl border bg-white dark:bg-black/50 border-gray-300 dark:border-white/15 text-gray-900 dark:text-white placeholder:text-gray-400 outline-none focus:border-[#007b8b] dark:focus:border-[#00c4de] transition-colors"
+                />
+              </div>
+            )}
 
             <button
               type="button"
@@ -410,10 +460,17 @@ export function MissingSignMergeModal({
               {isSubmitting ? (
                 <span className="inline-flex items-center gap-1.5">
                   <CircleNotch size={14} className="animate-spin" />
-                  <span>Đang gộp...</span>
+                  <span>Đang xử lý...</span>
                 </span>
               ) : (
-                <span>Gộp Catalog</span>
+                <span>
+                  {confirmLabel ||
+                    (pickerMode
+                      ? isEn
+                        ? 'Select sign'
+                        : 'Chọn biển này'
+                      : 'Gộp Catalog')}
+                </span>
               )}
             </button>
           </div>

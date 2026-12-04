@@ -127,6 +127,8 @@ export const API_ENDPOINTS = {
     SYSTEM_SWITCH_KEY: (key: string) => `/api/v1/admin/system-switches/${encodeURIComponent(key)}`,
     DEMO_MODE_ENABLE: '/api/v1/admin/system-switches/demo-mode/enable',
     DEMO_MODE_DISABLE: '/api/v1/admin/system-switches/demo-mode/disable',
+    SYSTEM_METRICS: '/api/v1/admin/system/metrics',
+    SYSTEM_STREAM: '/api/v1/admin/system/stream',
   },
 
   // ── Economy, Rewards & Wallet Adjustments ─────────────────────────
@@ -188,6 +190,7 @@ export const API_ENDPOINTS = {
     SIGN_EVIDENCES: (id: string) => `/api/v1/revalidation/signs/${id}/evidences`,
     TASK_SUBMIT_EVIDENCE: (id: string) => `/api/v1/revalidation/tasks/${id}/evidence`,
     TASK_FINALIZE: (taskId: string) => `/api/v1/revalidation/tasks/${taskId}/finalize`,
+    TASK_RESOLVE: (taskId: string) => `/api/v1/revalidation/tasks/${taskId}/resolve`,
     TASK_EARLY_CLASSIFY: (taskId: string) => `/api/v1/revalidation/tasks/${taskId}/early-classify`,
     EVIDENCE_VOTE: (evidenceId: string) => `/api/v1/revalidation/evidence/${evidenceId}/vote`,
     EVIDENCE_QUEUE: '/api/v1/revalidation/evidence/queue',

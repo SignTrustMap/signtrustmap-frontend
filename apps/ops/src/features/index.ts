@@ -24,9 +24,6 @@ export { default as CreditRulesPage } from './economy/CreditRulesPage'
 // AI Pipeline & AIOps
 export { default as AiopsPage } from './aiops/AiopsPage'
 
-// Data Export
-export { default as SpatialDataExportPage } from './exports/SpatialDataExportPage'
-
 // System Configuration & Audit
 export { default as SystemSettingsPage } from './settings/SystemSettingsPage'
 export { default as AuditLogsPage } from './audit/AuditLogsPage'

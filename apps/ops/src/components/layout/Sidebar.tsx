@@ -14,7 +14,6 @@ import {
   BookOpen,
   Question,
   Brain,
-  DownloadSimple,
   ShieldWarning,
   SlidersHorizontal,
   CaretUp,
@@ -126,11 +125,6 @@ export function Sidebar() {
           href: '/audit-logs',
         },
         {
-          icon: <DownloadSimple size={18} weight="duotone" />,
-          label: t('nav.exports'),
-          href: '/exports',
-        },
-        {
           icon: <Gear size={18} weight="duotone" />,
           label: t('nav.settings'),
           href: '/settings',
@@ -184,7 +178,7 @@ export function Sidebar() {
         {
           icon: <Question size={18} weight="duotone" />,
           label: t('nav.new_types'),
-          href: '/catalog/new-types',
+          href: '/new-types',
           badge: badges.newTypes,
         },
       ],

@@ -19,22 +19,27 @@ const UnexpectedError500Page = lazy(() => import('@/features/auth/UnexpectedErro
 
 const DashboardPage = lazy(() => import('@/features/dashboard/DashboardPage'))
 const UsersPage = lazy(() => import('@/features/users/UsersPage'))
+const UserDetailPage = lazy(() => import('@/features/users/UserDetailPage'))
 const RolesPage = lazy(() => import('@/features/roles/RolesPage'))
 const CatalogPage = lazy(() => import('@/features/catalog/CatalogPage'))
 const CatalogSignDetailPage = lazy(() => import('@/features/catalog/CatalogSignDetailPage'))
 const CatalogSignCreatePage = lazy(() => import('@/features/catalog/CatalogSignCreatePage'))
 const MissingSignsPage = lazy(() => import('@/features/catalog/MissingSignsPage'))
+const MissingSignDetailPage = lazy(() => import('@/features/catalog/MissingSignDetailPage'))
 const SpatialOverridesPage = lazy(() => import('@/features/spatial/SpatialOverridesPage'))
 const AdminEscalationsPage = lazy(() => import('@/features/escalations/AdminEscalationsPage'))
+const AdminEscalationDetailPage = lazy(() => import('@/features/escalations/AdminEscalationDetailPage'))
 const CreditRulesPage = lazy(() => import('@/features/economy/CreditRulesPage'))
 const AiopsPage = lazy(() => import('@/features/aiops/AiopsPage'))
 const ClassifierVersionDetailPage = lazy(() => import('@/features/aiops/ClassifierVersionDetailPage'))
-const SpatialDataExportPage = lazy(() => import('@/features/exports/SpatialDataExportPage'))
 const SystemSettingsPage = lazy(() => import('@/features/settings/SystemSettingsPage'))
 const AuditLogsPage = lazy(() => import('@/features/audit/AuditLogsPage'))
+const AuditLogDetailPage = lazy(() => import('@/features/audit/AuditLogDetailPage'))
+const TaskHistoryDetailPage = lazy(() => import('@/features/audit/TaskHistoryDetailPage'))
 const CandidatesListPage = lazy(() => import('@/features/candidates/CandidatesListPage'))
 const MapPage = lazy(() => import('@/features/map/MapPage'))
 const TasksPage = lazy(() => import('@/features/tasks/TasksPage'))
+const TaskDetailPage = lazy(() => import('@/features/tasks/TaskDetailPage'))
 const ReportsPage = lazy(() => import('@/features/reports/ReportsPage'))
 
 function PageLoadingFallback() {
@@ -71,6 +76,14 @@ function ProtectedLayout() {
             }
           />
           <Route
+            path="/users/:id"
+            element={
+              <AdminGuard>
+                <UserDetailPage />
+              </AdminGuard>
+            }
+          />
+          <Route
             path="/roles"
             element={
               <AdminGuard>
@@ -90,14 +103,23 @@ function ProtectedLayout() {
             }
           />
           <Route
-            path="/catalog/new-types"
+            path="/new-types"
             element={
               <StaffGuard>
                 <MissingSignsPage />
               </StaffGuard>
             }
           />
-          <Route path="/catalog/missing-types" element={<Navigate to="/catalog/new-types" replace />} />
+          <Route
+            path="/new-types/:id"
+            element={
+              <StaffGuard>
+                <MissingSignDetailPage />
+              </StaffGuard>
+            }
+          />
+          <Route path="/catalog/new-types" element={<Navigate to="/new-types" replace />} />
+          <Route path="/catalog/missing-types" element={<Navigate to="/new-types" replace />} />
           <Route path="/catalog/:signId" element={<CatalogSignDetailPage />} />
           <Route
             path="/spatial-data"
@@ -112,6 +134,14 @@ function ProtectedLayout() {
             element={
               <AdminGuard>
                 <AdminEscalationsPage />
+              </AdminGuard>
+            }
+          />
+          <Route
+            path="/escalations/:id"
+            element={
+              <AdminGuard>
+                <AdminEscalationDetailPage />
               </AdminGuard>
             }
           />
@@ -176,16 +206,6 @@ function ProtectedLayout() {
             }
           />
 
-          {/* ─── Data Export ───────────────────────────────────────── */}
-          <Route
-            path="/exports"
-            element={
-              <AdminGuard>
-                <SpatialDataExportPage />
-              </AdminGuard>
-            }
-          />
-
           {/* ─── System Configuration & Audit ──────────────────────── */}
           <Route
             path="/settings"
@@ -200,6 +220,22 @@ function ProtectedLayout() {
             element={
               <AdminGuard>
                 <AuditLogsPage />
+              </AdminGuard>
+            }
+          />
+          <Route
+            path="/audit-logs/tasks/:taskId"
+            element={
+              <AdminGuard>
+                <TaskHistoryDetailPage />
+              </AdminGuard>
+            }
+          />
+          <Route
+            path="/audit-logs/:id"
+            element={
+              <AdminGuard>
+                <AuditLogDetailPage />
               </AdminGuard>
             }
           />
@@ -223,6 +259,14 @@ function ProtectedLayout() {
             element={
               <StaffGuard>
                 <TasksPage />
+              </StaffGuard>
+            }
+          />
+          <Route
+            path="/tasks/:taskId"
+            element={
+              <StaffGuard>
+                <TaskDetailPage />
               </StaffGuard>
             }
           />

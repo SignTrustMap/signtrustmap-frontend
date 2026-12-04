@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect, useLayoutEffect } from 'react'
 import { createPortal } from 'react-dom'
-import { CaretDown, Check } from '@phosphor-icons/react'
+import { CaretDown } from '@phosphor-icons/react'
 
 export interface OptionItem {
   value: string
@@ -257,20 +257,13 @@ export function CustomSelect({
                       {opt.icon && <span className="shrink-0">{opt.icon}</span>}
                       <span className="truncate flex-1">{opt.label}</span>
                     </div>
-                    <div className="flex items-center gap-2 shrink-0">
-                      {typeof opt.count === 'number' && (
+                    {typeof opt.count === 'number' && (
+                      <div className="flex items-center gap-2 shrink-0">
                         <span className="text-[11px] font-mono px-1.5 py-0.5 rounded-md bg-gray-100 dark:bg-white/10 text-gray-500 dark:text-gray-400 font-medium">
                           {opt.count}
                         </span>
-                      )}
-                      {isSelected && (
-                        <Check
-                          size={isSmall ? 12 : 14}
-                          weight="bold"
-                          className="shrink-0 text-[#007b8b] dark:text-[#00c4de]"
-                        />
-                      )}
-                    </div>
+                      </div>
+                    )}
                   </button>
                 )
               })}

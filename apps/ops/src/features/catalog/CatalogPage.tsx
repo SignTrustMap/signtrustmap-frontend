@@ -9,6 +9,7 @@ import {
 } from '@phosphor-icons/react'
 import { Pagination } from '@/components/common/Pagination'
 import { DataFilterBar } from '@/components/common/DataFilterBar'
+import CustomSelect from '@/components/common/CustomSelect'
 import PageHeader from '@/components/common/PageHeader'
 import { useAuth } from '@/features/auth/AuthContext'
 import type { CatalogEntry } from '@/data/catalogData'
@@ -27,6 +28,12 @@ import {
 } from './catalogUtils'
 
 const PAGE_SIZE_OPTIONS = [6, 12, 24]
+type CatalogStatusFilter = 'active' | 'all' | 'inactive'
+
+function parseStatusFilter(raw: string | null): CatalogStatusFilter {
+  if (raw === 'all' || raw === 'inactive') return raw
+  return 'active'
+}
 
 function parsePositiveInt(raw: string | null, fallback: number): number {
   if (!raw) return fallback
@@ -54,6 +61,7 @@ export default function CatalogPage() {
 
   // URL-derived filter and pagination state so reloads and shared links stay consistent
   const selectedCategory = searchParams.get('category') || 'all'
+  const statusFilter: CatalogStatusFilter = parseStatusFilter(searchParams.get('status'))
   const debouncedSearch = (searchParams.get('q') || '').trim()
   const sortBy: 'code' | 'name' = searchParams.get('sort') === 'name' ? 'name' : 'code'
   const currentPage = parsePositiveInt(searchParams.get('page'), 1)
@@ -91,6 +99,7 @@ export default function CatalogPage() {
       updates: {
         q?: string
         category?: string
+        status?: CatalogStatusFilter
         sort?: 'code' | 'name'
         page?: number
         size?: number
@@ -110,6 +119,11 @@ export default function CatalogPage() {
           if (updates.category !== undefined) {
             if (updates.category && updates.category !== 'all') next.set('category', updates.category)
             else next.delete('category')
+          }
+
+          if (updates.status !== undefined) {
+            if (updates.status !== 'active') next.set('status', updates.status)
+            else next.delete('status')
           }
 
           if (updates.sort !== undefined) {
@@ -325,12 +339,27 @@ export default function CatalogPage() {
     [categories, isEnglish]
   )
 
+  const statusCounts = useMemo(() => {
+    let active = 0
+    let inactive = 0
+    for (const item of catalog) {
+      if (item.status === 'Active') active += 1
+      else inactive += 1
+    }
+    return { active, inactive, all: catalog.length }
+  }, [catalog])
+
   const filterCategories = useMemo(() => {
+    const statusScoped = catalog.filter((item) => {
+      if (statusFilter === 'all') return true
+      return statusFilter === 'active' ? item.status === 'Active' : item.status !== 'Active'
+    })
+
     const list = [
       {
         id: 'all',
         label: t('catalog.cat_all', 'Tất cả'),
-        count: catalog.length,
+        count: statusScoped.length,
       },
     ]
 
@@ -338,16 +367,20 @@ export default function CatalogPage() {
       list.push({
         id: String(cat.id),
         label: isEnglish ? cat.nameEn : cat.nameVi,
-        count: catalog.filter((s) => s.categoryId === cat.id).length,
+        count: statusScoped.filter((s) => s.categoryId === cat.id).length,
       })
     }
 
     return list
-  }, [categories, catalog, isEnglish, t])
+  }, [categories, catalog, statusFilter, isEnglish, t])
 
   const filteredCatalog = useMemo(() => {
     const q = debouncedSearch.toLowerCase().trim()
     const list = catalog.filter((item) => {
+      const matchesStatus =
+        statusFilter === 'all' ||
+        (statusFilter === 'active' ? item.status === 'Active' : item.status !== 'Active')
+
       const matchesCategory =
         selectedCategory === 'all' ||
         (item.categoryId !== undefined
@@ -366,7 +399,7 @@ export default function CatalogPage() {
         item.aiPrompt?.toLowerCase().includes(q) ||
         item.osmMapping?.toLowerCase().includes(q)
 
-      return matchesCategory && matchesQuery
+      return matchesStatus && matchesCategory && matchesQuery
     })
 
     return list.sort((a, b) => {
@@ -375,7 +408,7 @@ export default function CatalogPage() {
       }
       return a.code.localeCompare(b.code, undefined, { numeric: true, sensitivity: 'base' })
     })
-  }, [catalog, selectedCategory, debouncedSearch, sortBy, getSignPrimaryName])
+  }, [catalog, statusFilter, selectedCategory, debouncedSearch, sortBy, getSignPrimaryName])
 
   const effectivePage = useMemo(() => {
     const totalPages = Math.max(1, Math.ceil(filteredCatalog.length / pageSize))
@@ -481,7 +514,7 @@ export default function CatalogPage() {
         onSearchChange={(val) => {
           setSearchQuery(val)
         }}
-        searchPlaceholder={t('catalog.search_placeholder', 'Tìm theo mã hiệu, tên biển hoặc mô tả...')}
+        searchPlaceholder={t('catalog.search_placeholder', 'Tìm theo mã hiệu hoặc tên biển...')}
         categoryFilterMode="select"
         categorySelectLabel={t('catalog.filter_category_label', 'Phân loại')}
         categories={filterCategories.map((cat) => ({
@@ -501,7 +534,26 @@ export default function CatalogPage() {
         onSelectSort={(val) => {
           updateQueryParams({ sort: val as 'code' | 'name', page: 1 })
         }}
-      />
+      >
+        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <span className="text-xs text-gray-500 dark:text-gray-400 shrink-0 whitespace-nowrap">
+            {t('catalog.filter_status_label', 'Trạng thái')}:
+          </span>
+          <CustomSelect
+            size="sm"
+            value={statusFilter}
+            onChange={(val) => {
+              updateQueryParams({ status: val as CatalogStatusFilter, page: 1 })
+            }}
+            options={[
+              { value: 'active', label: t('catalog.status_active', 'Hoạt động'), count: statusCounts.active },
+              { value: 'inactive', label: t('catalog.status_inactive', 'Không hoạt động'), count: statusCounts.inactive },
+              { value: 'all', label: t('catalog.status_all', 'Tất cả'), count: statusCounts.all },
+            ]}
+            className="w-40 sm:w-44 min-w-0"
+          />
+        </div>
+      </DataFilterBar>
 
       {isLoading ? (
         <div className="py-16 px-6 text-center space-y-3 rounded-2xl border border-gray-200 dark:border-white/10 bg-white dark:bg-[#0A171C] shadow-xs">

@@ -24,10 +24,6 @@ export default function MapPage() {
 
   const {
     mapContainerRef,
-    tileMode,
-    setTileMode,
-    getTileModeLabel,
-    isLoadingGis,
     userCoordinate,
     selectedDestination,
     isPlaceDetailOpen,
@@ -73,18 +69,14 @@ export default function MapPage() {
           </div>
         )}
 
-        {/* Google Maps Controls: Top-Right (Layer Switcher) & Bottom-Right (GPS + Zoom Stack) */}
+        {/* Google Maps Controls: Bottom-Right (GPS + Zoom Stack) */}
         <ProductMapFloatingControls
-          tileMode={tileMode}
-          onToggleTileMode={() => setTileMode((m) => (m === 'osm' ? 'esri' : 'osm'))}
           onRecenter={handleRecenter}
           onCenterOnUser={handleCenterOnUser}
           onZoomIn={handleZoomIn}
           onZoomOut={handleZoomOut}
           hasUserLocation={Boolean(userCoordinate)}
           hasActiveRoute={Boolean(activeRoute)}
-          getTileModeLabel={getTileModeLabel}
-          isLoadingGis={isLoadingGis}
           isDark={isDark}
         />
 

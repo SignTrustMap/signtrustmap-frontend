@@ -43,6 +43,7 @@ const REJECT_REASON_OPTIONS = [
 interface MissingSignInspectionModalProps {
   report: MissingSignTypeReport
   isHidden?: boolean
+  isPage?: boolean
   onClose: () => void
   onOpenMerge: (note?: string) => void
   onOpenEscalate?: () => void
@@ -174,6 +175,7 @@ type ActionType = 'MERGE' | 'ESCALATE' | 'RECAPTURE' | 'REJECT'
 export function MissingSignInspectionModal({
   report,
   isHidden = false,
+  isPage = false,
   onClose,
   onOpenMerge,
   onOpenEscalate,
@@ -355,37 +357,79 @@ export function MissingSignInspectionModal({
   else if (actionType === 'RECAPTURE') actionButtonText = 'Gửi yêu cầu chụp lại'
   else if (actionType === 'REJECT') actionButtonText = 'Xác nhận từ chối'
 
-  return (
-    <ModalPortal>
-      <div
-        className={`fixed inset-0 z-[100] ${isHidden ? 'hidden' : 'flex'} items-center justify-center p-3 sm:p-5 bg-black/60 backdrop-blur-xs overflow-y-auto`}
-        onClick={onClose}
-      >
-        <div
-          className="bg-white dark:bg-[#0A171C] border border-gray-200 dark:border-white/15 rounded-2xl shadow-2xl max-w-[980px] w-full max-h-[92vh] flex flex-col overflow-hidden my-auto text-xs text-gray-800 dark:text-gray-200"
-          onClick={(e) => e.stopPropagation()}
-        >
-          {/* ─── MODAL HEADER ─────────────────────────────────────────── */}
-          <div className="flex items-center justify-between px-5 py-3 border-b border-gray-200 dark:border-white/10 bg-gray-50/60 dark:bg-white/[0.02] shrink-0">
-            <div className="flex flex-wrap items-center gap-2 min-w-0">
-              <span className="font-semibold text-gray-900 dark:text-white">
-                {t('missing_signs.catalog_proposal', 'Đề xuất loại biển mới')}
-              </span>
-              <span className="text-gray-300 dark:text-gray-600">•</span>
-              <span className={`font-medium ${headerStatusConfig.textColor}`}>
-                {headerStatusConfig.label}
-              </span>
-            </div>
+  const confirmActionButton = (
+    <button
+      type="button"
+      onClick={handleConfirmAction}
+      disabled={isSubmitting || isSubmitDisabled}
+      className={`inline-flex items-center justify-center px-6 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer shadow-xs active:scale-98 ${
+        isSubmitDisabled || isSubmitting
+          ? 'bg-gray-200 dark:bg-white/10 text-gray-400 cursor-not-allowed'
+          : actionType === 'REJECT'
+            ? 'bg-red-600 hover:bg-red-700 text-white shadow-red-600/20'
+            : actionType === 'RECAPTURE'
+              ? 'bg-amber-600 hover:bg-amber-700 text-white shadow-amber-600/20'
+              : 'bg-[#007b8b] hover:bg-[#006471] dark:bg-[#00c4de] dark:hover:bg-[#00b2c9] text-white dark:text-black shadow-[#007b8b]/20'
+      }`}
+    >
+      {isSubmitting ? (
+        <span className="inline-flex items-center gap-1.5">
+          <CircleNotch size={14} className="animate-spin" />
+          <span>Đang xử lý...</span>
+        </span>
+      ) : (
+        <span>{actionButtonText}</span>
+      )}
+    </button>
+  )
 
+  const cardContent = (
+    <div
+      className={
+        isPage
+          ? 'bg-white dark:bg-[#0A171C] border border-[#E8E4E3] dark:border-white/10 rounded-2xl shadow-xs flex flex-col overflow-hidden text-xs text-gray-800 dark:text-gray-200'
+          : 'bg-white dark:bg-[#0A171C] border border-gray-200 dark:border-white/15 rounded-2xl shadow-2xl max-w-[980px] w-full max-h-[92vh] flex flex-col overflow-hidden my-auto text-xs text-gray-800 dark:text-gray-200'
+      }
+      onClick={isPage ? undefined : (e) => e.stopPropagation()}
+    >
+      {/* Header */}
+      <div
+        className={
+          isPage
+            ? 'px-4 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-3 border-b border-gray-100 dark:border-white/10'
+            : 'flex items-center justify-between px-5 py-3 border-b border-gray-200 dark:border-white/10 bg-gray-50/60 dark:bg-white/[0.02] shrink-0'
+        }
+      >
+        <div className="flex flex-wrap items-center gap-2.5 min-w-0">
+          {isPage && (
             <button
               type="button"
               onClick={onClose}
-              className="w-8 h-8 rounded-lg flex items-center justify-center text-gray-400 hover:text-gray-700 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-white/10 transition-colors cursor-pointer shrink-0 ml-2"
-              title="Đóng"
+              className="px-2.5 py-1 rounded-lg border border-gray-200 dark:border-white/10 hover:bg-gray-50 dark:hover:bg-white/5 text-xs font-bold text-gray-700 dark:text-gray-300 transition-colors cursor-pointer"
             >
-              <X size={18} weight="bold" />
+              ← {isEn ? 'Back' : 'Quay lại'}
             </button>
-          </div>
+          )}
+          <span className={isPage ? 'text-base sm:text-lg font-extrabold text-gray-900 dark:text-white' : 'font-semibold text-gray-900 dark:text-white'}>
+            {t('missing_signs.catalog_proposal', 'Đề xuất loại biển mới')}
+          </span>
+          <span className="text-gray-300 dark:text-gray-600">•</span>
+          <span className={`font-medium ${headerStatusConfig.textColor}`}>
+            {headerStatusConfig.label}
+          </span>
+        </div>
+
+        {!isPage && (
+          <button
+            type="button"
+            onClick={onClose}
+            className="w-8 h-8 rounded-lg flex items-center justify-center text-gray-400 hover:text-gray-700 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-white/10 transition-colors cursor-pointer shrink-0 ml-2"
+            title="Đóng"
+          >
+            <X size={18} weight="bold" />
+          </button>
+        )}
+      </div>
 
           {/* ─── MODAL BODY ───────────────────────────────────────────── */}
           <div className="p-4 sm:p-5 overflow-y-auto text-xs sm:text-sm flex-1">
@@ -759,6 +803,12 @@ export function MissingSignInspectionModal({
                         />
                       </div>
                     )}
+
+                    {isPage && (
+                      <div className="flex justify-end pt-2 border-t border-gray-200/70 dark:border-white/10">
+                        {confirmActionButton}
+                      </div>
+                    )}
                   </div>
                 )}
 
@@ -807,43 +857,37 @@ export function MissingSignInspectionModal({
             </div>
           </div>
 
-          {/* ─── MODAL FOOTER ─────────────────────────────────────────── */}
-          <div className="px-5 py-3 border-t border-gray-200 dark:border-white/10 bg-gray-50/80 dark:bg-white/[0.02] flex items-center justify-end gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={onClose}
-              className="px-5 py-2 text-xs font-bold rounded-xl bg-gray-100 hover:bg-gray-200 dark:bg-white/10 dark:hover:bg-white/15 text-gray-700 dark:text-gray-200 transition-colors cursor-pointer"
-            >
-              {t('missing_signs.btn_cancel', 'Hủy')}
-            </button>
-
-            {report.status === 'Open' && (
+          {/* Footer */}
+          {!isPage && (
+            <div className="px-5 py-3 border-t border-gray-200 dark:border-white/10 bg-gray-50/80 dark:bg-white/[0.02] flex items-center justify-end gap-2 shrink-0">
               <button
                 type="button"
-                onClick={handleConfirmAction}
-                disabled={isSubmitting || isSubmitDisabled}
-                className={`inline-flex items-center justify-center px-6 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer shadow-xs active:scale-98 ${isSubmitDisabled || isSubmitting
-                    ? 'bg-gray-200 dark:bg-white/10 text-gray-400 cursor-not-allowed'
-                    : actionType === 'REJECT'
-                      ? 'bg-red-600 hover:bg-red-700 text-white shadow-red-600/20'
-                      : actionType === 'RECAPTURE'
-                        ? 'bg-amber-600 hover:bg-amber-700 text-white shadow-amber-600/20'
-                        : 'bg-[#007b8b] hover:bg-[#006471] dark:bg-[#00c4de] dark:hover:bg-[#00b2c9] text-white dark:text-black shadow-[#007b8b]/20'
-                  }`}
+                onClick={onClose}
+                className="px-5 py-2 text-xs font-bold rounded-xl bg-gray-100 hover:bg-gray-200 dark:bg-white/10 dark:hover:bg-white/15 text-gray-700 dark:text-gray-200 transition-colors cursor-pointer"
               >
-                {isSubmitting ? (
-                  <span className="inline-flex items-center gap-1.5">
-                    <CircleNotch size={14} className="animate-spin" />
-                    <span>Đang xử lý...</span>
-                  </span>
-                ) : (
-                  <span>{actionButtonText}</span>
-                )}
+                {t('missing_signs.btn_cancel', 'Hủy')}
               </button>
-            )}
-          </div>
+
+              {report.status === 'Open' && confirmActionButton}
+            </div>
+          )}
         </div>
-      </div>
+  )
+
+  return (
+    <>
+      {isPage ? (
+        cardContent
+      ) : (
+        <ModalPortal>
+          <div
+            className={`fixed inset-0 z-[100] ${isHidden ? 'hidden' : 'flex'} items-center justify-center p-3 sm:p-5 bg-black/60 backdrop-blur-xs overflow-y-auto`}
+            onClick={onClose}
+          >
+            {cardContent}
+          </div>
+        </ModalPortal>
+      )}
 
       <UserProfileDetailModal
         userId={inspectingUser?.id || null}
@@ -851,7 +895,7 @@ export function MissingSignInspectionModal({
         isEn={isEn}
         onClose={() => setInspectingUser(null)}
       />
-    </ModalPortal>
+    </>
   )
 }
 export default MissingSignInspectionModal

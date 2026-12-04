@@ -44,7 +44,7 @@ function getStatusMeta(status?: string, isEn = false) {
       }
     case 'BANNED':
       return {
-        label: isEn ? 'Banned' : 'Đã cấm',
+        label: isEn ? 'Banned' : 'Đã khóa',
         textColor: 'text-red-700 dark:text-red-400 font-medium',
       }
     default:
@@ -488,7 +488,7 @@ export function UserProfileDetailModal({
                         : 'bg-white/60 dark:bg-black/20 border-gray-200 dark:border-white/10 text-gray-400 dark:text-gray-500'
                         }`}
                     >
-                      {isEn ? 'Banned' : 'Đã cấm'}
+                      {isEn ? 'Banned' : 'Đã khóa'}
                     </div>
                   </div>
                 </div>
@@ -660,15 +660,6 @@ export function UserProfileDetailModal({
           </div>
 
           {/* Modal Footer */}
-          <div className="flex items-center justify-end px-5 py-3 border-t border-gray-200 dark:border-white/10 bg-gray-50/60 dark:bg-white/[0.02] shrink-0">
-            <button
-              type="button"
-              onClick={onClose}
-              className="px-4 py-2 rounded-xl border border-gray-200 dark:border-white/15 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-white/5 font-semibold transition-colors cursor-pointer"
-            >
-              {isEn ? 'Close' : 'Đóng'}
-            </button>
-          </div>
         </div>
       </div>
     </ModalPortal>
