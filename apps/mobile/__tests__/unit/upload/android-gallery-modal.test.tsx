@@ -510,4 +510,42 @@ describe('AndroidGalleryModal Component', () => {
       })
     );
   });
+
+  it('sorts albums by latest media modificationTime descending', async () => {
+    (LegacyMediaLibrary.getAlbumsAsync as jest.Mock).mockResolvedValueOnce([
+      { id: 'album-old', title: 'Old Album', assetCount: 5 },
+      { id: 'album-fallback', title: 'Fallback Album', assetCount: 2 },
+      { id: 'album-new', title: 'New Demo', assetCount: 3 },
+    ]);
+
+    (LegacyMediaLibrary.getAssetsAsync as jest.Mock).mockImplementation(async (options?: any) => {
+      if (options?.album === 'album-old' && options?.first === 1) {
+        return { assets: [{ id: 'a-old', modificationTime: 1000 }], endCursor: '1', hasNextPage: false };
+      }
+      if (options?.album === 'album-new' && options?.first === 1) {
+        return { assets: [{ id: 'a-new', modificationTime: 5000 }], endCursor: '1', hasNextPage: false };
+      }
+      if (options?.album === 'album-fallback' && options?.first === 1) {
+        throw new Error('album query failed');
+      }
+      return { assets: mockAssets, endCursor: '4', hasNextPage: false };
+    });
+
+    const { getAllByLabelText } = await render(
+      <AndroidGalleryModal
+        visible={true}
+        onClose={mockOnClose}
+        onConfirm={mockOnConfirm}
+      />
+    );
+
+    await waitFor(() => {
+      const albumButtons = getAllByLabelText(/^Album /);
+      expect(albumButtons.map((btn) => btn.props.accessibilityLabel)).toEqual([
+        'Album New Demo',
+        'Album Old Album',
+        'Album Fallback Album',
+      ]);
+    });
+  });
 });
