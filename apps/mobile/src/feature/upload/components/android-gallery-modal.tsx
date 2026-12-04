@@ -48,7 +48,45 @@ import {
 } from '../types/survey-media';
 
 const ANDROID_GALLERY_PAGE_SIZE = 60;
+const ALBUM_TIMESTAMP_BATCH_SIZE = 8;
 const CAMERA_TILE_ID = '__camera_tile__';
+
+async function getAlbumLatestTimestamp(albumId: string): Promise<number> {
+  try {
+    const page = await LegacyMediaLibrary.getAssetsAsync({
+      album: albumId,
+      first: 1,
+      mediaType: [LegacyMediaLibrary.MediaType.photo, LegacyMediaLibrary.MediaType.video],
+      sortBy: [[LegacyMediaLibrary.SortBy.modificationTime, false]],
+    });
+    const latestAsset = page?.assets?.[0];
+    return latestAsset?.modificationTime ?? latestAsset?.creationTime ?? 0;
+  } catch {
+    return 0;
+  }
+}
+
+async function sortAlbumsByLatestMedia(
+  albums: LegacyMediaLibrary.Album[],
+): Promise<LegacyMediaLibrary.Album[]> {
+  const entries: Array<{ album: LegacyMediaLibrary.Album; latestTimestamp: number }> = [];
+
+  for (let i = 0; i < albums.length; i += ALBUM_TIMESTAMP_BATCH_SIZE) {
+    const batch = albums.slice(i, i + ALBUM_TIMESTAMP_BATCH_SIZE);
+    const batchResults = await Promise.all(
+      batch.map(async (album) => ({
+        album,
+        latestTimestamp: await getAlbumLatestTimestamp(album.id),
+      })),
+    );
+    entries.push(...batchResults);
+  }
+
+  entries.sort(
+    (a, b) => b.latestTimestamp - a.latestTimestamp || a.album.title.localeCompare(b.album.title),
+  );
+  return entries.map((entry) => entry.album);
+}
 
 type GalleryGridItem =
   | { id: typeof CAMERA_TILE_ID; isCamera: true }
@@ -91,7 +129,8 @@ export function AndroidGalleryModal({
         includeSmartAlbums: true,
       });
       const validAlbums = (userAlbums || []).filter((a) => (a.assetCount ?? 0) > 0);
-      setAlbums(validAlbums);
+      const sortedAlbums = await sortAlbumsByLatestMedia(validAlbums);
+      setAlbums(sortedAlbums);
     } catch (err) {
       console.warn('[Surveyor] Unable to load media albums:', err);
     }
