@@ -51,6 +51,7 @@ export interface VerifiedMapSign {
     signCode: string
     nameEn: string
     nameVi?: string
+    representativeImageKey?: string | null
   }
 }
 

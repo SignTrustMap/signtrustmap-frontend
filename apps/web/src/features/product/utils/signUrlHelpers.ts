@@ -106,12 +106,16 @@ export function toRouteSign(sign: VerifiedMapSign): RouteSign {
   const signCode = sign.signType?.signCode ?? ''
   const nameEn = sign.signType?.nameEn ?? ''
   const nameVi = sign.signType?.nameVi ?? ''
+  const representativeImage = sign.signType?.representativeImageKey?.trim()
+  const imageUrl = representativeImage && (
+    /^https?:\/\//i.test(representativeImage) ? representativeImage : resolveImageUrl(representativeImage)
+  )
   const name = nameVi || nameEn || signCode || 'Biển báo giao thông'
 
   return {
     id: sign.id,
     coordinate: [sign.longitude, sign.latitude],
-    imageUrl: resolveRepresentativeSignUrl(nameEn, signCode),
+    imageUrl: imageUrl || resolveRepresentativeSignUrl(nameEn, signCode),
     actualCropUrl: resolveImageUrl(sign.signCropUrl),
     name,
     signCode,
