@@ -276,17 +276,6 @@ export function MissionsScreen({ initialRole = 'driver' }: MissionsScreenProps) 
     return items;
   }, [missionsData, streak]);
 
-  // Tab Badge counts: number of incomplete missions
-  const dailyPendingCount = dailyRoleTasks.filter((t) => !t.isCompleted && !t.claimed).length;
-  const weeklyPendingCount = weeklyMissions.filter((m) => !m.isCompleted).length;
-  const globalPendingCount = globalMissions.filter((m) => !m.isCompleted).length;
-
-  const tabBadgeCounts: Record<MissionTabType, number> = {
-    daily: dailyPendingCount,
-    weekly: weeklyPendingCount,
-    global: globalPendingCount,
-  };
-
   // Duolingo-style flame pop animation every time the screen loads
   const [flameScale] = useState(() => new Animated.Value(1));
 
@@ -443,7 +432,6 @@ export function MissionsScreen({ initialRole = 'driver' }: MissionsScreenProps) 
             {MISSION_TABS.map((tab, index) => {
               const isActive = activeTab === tab.key;
               const isLast = index === MISSION_TABS.length - 1;
-              const pendingCount = tabBadgeCounts[tab.key];
 
               return (
                 <Pressable
@@ -476,8 +464,6 @@ export function MissionsScreen({ initialRole = 'driver' }: MissionsScreenProps) 
                   >
                     {tab.label}
                   </Text>
-
-                  {pendingCount > 0 ? <Badge count={pendingCount} size="sm" /> : null}
                 </Pressable>
               );
             })}

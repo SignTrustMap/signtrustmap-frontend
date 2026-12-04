@@ -44,17 +44,14 @@ export interface RewardRuleItem {
   updatedAt?: string
 }
 
-export interface CreateRewardRuleInput {
-  activityType: string
-  baseAmount: number
-  dailyLimit: number
+export interface UpdateRewardRuleInput {
+  baseAmount?: number
+  dailyLimit?: number
   multiplierConfig?: Record<string, any>
   isActive?: boolean
   effectiveFrom?: string
   effectiveTo?: string
 }
-
-export interface UpdateRewardRuleInput extends Partial<CreateRewardRuleInput> {}
 
 export interface TopupPackageAdminItem {
   id: number
@@ -95,6 +92,56 @@ export interface FreezeWalletInput {
   reason: string
 }
 
+export type PaymentOrderStatus = 'PENDING' | 'SUCCESS' | 'FAILED' | 'EXPIRED'
+
+export interface AdminPaymentOrderItem {
+  id: string
+  orderCode: string
+  userId: string
+  user?: {
+    id: string
+    email?: string
+    fullName?: string
+  } | null
+  packageId?: number | null
+  package?: {
+    id: number
+    packageName: string
+  } | null
+  amountVnd: number | string
+  creditAmount: number
+  gateway: string
+  status: PaymentOrderStatus | string
+  createdAt: string
+  updatedAt: string
+}
+
+export interface PaymentOrdersSummaryResponse {
+  totalOrders: number
+  totalSettledAmountVnd?: number
+  totalSettledCredits?: number
+  byStatus?: Record<string, { count: number; amountVnd: number }>
+  byGateway?: Record<string, { total: number; settled: number; settledAmountVnd: number }>
+}
+
+export interface PaginatedPaymentOrdersResponse {
+  items: AdminPaymentOrderItem[]
+  total: number
+  page: number
+  pageSize: number
+  totalPages: number
+}
+
+export interface QueryAdminPaymentOrdersParams {
+  page?: number
+  pageSize?: number
+  status?: string
+  gateway?: string
+  search?: string
+  sortBy?: 'createdAt' | 'updatedAt' | 'amountVnd' | 'status'
+  sortOrder?: 'ASC' | 'DESC'
+}
+
 export interface CreditApprovalQueryParams {
   status?: string
   role?: string
@@ -125,10 +172,6 @@ export const economyService = {
 
   getRuleById: async (id: number): Promise<RewardRuleItem> => {
     return http.get<RewardRuleItem>(API_ENDPOINTS.ECONOMY.RULE_DETAIL(id))
-  },
-
-  createRule: async (data: CreateRewardRuleInput): Promise<RewardRuleItem> => {
-    return http.post<RewardRuleItem>(API_ENDPOINTS.ECONOMY.RULES, data)
   },
 
   updateRule: async (id: number, data: UpdateRewardRuleInput): Promise<RewardRuleItem> => {
@@ -271,6 +314,52 @@ export const economyService = {
     return http.delete<{ deleted: boolean; hardDeleted?: boolean; id: number; isActive?: boolean }>(
       API_ENDPOINTS.ECONOMY.TOPUP_PACKAGE_DETAIL(id),
       { params: { hard: hard ? 'true' : 'false' } }
+    )
+  },
+
+  cleanupCustomTopupPackages: async (): Promise<{ deactivated: number; deleted: number }> => {
+    return http.post<{ deactivated: number; deleted: number }>(
+      API_ENDPOINTS.ECONOMY.TOPUP_PACKAGES_CLEANUP
+    )
+  },
+
+  // ── Admin Payment Orders ─────────────────────────────────────────
+  getPaymentOrdersSummary: async (params?: {
+    from?: string
+    to?: string
+  }): Promise<PaymentOrdersSummaryResponse> => {
+    return http.get<PaymentOrdersSummaryResponse>(API_ENDPOINTS.ECONOMY.PAYMENT_ORDERS_SUMMARY, {
+      params,
+    })
+  },
+
+  getPaymentOrders: async (
+    params?: QueryAdminPaymentOrdersParams
+  ): Promise<PaginatedPaymentOrdersResponse> => {
+    return http.get<PaginatedPaymentOrdersResponse>(API_ENDPOINTS.ECONOMY.PAYMENT_ORDERS, {
+      params,
+    })
+  },
+
+  getPaymentOrderDetail: async (id: string): Promise<AdminPaymentOrderItem & Record<string, any>> => {
+    return http.get<AdminPaymentOrderItem & Record<string, any>>(
+      API_ENDPOINTS.ECONOMY.PAYMENT_ORDER_DETAIL(id)
+    )
+  },
+
+  updatePaymentOrderStatus: async (
+    id: string,
+    data: { status: 'SUCCESS' | 'FAILED' | 'EXPIRED'; reason: string }
+  ): Promise<AdminPaymentOrderItem> => {
+    return http.patch<AdminPaymentOrderItem>(API_ENDPOINTS.ECONOMY.PAYMENT_ORDER_STATUS(id), data)
+  },
+
+  expireStalePaymentOrders: async (
+    olderThanMinutes = 60
+  ): Promise<{ expiredCount: number }> => {
+    return http.post<{ expiredCount: number }>(
+      API_ENDPOINTS.ECONOMY.PAYMENT_ORDERS_EXPIRE_STALE,
+      { olderThanMinutes }
     )
   },
 }

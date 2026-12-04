@@ -93,6 +93,7 @@ jest.mock('expo-file-system/legacy', () => ({
     MULTIPART: 1,
     BINARY_CONTENT: 0,
   },
+  getInfoAsync: jest.fn(async () => ({ exists: true, size: 1024 * 100 })),
   uploadAsync: (...args: any[]) => mockUploadAsync(...args),
 }));
 
@@ -100,6 +101,7 @@ const mockLaunchCameraAsync = jest.fn();
 const mockLaunchImageLibraryAsync = jest.fn();
 const mockRequestCameraPermissionsAsync = jest.fn();
 jest.mock('expo-image-picker', () => ({
+  UIImagePickerPresentationStyle: { PAGE_SHEET: 'pageSheet' },
   launchCameraAsync: () => mockLaunchCameraAsync(),
   launchImageLibraryAsync: () => mockLaunchImageLibraryAsync(),
   requestCameraPermissionsAsync: () => mockRequestCameraPermissionsAsync(),
@@ -107,8 +109,9 @@ jest.mock('expo-image-picker', () => ({
 
 jest.mock('expo-media-library/legacy', () => ({
   MediaType: { photo: 'photo', video: 'video' },
-  SortBy: { creationTime: 'creationTime' },
+  SortBy: { creationTime: 'creationTime', modificationTime: 'modificationTime' },
   requestPermissionsAsync: jest.fn(async () => ({ status: 'granted' })),
+  getAlbumsAsync: jest.fn(async () => []),
   getAssetsAsync: jest.fn(async () => ({
     assets: [
       {
@@ -577,9 +580,12 @@ describe('Revalidation Feature End-to-End Integration Tests', () => {
         fireEvent.press(uploadArea);
       });
 
-      const assetItem = await findByLabelText('Select field-inspection.jpg');
+      const assetItem = await findByLabelText('Chọn field-inspection.jpg');
       await act(async () => {
         fireEvent.press(assetItem);
+      });
+      await act(async () => {
+        fireEvent.press(getByLabelText('Xác nhận chọn 1 tệp'));
       });
 
       // 2. Stamp live device GPS
@@ -659,9 +665,12 @@ describe('Revalidation Feature End-to-End Integration Tests', () => {
       await act(async () => {
         fireEvent.press(getByLabelText('Chọn ảnh từ thư viện.'));
       });
-      const assetItem = await findByLabelText('Select field-inspection.jpg');
+      const assetItem = await findByLabelText('Chọn field-inspection.jpg');
       await act(async () => {
         fireEvent.press(assetItem);
+      });
+      await act(async () => {
+        fireEvent.press(getByLabelText('Xác nhận chọn 1 tệp'));
       });
       const stampGpsBtn = await findByLabelText('Sử dụng GPS thiết bị hiện tại');
       await act(async () => {

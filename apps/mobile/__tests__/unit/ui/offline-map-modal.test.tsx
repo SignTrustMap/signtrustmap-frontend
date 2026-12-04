@@ -72,7 +72,7 @@ describe('OfflineMapModal', () => {
       <OfflineMapModal onClose={handleClose} visible={true} />,
     );
 
-    expect(await findByText('Bản đồ ngoại tuyến (PMTiles)')).toBeTruthy();
+    expect(await findByText('Bản đồ ngoại tuyến')).toBeTruthy();
     expect(await findByText('Bản đồ Việt Nam (PMTiles Offline)')).toBeTruthy();
     expect(await findByText('Khu vực Miền Bắc & Hà Nội')).toBeTruthy();
 
@@ -82,9 +82,7 @@ describe('OfflineMapModal', () => {
   });
 
   it('allows starting download on an uninstalled pack', async () => {
-    const { getByLabelText } = await render(
-      <OfflineMapModal onClose={jest.fn()} visible={true} />,
-    );
+    const { getByLabelText } = await render(<OfflineMapModal onClose={jest.fn()} visible={true} />);
 
     const downloadBtn = getByLabelText('Tải xuống gói bản đồ Bản đồ Việt Nam (PMTiles Offline)');
     await act(async () => {

@@ -319,9 +319,7 @@ export function OfflineMapModal({ visible, onClose, accessToken }: OfflineMapMod
             <View style={styles.headerTitleGroup}>
               <View style={styles.headerTitleRow}>
                 <MaterialCommunityIcons color={theme.primary} name="map-marker-down" size={22} />
-                <Text style={[styles.headerTitle, { color: theme.text }]}>
-                  Bản đồ ngoại tuyến (PMTiles)
-                </Text>
+                <Text style={[styles.headerTitle, { color: theme.text }]}>Bản đồ ngoại tuyến</Text>
               </View>
               <Text style={[styles.headerSubtitle, { color: theme.placeholder }]}>
                 Đã tải: {totalInstalledSizeFormatted}

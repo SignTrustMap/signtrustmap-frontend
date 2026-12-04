@@ -1,11 +1,10 @@
 import { useState, useEffect, useCallback } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link } from 'react-router-dom'
 import { useAuth } from '@/features/auth/AuthContext'
 import { useTranslation } from 'react-i18next'
 import PageHeader from '@/components/common/PageHeader'
 import { ArrowsClockwise } from '@phosphor-icons/react'
 import {
-  AiopsService,
   auditService,
   candidatesService,
   catalogService,
@@ -13,18 +12,14 @@ import {
   revalidationService,
   userService,
   type AuditLogRecord,
-  type MetricItem,
   type MissingTypeReportItem,
   type ModerationCaseItem,
-  type ModelVersionItem,
   type PlatformUsersSummary,
   type RevalidationTasksSummary,
 } from '@/api/services'
 import {
-  ClassifierVersionsChartCard,
   DonutChartCard,
   SimpleHorizontalBarCard,
-  type ClassifierVersionMetricPoint,
   type DonutSegment,
   type SimpleBarItem,
 } from './components/DashboardCharts'
@@ -32,7 +27,7 @@ import {
 interface KpiCardItem {
   label: string
   value: string
-  subtext: string
+  subtext?: string
   to: string
   accent?: 'default' | 'warning'
 }
@@ -71,32 +66,6 @@ function formatCount(value?: number | null): string {
   return Number(value).toLocaleString('vi-VN')
 }
 
-function pickMetricValue(metrics: MetricItem[], metricName: string): number | null {
-  const byName = metrics.filter((m) => m.metric_name === metricName)
-  if (byName.length === 0) return null
-  const testMatch = byName.find((m) => String(m.split || '').toUpperCase() === 'TEST')
-  const valMatch = byName.find((m) => String(m.split || '').toUpperCase() === 'VAL')
-  const picked = testMatch ?? valMatch ?? byName[0]
-  return typeof picked.metric_value === 'number' && !Number.isNaN(picked.metric_value)
-    ? picked.metric_value
-    : null
-}
-
-function selectVersionsForChart(versions: ModelVersionItem[], limit = 10): ModelVersionItem[] {
-  const sortedAsc = [...versions].sort((a, b) => {
-    const tA = a.created_at ? new Date(a.created_at).getTime() : 0
-    const tB = b.created_at ? new Date(b.created_at).getTime() : 0
-    return tA - tB || a.id - b.id
-  })
-  if (sortedAsc.length <= limit) return sortedAsc
-  const recent = sortedAsc.slice(-limit)
-  const activeVer = sortedAsc.find((v) => v.is_active)
-  if (activeVer && !recent.some((v) => v.id === activeVer.id)) {
-    return [activeVer, ...recent.slice(1)]
-  }
-  return recent
-}
-
 function KpiGrid({ items, isLoading }: { items: KpiCardItem[]; isLoading: boolean }) {
   return (
     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -119,15 +88,17 @@ function KpiGrid({ items, isLoading }: { items: KpiCardItem[]; isLoading: boolea
               <div className="mt-3 text-2xl sm:text-3xl font-extrabold text-gray-900 dark:text-white tracking-tight font-mono">
                 {kpi.value}
               </div>
-              <div
-                className={`mt-2 text-xs font-medium truncate ${
-                  kpi.accent === 'warning'
-                    ? 'text-amber-600 dark:text-amber-400'
-                    : 'text-gray-500 dark:text-gray-400'
-                }`}
-              >
-                {kpi.subtext}
-              </div>
+              {kpi.subtext && (
+                <div
+                  className={`mt-2 text-xs font-medium truncate ${
+                    kpi.accent === 'warning'
+                      ? 'text-amber-600 dark:text-amber-400'
+                      : 'text-gray-500 dark:text-gray-400'
+                  }`}
+                >
+                  {kpi.subtext}
+                </div>
+              )}
             </>
           )}
         </Link>
@@ -158,7 +129,6 @@ function ListSkeleton({ rows = 4 }: { rows?: number }) {
 export default function DashboardPage() {
   const { user } = useAuth()
   const { t, i18n } = useTranslation('ops')
-  const navigate = useNavigate()
   const isEn = i18n.language?.startsWith('en')
   const isAdmin = user?.role === 'admin'
 
@@ -168,9 +138,6 @@ export default function DashboardPage() {
     lowReliabilityCount: 0,
     auditLogs: [],
   })
-  const [classifierVersions, setClassifierVersions] = useState<ClassifierVersionMetricPoint[]>([])
-  const [isClassifierLoading, setIsClassifierLoading] = useState(false)
-  const [classifierError, setClassifierError] = useState(false)
   const [staffData, setStaffData] = useState<StaffDashboardState>({
     pendingCandidates: 0,
     inReviewCandidates: 0,
@@ -183,47 +150,8 @@ export default function DashboardPage() {
     openCases: [],
   })
 
-  const loadClassifierVersions = useCallback(async () => {
-    if (!isAdmin) return
-    setIsClassifierLoading(true)
-    setClassifierError(false)
-    try {
-      const list = await AiopsService.getClassifierVersions()
-      if (!Array.isArray(list) || list.length === 0) {
-        setClassifierVersions([])
-        return
-      }
-      const selected = selectVersionsForChart(list, 10)
-      const evalResults = await Promise.allSettled(
-        selected.map((v) => AiopsService.getClassifierEvaluation(v.id))
-      )
-      const points: ClassifierVersionMetricPoint[] = selected.map((v, idx) => {
-        const res = evalResults[idx]
-        const metrics =
-          res?.status === 'fulfilled' && Array.isArray(res.value?.metrics) ? res.value.metrics : []
-        return {
-          id: v.id,
-          versionTag: v.version_tag,
-          isActive: v.is_active,
-          top1Accuracy: pickMetricValue(metrics, 'top1_accuracy'),
-          top5Accuracy: pickMetricValue(metrics, 'top5_accuracy'),
-          macroF1: pickMetricValue(metrics, 'macro_f1'),
-        }
-      })
-      setClassifierVersions(points)
-    } catch {
-      setClassifierError(true)
-      setClassifierVersions([])
-    } finally {
-      setIsClassifierLoading(false)
-    }
-  }, [isAdmin])
-
   const loadDashboard = useCallback(async () => {
     setIsLoading(true)
-    if (isAdmin) {
-      loadClassifierVersions()
-    }
     try {
       if (isAdmin) {
         const [summaryRes, lowRelRes, logsRes] = await Promise.allSettled([
@@ -281,7 +209,7 @@ export default function DashboardPage() {
     } finally {
       setIsLoading(false)
     }
-  }, [isAdmin, loadClassifierVersions])
+  }, [isAdmin])
 
   useEffect(() => {
     loadDashboard()
@@ -304,23 +232,23 @@ export default function DashboardPage() {
 
   if (isAdmin) {
     const s = adminData.summary
-    const staffAndReviewers = (s?.usersByRole?.staff ?? 0) + (s?.usersByRole?.reviewer ?? 0)
     const navTotal = s?.navigationSummary?.totalSessions ?? 0
     const navCompleted = s?.navigationSummary?.completedSessions ?? 0
     const navCompletionRate = navTotal > 0 ? Number(((navCompleted / navTotal) * 100).toFixed(1)) : 0
 
     const adminKpis: KpiCardItem[] = [
       {
-        label: t('dashboard.kpi_admin_users_label'),
+        label: t('dashboard.kpi_admin_users_label', isEn ? 'Total Users' : 'Tổng người dùng'),
         value: formatCount(s?.totalUsers ?? 0),
         subtext: `${t('dashboard.active_users', isEn ? 'Active' : 'Đang hoạt động')}: ${formatCount(s?.usersByStatus?.active ?? 0)}`,
         to: '/users',
       },
       {
-        label: t('dashboard.kpi_admin_staff_label'),
-        value: formatCount(staffAndReviewers),
-        subtext: `${t('dashboard.admin_count', isEn ? 'Admin' : 'Quản trị viên')}: ${formatCount(s?.usersByRole?.admin ?? 0)}`,
-        to: '/roles',
+        label: t('dashboard.kpi_admin_security_label', isEn ? 'Low Reliability Users' : 'Người dùng độ tin cậy thấp'),
+        value: formatCount(adminData.lowReliabilityCount),
+        subtext: `${t('dashboard.banned_users', isEn ? 'Banned' : 'Đã khóa')}: ${formatCount(s?.usersByStatus?.banned ?? 0)}`,
+        to: '/users',
+        accent: adminData.lowReliabilityCount > 0 ? 'warning' : 'default',
       },
       {
         label: t('dashboard.kpi_admin_signs_label', isEn ? 'Verified Signs' : 'Biển báo đã xác minh'),
@@ -329,37 +257,36 @@ export default function DashboardPage() {
         to: '/catalog',
       },
       {
-        label: t('dashboard.kpi_admin_security_label'),
-        value: formatCount(adminData.lowReliabilityCount),
-        subtext: `${t('dashboard.banned_users', isEn ? 'Banned' : 'Đã khóa')}: ${formatCount(s?.usersByStatus?.banned ?? 0)}`,
+        label: t('dashboard.kpi_admin_reviews_label', isEn ? 'Review Votes' : 'Lượt kiểm duyệt'),
+        value: formatCount(s?.reviewsSummary?.totalVotesCast ?? 0),
+        subtext: `${t('dashboard.metric_pending_consensus', isEn ? 'Pending consensus' : 'Chờ đồng thuận')}: ${formatCount(s?.reviewsSummary?.totalPendingConsensus ?? 0)}`,
         to: '/users',
-        accent: adminData.lowReliabilityCount > 0 ? 'warning' : 'default',
       },
     ]
 
     const roleSegments: DonutSegment[] = [
       {
-        label: t('dashboard.legend_driver'),
+        label: t('dashboard.legend_driver', 'Driver'),
         value: s?.usersByRole?.driver ?? 0,
         color: '#00c4de',
       },
       {
-        label: t('dashboard.legend_surveyor'),
+        label: t('dashboard.legend_surveyor', 'Surveyor'),
         value: s?.usersByRole?.surveyor ?? 0,
         color: '#10b981',
       },
       {
-        label: t('dashboard.role_reviewer', isEn ? 'Reviewer' : 'Kiểm duyệt viên'),
+        label: t('dashboard.role_reviewer', 'Reviewer'),
         value: s?.usersByRole?.reviewer ?? 0,
         color: '#6366f1',
       },
       {
-        label: t('dashboard.role_staff', isEn ? 'Staff' : 'Nhân viên'),
+        label: t('dashboard.role_staff', 'Staff'),
         value: s?.usersByRole?.staff ?? 0,
         color: '#f59e0b',
       },
       {
-        label: t('dashboard.role_admin', isEn ? 'Admin' : 'Quản trị viên'),
+        label: t('dashboard.role_admin', 'Admin'),
         value: s?.usersByRole?.admin ?? 0,
         color: '#64748b',
       },
@@ -422,10 +349,10 @@ export default function DashboardPage() {
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-stretch">
           <DonutChartCard
-            title={t('dashboard.chart_donut_admin_title')}
+            title={t('dashboard.chart_donut_admin_title', isEn ? 'User Breakdown' : 'Phân bổ người dùng')}
             segments={roleSegments}
             total={s?.totalUsers ?? 0}
-            centerLabel={t('dashboard.total_label', isEn ? 'Total' : 'Tổng')}
+            centerLabel={t('dashboard.account_unit', isEn ? 'Users' : 'Người dùng')}
             footerItems={adminDonutFooter}
             actionLabel={viewAllLabel}
             actionTo="/users"
@@ -438,22 +365,6 @@ export default function DashboardPage() {
             isLoading={isLoading}
           />
         </div>
-
-        <ClassifierVersionsChartCard
-          title={t('dashboard.classifier_versions_chart_title', isEn ? 'Classifier Version Comparison' : 'So sánh phiên bản Classifier')}
-          versions={classifierVersions}
-          isLoading={isClassifierLoading}
-          error={classifierError}
-          actionLabel={viewAllLabel}
-          actionTo="/mlops?tab=versions"
-          onSelectVersion={(versionId) => navigate(`/mlops/classifier/versions/${versionId}`)}
-          labels={{
-            active: 'Active',
-            loading: t('dashboard.loading', isEn ? 'Loading...' : 'Đang tải...'),
-            empty: t('dashboard.classifier_empty', isEn ? 'No classifier versions found.' : 'Chưa có phiên bản classifier nào.'),
-            unavailable: t('dashboard.classifier_unavailable', isEn ? 'AI server is unreachable.' : 'Không thể kết nối máy chủ AI.'),
-          }}
-        />
 
         <div className="bg-white dark:bg-[#0A171C] border border-[#E8E4E3] dark:border-white/10 rounded-2xl p-5 shadow-xs space-y-3">
           <div className="flex items-center justify-between gap-2">

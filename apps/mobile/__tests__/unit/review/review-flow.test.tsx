@@ -369,7 +369,7 @@ describe('Review Flow: Comprehensive Unit Test Suite', () => {
       const { getByText, getByLabelText } = await render(<WorkScreen currentRole="reviewer" />);
 
       expect(getByText('Duyệt khảo sát')).toBeTruthy();
-      expect(getByText('3 MỚI')).toBeTruthy();
+      expect(getByText('3')).toBeTruthy();
       expect(getByText('Duyệt tái thẩm định')).toBeTruthy();
       expect(getByText('Tra cứu biển báo giao thông')).toBeTruthy();
 

@@ -71,6 +71,12 @@ export const API_ENDPOINTS = {
     TOPUP_CUSTOM: '/api/v1/wallet/top-up/custom',
     PAYMENT_METHODS: '/api/v1/wallet/payment-methods',
   },
+  PAYMENTS: {
+    PACKAGES: '/api/v1/payments/packages',
+    MY_ORDERS: '/api/v1/payments/orders/me',
+    MY_ORDER_DETAIL: (orderCode: string) =>
+      `/api/v1/payments/orders/me/${encodeURIComponent(orderCode)}`,
+  },
   TASKS: {
     REVALIDATION_LIST: '/api/v1/tasks/revalidations',
     SUBMIT_VOTE: (taskId: string) => `/api/v1/tasks/revalidations/${taskId}/vote`,

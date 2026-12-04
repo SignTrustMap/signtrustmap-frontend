@@ -131,10 +131,11 @@ describe('AndroidGalleryModal Branch Coverage', () => {
     await fireEvent.press(screen.getByLabelText('Album Camera')); // same album no-op
     await fireEvent.press(screen.getByLabelText('Tất cả ảnh và video'));
 
-    // Camera denied -> then granted + capture with EXIF & freshGps fallback
+    // Camera denied -> re-prompts on retry without leaving an error message
     mockEnsureCam.mockResolvedValueOnce(false);
     await fireEvent.press(screen.getByLabelText('Chụp ảnh mới'));
-    expect(screen.getByText('Ứng dụng cần quyền camera để chụp ảnh.')).toBeTruthy();
+    expect(ImagePicker.launchCameraAsync).not.toHaveBeenCalled();
+    expect(screen.queryByText('Ứng dụng cần quyền camera để chụp ảnh.')).toBeNull();
 
     mockEnsureCam.mockResolvedValueOnce(true);
     mockFetchGps.mockResolvedValueOnce({ latitude: 10.77, longitude: 106.7, heading: 45, accuracy: 5 });

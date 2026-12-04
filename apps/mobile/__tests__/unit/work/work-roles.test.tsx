@@ -203,10 +203,10 @@ describe('Work Roles & Component Architecture Test Suite', () => {
 
       expect(getByText('Nhiệm vụ và tiện ích')).toBeTruthy();
       expect(getByText('Lịch sử di chuyển')).toBeTruthy();
-      expect(getByText('9+')).toBeTruthy();
-      expect(getByLabelText('Lịch sử di chuyển, 12 items')).toBeTruthy();
+      expect(getByLabelText('Lịch sử di chuyển')).toBeTruthy();
       expect(getByText('Tra cứu biển báo')).toBeTruthy();
       expect(getByText('Nhiệm vụ')).toBeTruthy();
+      expect(getByLabelText('Nhiệm vụ')).toBeTruthy();
     });
 
     it('navigates to /work/navigation-history when pressing history badge', async () => {
@@ -239,8 +239,8 @@ describe('Work Roles & Component Architecture Test Suite', () => {
     it('uses fallback prop driverSessionsTotal when provided', async () => {
       const { getByText, getByLabelText } = await render(<DriverWork driverSessionsTotal={99} />);
 
-      expect(getByText('9+')).toBeTruthy();
-      expect(getByLabelText('Lịch sử di chuyển, 99 items')).toBeTruthy();
+      expect(getByText('Lịch sử di chuyển')).toBeTruthy();
+      expect(getByLabelText('Lịch sử di chuyển')).toBeTruthy();
     });
 
     it('guards queries with isDriver check', async () => {
@@ -263,16 +263,20 @@ describe('Work Roles & Component Architecture Test Suite', () => {
   // SUITE 2: ReviewerWork Component
   // =========================================================================
   describe('2. ReviewerWork Component', () => {
-    it('renders hero review queue badge with badge and reviewer stats', async () => {
-      const { getByText, getByLabelText } = await render(<ReviewerWork />);
+    it('renders hero review queue badge without count badge on stats or missions', async () => {
+      const { getByText, getByLabelText, queryByText } = await render(<ReviewerWork />);
 
       expect(getByText('Nhiệm vụ và tiện ích')).toBeTruthy();
       expect(getByText('Duyệt khảo sát')).toBeTruthy();
-      expect(getByText('7 MỚI')).toBeTruthy();
+      expect(getByText('7')).toBeTruthy();
       expect(getByText('Duyệt tái thẩm định')).toBeTruthy();
       expect(getByText('3')).toBeTruthy();
       expect(getByText('Thống kê của bạn')).toBeTruthy();
+      expect(getByLabelText('Thống kê của bạn')).toBeTruthy();
+      expect(queryByText('45')).toBeNull();
+      expect(queryByText('9+')).toBeNull();
       expect(getByText('Nhiệm vụ')).toBeTruthy();
+      expect(getByLabelText('Nhiệm vụ')).toBeTruthy();
 
       const heroBtn = getByLabelText('Thẩm định các hồ sơ chờ xử lý');
       fireEvent.press(heroBtn);
@@ -324,7 +328,6 @@ describe('Work Roles & Component Architecture Test Suite', () => {
       mockSessionUser = { id: 'driver-only', roles: ['driver'] };
       await render(<ReviewerWork />);
 
-      expect(mockUseGetMyReviewerStats).toHaveBeenCalledWith(false);
       expect(mockUseGetReviewQueue).toHaveBeenCalledWith({ page: '1', pageSize: '20' }, false);
       expect(mockUseGetRevalidationEvidenceQueue).toHaveBeenCalledWith(
         { page: 1, pageSize: 1 },
@@ -360,12 +363,9 @@ describe('Work Roles & Component Architecture Test Suite', () => {
     });
 
     it('renders available quests count badge on Nhận nhiệm vụ thẩm định and navigates to /work/bounty-board', async () => {
-      const { getByText, getByTestId } = await render(
-        <ReviewerWork availableQuestsCount={6} />,
-      );
+      const { getByText, getByTestId } = await render(<ReviewerWork availableQuestsCount={6} />);
 
       expect(getByText('Nhiệm vụ thẩm định')).toBeTruthy();
-      expect(getByText('6')).toBeTruthy();
 
       await act(async () => {
         fireEvent.press(getByTestId('reviewer-work-bounty-badge'));
@@ -384,17 +384,17 @@ describe('Work Roles & Component Architecture Test Suite', () => {
   // =========================================================================
   describe('3. SurveyorWork Component', () => {
     it('renders surveyor action badges with pending and recaptures count', async () => {
-      const { getByText } = await render(<SurveyorWork />);
+      const { getByLabelText, getByText } = await render(<SurveyorWork />);
 
       expect(getByText('Nhiệm vụ và tiện ích')).toBeTruthy();
       expect(getByText('Lịch sử xác nhận')).toBeTruthy();
-      expect(getByText('5')).toBeTruthy();
       expect(getByText('Tái xác nhận biển báo')).toBeTruthy();
       expect(getByText('8')).toBeTruthy();
       expect(getByText('Yêu cầu chụp lại ảnh')).toBeTruthy();
       expect(getByText('4')).toBeTruthy();
       expect(getByText('Tra cứu biển báo giao thông')).toBeTruthy();
       expect(getByText('Nhiệm vụ')).toBeTruthy();
+      expect(getByLabelText('Nhiệm vụ')).toBeTruthy();
     });
 
     it('navigates to survey-history when pressing vote history badge', async () => {
@@ -435,7 +435,6 @@ describe('Work Roles & Component Architecture Test Suite', () => {
       const { getByText } = await render(<SurveyorWork returnedSubmissionsCount={3} />);
 
       expect(getByText('Ảnh bị trả về')).toBeTruthy();
-      expect(getByText('3')).toBeTruthy();
 
       fireEvent.press(getByText('Ảnh bị trả về'));
       expect(mockPush).toHaveBeenCalledWith('/work/returned-submissions-list');
@@ -447,8 +446,18 @@ describe('Work Roles & Component Architecture Test Suite', () => {
       mockUseGetMySubmissions.mockReturnValue({
         data: {
           items: [
-            { id: 'a1', status: 'NO_SIGN_DETECTED', submissionType: 'SINGLE_IMAGE', updatedAt: nowIso },
-            { id: 'a2', status: 'NO_SIGN_DETECTED', submissionType: 'SINGLE_IMAGE', updatedAt: expiredIso },
+            {
+              id: 'a1',
+              status: 'NO_SIGN_DETECTED',
+              submissionType: 'SINGLE_IMAGE',
+              updatedAt: nowIso,
+            },
+            {
+              id: 'a2',
+              status: 'NO_SIGN_DETECTED',
+              submissionType: 'SINGLE_IMAGE',
+              updatedAt: expiredIso,
+            },
             {
               id: 'a3',
               status: 'NO_SIGN_DETECTED',
@@ -457,7 +466,12 @@ describe('Work Roles & Component Architecture Test Suite', () => {
               manualAnnotationStatus: 'PENDING_STAFF',
               updatedAt: nowIso,
             },
-            { id: 'a4', status: 'NO_SIGN_DETECTED', submissionType: 'VIDEO_GPX', updatedAt: nowIso },
+            {
+              id: 'a4',
+              status: 'NO_SIGN_DETECTED',
+              submissionType: 'VIDEO_GPX',
+              updatedAt: nowIso,
+            },
             { id: 'a5', status: 'FAILED', submissionType: 'SINGLE_IMAGE', updatedAt: nowIso },
           ],
           total: 5,
@@ -466,7 +480,7 @@ describe('Work Roles & Component Architecture Test Suite', () => {
       });
 
       const { getByLabelText } = await render(<SurveyorWork />);
-      expect(getByLabelText('Ảnh bị trả về, 1 items')).toBeTruthy();
+      expect(getByLabelText('Ảnh bị trả về')).toBeTruthy();
     });
 
     it('guards surveyor queries with isSurveyor check', async () => {
@@ -527,7 +541,7 @@ describe('Work Roles & Component Architecture Test Suite', () => {
       await waitFor(() => {
         expect(getByTestId('work-screen-title').props.children).toBe('Thẩm định');
         expect(getByText('Duyệt khảo sát')).toBeTruthy();
-        expect(getByText('7 MỚI')).toBeTruthy();
+        expect(getByText('7')).toBeTruthy();
       });
     });
 

@@ -13,11 +13,6 @@ import {
   useGetMySurveyStats,
 } from '@/feature/upload/hooks/use-survey-submission';
 import { useGetMyRecaptures } from '@/feature/review/hooks/use-recapture';
-import {
-  getFallbackMissionsForRole,
-  isTaskForRole,
-  useGetMyTaskCompletions,
-} from '@/feature/work/hooks/use-daily-tasks';
 import { WorkActionBadge } from './work-action-badge';
 import { isReturnedSubmissionActionable } from '@/feature/work/utils/returned-submission-status';
 
@@ -28,7 +23,6 @@ export interface SurveyorWorkProps {
   returnedSubmissionsCount?: number;
   onOpenOfflineMap?: () => void;
   onOpenRevalidationMap?: () => void;
-  incompleteMissionsCount?: number;
 }
 
 export function SurveyorWork({
@@ -38,7 +32,6 @@ export function SurveyorWork({
   returnedSubmissionsCount: propReturnedSubmissionsCount,
   onOpenOfflineMap,
   onOpenRevalidationMap,
-  incompleteMissionsCount: propMissionsCount,
 }: SurveyorWorkProps = {}) {
   const router = useRouter();
   const theme = useTheme();
@@ -66,19 +59,6 @@ export function SurveyorWork({
     const items = mySubmissionsData?.items ?? [];
     return items.filter((item) => isReturnedSubmissionActionable(item)).length;
   }, [propReturnedSubmissionsCount, mySubmissionsData?.items]);
-
-  const { data: completionsData } = useGetMyTaskCompletions(
-    undefined,
-    isSurveyor && propMissionsCount === undefined,
-  );
-
-  const incompleteMissionsCount = useMemo(() => {
-    if (propMissionsCount !== undefined) return propMissionsCount;
-    const rawList = Array.isArray(completionsData) ? completionsData : [];
-    const matched = rawList.filter((item) => isTaskForRole(item.dailyTask, 'surveyor'));
-    const items = matched.length > 0 ? matched : getFallbackMissionsForRole('surveyor');
-    return items.filter((item) => !item.isCompleted && !item.claimed).length;
-  }, [completionsData, propMissionsCount]);
 
   const handleOpenReturnedSubmissions = () => {
     router.push('/work/returned-submissions-list');
@@ -130,7 +110,6 @@ export function SurveyorWork({
 
           <WorkActionBadge
             accentColor={theme.primary}
-            count={returnedSubmissionsCount > 0 ? returnedSubmissionsCount : undefined}
             icon="camera-document-off"
             label="Ảnh bị trả về"
             onPress={handleOpenReturnedSubmissions}
@@ -147,7 +126,6 @@ export function SurveyorWork({
           {/* Missions */}
           <WorkActionBadge
             accentColor={theme.primary}
-            count={incompleteMissionsCount > 0 ? incompleteMissionsCount : undefined}
             icon="trophy-outline"
             label="Nhiệm vụ"
             onPress={() =>
@@ -161,7 +139,6 @@ export function SurveyorWork({
           {/* Survey / Vote History */}
           <WorkActionBadge
             accentColor={theme.primary}
-            count={pendingSurveyCount}
             icon="cloud-upload-outline"
             label="Lịch sử xác nhận"
             onPress={() => router.push('/work/survey-history')}

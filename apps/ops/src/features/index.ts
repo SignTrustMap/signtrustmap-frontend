@@ -20,7 +20,6 @@ export { default as AdminEscalationsPage } from './escalations/AdminEscalationsP
 
 // Economy
 export { default as CreditRulesPage } from './economy/CreditRulesPage'
-export { default as CreditsApprovalPage } from './credits/CreditsApprovalPage'
 
 // AI Pipeline & AIOps
 export { default as AiopsPage } from './aiops/AiopsPage'
