@@ -301,6 +301,21 @@ export async function submitRevalidationEvidence(
   }
 }
 
+function resolveWholeFrameUrl(obj: any): string | undefined {
+  if (!obj || typeof obj !== 'object') return undefined;
+  const raw =
+    obj.actualFrameUrl ??
+    obj.actualFrameURl ??
+    obj.actual_frame_url ??
+    obj.frameUrl ??
+    obj.frame_url ??
+    obj.bestFrameUrl ??
+    obj.best_frame_url ??
+    obj.scenePhotoUrl ??
+    obj.scene_photo_url;
+  return raw ? resolveS3Url(raw) : undefined;
+}
+
 /**
  * Fetches the queue of revalidation evidence awaiting reviewer consensus.
  */
@@ -327,25 +342,35 @@ export async function getRevalidationEvidenceQueue(
     if (res?.items && Array.isArray(res.items)) {
       return {
         ...res,
-        items: res.items.map((item: any) => ({
-          ...item,
-          verifiedSign: item.verifiedSign
-            ? {
-                ...item.verifiedSign,
-                signCropUrl: resolveS3Url(
-                  item.verifiedSign.signCropUrl ?? item.verifiedSign.sign_crop_url,
-                ),
-              }
-            : item.verifiedSign,
-          evidence: item.evidence
-            ? {
-                ...item.evidence,
-                mediaUrl: resolveS3Url(
-                  item.evidence.mediaUrl ?? item.evidence.media_url,
-                ),
-              }
-            : item.evidence,
-        })),
+        items: res.items.map((item: any) => {
+          const wholeFrame = resolveWholeFrameUrl(item.verifiedSign);
+          return {
+            ...item,
+            verifiedSign: item.verifiedSign
+              ? {
+                  ...item.verifiedSign,
+                  signCropUrl: resolveS3Url(
+                    item.verifiedSign.signCropUrl ?? item.verifiedSign.sign_crop_url,
+                  ),
+                  ...(wholeFrame
+                    ? {
+                        actualFrameUrl: wholeFrame,
+                        frameUrl: wholeFrame,
+                        bestFrameUrl: wholeFrame,
+                      }
+                    : {}),
+                }
+              : item.verifiedSign,
+            evidence: item.evidence
+              ? {
+                  ...item.evidence,
+                  mediaUrl: resolveS3Url(
+                    item.evidence.mediaUrl ?? item.evidence.media_url,
+                  ),
+                }
+              : item.evidence,
+          };
+        }),
       };
     }
   } catch (err) {
@@ -446,6 +471,8 @@ export async function getRevalidationTask(
     );
     if (!res) return null;
     const base = toRevalidationTaskItem(res as any);
+    const nestedSign = res.verifiedSign ?? res.verified_sign ?? res.sign;
+    const wholeFrame = resolveWholeFrameUrl(res) ?? resolveWholeFrameUrl(nestedSign);
     return {
       ...base,
       ...res,
@@ -461,6 +488,13 @@ export async function getRevalidationTask(
       historicalCropUrl: resolveS3Url(
         res.historical_crop_url ?? res.historicalCropUrl ?? res.sign_crop_url ?? res.signCropUrl,
       ),
+      ...(wholeFrame
+        ? {
+            actualFrameUrl: wholeFrame,
+            frameUrl: wholeFrame,
+            bestFrameUrl: wholeFrame,
+          }
+        : {}),
       evidences: Array.isArray(res.evidences)
         ? res.evidences.map((e: any) => ({
             ...mapRevalidationEvidenceRow(e),

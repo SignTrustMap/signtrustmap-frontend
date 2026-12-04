@@ -143,6 +143,9 @@ export interface RevalidationTaskDetail {
   longitude?: number;
   signCropUrl?: string;
   historicalCropUrl?: string;
+  actualFrameUrl?: string;
+  frameUrl?: string;
+  bestFrameUrl?: string;
   lastVerifiedDate?: string;
   currentTrustScore?: number;
 }
@@ -174,6 +177,11 @@ export interface RevalidationQueueEvidenceItem {
     nameVi?: string;
     nameEn?: string;
     signCropUrl?: string;
+    actualFrameUrl?: string;
+    actualFrameURl?: string;
+    frameUrl?: string;
+    bestFrameUrl?: string;
+    scenePhotoUrl?: string;
     lastVerifiedAt?: string;
     freshnessScore?: number;
   };

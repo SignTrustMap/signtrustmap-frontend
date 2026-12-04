@@ -1,8 +1,8 @@
 # Automated Test & Coverage Report
 
-> **Generated:** 2026-12-04 15:05:17 UTC  
+> **Generated:** 2026-12-04 15:16:43 UTC  
 > **Overall Status:** ✅ PASSED  
-> **Execution Duration:** 42.95s  
+> **Execution Duration:** 21.06s  
 > **Target Package:** `apps/mobile`  
 
 ---
@@ -11,8 +11,8 @@
 
 | Category | Total | Passed | Failed | Skipped | Pass Rate |
 | :--- | :---: | :---: | :---: | :---: | :---: |
-| **Test Suites** | 37 | 37 | 0 | 0 | 100.0% |
-| **Tests** | 339 | 339 | 0 | 0 | 100.0% |
+| **Test Suites** | 2 | 2 | 0 | 0 | 100.0% |
+| **Tests** | 23 | 23 | 0 | 0 | 100.0% |
 
 ## 2. Code Coverage Overview
 
@@ -270,41 +270,6 @@
 
 | Test Suite | Tests | Duration | Status |
 | :--- | :---: | :---: | :---: |
-| `apps/mobile/__tests__/unit/revalidation/inspect-revalidate-screen-branch.test.tsx` | 4 / 4 | 9.81s | ✅ Pass |
-| `apps/mobile/__tests__/unit/work/returned-submission-item-screen.test.tsx` | 20 / 20 | 7.76s | ✅ Pass |
-| `apps/mobile/__tests__/unit/revalidation/inspect-revalidate-screen.test.tsx` | 15 / 15 | 3.54s | ✅ Pass |
-| `apps/mobile/__tests__/unit/work/bounty-board-screen-branch.test.tsx` | 7 / 7 | 2.49s | ✅ Pass |
-| `apps/mobile/__tests__/unit/revalidation/revalidation-map-screen.test.tsx` | 12 / 12 | 1.57s | ✅ Pass |
-| `apps/mobile/__tests__/unit/revalidation/revalidation-review-screen-branch.test.tsx` | 2 / 2 | 0.94s | ✅ Pass |
-| `apps/mobile/__tests__/unit/revalidation/revalidation-flow.test.tsx` | 23 / 23 | 2.79s | ✅ Pass |
-| `apps/mobile/__tests__/unit/work/returned-submission-item-branch.test.tsx` | 2 / 2 | 0.70s | ✅ Pass |
-| `apps/mobile/__tests__/unit/revalidation/revalidation-provider-gating.test.tsx` | 9 / 9 | 0.46s | ✅ Pass |
-| `apps/mobile/__tests__/unit/work/recapture-camera-screen-branch.test.tsx` | 3 / 3 | 0.48s | ✅ Pass |
-| `apps/mobile/__tests__/unit/revalidation/revalidation-hooks-and-sheets-branch.test.tsx` | 3 / 3 | 0.55s | ✅ Pass |
-| `apps/mobile/__tests__/unit/revalidation/revalidation-sign-picker-modal-branch.test.tsx` | 2 / 2 | 0.46s | ✅ Pass |
-| `apps/mobile/__tests__/unit/work/work-roles.test.tsx` | 28 / 28 | 0.78s | ✅ Pass |
-| `apps/mobile/__tests__/unit/revalidation/use-revalidation-hooks.test.ts` | 5 / 5 | 0.70s | ✅ Pass |
-| `apps/mobile/__tests__/unit/work/work-features.test.tsx` | 8 / 8 | 0.54s | ✅ Pass |
-| `apps/mobile/__tests__/unit/revalidation/revalidation-api.test.ts` | 40 / 40 | 0.30s | ✅ Pass |
-| `apps/mobile/__tests__/unit/revalidation/revalidation-review-screen.test.tsx` | 20 / 20 | 0.92s | ✅ Pass |
-| `apps/mobile/__tests__/unit/revalidation/revalidation-workflow-provider-branch.test.tsx` | 3 / 3 | 0.36s | ✅ Pass |
-| `apps/mobile/__tests__/unit/work/returned-submissions-list-screen.test.tsx` | 7 / 7 | 0.57s | ✅ Pass |
-| `apps/mobile/__tests__/unit/revalidation/revalidation-map-screen-branch.test.tsx` | 1 / 1 | 0.68s | ✅ Pass |
-| `apps/mobile/__tests__/unit/revalidation/revalidation-map-views.test.tsx` | 3 / 3 | 0.37s | ✅ Pass |
-| `apps/mobile/__tests__/unit/work/bounty-board-branch.test.tsx` | 7 / 7 | 0.34s | ✅ Pass |
-| `apps/mobile/__tests__/unit/work/submission-complete-screen.test.tsx` | 5 / 5 | 0.34s | ✅ Pass |
-| `apps/mobile/__tests__/unit/revalidation/revalidation-decision-badge.test.tsx` | 8 / 8 | 0.24s | ✅ Pass |
-| `apps/mobile/__tests__/unit/work/recapture-camera-screen.test.tsx` | 4 / 4 | 0.44s | ✅ Pass |
-| `apps/mobile/__tests__/unit/work/missions-screen.test.tsx` | 9 / 9 | 0.48s | ✅ Pass |
-| `apps/mobile/__tests__/unit/work/daily-tasks-and-mission-card.test.tsx` | 6 / 6 | 0.43s | ✅ Pass |
-| `apps/mobile/__tests__/unit/revalidation/revalidation-api-branch.test.ts` | 5 / 5 | 0.17s | ✅ Pass |
-| `apps/mobile/__tests__/unit/revalidation/revalidation-sign-details-card.test.tsx` | 18 / 18 | 0.46s | ✅ Pass |
-| `apps/mobile/__tests__/unit/work/small-utils-and-cards-branch.test.tsx` | 8 / 8 | 0.36s | ✅ Pass |
-| `apps/mobile/__tests__/unit/work/mission-card-item-and-daily-tasks-branch.test.tsx` | 2 / 2 | 0.38s | ✅ Pass |
-| `apps/mobile/__tests__/unit/work/daily-tasks-api.test.ts` | 4 / 4 | 0.13s | ✅ Pass |
-| `apps/mobile/__tests__/unit/work/work-action-badge.test.tsx` | 7 / 7 | 0.21s | ✅ Pass |
-| `apps/mobile/__tests__/unit/work/work-routes.test.tsx` | 30 / 30 | 0.32s | ✅ Pass |
-| `apps/mobile/__tests__/unit/work/recaptures-screen.test.tsx` | 1 / 1 | 0.26s | ✅ Pass |
-| `apps/mobile/__tests__/unit/work/bounty-quest-navigation.test.tsx` | 5 / 5 | 0.23s | ✅ Pass |
-| `apps/mobile/__tests__/unit/work/work-daily-tip-card.test.tsx` | 3 / 3 | 0.20s | ✅ Pass |
+| `apps/mobile/__tests__/unit/revalidation/revalidation-review-screen-branch.test.tsx` | 3 / 3 | 16.11s | ✅ Pass |
+| `apps/mobile/__tests__/unit/revalidation/revalidation-review-screen.test.tsx` | 20 / 20 | 4.52s | ✅ Pass |
 

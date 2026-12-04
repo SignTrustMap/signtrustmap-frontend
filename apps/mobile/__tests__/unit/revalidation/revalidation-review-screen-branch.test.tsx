@@ -88,6 +88,11 @@ jest.mock('@/api/reviews/review-workflow', () => ({
   resolveS3Url: (u?: string) => (u ? `https://s3.mock/${u}` : ''),
 }));
 
+const mockGetSignsInBounds = jest.fn();
+jest.mock('@/api/sign-map/sign-map', () => ({
+  getSignsInBounds: (...args: any[]) => mockGetSignsInBounds(...args),
+}));
+
 jest.mock('@/feature/credits/hooks/use-wallet', () => ({
   useInvalidateWalletAndStats: () => jest.fn(),
 }));
@@ -263,5 +268,102 @@ describe('RevalidationReviewScreen Branch Coverage', () => {
       capturedPanConfig.onPanResponderTerminate();
     });
     expect(mockWorkflowValue.handleVote).toHaveBeenCalled();
+  });
+
+  it('prefers actualFrameUrl / full scene frame from getSignsInBounds when toggling to Ảnh cũ (baseline)', async () => {
+    // 1. Direct actualFrameUrl on verifiedSign
+    mockWorkflowValue = {
+      queueItems: [
+        {
+          evidenceId: 'ev-full-1',
+          taskId: 't-full-1',
+          evidence: {
+            mediaUrl: 'new-evidence.jpg',
+            evidenceType: 'CHANGED',
+            submittedAt: new Date().toISOString(),
+            latitude: 10.77,
+            longitude: 106.7,
+          },
+          verifiedSign: {
+            id: 'vs-direct-1',
+            signCode: 'P.102',
+            nameVi: 'Cấm đi ngược chiều',
+            signCropUrl: 'small-crop.jpg',
+            actualFrameUrl: 'full-scene-direct.jpg',
+            freshnessScore: 40,
+          },
+          currentVoteCount: 0,
+          rewardCredits: 30,
+        },
+      ],
+      reviewHistory: [],
+      currentItem: undefined as any,
+      totalCount: 1,
+      reviewPosition: 1,
+      progressPercent: 100,
+      counts: { STILL_ACTIVE: 0, REMOVED: 0, CHANGED: 0, UNCLEAR: 0, INVALID: 0 },
+      isLoading: false,
+      isCheckingEvidence: false,
+      handleVote: jest.fn(),
+      handleSkip: jest.fn(),
+      finishReviews: jest.fn(),
+      resetWorkflow: jest.fn(),
+      beginEvidenceCheck: jest.fn(),
+    };
+    mockWorkflowValue.currentItem = mockWorkflowValue.queueItems[0];
+
+    const screen = await render(<RevalidationReviewScreen />);
+    await fireEvent.press(screen.getByLabelText('Xem ảnh gốc'));
+    const directImg = screen.getByLabelText('P.102');
+    expect(directImg.props.source.uri).toBe('https://s3.mock/full-scene-direct.jpg');
+    expect(directImg.props.contentFit).toBe('contain');
+
+    // 2. Fallback lookup via getSignsInBounds when verifiedSign only has signCropUrl
+    mockGetSignsInBounds.mockResolvedValueOnce({
+      signs: [
+        {
+          id: 'vs-lookup-2',
+          latitude: 10.78,
+          longitude: 106.71,
+          signCropUrl: 'crops/s2.jpg',
+          frameUrl: 'frames/full-scene-lookup.jpg',
+          signType: { signCode: 'W.201', nameEn: 'Curve', nameVi: 'Chỗ ngoặt' },
+        },
+      ],
+    });
+    mockWorkflowValue = {
+      ...mockWorkflowValue,
+      queueItems: [
+        {
+          evidenceId: 'ev-full-2',
+          taskId: 't-full-2',
+          evidence: {
+            mediaUrl: 'new-evidence-2.jpg',
+            evidenceType: 'STILL_ACTIVE',
+            submittedAt: new Date().toISOString(),
+            latitude: 10.78,
+            longitude: 106.71,
+          },
+          verifiedSign: {
+            id: 'vs-lookup-2',
+            signCode: 'W.201',
+            nameVi: 'Chỗ ngoặt',
+            signCropUrl: 'crops/s2.jpg',
+            freshnessScore: 50,
+          },
+          currentVoteCount: 0,
+          rewardCredits: 30,
+        },
+      ],
+    };
+    mockWorkflowValue.currentItem = mockWorkflowValue.queueItems[0];
+
+    await screen.rerender(<RevalidationReviewScreen />);
+    await fireEvent.press(screen.getByLabelText('Xem ảnh gốc'));
+    await waitFor(() => {
+      expect(mockGetSignsInBounds).toHaveBeenCalled();
+      const lookupImg = screen.getByLabelText('W.201');
+      expect(lookupImg.props.source.uri).toContain('frames/full-scene-lookup.jpg');
+    });
   });
 });
