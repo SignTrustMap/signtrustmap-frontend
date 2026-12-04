@@ -50,6 +50,7 @@ jest.mock('@/api/spatial/spatial', () => {
 
 const mockRefetchAvailable = jest.fn();
 const mockRefetchRevalTasks = jest.fn();
+const mockRefetchEvidenceQueue = jest.fn();
 const mockFetchNextRevalPage = jest.fn();
 const mockRefetchClaims = jest.fn();
 const mockClaimMutate = jest.fn();
@@ -59,6 +60,7 @@ let mockAvailableData: any = [];
 let mockIsLoadingAvailable = false;
 let mockIsRefetchingAvailable = false;
 let mockRevalPages: any[] = [{ items: [], total: 0, page: 1, pageSize: 20, totalPages: 1 }];
+let mockEvidenceQueueData: any = { items: [], total: 0, page: 1, pageSize: 50, totalPages: 0 };
 let mockIsLoadingReval = false;
 let mockIsRefetchingReval = false;
 let mockHasNextRevalPage = false;
@@ -81,6 +83,12 @@ jest.mock('@/feature/revalidation/hooks/use-revalidation', () => ({
       refetch: mockRefetchRevalTasks,
     };
   },
+  useGetRevalidationEvidenceQueue: () => ({
+    data: mockEvidenceQueueData,
+    isLoading: false,
+    isRefetching: false,
+    refetch: mockRefetchEvidenceQueue,
+  }),
 }));
 
 jest.mock('@/feature/work/hooks/use-bounty-board', () => ({
@@ -112,6 +120,9 @@ jest.mock('@/feature/work/components/bounty-quest-card', () => {
     BountyQuestCard: (p: any) => (
       <Pressable testID={`quest-card-${p.quest.targetId}`} onPress={() => p.onClaim(p.quest)}>
         <Text>{p.quest.signName || p.quest.targetId}</Text>
+        {p.quest.signCropUrl ? (
+          <Text testID={`quest-img-${p.quest.targetId}`}>{p.quest.signCropUrl}</Text>
+        ) : null}
         {p.quest.displayAddress || p.quest.roadName || p.quest.nearestLocation ? (
           <Text testID={`quest-addr-${p.quest.targetId}`}>
             {p.quest.displayAddress || p.quest.roadName || p.quest.nearestLocation}
@@ -187,6 +198,7 @@ describe('BountyBoardScreen branch coverage', () => {
     mockAvailableData = sampleQuests;
     mockIsLoadingAvailable = false;
     mockIsRefetchingAvailable = false;
+    mockEvidenceQueueData = { items: [], total: 0, page: 1, pageSize: 50, totalPages: 0 };
     mockClaimsData = sampleClaims;
     mockIsLoadingClaims = false;
     mockIsRefetchingClaims = false;
@@ -319,10 +331,13 @@ describe('BountyBoardScreen branch coverage', () => {
       expect(screen.getByTestId('quest-card-rev-task-2')).toBeTruthy();
     });
 
-    // Queries all OPEN tasks without radius cutoff
+    // Queries nearby tasks within 15km sorted by distance (including EVALUATING)
     expect(mockLastRevalParams).toEqual({
       pageSize: 20,
-      status: 'OPEN',
+      sort: 'distance',
+      lat: 10.77,
+      lon: 106.7,
+      radiusMeters: 15000,
     });
 
     // Claiming dispatches targetType REVALIDATION_TASK
@@ -376,6 +391,7 @@ describe('BountyBoardScreen branch coverage', () => {
   });
 
   it('resolves coordinate-only revalidation addresses with cluster deduplication, populates modal, and matches location search', async () => {
+    mockFetchFreshGpsLocation.mockResolvedValue({ latitude: 10.85, longitude: 106.8 });
     mockResolveLocation.mockResolvedValue({
       latitude: 10.8637,
       longitude: 106.8157,
@@ -413,8 +429,8 @@ describe('BountyBoardScreen branch coverage', () => {
             name_vi: 'Giao nhau',
             road_name: 'Nguyễn Huệ',
             display_address: 'Đường Nguyễn Huệ, Quận 1',
-            latitude: 10.774,
-            longitude: 106.703,
+            latitude: 10.855,
+            longitude: 106.805,
             reward_credits: 60,
             status: 'OPEN',
             priority: 'LOW',
@@ -479,5 +495,88 @@ describe('BountyBoardScreen branch coverage', () => {
     expect(mapped.displayAddress).toBe('Đường Võ Văn Ngân, Thủ Đức');
     expect(filterQuestsByLocation([mapped], 'vo van ngan thu duc')).toHaveLength(1);
     expect(filterQuestsByLocation([mapped], 'quan 1')).toHaveLength(0);
+  });
+
+  it('surfaces newly uploaded evidence photos from evidence queue within 15km and excludes tasks >15km', async () => {
+    mockFetchFreshGpsLocation.mockResolvedValue({ latitude: 10.7769, longitude: 106.6955 });
+    mockEvidenceQueueData = {
+      items: [
+        {
+          evidenceId: 'evi-fresh-1',
+          taskId: 'task-just-uploaded',
+          verifiedSign: {
+            id: 'sign-99',
+            signCode: 'P.102',
+            nameVi: 'Cấm đi ngược chiều',
+            signCropUrl: 'https://cdn.signmap.site/old-crop.jpg',
+          },
+          evidence: {
+            mediaUrl: 'https://cdn.signmap.site/new-uploaded-evidence.jpg',
+            evidenceType: 'CHANGED',
+            submittedAt: new Date().toISOString(),
+            latitude: 10.777,
+            longitude: 106.696,
+            distanceMeters: 4,
+          },
+          currentVoteCount: 0,
+          taskStatus: 'EVALUATING',
+          rewardCredits: 90,
+        },
+      ],
+      total: 1,
+      page: 1,
+      pageSize: 50,
+      totalPages: 1,
+    };
+    mockRevalPages = [
+      {
+        items: [
+          {
+            id: 'task-far-away',
+            sign_code: 'W.201',
+            name_vi: 'Biển ở xa >15km',
+            latitude: 11.0,
+            longitude: 106.9,
+            reward_credits: 120,
+            status: 'OPEN',
+            priority: 'HIGH',
+          },
+          {
+            id: 'task-nearby-open',
+            sign_code: 'R.301',
+            name_vi: 'Biển gần chưa nộp ảnh',
+            latitude: 10.778,
+            longitude: 106.697,
+            reward_credits: 50,
+            status: 'OPEN',
+            priority: 'MEDIUM',
+          },
+        ],
+        total: 2,
+        page: 1,
+        pageSize: 20,
+        totalPages: 1,
+      },
+    ];
+
+    const screen = await render(<BountyBoardScreen />);
+    await fireEvent.press(screen.getByText('Biển cần kiểm tra lại'));
+
+    await waitFor(() => {
+      expect(screen.getByTestId('quest-card-task-just-uploaded')).toBeTruthy();
+      expect(screen.getByTestId('quest-card-task-nearby-open')).toBeTruthy();
+    });
+
+    // Excludes tasks farther than 15km
+    expect(screen.queryByTestId('quest-card-task-far-away')).toBeNull();
+
+    // Displays newly uploaded evidence image instead of "Chưa có ảnh"
+    expect(screen.getByTestId('quest-img-task-just-uploaded').props.children).toBe(
+      'https://cdn.signmap.site/new-uploaded-evidence.jpg',
+    );
+
+    // Task with submitted evidence appears before OPEN task without evidence
+    const order = screen.getAllByTestId(/^quest-card-/).map((n) => n.props.testID);
+    expect(order[0]).toBe('quest-card-task-just-uploaded');
   });
 });

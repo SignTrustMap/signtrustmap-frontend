@@ -249,6 +249,7 @@ export function useSubmitRevalidationEvidence() {
       void queryClient.invalidateQueries({ queryKey: ['all-revalidation-tasks'] });
       void queryClient.invalidateQueries({ queryKey: ['revalidation-tasks'] });
       void queryClient.invalidateQueries({ queryKey: ['revalidation-evidence-queue'] });
+      void queryClient.invalidateQueries({ queryKey: ['bounty-board'] });
       void queryClient.invalidateQueries({ queryKey: ['wallet-balance'] });
       void queryClient.invalidateQueries({ queryKey: ['daily-tasks'] });
     },

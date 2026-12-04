@@ -1,6 +1,9 @@
 import { calculateDistanceMeters, isValidCoordinate } from '@/feature/navigation/utils/geo';
 import type { BountyQuestItem } from '@/types/bountyBoardType';
-import type { RevalidationTasksInBoundsResponse } from '@/types/revalidationType';
+import type {
+  RevalidationQueueEvidenceItem,
+  RevalidationTasksInBoundsResponse,
+} from '@/types/revalidationType';
 
 type RawRevalidationTask = RevalidationTasksInBoundsResponse['items'][number];
 
@@ -76,6 +79,29 @@ export function revalidationTaskToBountyQuest(
     rawVerifiedSign?.location?.longitude ??
     null;
 
+  const latestRawEvidence =
+    rawAny.latestEvidence ??
+    rawAny.latest_evidence ??
+    (Array.isArray(rawAny.evidences) && rawAny.evidences.length > 0
+      ? rawAny.evidences[rawAny.evidences.length - 1]
+      : null);
+  const latestEvidenceUrl: string | null =
+    latestRawEvidence?.mediaUrl ??
+    latestRawEvidence?.media_url ??
+    rawAny.evidenceMediaUrl ??
+    rawAny.evidence_media_url ??
+    null;
+  const baseCropUrl: string | null =
+    raw.sign_crop_url ??
+    raw.signCropUrl ??
+    rawAny.cropUrl ??
+    rawAny.crop_url ??
+    rawVerifiedSign?.signCropUrl ??
+    rawVerifiedSign?.sign_crop_url ??
+    rawVerifiedSign?.cropUrl ??
+    rawVerifiedSign?.crop_url ??
+    null;
+
   const parsedLat = rawLat != null ? Number(rawLat) : NaN;
   const parsedLon = rawLon != null ? Number(rawLon) : NaN;
   const latitude =
@@ -122,17 +148,9 @@ export function revalidationTaskToBountyQuest(
             : null,
     signCode,
     signName,
-    signCropUrl:
-      raw.sign_crop_url ??
-      raw.signCropUrl ??
-      rawAny.cropUrl ??
-      rawAny.crop_url ??
-      rawVerifiedSign?.signCropUrl ??
-      rawVerifiedSign?.sign_crop_url ??
-      rawVerifiedSign?.cropUrl ??
-      rawVerifiedSign?.crop_url ??
-      null,
+    signCropUrl: baseCropUrl ?? latestEvidenceUrl,
     bestFrameUrl:
+      latestEvidenceUrl ??
       rawAny.bestFrameUrl ??
       rawAny.best_frame_url ??
       rawAny.frameUrl ??
@@ -163,6 +181,83 @@ export function revalidationTaskToBountyQuest(
     distanceMeters,
     votesCount: Number(raw.votes_count ?? raw.votesCount ?? 0) || 0,
     isPromoted: Boolean(raw.is_promoted ?? raw.isPromoted),
+    baseRewardCredits: safeReward,
+    escalatedBonusCredits: 0,
+    totalRewardCredits: safeReward,
+  };
+}
+
+/**
+ * Converts a pending evidence queue item into a BountyQuestItem so newly uploaded
+ * revalidation evidence photos show up directly in the reviewer's revalidation list.
+ */
+export function revalidationEvidenceToBountyQuest(
+  item: RevalidationQueueEvidenceItem,
+  userCoords?: BountyCoords,
+): BountyQuestItem {
+  const signAny = (item.verifiedSign ?? {}) as Record<string, any>;
+  const evidenceAny = (item.evidence ?? {}) as Record<string, any>;
+
+  const signCode: string | null = signAny.signCode ?? signAny.sign_code ?? null;
+  const nameVi: string | null = signAny.nameVi ?? signAny.name_vi ?? null;
+  const nameEn: string | null = signAny.nameEn ?? signAny.name_en ?? null;
+  const signName = nameVi || nameEn || signCode || null;
+
+  const rawLat = evidenceAny.latitude ?? signAny.latitude ?? null;
+  const rawLon = evidenceAny.longitude ?? signAny.longitude ?? null;
+  const parsedLat = rawLat != null ? Number(rawLat) : NaN;
+  const parsedLon = rawLon != null ? Number(rawLon) : NaN;
+  const latitude =
+    Number.isFinite(parsedLat) && parsedLat >= -90 && parsedLat <= 90 ? parsedLat : null;
+  const longitude =
+    Number.isFinite(parsedLon) && parsedLon >= -180 && parsedLon <= 180 ? parsedLon : null;
+
+  let distanceMeters: number | null =
+    typeof evidenceAny.distanceMeters === 'number' && Number.isFinite(evidenceAny.distanceMeters)
+      ? evidenceAny.distanceMeters
+      : null;
+
+  if (
+    userCoords?.latitude != null &&
+    userCoords?.longitude != null &&
+    latitude !== null &&
+    longitude !== null &&
+    isValidCoordinate([userCoords.longitude, userCoords.latitude]) &&
+    isValidCoordinate([longitude, latitude])
+  ) {
+    distanceMeters = calculateDistanceMeters(
+      [userCoords.longitude, userCoords.latitude],
+      [longitude, latitude],
+    );
+  }
+
+  const evidenceMediaUrl: string | null =
+    evidenceAny.mediaUrl ?? evidenceAny.media_url ?? null;
+  const signCropUrl: string | null =
+    signAny.signCropUrl ?? signAny.sign_crop_url ?? null;
+  const reward = Number(item.rewardCredits ?? 0);
+  const safeReward = Number.isFinite(reward) ? reward : 0;
+
+  return {
+    targetType: 'REVALIDATION_TASK',
+    targetId: item.taskId,
+    timeLimitMinutes: null,
+    targetStatus: item.taskStatus ?? 'EVALUATING',
+    verificationMode: 'REVALIDATION',
+    title: signName ? `Kiểm tra lại ${signName}` : 'Kiểm tra lại biển báo',
+    signTypeId: null,
+    signCode,
+    signName,
+    signCropUrl: evidenceMediaUrl ?? signCropUrl,
+    bestFrameUrl: evidenceMediaUrl,
+    roadName: signAny.roadName ?? signAny.road_name ?? null,
+    displayAddress: signAny.displayAddress ?? signAny.display_address ?? null,
+    nearestLocation: signAny.nearestLocation ?? signAny.nearest_location ?? null,
+    latitude,
+    longitude,
+    distanceMeters,
+    votesCount: Number(item.currentVoteCount ?? 0) || 0,
+    isPromoted: false,
     baseRewardCredits: safeReward,
     escalatedBonusCredits: 0,
     totalRewardCredits: safeReward,

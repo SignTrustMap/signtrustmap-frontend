@@ -65,9 +65,11 @@ jest.mock('@/api/spatial/spatial', () => ({
 
 const mockCreateRoute = jest.fn();
 const mockUpdateRoute = jest.fn();
+const mockDeleteRoute = jest.fn();
 jest.mock('@/feature/saved-routes/hooks/use-saved-routes', () => ({
   useCreateSavedRoute: () => ({ mutateAsync: mockCreateRoute }),
   useUpdateSavedRoute: () => ({ mutateAsync: mockUpdateRoute }),
+  useDeleteSavedRoute: () => ({ mutateAsync: mockDeleteRoute }),
 }));
 
 import {

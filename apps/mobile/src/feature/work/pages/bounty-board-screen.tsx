@@ -359,6 +359,7 @@ export function BountyBoardScreen() {
           <RevalidationQuestsList
             claimingTargetId={claimMutation.isPending ? selectedQuestToClaim?.targetId : null}
             coords={coords}
+            isCoordsReady={isCoordsReady}
             onClaim={(q) => setSelectedQuestToClaim(q)}
             onRefreshLocation={refreshLocation}
             refreshSignal={availableRefreshSignal}

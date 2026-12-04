@@ -327,13 +327,23 @@ export async function getRevalidationEvidenceQueue(
     if (res?.items && Array.isArray(res.items)) {
       return {
         ...res,
-        items: res.items.map((item) => ({
+        items: res.items.map((item: any) => ({
           ...item,
           verifiedSign: item.verifiedSign
-            ? { ...item.verifiedSign, signCropUrl: resolveS3Url(item.verifiedSign.signCropUrl) }
+            ? {
+                ...item.verifiedSign,
+                signCropUrl: resolveS3Url(
+                  item.verifiedSign.signCropUrl ?? item.verifiedSign.sign_crop_url,
+                ),
+              }
             : item.verifiedSign,
           evidence: item.evidence
-            ? { ...item.evidence, mediaUrl: resolveS3Url(item.evidence.mediaUrl) }
+            ? {
+                ...item.evidence,
+                mediaUrl: resolveS3Url(
+                  item.evidence.mediaUrl ?? item.evidence.media_url,
+                ),
+              }
             : item.evidence,
         })),
       };

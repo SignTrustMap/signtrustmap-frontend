@@ -189,8 +189,21 @@ export function NavigationMapScreen() {
     };
   } | null>(null);
 
+  const [unbookmarkedRouteSnapshot, setUnbookmarkedRouteSnapshot] = useState<{
+    origin: MapCoordinate;
+    originTitle: string;
+    destination: {
+      category: 'recent' | 'saved';
+      coordinate: MapCoordinate;
+      id: string;
+      subtitle: string;
+      title: string;
+    };
+  } | null>(null);
+
   useEffect(() => {
     setSwappedRoute(null);
+    setUnbookmarkedRouteSnapshot(null);
     setRerouteOrigin(undefined);
   }, [destinationId, destinationLat, destinationLng, paramSavedRouteId, startLat, startLng]);
 
@@ -254,9 +267,17 @@ export function NavigationMapScreen() {
       ? savedRouteData.originName
       : (resolvedOriginTitle ?? 'Vị trí của bạn'));
 
-  const selectedDestination = swappedRoute ? swappedRoute.destination : baseSelectedDestination;
-  const plannedRouteOrigin = swappedRoute ? swappedRoute.origin : basePlannedRouteOrigin;
-  const routeStartTitle = swappedRoute ? swappedRoute.originTitle : baseRouteStartTitle;
+  const selectedDestination = swappedRoute
+    ? swappedRoute.destination
+    : (baseSelectedDestination ?? unbookmarkedRouteSnapshot?.destination);
+  const plannedRouteOrigin = swappedRoute
+    ? swappedRoute.origin
+    : (basePlannedRouteOrigin ?? unbookmarkedRouteSnapshot?.origin);
+  const routeStartTitle = swappedRoute
+    ? swappedRoute.originTitle
+    : unbookmarkedRouteSnapshot
+      ? unbookmarkedRouteSnapshot.originTitle
+      : baseRouteStartTitle;
 
   useEffect(() => {
     if (fallbackCurrentLocation) {
@@ -866,6 +887,13 @@ export function NavigationMapScreen() {
         activePreset.savedRoute.destinationLongitude === selectedDestination.coordinate[0])),
   );
 
+  const effectiveBookmarkedRouteId = isRouteBookmarked
+    ? (activeSavedRouteId ?? activePreset?.savedRoute?.id)
+    : undefined;
+  const effectiveSavedRouteData = isRouteBookmarked
+    ? (savedRouteData ?? activePreset?.savedRoute ?? null)
+    : null;
+
   const maneuverProgresses = useMemo(
     () =>
       routeSteps?.map((step) =>
@@ -1180,6 +1208,7 @@ export function NavigationMapScreen() {
 
   const handleCloseRoute = () => {
     setSwappedRoute(null);
+    setUnbookmarkedRouteSnapshot(null);
     setRerouteOrigin(undefined);
     if (isNavigating) {
       concludeBackendSession(navigationSession?.sessionId);
@@ -1601,7 +1630,26 @@ export function NavigationMapScreen() {
       <BookmarkRouteModal
         visible={isBookmarkModalOpen}
         onClose={() => setIsBookmarkModalOpen(false)}
-        onSaved={(id) => setActiveSavedRouteId(id)}
+        onSaved={(id) => {
+          setUnbookmarkedRouteSnapshot(null);
+          setActiveSavedRouteId(id);
+        }}
+        onDeleted={() => {
+          if (!destinationLat && !destinationLng && plannedRouteOrigin && selectedDestination) {
+            setUnbookmarkedRouteSnapshot({
+              origin: plannedRouteOrigin,
+              originTitle: routeStartTitle,
+              destination: {
+                category: 'saved',
+                coordinate: selectedDestination.coordinate,
+                id: selectedDestination.id,
+                subtitle: selectedDestination.subtitle ?? '',
+                title: selectedDestination.title,
+              },
+            });
+          }
+          setActiveSavedRouteId(undefined);
+        }}
         isRouteBookmarked={isRouteBookmarked}
         plannedRouteOrigin={plannedRouteOrigin}
         selectedDestination={selectedDestination}
@@ -1611,8 +1659,8 @@ export function NavigationMapScreen() {
         routeCoordinates={routeCoordinates}
         routeDistance={routeDistance}
         routeDuration={routeDuration}
-        activeSavedRouteId={activeSavedRouteId}
-        savedRouteData={savedRouteData}
+        activeSavedRouteId={effectiveBookmarkedRouteId}
+        savedRouteData={effectiveSavedRouteData}
         activeCategories={activeCategories}
         sessionAccessToken={session?.accessToken}
         onShowToast={(msg) => setLocationToast({ id: Date.now(), message: msg })}
