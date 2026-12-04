@@ -232,6 +232,7 @@ describe('Bounty Board API, hooks, cards, banner, and modal branch coverage', ()
     const fullQuest: BountyQuestItem = {
       targetType: 'CANDIDATE_VALIDATION',
       targetId: 'q-1',
+      timeLimitMinutes: 45,
       title: 'T1',
       signCode: 'P.102',
       signName: 'Cấm đi ngược chiều',
@@ -251,6 +252,7 @@ describe('Bounty Board API, hooks, cards, banner, and modal branch coverage', ()
     expect(s1.getByText('Cách 1.4 km')).toBeTruthy();
     expect(s1.getByText('Thưởng thêm')).toBeTruthy();
     expect(s1.getByText('Biển báo mới')).toBeTruthy();
+    expect(s1.getByText('Thời gian làm 45 phút')).toBeTruthy();
 
     await s1.rerender(
       <BountyQuestCard
@@ -402,6 +404,7 @@ describe('Bounty Board API, hooks, cards, banner, and modal branch coverage', ()
     const quest: BountyQuestItem = {
       targetType: 'CANDIDATE_VALIDATION',
       targetId: 'qm-1',
+      timeLimitMinutes: 60,
       title: 'Title',
       signCode: 'W.201',
       signName: 'Chỗ ngoặt',
@@ -412,10 +415,10 @@ describe('Bounty Board API, hooks, cards, banner, and modal branch coverage', ()
       longitude: 106.7,
       distanceMeters: 2500,
       votesCount: 0,
-      isPromoted: false,
-      baseRewardCredits: 5,
-      escalatedBonusCredits: 0,
-      totalRewardCredits: 5,
+      isPromoted: true,
+      baseRewardCredits: 10,
+      escalatedBonusCredits: 10,
+      totalRewardCredits: 20,
     };
 
     const sNull = await render(
@@ -429,6 +432,9 @@ describe('Bounty Board API, hooks, cards, banner, and modal branch coverage', ()
     );
     expect(sNull.getByText('Q1 HCM')).toBeTruthy();
     expect(sNull.getByText('Cách vị trí hiện tại: 2.5 km')).toBeTruthy();
+    expect(sNull.getByText(/Bạn có 60 phút để đến nơi/)).toBeTruthy();
+    expect(sNull.getByText(/\+20 điểm \(10 cơ bản \+ 10 thưởng thêm\)/)).toBeTruthy();
+    expect(sNull.queryByText(/5 điểm uy tín/)).toBeNull();
 
     await fireEvent.press(sNull.getByText('Đồng ý nhận'));
     expect(onConfirm).toHaveBeenCalled();

@@ -110,6 +110,7 @@ jest.mock('expo-image-picker', () => ({
 jest.mock('expo-media-library/legacy', () => ({
   MediaType: { photo: 'photo', video: 'video' },
   SortBy: { creationTime: 'creationTime', modificationTime: 'modificationTime' },
+  getPermissionsAsync: jest.fn().mockResolvedValue({ status: 'undetermined' }),
   requestPermissionsAsync: jest.fn().mockResolvedValue({ status: 'granted' }),
   getAlbumsAsync: jest.fn().mockResolvedValue([]),
   getAssetsAsync: jest.fn().mockResolvedValue({
@@ -260,7 +261,10 @@ describe('RecaptureCameraScreen branch coverage', () => {
   it('covers geofence error, permission denied, uriToBlob FileSystem fallback, submit success & failure', async () => {
     const alertSpy = jest.spyOn(Alert, 'alert');
 
-    // Permission denied alert on Android
+    // Permission denied alert on Android when undetermined and user denies
+    (LegacyMediaLibrary.getPermissionsAsync as jest.Mock).mockResolvedValueOnce({
+      status: 'undetermined',
+    });
     (LegacyMediaLibrary.requestPermissionsAsync as jest.Mock).mockResolvedValueOnce({
       status: 'denied',
     });

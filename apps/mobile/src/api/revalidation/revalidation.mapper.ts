@@ -57,8 +57,7 @@ export function toRevalidationTaskItem(
   const nameEn = raw.name_en || raw.nameEn || rawSignType?.nameEn || rawSignType?.name_en;
   const name =
     raw.name_vi || raw.nameVi || rawSignType?.nameVi || rawSignType?.name_vi || nameEn || code;
-  const rawCrop =
-    raw.sign_crop_url || raw.signCropUrl || rawAny.cropUrl || rawAny.crop_url || '';
+  const rawCrop = raw.sign_crop_url || raw.signCropUrl || rawAny.cropUrl || rawAny.crop_url || '';
   const resolvedCrop = rawCrop ? resolveImageUrl(rawCrop) : undefined;
   const repUrl = resolveRepresentativeSignUrl(nameEn, code === 'Traffic Sign' ? undefined : code);
 
@@ -139,8 +138,8 @@ export function revalidationTaskToRouteSign(task: RevalidationTaskItem): RouteSi
     signCode: code,
     freshnessScore: score,
     status: 'STALE',
-    roadName: task.roadName || 'Ho Chi Minh City, Vietnam',
-    displayAddress: task.roadName || 'Ho Chi Minh City, Vietnam',
+    roadName: task.roadName,
+    displayAddress: task.roadName,
     lastVerifiedAt: task.lastVerifiedDate,
   };
 }
@@ -155,8 +154,7 @@ export function mapRevalidationEvidenceRow(row: any): RevalidationEvidenceItem {
     submittedAt: row.submitted_at ?? row.submittedAt,
     capturedAt: row.captured_at ?? row.capturedAt ?? row.submitted_at ?? row.submittedAt,
     locationWkt: row.location_wkt ?? row.locationWkt,
-    distanceMeters:
-      row.distance_meters != null ? Number(row.distance_meters) : row.distanceMeters,
+    distanceMeters: row.distance_meters != null ? Number(row.distance_meters) : row.distanceMeters,
     note: row.note,
     status: row.status,
   } as RevalidationEvidenceItem;

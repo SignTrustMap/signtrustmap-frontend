@@ -454,11 +454,7 @@ export function NavigationMapScreen() {
     <AppButton
       accessibilityLabel={isTtsEnabled ? 'Tắt thông báo giọng nói' : 'Bật thông báo giọng nói'}
       onPress={handleToggleTts}
-      style={[
-        styles.mapActionButton,
-        styles.locationActionButton,
-        styles.ttsActionButton,
-      ]}
+      style={[styles.mapActionButton, styles.locationActionButton, styles.ttsActionButton]}
       testID={testID}
       variant="surface"
     >
@@ -863,11 +859,11 @@ export function NavigationMapScreen() {
 
   const isRouteBookmarked = Boolean(
     !swappedRoute &&
-      (activeSavedRouteId ||
-        (activePreset?.savedRoute &&
-          selectedDestination &&
-          activePreset.savedRoute.destinationLatitude === selectedDestination.coordinate[1] &&
-          activePreset.savedRoute.destinationLongitude === selectedDestination.coordinate[0])),
+    (activeSavedRouteId ||
+      (activePreset?.savedRoute &&
+        selectedDestination &&
+        activePreset.savedRoute.destinationLatitude === selectedDestination.coordinate[1] &&
+        activePreset.savedRoute.destinationLongitude === selectedDestination.coordinate[0])),
   );
 
   const maneuverProgresses = useMemo(
@@ -1470,7 +1466,7 @@ export function NavigationMapScreen() {
             {isReturnToReviewer ? (
               <View pointerEvents="box-none" style={styles.returnToReviewerContainer}>
                 <Pressable
-                  accessibilityLabel="Quay lại thẩm định"
+                  accessibilityLabel="Quay lại"
                   onPress={handleReturnToReviewer}
                   style={({ pressed }) => [
                     styles.returnToReviewerPill,
@@ -1478,7 +1474,7 @@ export function NavigationMapScreen() {
                   ]}
                 >
                   <MaterialCommunityIcons color="#FFFFFF" name="arrow-left" size={16} />
-                  <Text style={styles.returnToReviewerText}>Quay lại thẩm định</Text>
+                  <Text style={styles.returnToReviewerText}>Quay lại</Text>
                 </Pressable>
               </View>
             ) : null}

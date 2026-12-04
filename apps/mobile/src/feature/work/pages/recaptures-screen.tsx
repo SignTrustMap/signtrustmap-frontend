@@ -25,9 +25,17 @@ import { useReverseGeocode } from '@/feature/upload/hooks/use-reverse-geocode';
 import type { SurveyorRecaptureItem } from '@/types/reviewsType';
 
 const REASON_LABELS: Record<string, { label: string; color: string; bg: string }> = {
-  MISSING_TYPE_RECAPTURE_REQUESTED: { label: 'Yêu cầu chụp lại biển lạ', color: '#007b8b', bg: 'rgba(0, 123, 139, 0.12)' },
+  MISSING_TYPE_RECAPTURE_REQUESTED: {
+    label: 'Yêu cầu chụp lại biển lạ',
+    color: '#007b8b',
+    bg: 'rgba(0, 123, 139, 0.12)',
+  },
   BLURRY: { label: 'Ảnh mờ hoặc rung tay', color: '#DC2626', bg: 'rgba(220, 38, 38, 0.1)' },
-  POOR_LIGHTING: { label: 'Ngược sáng hoặc thiếu sáng', color: '#D97706', bg: 'rgba(217, 119, 6, 0.1)' },
+  POOR_LIGHTING: {
+    label: 'Ngược sáng hoặc thiếu sáng',
+    color: '#D97706',
+    bg: 'rgba(217, 119, 6, 0.1)',
+  },
   WRONG_ANGLE: { label: 'Góc chụp quá nghiêng', color: '#D97706', bg: 'rgba(217, 119, 6, 0.1)' },
   OCCLUDED: { label: 'Bị vật cản che khuất', color: '#9333EA', bg: 'rgba(147, 51, 234, 0.1)' },
   MISSING_CONTEXT: { label: 'Thiếu ảnh toàn cảnh', color: '#2563EB', bg: 'rgba(37, 99, 235, 0.1)' },
@@ -53,12 +61,13 @@ function RecaptureItemCard({
     longitude: item.longitude,
   });
 
-  const meta =
-    (REASON_LABELS as Record<string, { label: string; color: string; bg: string }>)[item.reason] ?? {
-      label: item.reason || 'Lý do khác',
-      color: theme.primary,
-      bg: theme.backgroundSelected,
-    };
+  const meta = (REASON_LABELS as Record<string, { label: string; color: string; bg: string }>)[
+    item.reason
+  ] ?? {
+    label: item.reason || 'Lý do khác',
+    color: theme.primary,
+    bg: theme.backgroundSelected,
+  };
   const imageUrl = resolveS3Url(item.sign_crop_url || item.best_frame_url);
   const isNovelSignQuest = Boolean(
     item.missing_type_report_id || item.reason === 'MISSING_TYPE_RECAPTURE_REQUESTED',
@@ -85,7 +94,12 @@ function RecaptureItemCard({
         onPress={() => onPressRecapture(item)}
         style={styles.cardHeader}
       >
-        <View style={[styles.imageWrapper, { backgroundColor: theme.neutral, borderColor: theme.border }]}>
+        <View
+          style={[
+            styles.imageWrapper,
+            { backgroundColor: theme.neutral, borderColor: theme.border },
+          ]}
+        >
           {imageUrl ? (
             <Image
               contentFit="cover"
@@ -95,7 +109,11 @@ function RecaptureItemCard({
             />
           ) : (
             <View style={styles.placeholderImage}>
-              <MaterialCommunityIcons color={theme.placeholder} name="image-off-outline" size={26} />
+              <MaterialCommunityIcons
+                color={theme.placeholder}
+                name="image-off-outline"
+                size={26}
+              />
             </View>
           )}
         </View>
@@ -130,7 +148,6 @@ function RecaptureItemCard({
 
           {/* Tên đường / địa chỉ được resolve từ tọa độ (không hiện khoảng cách) */}
           <View style={styles.coordsRow}>
-            <MaterialCommunityIcons color={theme.placeholder} name="map-marker-outline" size={13} />
             <Text numberOfLines={2} style={[styles.coordsText, { color: theme.grey }]}>
               {resolvedAddress}
             </Text>
@@ -306,7 +323,8 @@ export function RecapturesScreen() {
             style={styles.bannerIcon}
           />
           <Text style={[styles.bannerText, { color: theme.text }]}>
-            Di chuyển đến vị trí biển báo trong bán kính tối đa <Text style={styles.boldText}>100 mét</Text> để chụp và nộp ảnh thay thế.
+            Di chuyển đến vị trí biển báo trong bán kính tối đa{' '}
+            <Text style={styles.boldText}>100 mét</Text> để chụp và nộp ảnh thay thế.
           </Text>
         </View>
 
@@ -334,7 +352,11 @@ export function RecapturesScreen() {
             data={items}
             keyExtractor={(it) => String(it.request_id)}
             refreshControl={
-              <RefreshControl onRefresh={refetch} refreshing={isRefetching} tintColor={theme.primary} />
+              <RefreshControl
+                onRefresh={refetch}
+                refreshing={isRefetching}
+                tintColor={theme.primary}
+              />
             }
             renderItem={renderItem}
             showsVerticalScrollIndicator={false}

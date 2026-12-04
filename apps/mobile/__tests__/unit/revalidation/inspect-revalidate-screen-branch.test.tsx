@@ -116,6 +116,7 @@ import {
   InspectRevalidateScreen,
   calculateDistanceMeters,
   getFreshnessStyle,
+  isCapturedBeforeTaskCreation,
   isValidGpsCoordinates,
 } from '@/feature/revalidation/pages/inspect-revalidate-screen';
 
@@ -149,10 +150,14 @@ describe('InspectRevalidateScreen Branch Coverage', () => {
     Object.defineProperty(Platform, 'OS', { value: origPlatform, configurable: true });
   });
 
-  it('covers pure helpers (calculateDistanceMeters, isValidGpsCoordinates, getFreshnessStyle)', () => {
+  it('covers pure helpers (calculateDistanceMeters, isValidGpsCoordinates, isCapturedBeforeTaskCreation, getFreshnessStyle)', () => {
     expect(calculateDistanceMeters(10.77, 106.7, 10.77, 106.7)).toBe(0);
     expect(isValidGpsCoordinates({ latitude: 0, longitude: 0 })).toBe(false);
     expect(isValidGpsCoordinates({ latitude: 10.77, longitude: 106.7 })).toBe(true);
+    expect(isCapturedBeforeTaskCreation(undefined, '2026-12-04T07:00:00.015Z')).toBe(false);
+    expect(isCapturedBeforeTaskCreation('invalid', '2026-12-04T07:00:00.015Z')).toBe(false);
+    expect(isCapturedBeforeTaskCreation('2026-12-04T06:59:59.000Z', '2026-12-04T07:00:00.015Z')).toBe(true);
+    expect(isCapturedBeforeTaskCreation('2026-12-04T07:01:00.000Z', '2026-12-04T07:00:00.015Z')).toBe(false);
     expect(getFreshnessStyle(90).text).toBe('#047857');
     expect(getFreshnessStyle(60).text).toBe('#C2410C');
     expect(getFreshnessStyle(35).text).toBe('#BE123C');
@@ -226,15 +231,9 @@ describe('InspectRevalidateScreen Branch Coverage', () => {
     );
   });
 
-  it('covers iOS image picker, GPS location button, and missing target coords back navigation', async () => {
+  it('covers iOS library GPS block, Android live-camera GPS location button, and missing target coords back navigation', async () => {
     Object.defineProperty(Platform, 'OS', { value: 'ios', configurable: true });
     mockParams = { signId: 'sig-2' };
-    mockFetchFreshGpsLocation.mockResolvedValueOnce(null).mockResolvedValueOnce({
-      latitude: 10.77,
-      longitude: 106.7,
-      accuracy: 5,
-      heading: 180,
-    });
     (ImagePicker.launchImageLibraryAsync as jest.Mock).mockResolvedValueOnce({
       canceled: false,
       assets: [{ uri: 'file:///ios.png', type: 'image', fileName: 'ios.png' }],
@@ -254,6 +253,56 @@ describe('InspectRevalidateScreen Branch Coverage', () => {
       presentationStyle: 'pageSheet',
       quality: 1,
     });
+    expect(screen.getByText('Ảnh thư viện thiếu tọa độ EXIF GPS')).toBeTruthy();
+    expect(screen.queryByLabelText('Sử dụng GPS thiết bị hiện tại')).toBeNull();
+
+    // Android live camera capture without EXIF enables GPS fallback button
+    Object.defineProperty(Platform, 'OS', { value: 'android', configurable: true });
+    mockEnsureCam.mockResolvedValueOnce(true);
+    (LegacyMediaLibrary.requestPermissionsAsync as jest.Mock).mockResolvedValueOnce({ status: 'granted' });
+    (LegacyMediaLibrary.getAssetsAsync as jest.Mock).mockResolvedValueOnce({
+      assets: [],
+      endCursor: null,
+      hasNextPage: false,
+    });
+    (ImagePicker.launchCameraAsync as jest.Mock).mockResolvedValueOnce({
+      canceled: false,
+      assets: [{ uri: 'file:///cam.jpg', fileName: 'cam.jpg', mimeType: 'image/jpeg', exif: {} }],
+    });
+    (LegacyMediaLibrary.createAssetAsync as jest.Mock).mockResolvedValueOnce({
+      id: 'cam-id-1',
+      uri: 'file:///cam.jpg',
+      filename: 'cam.jpg',
+      mediaType: 'photo',
+      creationTime: Date.now(),
+      modificationTime: Date.now(),
+      duration: 0,
+    });
+    (LegacyMediaLibrary.getAssetInfoAsync as jest.Mock).mockResolvedValueOnce({
+      localUri: 'file:///cam.jpg',
+      location: null,
+      exif: null,
+    });
+    mockFetchFreshGpsLocation
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce(null);
+
+    await fireEvent.press(screen.getByLabelText('Đổi tệp đã chọn'));
+    await waitFor(() => expect(screen.getByLabelText('Chụp ảnh mới')).toBeTruthy());
+    await fireEvent.press(screen.getByLabelText('Chụp ảnh mới'));
+    await fireEvent.press(screen.getByLabelText('Xác nhận chọn 1 tệp'));
+
+    await waitFor(() => expect(screen.getByLabelText('Sử dụng GPS thiết bị hiện tại')).toBeTruthy());
+    mockFetchFreshGpsLocation.mockReset();
+    mockFetchFreshGpsLocation
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce({
+        latitude: 10.77,
+        longitude: 106.7,
+        accuracy: 5,
+        heading: 180,
+      });
+
     await fireEvent.press(screen.getByLabelText('Sử dụng GPS thiết bị hiện tại'));
     await waitFor(() => expect(mockFetchFreshGpsLocation).toHaveBeenCalledTimes(1));
 

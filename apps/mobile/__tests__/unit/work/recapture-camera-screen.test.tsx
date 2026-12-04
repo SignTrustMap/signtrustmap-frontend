@@ -115,6 +115,7 @@ jest.mock('expo-image-picker', () => ({
 jest.mock('expo-media-library/legacy', () => ({
   MediaType: { photo: 'photo', video: 'video' },
   SortBy: { creationTime: 'creationTime', modificationTime: 'modificationTime' },
+  getPermissionsAsync: jest.fn().mockResolvedValue({ status: 'granted', accessPrivileges: 'limited' }),
   requestPermissionsAsync: jest.fn().mockResolvedValue({ status: 'granted' }),
   getAlbumsAsync: jest.fn().mockResolvedValue([
     { id: 'album-cam', title: 'Camera', assetCount: 2 },
@@ -207,7 +208,7 @@ describe('RecaptureCameraScreen', () => {
     });
   });
 
-  it('opens album-filtered AndroidGalleryModal when tapping the placeholder and submits selected photo', async () => {
+  it('opens album-filtered AndroidGalleryModal without re-prompting limited permission and submits selected photo', async () => {
     mockSubmitRecapture.mockResolvedValueOnce({});
     const spyAlert = jest.spyOn(Alert, 'alert');
 
@@ -221,6 +222,10 @@ describe('RecaptureCameraScreen', () => {
       expect(getByLabelText('Album Camera')).toBeTruthy();
       expect(getByLabelText('Chọn picked.jpg')).toBeTruthy();
     });
+
+    // Limited access already granted -> does not re-trigger Android 14+ permission sheet
+    expect(LegacyMediaLibrary.getPermissionsAsync).toHaveBeenCalledWith(false, ['photo', 'video']);
+    expect(LegacyMediaLibrary.requestPermissionsAsync).not.toHaveBeenCalled();
 
     await act(async () => {
       fireEvent.press(getByLabelText('Chọn picked.jpg'));

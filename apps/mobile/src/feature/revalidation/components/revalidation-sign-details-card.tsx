@@ -534,9 +534,6 @@ export function RevalidationSignDetailsCard({
             </View>
           </View>
 
-          {/* =============================================================== */}
-          {/* DEV ONLY: COPY COORDINATES                                       */}
-          {/* =============================================================== */}
           {/* <Pressable
             accessibilityLabel="Sao chép tọa độ vào bộ nhớ tạm"
             hitSlop={4}

@@ -34,6 +34,12 @@ export function BountyQuestCard({ quest, onClaim, isClaiming = false }: BountyQu
   const gpsProgressText = isGpsOnly
     ? formatGpsQuestProgress(quest.votesCount, quest.requiredGpsVerifications)
     : null;
+  const totalReward =
+    quest.totalRewardCredits ?? quest.baseRewardCredits + (quest.escalatedBonusCredits || 0);
+  const timeLimitMinutes =
+    typeof quest.timeLimitMinutes === 'number' && Number.isFinite(quest.timeLimitMinutes)
+      ? quest.timeLimitMinutes
+      : null;
 
   return (
     <View
@@ -77,7 +83,7 @@ export function BountyQuestCard({ quest, onClaim, isClaiming = false }: BountyQu
         </View>
 
         <Text style={[styles.rewardText, { color: theme.primary }]}>
-          +{quest.totalRewardCredits} điểm
+          +{totalReward} điểm
         </Text>
       </View>
 
@@ -115,9 +121,13 @@ export function BountyQuestCard({ quest, onClaim, isClaiming = false }: BountyQu
       <View style={[styles.divider, { backgroundColor: theme.border }]} />
 
       <View style={styles.bottomRow}>
-        <Text style={[styles.timeLimitText, { color: theme.placeholder }]}>
-          Thời gian làm 120 phút
-        </Text>
+        {timeLimitMinutes != null ? (
+          <Text style={[styles.timeLimitText, { color: theme.placeholder }]}>
+            Thời gian làm {timeLimitMinutes} phút
+          </Text>
+        ) : (
+          <View />
+        )}
 
         <AppButton
           accessibilityLabel="Nhận nhiệm vụ"

@@ -3,7 +3,6 @@ import { Image as ExpoImage } from 'expo-image';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import * as FileSystem from 'expo-file-system/legacy';
 import * as ImagePicker from 'expo-image-picker';
-import * as LegacyMediaLibrary from 'expo-media-library/legacy';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
@@ -31,6 +30,7 @@ import { useReverseGeocode } from '@/feature/upload/hooks/use-reverse-geocode';
 import type { SelectedSurveyMedia } from '@/feature/upload/types/survey-media';
 import { extractImageGpsCoordinates } from '@/feature/upload/utils/image-gps';
 import { extractGpsFromImageFile } from '@/feature/upload/utils/image-file-gps';
+import { ensureMediaLibraryPermission } from '@/services/media-library-permission';
 
 interface SelectedPhoto {
   uri: string;
@@ -43,9 +43,17 @@ interface SelectedPhoto {
 }
 
 const REASON_LABELS: Record<string, { label: string; color: string; bg: string }> = {
-  MISSING_TYPE_RECAPTURE_REQUESTED: { label: 'Chụp lại biển lạ', color: '#007b8b', bg: 'rgba(0, 123, 139, 0.12)' },
+  MISSING_TYPE_RECAPTURE_REQUESTED: {
+    label: 'Chụp lại biển lạ',
+    color: '#007b8b',
+    bg: 'rgba(0, 123, 139, 0.12)',
+  },
   BLURRY: { label: 'Ảnh mờ, rung tay', color: '#DC2626', bg: 'rgba(220, 38, 38, 0.1)' },
-  POOR_LIGHTING: { label: 'Ngược sáng, thiếu sáng', color: '#D97706', bg: 'rgba(217, 119, 6, 0.1)' },
+  POOR_LIGHTING: {
+    label: 'Ngược sáng, thiếu sáng',
+    color: '#D97706',
+    bg: 'rgba(217, 119, 6, 0.1)',
+  },
   WRONG_ANGLE: { label: 'Góc chụp nghiêng', color: '#D97706', bg: 'rgba(217, 119, 6, 0.1)' },
   OCCLUDED: { label: 'Vật cản che khuất', color: '#9333EA', bg: 'rgba(147, 51, 234, 0.1)' },
   MISSING_CONTEXT: { label: 'Thiếu ảnh toàn cảnh', color: '#2563EB', bg: 'rgba(37, 99, 235, 0.1)' },
@@ -220,14 +228,14 @@ export function RecaptureCameraScreen() {
     [currentPosition],
   );
 
-  // Mở thư viện ảnh có bộ lọc album (giống màn hình submission & revalidation)
+  // Mở AndroidGalleryModal (kiểm tra quyền đã cấp trước để tránh bật trùng sheet Limited Access trên Android 14+)
   const handleOpenGallery = async () => {
     if (isOpeningGallery || submitMutation.isPending) return;
     setIsOpeningGallery(true);
 
     try {
       if (Platform.OS === 'android') {
-        const permission = await LegacyMediaLibrary.requestPermissionsAsync(false, ['photo', 'video']);
+        const permission = await ensureMediaLibraryPermission();
         if (permission.status !== 'granted') {
           Alert.alert('Cần quyền thư viện ảnh', MEDIA_LIBRARY_PERMISSION_REQUIRED_PHOTOS_MESSAGE);
           return;
@@ -247,7 +255,7 @@ export function RecaptureCameraScreen() {
         quality: 1,
       });
 
-      if (!result.canceled && result.assets[0]) {
+      if (!result.canceled && result.assets?.[0]) {
         const a = result.assets[0];
         let exifGps = extractImageGpsCoordinates(a.exif);
         if (!exifGps) {
@@ -411,11 +419,24 @@ export function RecaptureCameraScreen() {
             ]}
           >
             <View style={styles.infoTop}>
-              <View style={[styles.oldImageWrapper, { backgroundColor: theme.neutral, borderColor: theme.border }]}>
+              <View
+                style={[
+                  styles.oldImageWrapper,
+                  { backgroundColor: theme.neutral, borderColor: theme.border },
+                ]}
+              >
                 {oldSignCropUrl ? (
-                  <ExpoImage contentFit="cover" source={{ uri: oldSignCropUrl }} style={styles.oldImage} />
+                  <ExpoImage
+                    contentFit="cover"
+                    source={{ uri: oldSignCropUrl }}
+                    style={styles.oldImage}
+                  />
                 ) : (
-                  <MaterialCommunityIcons color={theme.placeholder} name="image-outline" size={26} />
+                  <MaterialCommunityIcons
+                    color={theme.placeholder}
+                    name="image-outline"
+                    size={26}
+                  />
                 )}
               </View>
 
@@ -453,10 +474,7 @@ export function RecaptureCameraScreen() {
           >
             <View style={styles.proximityContent}>
               <Text
-                style={[
-                  styles.proximityTitle,
-                  { color: isDeviceNear ? '#16A34A' : theme.primary },
-                ]}
+                style={[styles.proximityTitle, { color: isDeviceNear ? '#16A34A' : theme.primary }]}
               >
                 {isDeviceNear ? 'Đủ điều kiện chụp (< 100m)' : 'Cần đến gần hơn (< 100m)'}
               </Text>
@@ -515,7 +533,11 @@ export function RecaptureCameraScreen() {
             >
               {photo ? (
                 <>
-                  <ExpoImage contentFit="cover" source={{ uri: photo.uri }} style={styles.previewImage} />
+                  <ExpoImage
+                    contentFit="cover"
+                    source={{ uri: photo.uri }}
+                    style={styles.previewImage}
+                  />
 
                   <View style={styles.previewOverlayBadge}>
                     <MaterialCommunityIcons
@@ -542,7 +564,11 @@ export function RecaptureCameraScreen() {
                 </>
               ) : (
                 <>
-                  <MaterialCommunityIcons color={theme.placeholder} name="camera-plus-outline" size={42} />
+                  <MaterialCommunityIcons
+                    color={theme.placeholder}
+                    name="camera-plus-outline"
+                    size={42}
+                  />
                   <Text style={[styles.emptyPickTitle, { color: theme.text }]}>
                     {isOpeningGallery ? 'Đang mở thư viện...' : 'Chọn hoặc chụp ảnh thực địa'}
                   </Text>

@@ -1,9 +1,10 @@
 import * as DocumentPicker from 'expo-document-picker';
 import * as FileSystem from 'expo-file-system/legacy';
 import * as ImagePicker from 'expo-image-picker';
-import * as LegacyMediaLibrary from 'expo-media-library/legacy';
 import { useCallback, useState } from 'react';
 import { Platform } from 'react-native';
+
+import { ensureMediaLibraryPermission } from '@/services/media-library-permission';
 
 import {
   CANNOT_OPEN_DOCUMENT_PICKER_MESSAGE,
@@ -62,7 +63,7 @@ export function useSurveyMediaPicker() {
 
     try {
       if (Platform.OS === 'android') {
-        const permission = await LegacyMediaLibrary.requestPermissionsAsync(false, ['photo', 'video']);
+        const permission = await ensureMediaLibraryPermission();
 
         console.log('[Surveyor] Media permission before gallery:', {
           accessPrivileges: permission.accessPrivileges,

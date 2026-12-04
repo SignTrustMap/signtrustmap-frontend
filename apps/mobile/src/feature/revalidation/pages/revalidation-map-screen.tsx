@@ -37,7 +37,10 @@ import {
 import { RevalidationMapView } from '../components/revalidation-map-view';
 import { getFreshnessInfo } from '../components/revalidation-sign-marker';
 import { RevalidationSignDetailsCard } from '../components/revalidation-sign-details-card';
-import { FILTER_PANEL_WIDTH, styles } from '@/feature/revalidation/styles/revalidation-map-screen.styles';
+import {
+  FILTER_PANEL_WIDTH,
+  styles,
+} from '@/feature/revalidation/styles/revalidation-map-screen.styles';
 
 type FreshnessFilter = 'ALL' | 'NEEDS_REVALIDATION' | 'MODERATE' | 'FRESH';
 
@@ -500,11 +503,16 @@ export function RevalidationMapScreen() {
   }, []);
 
   const handleRevalidateAction = (sign: RouteSign) => {
-    const matchedTask = sign.taskId
-      ? undefined
-      : allRevalTasks.find((t) => t.verifiedSignId === sign.id || t.id === sign.id) ||
-        revalTasks.find((t) => t.verifiedSignId === sign.id || t.id === sign.id);
+    const matchedTask =
+      allRevalTasks.find((t) =>
+        sign.taskId ? t.id === sign.taskId : t.verifiedSignId === sign.id || t.id === sign.id,
+      ) ||
+      revalTasks.find((t) =>
+        sign.taskId ? t.id === sign.taskId : t.verifiedSignId === sign.id || t.id === sign.id,
+      );
     const resolvedTaskId = sign.taskId || matchedTask?.id || sign.id || '';
+    const taskCreatedAt =
+      matchedTask?.lastVerifiedDate || (sign.taskId ? sign.lastVerifiedAt : '') || '';
 
     router.replace({
       pathname: '/work/inspect-revalidate',
@@ -524,6 +532,7 @@ export function RevalidationMapScreen() {
         roadName: sign.roadName || '',
         displayAddress: sign.displayAddress || '',
         lastVerifiedAt: sign.lastVerifiedAt || '',
+        taskCreatedAt,
       },
     });
   };
