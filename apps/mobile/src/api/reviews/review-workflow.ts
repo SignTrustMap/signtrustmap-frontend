@@ -48,14 +48,24 @@ const KNOWN_BUCKETS = [
 
 export function resolveS3Url(url?: string | null): string {
   if (!url) return '';
-  if (url.startsWith('file://') || url.startsWith('content://')) return url;
-  if (url.startsWith('https://cdn.signmap.site/')) {
-    const rawPath = url.slice('https://cdn.signmap.site/'.length).replace(/^\/+/, '');
+  let cleanInput = url.trim();
+  if (!cleanInput) return '';
+  if (cleanInput.startsWith('file://') || cleanInput.startsWith('content://')) return cleanInput;
+  // Upgrade known signmap HTTP URLs to HTTPS to avoid Android/iOS cleartext blocks
+  if (
+    cleanInput.startsWith('http://s3.signmap.site') ||
+    cleanInput.startsWith('http://cdn.signmap.site') ||
+    cleanInput.startsWith('http://api.signmap.site')
+  ) {
+    cleanInput = cleanInput.replace(/^http:\/\//, 'https://');
+  }
+  if (cleanInput.startsWith('https://cdn.signmap.site/')) {
+    const rawPath = cleanInput.slice('https://cdn.signmap.site/'.length).replace(/^\/+/, '');
     const hasBucket = KNOWN_BUCKETS.some((b) => rawPath.startsWith(b + '/'));
     return `${S3_BASE}/${hasBucket ? '' : 'stm-sign-crops/'}${rawPath}`;
   }
-  if (url.startsWith('http://') || url.startsWith('https://')) return url;
-  const clean = url.replace(/^\/+/, '');
+  if (cleanInput.startsWith('http://') || cleanInput.startsWith('https://')) return cleanInput;
+  const clean = cleanInput.replace(/^\/+/, '');
   if (clean.startsWith('representative/')) {
     return `${S3_BASE}/stm-catalog-images/${clean}`;
   }

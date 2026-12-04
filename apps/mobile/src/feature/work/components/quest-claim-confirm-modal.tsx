@@ -63,6 +63,14 @@ export function QuestClaimConfirmModal({
       : 'Gần bạn';
 
   const imageUrl = resolveS3Url(quest.signCropUrl || quest.bestFrameUrl);
+  const totalReward =
+    quest.totalRewardCredits ?? quest.baseRewardCredits + (quest.escalatedBonusCredits || 0);
+  const hasBonusCredits =
+    typeof quest.escalatedBonusCredits === 'number' && quest.escalatedBonusCredits > 0;
+  const timeLimitMinutes =
+    typeof quest.timeLimitMinutes === 'number' && Number.isFinite(quest.timeLimitMinutes)
+      ? quest.timeLimitMinutes
+      : null;
 
   return (
     <Modal
@@ -123,7 +131,10 @@ export function QuestClaimConfirmModal({
                       </Text>
                     ) : null}
                     <Text style={[styles.rewardInfo, { color: theme.primary }]}>
-                      Thưởng khi xong: +{quest.totalRewardCredits} điểm
+                      Thưởng khi xong: +{totalReward} điểm
+                      {hasBonusCredits
+                        ? ` (${quest.baseRewardCredits} cơ bản + ${quest.escalatedBonusCredits} thưởng thêm)`
+                        : ''}
                     </Text>
                   </View>
                 </View>
@@ -146,7 +157,7 @@ export function QuestClaimConfirmModal({
                       key={`quest-preview-camera-${quest.targetId}`}
                       center={[quest.longitude!, quest.latitude!]}
                       duration={0}
-                      maxZoom={19}
+                      maxZoom={17.5}
                       minZoom={10}
                       zoom={15.5}
                     />
@@ -197,7 +208,10 @@ export function QuestClaimConfirmModal({
                   size={20}
                 />
                 <Text style={styles.warningText}>
-                  Bạn có 120 phút để đến nơi và xác thực biển báo này. Nếu không hoàn thành đúng hạn, bạn sẽ bị trừ 5 điểm uy tín và không nhận được điểm thưởng.
+                  {timeLimitMinutes != null
+                    ? `Bạn có ${timeLimitMinutes} phút để đến nơi và xác thực biển báo này.`
+                    : 'Hãy đến nơi và xác thực biển báo này trước khi hết hạn.'}{' '}
+                  Nếu không hoàn thành đúng hạn, bạn sẽ bị trừ điểm uy tín và không nhận được điểm thưởng.
                 </Text>
               </View>
             </View>

@@ -180,10 +180,27 @@ describe('Surveyor Missing Sign Notification Feature', () => {
       expect(getByText(/Khi có biển báo bị mất cần kiểm tra/)).toBeTruthy();
     });
 
-    it('renders notification items and tapping card acts as placeholder without error', async () => {
-      jest.spyOn(apiClient, 'apiRequest').mockImplementation(async (path: string) => {
+    it('renders notification items and marks unread item as read when tapped', async () => {
+      let currentUnread = 1;
+      let isItemRead = false;
+      const apiSpy = jest.spyOn(apiClient, 'apiRequest').mockImplementation(async (path: string, opts?: any) => {
+        if (path === '/notifications/notif-missing-sign/read' && opts?.method === 'PATCH') {
+          isItemRead = true;
+          currentUnread = 0;
+          return {
+            id: 'notif-missing-sign',
+            userId: 'test-user-id',
+            type: 'SIGN_MISSING_DISPATCH',
+            title: 'Cần kiểm tra biển báo báo mất',
+            message: 'Biển báo P.102 được báo cáo không còn tồn tại. Nhiệm vụ kiểm tra đã được kích hoạt (+30 credits).',
+            relatedEntityType: 'revalidation_task',
+            relatedEntityId: 'task-999',
+            isRead: true,
+            createdAt: new Date().toISOString(),
+          };
+        }
         if (path.includes('unread-count')) {
-          return { unreadCount: 1 };
+          return { unreadCount: currentUnread };
         }
         return {
           items: [
@@ -195,7 +212,7 @@ describe('Surveyor Missing Sign Notification Feature', () => {
               message: 'Biển báo P.102 được báo cáo không còn tồn tại. Nhiệm vụ kiểm tra đã được kích hoạt (+30 credits).',
               relatedEntityType: 'revalidation_task',
               relatedEntityId: 'task-999',
-              isRead: false,
+              isRead: isItemRead,
               createdAt: new Date().toISOString(),
             },
           ],
@@ -206,24 +223,40 @@ describe('Surveyor Missing Sign Notification Feature', () => {
         };
       });
 
-      const { getByText, getByLabelText } = await render(
+      const { getByText, getByLabelText, queryByText } = await render(
         <QueryClientProvider client={queryClient}>
           <NotificationsScreen />
         </QueryClientProvider>,
       );
 
-      // Verify title renders
+      // Verify title renders and unread count badge/button are visible
       await waitFor(() => {
         expect(getByText('Cần kiểm tra biển báo báo mất')).toBeTruthy();
+        expect(getByText('Đọc tất cả')).toBeTruthy();
       });
 
       // Verify message and tag badge
       expect(getByText(/Biển báo P.102 được báo cáo không còn tồn tại/)).toBeTruthy();
       expect(getByText('Khảo sát biển báo')).toBeTruthy();
 
-      // Tap on the card: as requested, it acts as a placeholder and does not navigate or throw
+      // Tap on the unread card -> marks it as read via PATCH and clears unread state
       const card = getByLabelText('Thông báo: Cần kiểm tra biển báo báo mất');
       fireEvent.press(card);
+
+      await waitFor(() => {
+        expect(apiSpy).toHaveBeenCalledWith(
+          '/notifications/notif-missing-sign/read',
+          { method: 'PATCH' },
+          'test-token',
+        );
+        expect(queryByText('Đọc tất cả')).toBeNull();
+      });
+
+      // Tapping an already-read card should not trigger another PATCH
+      const patchCallsBefore = apiSpy.mock.calls.filter((c) => c[1]?.method === 'PATCH').length;
+      fireEvent.press(getByLabelText('Thông báo: Cần kiểm tra biển báo báo mất'));
+      const patchCallsAfter = apiSpy.mock.calls.filter((c) => c[1]?.method === 'PATCH').length;
+      expect(patchCallsAfter).toBe(patchCallsBefore);
 
       // Verify back button navigates back
       const backBtn = getByLabelText('Quay lại');

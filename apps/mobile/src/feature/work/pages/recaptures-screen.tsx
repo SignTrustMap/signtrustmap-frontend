@@ -1,12 +1,10 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback } from 'react';
 import {
   ActivityIndicator,
   FlatList,
-  Linking,
-  Platform,
   RefreshControl,
   StyleSheet,
   Text,
@@ -22,23 +20,189 @@ import { useTheme } from '@/hooks/use-theme';
 import { useWorkRoute } from '@/hooks/use-work-route';
 import { resolveS3Url } from '@/api/reviews/review-workflow';
 import { useGetMyRecaptures } from '@/feature/review/hooks/use-recapture';
-import { calculateDistanceMeters } from '@/feature/navigation/utils/geo';
-import { fetchFreshGpsPosition } from '@/feature/navigation/utils/gps';
-import type { RecaptureReason, SurveyorRecaptureItem } from '@/types/reviewsType';
+import { useReviewerSignNavigation } from '@/feature/review/hooks/use-reviewer-sign-navigation';
+import { useReverseGeocode } from '@/feature/upload/hooks/use-reverse-geocode';
+import type { SurveyorRecaptureItem } from '@/types/reviewsType';
 
 const REASON_LABELS: Record<string, { label: string; color: string; bg: string }> = {
-  MISSING_TYPE_RECAPTURE_REQUESTED: { label: 'Yêu cầu chụp lại biển lạ', color: '#007b8b', bg: 'rgba(0, 123, 139, 0.12)' },
+  MISSING_TYPE_RECAPTURE_REQUESTED: {
+    label: 'Yêu cầu chụp lại biển lạ',
+    color: '#007b8b',
+    bg: 'rgba(0, 123, 139, 0.12)',
+  },
   BLURRY: { label: 'Ảnh mờ hoặc rung tay', color: '#DC2626', bg: 'rgba(220, 38, 38, 0.1)' },
-  POOR_LIGHTING: { label: 'Ngược sáng hoặc thiếu sáng', color: '#D97706', bg: 'rgba(217, 119, 6, 0.1)' },
+  POOR_LIGHTING: {
+    label: 'Ngược sáng hoặc thiếu sáng',
+    color: '#D97706',
+    bg: 'rgba(217, 119, 6, 0.1)',
+  },
   WRONG_ANGLE: { label: 'Góc chụp quá nghiêng', color: '#D97706', bg: 'rgba(217, 119, 6, 0.1)' },
   OCCLUDED: { label: 'Bị vật cản che khuất', color: '#9333EA', bg: 'rgba(147, 51, 234, 0.1)' },
   MISSING_CONTEXT: { label: 'Thiếu ảnh toàn cảnh', color: '#2563EB', bg: 'rgba(37, 99, 235, 0.1)' },
   OTHER: { label: 'Lý do khác', color: '#4B5563', bg: 'rgba(75, 85, 99, 0.1)' },
 };
 
-function formatDistance(meters: number): string {
-  if (meters < 1000) return `${Math.round(meters)}m`;
-  return `${(meters / 1000).toFixed(1)}km`;
+type RecaptureCardProps = {
+  item: SurveyorRecaptureItem;
+  isNavigating: boolean;
+  onNavigate: (item: SurveyorRecaptureItem, resolvedAddress: string) => void;
+  onPressRecapture: (item: SurveyorRecaptureItem) => void;
+};
+
+function RecaptureItemCard({
+  item,
+  isNavigating,
+  onNavigate,
+  onPressRecapture,
+}: RecaptureCardProps) {
+  const theme = useTheme();
+  const reverseGeocode = useReverseGeocode({
+    latitude: item.latitude,
+    longitude: item.longitude,
+  });
+
+  const meta = (REASON_LABELS as Record<string, { label: string; color: string; bg: string }>)[
+    item.reason
+  ] ?? {
+    label: item.reason || 'Lý do khác',
+    color: theme.primary,
+    bg: theme.backgroundSelected,
+  };
+  const imageUrl = resolveS3Url(item.sign_crop_url || item.best_frame_url);
+  const isNovelSignQuest = Boolean(
+    item.missing_type_report_id || item.reason === 'MISSING_TYPE_RECAPTURE_REQUESTED',
+  );
+  const resolvedAddress =
+    reverseGeocode.data?.displayAddress ||
+    reverseGeocode.data?.roadName ||
+    `${item.latitude.toFixed(5)}°, ${item.longitude.toFixed(5)}°`;
+
+  return (
+    <View
+      style={[
+        styles.card,
+        {
+          backgroundColor: theme.backgroundElement,
+          borderColor: isNovelSignQuest ? `${theme.primary}50` : theme.border,
+        },
+      ]}
+    >
+      {/* Card Top: Ảnh biển bên trái + Thông tin biển bên phải */}
+      <TouchableOpacity
+        accessibilityLabel={`Xem chi tiết ${item.name_vi || item.name_en || item.sign_code || 'biển báo'}`}
+        activeOpacity={0.7}
+        onPress={() => onPressRecapture(item)}
+        style={styles.cardHeader}
+      >
+        <View
+          style={[
+            styles.imageWrapper,
+            { backgroundColor: theme.neutral, borderColor: theme.border },
+          ]}
+        >
+          {imageUrl ? (
+            <Image
+              contentFit="cover"
+              source={{ uri: imageUrl }}
+              style={styles.signImage}
+              transition={200}
+            />
+          ) : (
+            <View style={styles.placeholderImage}>
+              <MaterialCommunityIcons
+                color={theme.placeholder}
+                name="image-off-outline"
+                size={26}
+              />
+            </View>
+          )}
+        </View>
+
+        <View style={styles.cardInfo}>
+          {/* Badges: Mã biển + Nhãn lý do */}
+          <View style={styles.badgeRow}>
+            {item.sign_code ? (
+              <View
+                style={[
+                  styles.codeBadge,
+                  {
+                    backgroundColor: theme.backgroundSelected,
+                    borderColor: `${theme.primary}40`,
+                  },
+                ]}
+              >
+                <Text style={[styles.codeBadgeText, { color: theme.primary }]}>
+                  {item.sign_code}
+                </Text>
+              </View>
+            ) : null}
+
+            <View style={[styles.reasonBadge, { backgroundColor: meta.bg }]}>
+              <Text style={[styles.reasonBadgeText, { color: meta.color }]}>{meta.label}</Text>
+            </View>
+          </View>
+
+          <Text numberOfLines={2} style={[styles.signTitle, { color: theme.text }]}>
+            {item.name_vi || item.name_en || item.sign_code || 'Biển báo mới đề xuất'}
+          </Text>
+
+          {/* Tên đường / địa chỉ được resolve từ tọa độ (không hiện khoảng cách) */}
+          <View style={styles.coordsRow}>
+            <Text numberOfLines={2} style={[styles.coordsText, { color: theme.grey }]}>
+              {resolvedAddress}
+            </Text>
+          </View>
+        </View>
+      </TouchableOpacity>
+
+      {item.note ? (
+        <View
+          style={[
+            styles.reviewerNoteBox,
+            {
+              backgroundColor: theme.neutral,
+              borderColor: theme.border,
+            },
+          ]}
+        >
+          <MaterialCommunityIcons
+            color={theme.placeholder}
+            name="alert-circle-outline"
+            size={14}
+            style={styles.reviewerNoteIcon}
+          />
+          <Text style={[styles.reviewerNoteText, { color: theme.text }]}>
+            <Text style={[styles.reviewerNoteBold, { color: theme.textSecondary }]}>Ghi chú: </Text>
+            {item.note}
+          </Text>
+        </View>
+      ) : null}
+
+      {/* Action Buttons Row */}
+      <View style={styles.cardActions}>
+        <AppButton
+          accessibilityLabel="Chỉ đường tới biển báo"
+          disabled={isNavigating}
+          onPress={() => onNavigate(item, resolvedAddress)}
+          style={styles.directionsButton}
+          variant="surface"
+        >
+          <MaterialCommunityIcons color={theme.text} name="navigation-variant-outline" size={16} />
+          <Text style={[styles.directionsButtonText, { color: theme.text }]}>Chỉ đường</Text>
+        </AppButton>
+
+        <AppButton
+          accessibilityLabel="Bắt đầu chụp lại ảnh biển báo"
+          onPress={() => onPressRecapture(item)}
+          style={styles.recaptureButton}
+          variant="primary"
+        >
+          <MaterialCommunityIcons color="#FFFFFF" name="camera-retake-outline" size={16} />
+          <Text style={styles.recaptureButtonText}>Chụp lại ngay</Text>
+        </AppButton>
+      </View>
+    </View>
+  );
 }
 
 export function RecapturesScreen() {
@@ -49,34 +213,21 @@ export function RecapturesScreen() {
 
   const { data, isLoading, refetch, isRefetching } = useGetMyRecaptures({ page: 1, pageSize: 50 });
   const items = data?.items ?? [];
+  const { isNavigatingToSign, navigateToSign } = useReviewerSignNavigation();
 
-  const [currentPosition, setCurrentPosition] = useState<[number, number] | null>(null);
-
-  // Cập nhật vị trí GPS định kỳ
-  useEffect(() => {
-    let isMounted = true;
-    async function updateGps() {
-      const pos = await fetchFreshGpsPosition(4000);
-      if (isMounted && pos) {
-        setCurrentPosition(pos);
-      }
-    }
-    void updateGps();
-    const interval = setInterval(updateGps, 8000);
-    return () => {
-      isMounted = false;
-      clearInterval(interval);
-    };
-  }, []);
-
-  const handleOpenDirections = (lat: number, lon: number) => {
-    const scheme = Platform.select({
-      ios: `maps://0,0?q=${lat},${lon}`,
-      android: `geo:0,0?q=${lat},${lon}`,
-      default: `https://www.google.com/maps/search/?api=1&query=${lat},${lon}`,
-    });
-    void Linking.openURL(scheme);
-  };
+  const handleOpenDirections = useCallback(
+    (item: SurveyorRecaptureItem, resolvedAddress: string) => {
+      void navigateToSign({
+        latitude: item.latitude,
+        longitude: item.longitude,
+        title: item.name_vi || item.name_en || item.sign_code || 'Biển báo mới đề xuất',
+        subtitle: resolvedAddress,
+        signId: item.candidate_id,
+        returnPath: '/work/recaptures',
+      });
+    },
+    [navigateToSign],
+  );
 
   const handleStartRecapture = useCallback(
     (item: SurveyorRecaptureItem) => {
@@ -87,9 +238,7 @@ export function RecapturesScreen() {
           targetLat: String(item.latitude),
           targetLon: String(item.longitude),
           signTitle: item.name_vi || item.name_en || item.sign_code || 'Biển báo mới đề xuất',
-          signCode: item.sign_code || '',
           reason: item.reason,
-          note: item.note || '',
           oldSignCropUrl: item.sign_crop_url || '',
         },
       });
@@ -98,154 +247,15 @@ export function RecapturesScreen() {
   );
 
   const renderItem = useCallback(
-    ({ item }: { item: SurveyorRecaptureItem }) => {
-      const meta =
-        (REASON_LABELS as Record<string, { label: string; color: string; bg: string }>)[item.reason] ?? {
-          label: item.reason || 'Lý do khác',
-          color: theme.primary,
-          bg: theme.backgroundSelected,
-        };
-      const imageUrl = resolveS3Url(item.sign_crop_url || item.best_frame_url);
-
-      const distanceMeters =
-        currentPosition && item.latitude && item.longitude
-          ? calculateDistanceMeters(currentPosition, [item.longitude, item.latitude])
-          : null;
-
-      const isNovelSignQuest = Boolean(
-        item.missing_type_report_id || item.reason === 'MISSING_TYPE_RECAPTURE_REQUESTED'
-      );
-
-      return (
-        <View
-          style={[
-            styles.card,
-            {
-              backgroundColor: theme.backgroundElement,
-              borderColor: isNovelSignQuest ? `${theme.primary}50` : theme.border,
-            },
-          ]}
-        >
-          {/* Card Top: Ảnh biển bên trái + Thông tin biển bên phải (Bấm để xem chi tiết / chụp lại) */}
-          <TouchableOpacity
-            accessibilityLabel={`Xem chi tiết ${item.name_vi || item.name_en || item.sign_code || 'biển báo'}`}
-            activeOpacity={0.7}
-            onPress={() => handleStartRecapture(item)}
-            style={styles.cardHeader}
-          >
-            <View style={[styles.imageWrapper, { backgroundColor: theme.neutral, borderColor: theme.border }]}>
-              {imageUrl ? (
-                <Image
-                  contentFit="cover"
-                  source={{ uri: imageUrl }}
-                  style={styles.signImage}
-                  transition={200}
-                />
-              ) : (
-                <View style={styles.placeholderImage}>
-                  <MaterialCommunityIcons color={theme.placeholder} name="image-off-outline" size={26} />
-                </View>
-              )}
-            </View>
-
-            <View style={styles.cardInfo}>
-              {/* Badges: Mã biển + Nhãn lý do */}
-              <View style={styles.badgeRow}>
-                {item.sign_code ? (
-                  <View
-                    style={[
-                      styles.codeBadge,
-                      {
-                        backgroundColor: theme.backgroundSelected,
-                        borderColor: `${theme.primary}40`,
-                      },
-                    ]}
-                  >
-                    <Text style={[styles.codeBadgeText, { color: theme.primary }]}>
-                      {item.sign_code}
-                    </Text>
-                  </View>
-                ) : null}
-
-                <View style={[styles.reasonBadge, { backgroundColor: meta.bg }]}>
-                  <Text style={[styles.reasonBadgeText, { color: meta.color }]}>{meta.label}</Text>
-                </View>
-              </View>
-
-              {/* Tên biển báo (Hiển thị tối đa 2 dòng, trọn vẹn, không bị cắt cụt) */}
-              <Text numberOfLines={2} style={[styles.signTitle, { color: theme.text }]}>
-                {item.name_vi || item.name_en || item.sign_code || 'Biển báo mới đề xuất'}
-              </Text>
-
-              {/* Toạ độ GPS & Khoảng cách gọn gàng */}
-              <View style={styles.coordsRow}>
-                {distanceMeters != null && (
-                  <>
-                    <MaterialCommunityIcons color={theme.primary} name="navigation-variant" size={12} />
-                    <Text style={[styles.distanceInlineText, { color: theme.primary }]}>
-                      Cách {formatDistance(distanceMeters)}
-                    </Text>
-                    <Text style={[styles.dotSeparator, { color: theme.border }]}>•</Text>
-                  </>
-                )}
-                <MaterialCommunityIcons color={theme.placeholder} name="map-marker-outline" size={12} />
-                <Text style={[styles.coordsText, { color: theme.grey }]}>
-                  {item.latitude.toFixed(5)}°, {item.longitude.toFixed(5)}°
-                </Text>
-              </View>
-            </View>
-          </TouchableOpacity>
-
-          {/* Hộp Ghi Chú / Hướng Dẫn Thẩm Định Viên (Trải rộng 100%, đọc rõ ràng, không bị che khuất) */}
-          {item.note ? (
-            <View
-              style={[
-                styles.reviewerNoteBox,
-                {
-                  backgroundColor: theme.neutral,
-                  borderColor: theme.border,
-                },
-              ]}
-            >
-              <MaterialCommunityIcons
-                color={theme.placeholder}
-                name="alert-circle-outline"
-                size={14}
-                style={styles.reviewerNoteIcon}
-              />
-              <Text style={[styles.reviewerNoteText, { color: theme.text }]}>
-                <Text style={[styles.reviewerNoteBold, { color: theme.textSecondary }]}>Ghi chú: </Text>
-                {item.note}
-              </Text>
-            </View>
-          ) : null}
-
-          {/* Action Buttons Row */}
-          <View style={styles.cardActions}>
-            <AppButton
-              accessibilityLabel="Chỉ đường tới biển báo"
-              onPress={() => handleOpenDirections(item.latitude, item.longitude)}
-              style={styles.directionsButton}
-              variant="surface"
-            >
-              <MaterialCommunityIcons color={theme.text} name="navigation-variant-outline" size={16} />
-              <Text style={[styles.directionsButtonText, { color: theme.text }]}>Chỉ đường</Text>
-            </AppButton>
-
-            <AppButton
-              accessibilityLabel="Bắt đầu chụp lại ảnh biển báo"
-              onPress={() => handleStartRecapture(item)}
-              style={styles.recaptureButton}
-              variant="primary"
-            >
-              <MaterialCommunityIcons color="#FFFFFF" name="camera-retake-outline" size={16} />
-              <Text style={styles.recaptureButtonText}>Chụp lại ngay</Text>
-            </AppButton>
-          </View>
-        </View>
-      );
-    },
-    [theme, currentPosition, handleStartRecapture],
+    ({ item }: { item: SurveyorRecaptureItem }) => (
+      <RecaptureItemCard
+        isNavigating={isNavigatingToSign}
+        item={item}
+        onNavigate={handleOpenDirections}
+        onPressRecapture={handleStartRecapture}
+      />
+    ),
+    [handleOpenDirections, handleStartRecapture, isNavigatingToSign],
   );
 
   return (
@@ -313,7 +323,8 @@ export function RecapturesScreen() {
             style={styles.bannerIcon}
           />
           <Text style={[styles.bannerText, { color: theme.text }]}>
-            Di chuyển đến vị trí biển báo trong bán kính tối đa <Text style={styles.boldText}>100 mét</Text> để chụp và nộp ảnh thay thế.
+            Di chuyển đến vị trí biển báo trong bán kính tối đa{' '}
+            <Text style={styles.boldText}>100 mét</Text> để chụp và nộp ảnh thay thế.
           </Text>
         </View>
 
@@ -341,7 +352,11 @@ export function RecapturesScreen() {
             data={items}
             keyExtractor={(it) => String(it.request_id)}
             refreshControl={
-              <RefreshControl onRefresh={refetch} refreshing={isRefetching} tintColor={theme.primary} />
+              <RefreshControl
+                onRefresh={refetch}
+                refreshing={isRefetching}
+                tintColor={theme.primary}
+              />
             }
             renderItem={renderItem}
             showsVerticalScrollIndicator={false}
@@ -510,23 +525,15 @@ const styles = StyleSheet.create({
   },
   coordsRow: {
     flexDirection: 'row',
-    alignItems: 'center',
-    gap: 3,
+    alignItems: 'flex-start',
+    gap: 4,
     marginTop: 2,
-    flexWrap: 'wrap',
   },
   coordsText: {
-    fontSize: 11,
-    fontFamily: Fonts.mono,
-  },
-  distanceInlineText: {
-    fontSize: 11,
+    flex: 1,
+    fontSize: 12,
     fontFamily: Fonts.body,
-    fontWeight: '700',
-  },
-  dotSeparator: {
-    fontSize: 11,
-    marginHorizontal: 1,
+    lineHeight: 16,
   },
   reviewerNoteBox: {
     flexDirection: 'row',

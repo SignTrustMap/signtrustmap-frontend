@@ -229,7 +229,7 @@ describe('ReviewerStatsScreen Unit Test Suite', () => {
     expect(mockReplace).toHaveBeenCalledWith('/work');
   });
 
-  it('filters history list when switching tabs (all, approved, rejected)', async () => {
+  it('filters history list when switching tabs (all, approved, rejected) without counts and formats dates with VN util', async () => {
     (useGetMyReviewerStats as jest.Mock).mockReturnValue({
       data: sampleStats,
       isLoading: false,
@@ -243,7 +243,14 @@ describe('ReviewerStatsScreen Unit Test Suite', () => {
       refetch: mockRefetchHistory,
     });
 
-    const { getByText, queryByText, getAllByRole } = await render(<ReviewerStatsScreen />);
+    const { getByText, getAllByText, queryByText, getAllByRole } = await render(<ReviewerStatsScreen />);
+
+    // Filter pills do not show counts behind Đồng ý / Từ chối
+    expect(queryByText('Đồng ý (100)')).toBeNull();
+    expect(queryByText('Từ chối (20)')).toBeNull();
+
+    // Item dates formatted using VN date util (DD/MM/YYYY)
+    expect(getAllByText('01/03/2026').length).toBe(2);
 
     // Initially 'all' tab -> both items visible and query called with page & pageSize
     expect(getByText('Cấm đi ngược chiều')).toBeTruthy();
@@ -255,28 +262,26 @@ describe('ReviewerStatsScreen Unit Test Suite', () => {
 
     const tabs = getAllByRole('tab');
 
-    // Switch to 'Đồng ý' tab (index 1)
+    // Switch to 'Đồng ý' tab (index 1) -> fetches without invalid status/state param and filters vote > 0
     await act(async () => {
       fireEvent.press(tabs[1]);
     });
 
     expect(useGetMyReviewHistory).toHaveBeenCalledWith({
       page: '1',
-      pageSize: '10',
-      state: 'approved',
+      pageSize: '100',
     });
     expect(getByText('Cấm đi ngược chiều')).toBeTruthy();
     expect(queryByText('Đường cong nguy hiểm')).toBeNull();
 
-    // Switch to 'Từ chối' tab (index 2)
+    // Switch to 'Từ chối' tab (index 2) -> fetches without invalid status/state param and filters vote < 0
     await act(async () => {
       fireEvent.press(tabs[2]);
     });
 
     expect(useGetMyReviewHistory).toHaveBeenCalledWith({
       page: '1',
-      pageSize: '10',
-      state: 'rejected',
+      pageSize: '100',
     });
     expect(queryByText('Cấm đi ngược chiều')).toBeNull();
     expect(getByText('Đường cong nguy hiểm')).toBeTruthy();

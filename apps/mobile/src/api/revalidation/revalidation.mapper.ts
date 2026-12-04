@@ -31,6 +31,7 @@ export function normalizePriority(raw?: string): TaskPriority {
   const upper = (raw ?? '').toUpperCase();
   if (upper.includes('URGENT') || upper.includes('CRITICAL')) return 'URGENT';
   if (upper.includes('HIGH')) return 'HIGH';
+  if (upper.includes('MEDIUM')) return 'MEDIUM';
   if (upper.includes('LOW')) return 'LOW';
   return 'NORMAL';
 }
@@ -57,8 +58,7 @@ export function toRevalidationTaskItem(
   const nameEn = raw.name_en || raw.nameEn || rawSignType?.nameEn || rawSignType?.name_en;
   const name =
     raw.name_vi || raw.nameVi || rawSignType?.nameVi || rawSignType?.name_vi || nameEn || code;
-  const rawCrop =
-    raw.sign_crop_url || raw.signCropUrl || rawAny.cropUrl || rawAny.crop_url || '';
+  const rawCrop = raw.sign_crop_url || raw.signCropUrl || rawAny.cropUrl || rawAny.crop_url || '';
   const resolvedCrop = rawCrop ? resolveImageUrl(rawCrop) : undefined;
   const repUrl = resolveRepresentativeSignUrl(nameEn, code === 'Traffic Sign' ? undefined : code);
 
@@ -83,10 +83,25 @@ export function toRevalidationTaskItem(
   return {
     id: raw.id,
     verifiedSignId: raw.verified_sign_id || raw.verifiedSignId || raw.id,
+    signTypeId:
+      raw.sign_type_id != null
+        ? Number(raw.sign_type_id)
+        : raw.signTypeId != null
+          ? Number(raw.signTypeId)
+          : undefined,
+    signStatus: raw.sign_status || raw.signStatus,
     code,
     name,
+    nameEn: nameEn || undefined,
+    roadName: raw.road_name || raw.roadName || rawAny.nearestLocation || rawAny.nearest_location,
+    displayAddress:
+      raw.display_address ||
+      raw.displayAddress ||
+      rawAny.nearestLocation ||
+      rawAny.nearest_location,
     category: getSignCategory({ signCode: code, name }),
     priority: normalizePriority(raw.priority),
+    urgency: raw.urgency != null ? Number(raw.urgency) : undefined,
     status: normalizeStatus(raw.status),
     staleDays: raw.created_at
       ? Math.max(
@@ -99,9 +114,12 @@ export function toRevalidationTaskItem(
     historicalCropUrl: resolvedCrop,
     representativeUrl: repUrl,
     lastVerifiedDate: raw.created_at || raw.createdAt,
+    expiredAt: raw.expired_at ?? raw.expiredAt ?? null,
     currentTrustScore: raw.freshness_score ?? raw.freshnessScore ?? 75,
     reason: raw.reason || 'Sign exceeds staleness threshold and requires on-site re-evaluation.',
     rewardCredits: raw.reward_credits ?? raw.rewardCredits ?? (raw as any).bounty ?? 30,
+    votesCount: raw.votes_count ?? raw.votesCount,
+    isPromoted: Boolean(raw.is_promoted ?? raw.isPromoted),
   };
 }
 
@@ -135,13 +153,20 @@ export function revalidationTaskToRouteSign(task: RevalidationTaskItem): RouteSi
     actualCropUrl: resolvedCrop,
     name,
     nameVi: task.name,
-    nameEn: task.name,
+    nameEn: task.nameEn || task.name,
     signCode: code,
     freshnessScore: score,
-    status: 'STALE',
-    roadName: task.roadName || 'Ho Chi Minh City, Vietnam',
-    displayAddress: task.roadName || 'Ho Chi Minh City, Vietnam',
+    status: task.signStatus || 'STALE',
+    roadName: task.roadName,
+    displayAddress: task.displayAddress || task.roadName,
     lastVerifiedAt: task.lastVerifiedDate,
+    createdAt: task.lastVerifiedDate,
+    priority: task.priority,
+    urgency: task.urgency,
+    rewardCredits: task.rewardCredits,
+    expiredAt: task.expiredAt,
+    votesCount: task.votesCount,
+    isPromoted: task.isPromoted,
   };
 }
 
@@ -155,8 +180,7 @@ export function mapRevalidationEvidenceRow(row: any): RevalidationEvidenceItem {
     submittedAt: row.submitted_at ?? row.submittedAt,
     capturedAt: row.captured_at ?? row.capturedAt ?? row.submitted_at ?? row.submittedAt,
     locationWkt: row.location_wkt ?? row.locationWkt,
-    distanceMeters:
-      row.distance_meters != null ? Number(row.distance_meters) : row.distanceMeters,
+    distanceMeters: row.distance_meters != null ? Number(row.distance_meters) : row.distanceMeters,
     note: row.note,
     status: row.status,
   } as RevalidationEvidenceItem;

@@ -83,7 +83,8 @@ export function ReviewGpsCheckInBar({
           </View>
         </View>
         <Text style={styles.expiredSubtitle}>
-          Trừ 5 điểm uy tín do không hoàn thành đúng thời gian quy định.
+          {claim?.penaltyNotes?.trim() ||
+            'Bị trừ điểm uy tín do không hoàn thành đúng thời gian quy định.'}
         </Text>
       </View>
     );

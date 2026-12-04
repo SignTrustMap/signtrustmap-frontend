@@ -1,6 +1,7 @@
 import type { CameraRef, MapRef, StyleSpecification } from '@maplibre/maplibre-react-native';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  ActivityIndicator,
   Animated,
   Modal,
   Pressable,
@@ -120,6 +121,7 @@ function SignCalloutImage({ imageUrl, title }: { imageUrl?: string; title: strin
   return (
     <ExpoImage
       accessibilityLabel={title}
+      cachePolicy="memory-disk"
       source={{ uri: imageUrl }}
       onError={() => setHasError(true)}
       contentFit="contain"
@@ -160,6 +162,7 @@ function SignMarkerIcon({
   return (
     <ExpoImage
       accessibilityLabel={name || signCode}
+      cachePolicy="memory-disk"
       key={activeUrl}
       source={{ uri: activeUrl }}
       onError={() => {
@@ -209,6 +212,7 @@ function SignCallout({ sign, freshness }: SignCalloutProps) {
         {sign.actualCropUrl && sign.actualCropUrl !== sign.imageUrl ? (
           <ExpoImage
             accessibilityLabel="Ảnh thực địa camera"
+            cachePolicy="memory-disk"
             source={{ uri: sign.actualCropUrl }}
             style={styles.calloutActualCrop}
             contentFit="cover"
@@ -222,6 +226,83 @@ function SignCallout({ sign, freshness }: SignCalloutProps) {
 
 // ─── Non-modal Bottom Sheet (Browsing mode, no destination) ───────────────────
 
+type VerifiedImageItem = {
+  id: string;
+  uri: string;
+  label: string;
+  date?: string;
+};
+
+function CarouselImageTile({
+  item,
+  index,
+  borderColor,
+  backgroundColor,
+  primaryColor,
+  onPress,
+  onImageError,
+}: {
+  item: VerifiedImageItem;
+  index: number;
+  borderColor: string;
+  backgroundColor: string;
+  primaryColor: string;
+  onPress: (uri: string) => void;
+  onImageError: (uri: string) => void;
+}) {
+  const [isLoading, setIsLoading] = useState(true);
+
+  useEffect(() => {
+    setIsLoading(true);
+  }, [item.uri]);
+
+  return (
+    <Pressable
+      accessibilityLabel={`Xem ảnh ${item.label}`}
+      accessibilityRole="button"
+      onPress={() => onPress(item.uri)}
+      style={[
+        styles.carouselCard,
+        { backgroundColor, borderColor },
+      ]}
+    >
+      <ExpoImage
+        cachePolicy="memory-disk"
+        contentFit="cover"
+        key={item.uri}
+        onError={() => {
+          setIsLoading(false);
+          onImageError(item.uri);
+        }}
+        onLoad={() => setIsLoading(false)}
+        onLoadStart={() => setIsLoading(true)}
+        priority={index === 0 ? 'high' : 'normal'}
+        source={{ uri: item.uri }}
+        style={styles.carouselImage}
+        transition={0}
+      />
+      {isLoading ? (
+        <View pointerEvents="none" style={styles.carouselLoadingOverlay}>
+          <ActivityIndicator color={primaryColor} size="small" />
+        </View>
+      ) : null}
+      <View style={styles.carouselLabelBadge}>
+        {item.date ? (
+          <MaterialCommunityIcons
+            color="#FFFFFF"
+            name="calendar-clock-outline"
+            size={11}
+            style={{ marginRight: 3 }}
+          />
+        ) : null}
+        <Text numberOfLines={1} style={styles.carouselLabelText}>
+          {item.label}
+        </Text>
+      </View>
+    </Pressable>
+  );
+}
+
 type SignDetailsBottomSheetProps = {
   sign: RouteSign;
   onClose: () => void;
@@ -231,6 +312,11 @@ function SignDetailsBottomSheet({ sign, onClose }: SignDetailsBottomSheetProps) 
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const [selectedPreviewImage, setSelectedPreviewImage] = useState<string | null>(null);
+  const [failedUris, setFailedUris] = useState<Record<string, boolean>>({});
+
+  useEffect(() => {
+    setFailedUris({});
+  }, [sign.id]);
 
   const resolvedTaskId = sign.taskId || (sign.id.startsWith('reval-') ? sign.id : undefined);
   const { data: taskEvidences = [] } = useGetTaskEvidences(resolvedTaskId, Boolean(resolvedTaskId));
@@ -252,12 +338,16 @@ function SignDetailsBottomSheet({ sign, onClose }: SignDetailsBottomSheetProps) 
 
   useEffect(() => {
     slideAnim.setValue(180);
-    Animated.spring(slideAnim, {
+    const anim = Animated.spring(slideAnim, {
       toValue: 0,
       damping: 24,
       stiffness: 260,
       useNativeDriver: true,
-    }).start();
+    });
+    anim.start();
+    return () => {
+      anim.stop?.();
+    };
   }, [sign.id, slideAnim]);
 
   const freshness = getSignFreshness(sign.freshnessScore, sign.status);
@@ -270,11 +360,12 @@ function SignDetailsBottomSheet({ sign, onClose }: SignDetailsBottomSheetProps) 
       : signName || signCode || 'Biển báo giao thông';
 
   const verifiedImages = useMemo(() => {
-    const list: { id: string; uri: string; label: string; date?: string }[] = [];
+    const list: VerifiedImageItem[] = [];
     const seenUris = new Set<string>();
 
     // 1. Whole frame image (dashcam / camera full view)
-    const wholeFrame = sign.frameUrl ? resolveImageUrl(sign.frameUrl) : '';
+    const rawWholeFrame = sign.frameUrl || sign.actualFrameUrl || sign.actualFrameURl;
+    const wholeFrame = rawWholeFrame ? resolveImageUrl(rawWholeFrame) : '';
     if (wholeFrame && !seenUris.has(wholeFrame)) {
       seenUris.add(wholeFrame);
       const frameDate = formatDate(sign.createdAt || sign.lastVerifiedAt);
@@ -288,12 +379,13 @@ function SignDetailsBottomSheet({ sign, onClose }: SignDetailsBottomSheetProps) 
 
     // 2. Surveyor revalidation evidences (full camera photos from revalidation)
     for (const ev of evidences) {
-      if (ev.mediaUrl && !seenUris.has(ev.mediaUrl)) {
-        seenUris.add(ev.mediaUrl);
+      const resolvedEvUrl = ev.mediaUrl ? resolveImageUrl(ev.mediaUrl) : '';
+      if (resolvedEvUrl && !seenUris.has(resolvedEvUrl)) {
+        seenUris.add(resolvedEvUrl);
         const evDate = formatDate(ev.capturedAt || ev.submittedAt);
         list.push({
           id: ev.id,
-          uri: ev.mediaUrl,
+          uri: resolvedEvUrl,
           date: evDate,
           label: evDate || 'Ảnh tái thẩm định',
         });
@@ -313,25 +405,50 @@ function SignDetailsBottomSheet({ sign, onClose }: SignDetailsBottomSheetProps) 
       });
     }
 
-    // 4. Fallback to official sign image if no camera crops exist
-    if (list.length === 0 && sign.imageUrl) {
-      list.push({
-        id: 'official-sign',
-        uri: sign.imageUrl,
-        date: '',
-        label: 'Biển báo chuẩn',
-      });
+    // Filter out images that failed to load so a broken first image does not leave a blank white tile
+    const available = list.filter((item) => !failedUris[item.uri]);
+
+    // 4. Fallback to official sign image if no camera crops exist or all failed
+    if (available.length === 0 && sign.imageUrl) {
+      const resolvedOfficial = resolveImageUrl(sign.imageUrl) || sign.imageUrl;
+      if (!failedUris[resolvedOfficial]) {
+        available.push({
+          id: 'official-sign',
+          uri: resolvedOfficial,
+          date: '',
+          label: 'Biển báo chuẩn',
+        });
+      }
     }
 
-    return list;
+    return available;
   }, [
     sign.frameUrl,
+    sign.actualFrameUrl,
+    sign.actualFrameURl,
     sign.actualCropUrl,
     sign.imageUrl,
     sign.createdAt,
     sign.lastVerifiedAt,
     evidences,
+    failedUris,
   ]);
+
+  useEffect(() => {
+    const uris = verifiedImages.map((img) => img.uri).filter(Boolean);
+    if (uris.length > 0 && typeof ExpoImage.prefetch === 'function') {
+      void ExpoImage.prefetch(uris).catch(() => {});
+    }
+  }, [verifiedImages]);
+
+  const handleImageError = useCallback((uri: string) => {
+    setFailedUris((prev) => (prev[uri] ? prev : { ...prev, [uri]: true }));
+  }, []);
+
+  const headerIconUri =
+    (sign.imageUrl ? resolveImageUrl(sign.imageUrl) || sign.imageUrl : '') ||
+    verifiedImages[0]?.uri ||
+    '';
 
   return (
     <Animated.View
@@ -360,12 +477,20 @@ function SignDetailsBottomSheet({ sign, onClose }: SignDetailsBottomSheetProps) 
             { backgroundColor: theme.background, borderColor: theme.border },
           ]}
         >
-          <ExpoImage
-            accessibilityLabel={signTitle}
-            contentFit="contain"
-            source={{ uri: sign.imageUrl ?? verifiedImages[0].uri }}
-            style={styles.sheetSignIcon}
-          />
+          {headerIconUri ? (
+            <ExpoImage
+              accessibilityLabel={signTitle}
+              cachePolicy="memory-disk"
+              contentFit="contain"
+              key={headerIconUri}
+              priority="high"
+              source={{ uri: headerIconUri }}
+              style={styles.sheetSignIcon}
+              transition={0}
+            />
+          ) : (
+            <MaterialCommunityIcons color="#0671EB" name="traffic-light" size={22} />
+          )}
         </View>
 
         <View style={styles.sheetHeaderInfo}>
@@ -421,36 +546,16 @@ function SignDetailsBottomSheet({ sign, onClose }: SignDetailsBottomSheetProps) 
           showsHorizontalScrollIndicator={false}
         >
           {verifiedImages.map((item, index) => (
-            <Pressable
-              accessibilityLabel={`Xem ảnh ${item.label}`}
-              accessibilityRole="button"
-              key={item.id || `${item.uri}-${index}`}
-              onPress={() => setSelectedPreviewImage(item.uri)}
-              style={[
-                styles.carouselCard,
-                { backgroundColor: theme.backgroundElement, borderColor: theme.border },
-              ]}
-            >
-              <ExpoImage
-                contentFit="cover"
-                source={{ uri: item.uri }}
-                style={styles.carouselImage}
-                transition={200}
-              />
-              <View style={styles.carouselLabelBadge}>
-                {item.date ? (
-                  <MaterialCommunityIcons
-                    color="#FFFFFF"
-                    name="calendar-clock-outline"
-                    size={11}
-                    style={{ marginRight: 3 }}
-                  />
-                ) : null}
-                <Text numberOfLines={1} style={styles.carouselLabelText}>
-                  {item.label}
-                </Text>
-              </View>
-            </Pressable>
+            <CarouselImageTile
+              backgroundColor={theme.backgroundElement}
+              borderColor={theme.border}
+              index={index}
+              item={item}
+              key={item.uri || item.id || String(index)}
+              onImageError={handleImageError}
+              onPress={setSelectedPreviewImage}
+              primaryColor={theme.primary}
+            />
           ))}
         </ScrollView>
       ) : (
@@ -480,9 +585,12 @@ function SignDetailsBottomSheet({ sign, onClose }: SignDetailsBottomSheetProps) 
               <MaterialCommunityIcons color="#FFFFFF" name="close" size={24} />
             </Pressable>
             <ExpoImage
+              cachePolicy="memory-disk"
               contentFit="contain"
+              priority="high"
               source={{ uri: selectedPreviewImage }}
               style={styles.modalImage}
+              transition={0}
             />
             {(() => {
               const previewItem = verifiedImages.find((img) => img.uri === selectedPreviewImage);
@@ -599,6 +707,16 @@ export function NavigationMapView({
       lastSignPressIdRef.current = sign.id;
 
       const nextId = selectedSignId === sign.id ? null : sign.id;
+      if (nextId) {
+        const urlsToPrefetch = [
+          sign.frameUrl ? resolveImageUrl(sign.frameUrl) : '',
+          sign.actualCropUrl ? resolveImageUrl(sign.actualCropUrl) : '',
+          sign.imageUrl ? resolveImageUrl(sign.imageUrl) || sign.imageUrl : '',
+        ].filter(Boolean);
+        if (urlsToPrefetch.length > 0 && typeof ExpoImage.prefetch === 'function') {
+          void ExpoImage.prefetch(urlsToPrefetch).catch(() => {});
+        }
+      }
       setSelectedSignId(nextId);
       onSignSelect?.(nextId ? sign : null);
     },
@@ -813,7 +931,7 @@ export function NavigationMapView({
       if (!cameraReadyRef.current) return;
       cameraRef.current?.setStop({
         center: origin,
-        zoom: 18,
+        zoom: 17.5,
         pitch: 55,
         bearing: lockedBearingRef.current ?? bearing,
         padding: {
@@ -892,7 +1010,7 @@ export function NavigationMapView({
     lastCameraCenterRef.current = userCoordinate;
     cameraRef.current?.setStop({
       center: userCoordinate,
-      zoom: 18,
+      zoom: 17.5,
       pitch: 55,
       bearing: lockedBearingRef.current,
       padding: {
@@ -956,7 +1074,7 @@ export function NavigationMapView({
               (userCoordinate ?? routeStart)
                 ? {
                     center: (userCoordinate ?? routeStart)!,
-                    zoom: 18,
+                    zoom: 17.5,
                     pitch: 55,
                     bearing: initialForwardBearing,
                     padding: {
@@ -969,7 +1087,7 @@ export function NavigationMapView({
                 : undefined
             }
             key="navigation-active-camera"
-            maxZoom={19}
+            maxZoom={17.5}
             minZoom={11}
           />
         ) : focusCoordinate ? (
@@ -978,7 +1096,7 @@ export function NavigationMapView({
             duration={700}
             easing="fly"
             key={`focus-${focusRequestId}`}
-            maxZoom={19}
+            maxZoom={17.5}
             minZoom={11}
             zoom={16}
           />
@@ -988,7 +1106,7 @@ export function NavigationMapView({
             duration={700}
             easing="fly"
             key={`location-pin-${focusRequestId}-${effectiveLocationPin[0]}-${effectiveLocationPin[1]}`}
-            maxZoom={19}
+            maxZoom={17.5}
             minZoom={11}
             zoom={16}
           />
@@ -998,7 +1116,7 @@ export function NavigationMapView({
             duration={900}
             easing="fly"
             key={`route-bounds-${focusRequestId ?? 0}`}
-            maxZoom={19}
+            maxZoom={17.5}
             minZoom={11}
             padding={{ bottom: 160, left: 44, right: 44, top: 100 }}
           />
@@ -1008,7 +1126,7 @@ export function NavigationMapView({
             duration={900}
             easing="fly"
             key={`destination-${destination?.id ?? 'center'}-${cameraCenter[0]}-${cameraCenter[1]}`}
-            maxZoom={19}
+            maxZoom={17.5}
             minZoom={11}
             zoom={15}
           />

@@ -23,18 +23,7 @@ import { useBackButton } from '@/hooks/use-back-button';
 import { useTheme } from '@/hooks/use-theme';
 import { useWorkRoute } from '@/hooks/use-work-route';
 import { styles } from '@/feature/review/styles/reviewer-stats-screen.styles';
-
-function formatReviewDate(dateStr?: string) {
-  if (!dateStr) return '';
-  const d = new Date(dateStr);
-  if (Number.isNaN(d.getTime())) return '';
-  return d.toLocaleString('vi-VN', {
-    day: '2-digit',
-    month: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
-}
+import { formatDate } from '@/utils/format-date';
 
 function normalizePercentage(value?: number) {
   if (value == null) return 0;
@@ -64,11 +53,16 @@ export function ReviewerStatsScreen() {
     error: statsError,
   } = useGetMyReviewerStats();
 
-  const historyParams: MyReviewHistoryParams = {
-    page: String(historyPage),
-    pageSize: String(PAGE_SIZE),
-    ...(activeHistoryTab !== 'all' ? { state: activeHistoryTab } : {}),
-  };
+  const historyParams: MyReviewHistoryParams =
+    activeHistoryTab === 'all'
+      ? {
+          page: String(historyPage),
+          pageSize: String(PAGE_SIZE),
+        }
+      : {
+          page: '1',
+          pageSize: '100',
+        };
 
   const {
     data: historyData,
@@ -117,10 +111,20 @@ export function ReviewerStatsScreen() {
     return true;
   });
 
-  const totalHistoryCount = historyData?.total ?? filteredHistoryItems.length;
+  const paginatedHistoryItems =
+    activeHistoryTab === 'all'
+      ? filteredHistoryItems
+      : filteredHistoryItems.slice((historyPage - 1) * PAGE_SIZE, historyPage * PAGE_SIZE);
+
+  const totalHistoryCount =
+    activeHistoryTab === 'all'
+      ? (historyData?.total ?? filteredHistoryItems.length)
+      : filteredHistoryItems.length;
   const totalPages = Math.max(
     1,
-    historyData?.totalPages ?? Math.ceil(totalHistoryCount / PAGE_SIZE),
+    activeHistoryTab === 'all'
+      ? (historyData?.totalPages ?? Math.ceil(totalHistoryCount / PAGE_SIZE))
+      : Math.ceil(totalHistoryCount / PAGE_SIZE),
   );
 
   const handleTabChange = (tab: 'all' | 'approved' | 'rejected') => {
@@ -401,8 +405,8 @@ export function ReviewerStatsScreen() {
                           {tab === 'all'
                             ? 'Tất cả'
                             : tab === 'approved'
-                              ? `Đồng ý (${approvedCount})`
-                              : `Từ chối (${rejectedCount})`}
+                              ? 'Đồng ý'
+                              : 'Từ chối'}
                         </Text>
                       </Pressable>
                     );
@@ -412,7 +416,7 @@ export function ReviewerStatsScreen() {
                 {/* History Item Cards */}
                 {isHistoryLoading || isHistoryFetching ? (
                   <ListSkeleton count={PAGE_SIZE} lines={2} showThumbnail={true} />
-                ) : filteredHistoryItems.length === 0 ? (
+                ) : paginatedHistoryItems.length === 0 ? (
                   <View
                     style={[
                       styles.emptyHistoryBox,
@@ -432,7 +436,7 @@ export function ReviewerStatsScreen() {
                   </View>
                 ) : (
                   <DateFilterSortList
-                    items={filteredHistoryItems}
+                    items={paginatedHistoryItems}
                     getDate={(item) => (item as any).reviewedAt || (item as any).createdAt}
                     headerTitle="Lọc theo ngày"
                     startDateLabel="Từ ngày"
@@ -576,7 +580,7 @@ export function ReviewerStatsScreen() {
                                       size={12}
                                     />
                                     <Text style={[styles.historyDateText, { color: theme.grey }]}>
-                                      {formatReviewDate(item.reviewedAt || (item as any).createdAt)}
+                                      {formatDate(item.reviewedAt || (item as any).createdAt)}
                                     </Text>
                                   </View>
                                 </View>

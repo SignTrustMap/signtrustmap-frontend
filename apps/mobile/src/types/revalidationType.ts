@@ -1,6 +1,6 @@
 import type { SignCategory } from '@/constants/sign-categories';
 
-export type TaskPriority = 'URGENT' | 'HIGH' | 'NORMAL' | 'LOW';
+export type TaskPriority = 'URGENT' | 'HIGH' | 'MEDIUM' | 'NORMAL' | 'LOW';
 
 export type TaskStatus =
   | 'OPEN'
@@ -15,11 +15,16 @@ export type RevalidationEvidenceType = 'STILL_ACTIVE' | 'REMOVED' | 'CHANGED';
 export interface RevalidationTaskItem {
   id: string;
   verifiedSignId: string;
+  signTypeId?: number;
+  signStatus?: string;
   code: string;
   name: string;
+  nameEn?: string;
   roadName?: string;
+  displayAddress?: string;
   category: SignCategory;
   priority: TaskPriority;
+  urgency?: number;
   status: TaskStatus;
   staleDays: number;
   latitude: number;
@@ -27,9 +32,12 @@ export interface RevalidationTaskItem {
   historicalCropUrl?: string;
   representativeUrl?: string;
   lastVerifiedDate?: string;
+  expiredAt?: string | null;
   currentTrustScore?: number;
   reason: string;
   rewardCredits: number;
+  votesCount?: number;
+  isPromoted?: boolean;
 }
 
 export type FindTasksInBoundsParams = {
@@ -75,8 +83,23 @@ export type RevalidationTasksInBoundsResponse = {
     nameVi?: string;
     freshness_score?: number;
     freshnessScore?: number;
+    urgency?: number;
+    sign_type_id?: number;
+    signTypeId?: number;
+    sign_status?: string;
+    signStatus?: string;
+    votes_count?: number;
+    votesCount?: number;
+    is_promoted?: boolean;
+    isPromoted?: boolean;
+    road_name?: string;
+    roadName?: string;
+    display_address?: string;
+    displayAddress?: string;
     created_at?: string;
     createdAt?: string;
+    expired_at?: string | null;
+    expiredAt?: string | null;
   }[];
   total: number;
   page?: number;
@@ -120,6 +143,9 @@ export interface RevalidationTaskDetail {
   longitude?: number;
   signCropUrl?: string;
   historicalCropUrl?: string;
+  actualFrameUrl?: string;
+  frameUrl?: string;
+  bestFrameUrl?: string;
   lastVerifiedDate?: string;
   currentTrustScore?: number;
 }
@@ -151,6 +177,11 @@ export interface RevalidationQueueEvidenceItem {
     nameVi?: string;
     nameEn?: string;
     signCropUrl?: string;
+    actualFrameUrl?: string;
+    actualFrameURl?: string;
+    frameUrl?: string;
+    bestFrameUrl?: string;
+    scenePhotoUrl?: string;
     lastVerifiedAt?: string;
     freshnessScore?: number;
   };

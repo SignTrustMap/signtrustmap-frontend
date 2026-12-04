@@ -1,13 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import {
+  ActivityIndicator,
   Animated,
-  LayoutAnimation,
   PanResponder,
-  Platform,
   Pressable,
   ScrollView,
   Text,
-  UIManager,
   View,
 } from 'react-native';
 import { Image } from 'expo-image';
@@ -44,10 +42,6 @@ function normalizeMediaUrl(url?: string | null): string | undefined {
   return trimmed;
 }
 
-if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) {
-  UIManager.setLayoutAnimationEnabledExperimental(true);
-}
-
 interface RevalidationSignDetailsCardProps {
   sign: RouteSign;
   taskId?: string;
@@ -67,12 +61,22 @@ export function RevalidationSignDetailsCard({
   const insets = useSafeAreaInsets();
 
   const [isExpanded, setIsExpanded] = useState(true);
+  const [standardError, setStandardError] = useState(false);
   const [cropError, setCropError] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submittedMessage, setSubmittedMessage] = useState<string | null>(null);
   const [copiedCoords, setCopiedCoords] = useState(false);
   const [copiedTaskId, setCopiedTaskId] = useState<string | null>(null);
   const [inspectPhotoUrl, setInspectPhotoUrl] = useState<string | null>(null);
+  const copyCoordsTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const copyTaskTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyCoordsTimerRef.current) clearTimeout(copyCoordsTimerRef.current);
+      if (copyTaskTimerRef.current) clearTimeout(copyTaskTimerRef.current);
+    };
+  }, []);
 
   const lat = sign.coordinate?.[1] ?? (sign as any)?.latitude;
   const lng = sign.coordinate?.[0] ?? (sign as any)?.longitude;
@@ -82,7 +86,8 @@ export function RevalidationSignDetailsCard({
       if (lat !== undefined && lng !== undefined) {
         await Clipboard.setStringAsync(`${lat}, ${lng}`);
         setCopiedCoords(true);
-        setTimeout(() => setCopiedCoords(false), 2000);
+        if (copyCoordsTimerRef.current) clearTimeout(copyCoordsTimerRef.current);
+        copyCoordsTimerRef.current = setTimeout(() => setCopiedCoords(false), 2000);
       }
     } catch (err) {
       console.warn('[RevalidationSignDetailsCard] Failed to copy coordinates:', err);
@@ -94,7 +99,8 @@ export function RevalidationSignDetailsCard({
       console.log(taskId);
       await Clipboard.setStringAsync(taskId);
       setCopiedTaskId(taskId);
-      setTimeout(() => setCopiedTaskId(null), 2000);
+      if (copyTaskTimerRef.current) clearTimeout(copyTaskTimerRef.current);
+      copyTaskTimerRef.current = setTimeout(() => setCopiedTaskId(null), 2000);
     } catch (err) {
       console.warn('[RevalidationSignDetailsCard] Failed to copy Task ID:', err);
     }
@@ -107,6 +113,8 @@ export function RevalidationSignDetailsCard({
   const evidenceCount = evidences.length;
   const latestEvidence = evidenceCount > 0 ? evidences[0] : null;
 
+  const rawStandard = normalizeMediaUrl(sign.imageUrl);
+  const displayStandardUrl = rawStandard ? resolveS3Url(rawStandard) : undefined;
   const rawCrop =
     normalizeMediaUrl(sign.actualCropUrl) ||
     normalizeMediaUrl((sign as any).signCropUrl) ||
@@ -116,10 +124,17 @@ export function RevalidationSignDetailsCard({
     normalizeMediaUrl(latestEvidence?.mediaUrl);
   const displaySubmittedCrop = rawCrop ? resolveS3Url(rawCrop) : undefined;
   const hasSubmittedCrop = Boolean(displaySubmittedCrop && !cropError);
+  const activeStandardUrl =
+    !standardError && displayStandardUrl
+      ? displayStandardUrl
+      : hasSubmittedCrop
+        ? displaySubmittedCrop
+        : undefined;
 
   useEffect(() => {
+    setStandardError(false);
     setCropError(false);
-  }, [sign.id, displaySubmittedCrop]);
+  }, [sign.id, displayStandardUrl, displaySubmittedCrop]);
 
   // Entrance slide animation
   const slideAnim = useRef(new Animated.Value(50)).current;
@@ -129,7 +144,7 @@ export function RevalidationSignDetailsCard({
     setIsExpanded(true);
     slideAnim.setValue(50);
     opacityAnim.setValue(0);
-    Animated.parallel([
+    const anim = Animated.parallel([
       Animated.spring(slideAnim, {
         toValue: 0,
         damping: 22,
@@ -142,7 +157,11 @@ export function RevalidationSignDetailsCard({
         duration: 180,
         useNativeDriver: true,
       }),
-    ]).start();
+    ]);
+    anim.start();
+    return () => {
+      anim.stop?.();
+    };
   }, [sign.id, slideAnim, opacityAnim]);
 
   const { scorePercent, isStale, isModerate, isFresh } = getFreshnessInfo(sign);
@@ -150,7 +169,6 @@ export function RevalidationSignDetailsCard({
 
   // Toggle expand / collapse
   const toggleExpanded = () => {
-    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
     setIsExpanded((prev) => !prev);
   };
 
@@ -159,11 +177,9 @@ export function RevalidationSignDetailsCard({
     PanResponder.create({
       onStartShouldSetPanResponder: () => true,
       onPanResponderRelease: (_, gestureState) => {
-        if (gestureState.dy < -20 && !isExpanded) {
-          LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+        if (gestureState.dy < -20) {
           setIsExpanded(true);
-        } else if (gestureState.dy > 20 && isExpanded) {
-          LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+        } else if (gestureState.dy > 20) {
           setIsExpanded(false);
         }
       },
@@ -266,11 +282,20 @@ export function RevalidationSignDetailsCard({
         >
           {/* Sign Icon in 40x40 circle */}
           <View style={[styles.compactIconBox, { backgroundColor: theme.background }]}>
-            {sign.imageUrl ? (
+            {activeStandardUrl ? (
               <Image
+                cachePolicy="memory-disk"
                 contentFit="contain"
-                source={{ uri: sign.imageUrl }}
+                key={activeStandardUrl}
+                onError={() => {
+                  if (!standardError && displayStandardUrl) {
+                    setStandardError(true);
+                  }
+                }}
+                priority="high"
+                source={{ uri: activeStandardUrl }}
                 style={styles.compactSignImg}
+                transition={0}
               />
             ) : (
               <MaterialCommunityIcons color="#0671EB" name="traffic-light" size={22} />
@@ -416,17 +441,26 @@ export function RevalidationSignDetailsCard({
               <View style={[styles.evidenceBox, { borderColor: 'transparent' }]}>
                 <Text style={[styles.evidenceBoxLabel, { color: theme.text }]}>BIỂN BÁO CHUẨN</Text>
                 <View style={styles.evidenceImageFrame}>
-                  {sign.imageUrl ? (
+                  {activeStandardUrl ? (
                     <Pressable
                       accessibilityLabel="Inspect official standard sign"
                       accessibilityRole="button"
-                      onPress={() => setInspectPhotoUrl(sign.imageUrl || null)}
+                      onPress={() => setInspectPhotoUrl(activeStandardUrl)}
                       style={styles.cropPressable}
                     >
                       <Image
+                        cachePolicy="memory-disk"
                         contentFit="contain"
-                        source={{ uri: sign.imageUrl }}
+                        key={activeStandardUrl}
+                        onError={() => {
+                          if (!standardError && displayStandardUrl) {
+                            setStandardError(true);
+                          }
+                        }}
+                        priority="high"
+                        source={{ uri: activeStandardUrl }}
                         style={styles.standardImg}
+                        transition={0}
                       />
                     </Pressable>
                   ) : (
@@ -458,13 +492,18 @@ export function RevalidationSignDetailsCard({
                       style={styles.cropPressable}
                     >
                       <Image
+                        cachePolicy="memory-disk"
                         contentFit="cover"
+                        key={displaySubmittedCrop}
                         onError={() => setCropError(true)}
+                        priority="high"
                         source={{ uri: displaySubmittedCrop }}
                         style={styles.cropImg}
-                        transition={200}
+                        transition={0}
                       />
                     </Pressable>
+                  ) : isLoadingEvidences ? (
+                    <ActivityIndicator color={theme.primary} size="small" />
                   ) : (
                     <View style={styles.noCropBox}>
                       <MaterialCommunityIcons
@@ -534,10 +573,7 @@ export function RevalidationSignDetailsCard({
             </View>
           </View>
 
-          {/* =============================================================== */}
-          {/* DEV ONLY: COPY COORDINATES                                       */}
-          {/* =============================================================== */}
-          {/* <Pressable
+          <Pressable
             accessibilityLabel="Sao chép tọa độ vào bộ nhớ tạm"
             hitSlop={4}
             onPress={handleCopyCoordinates}
@@ -570,7 +606,7 @@ export function RevalidationSignDetailsCard({
             <Text style={[styles.devCopyCoordsText, copiedTaskId && { color: '#16A34A' }]}>
               {copiedTaskId ? 'Đã sao chép vào bộ nhớ tạm!' : `Sao chép Mã nhiệm vụ`}
             </Text>
-          </Pressable> */}
+          </Pressable>
 
           {/* =============================================================== */}
           {/* FRESHNESS INFORMATION & AUDIT DATE                              */}

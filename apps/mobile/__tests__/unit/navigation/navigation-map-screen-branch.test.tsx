@@ -709,4 +709,40 @@ describe('NavigationMapScreen branch coverage', () => {
     });
     expect(mockReplace).toHaveBeenCalledWith('/home');
   });
+
+  it('reverts bookmark icon state to unfilled while keeping route open when saved bookmark is deleted', async () => {
+    mockSavedRouteData = {
+      id: 'saved-bm-1',
+      title: 'Nhà ➔ Trường',
+      vehicleMode: 'MOTORCYCLE',
+      originName: 'Nhà',
+      originLatitude: 10.77,
+      originLongitude: 106.7,
+      destinationName: 'Trường',
+      destinationLatitude: 10.78,
+      destinationLongitude: 106.71,
+    };
+    mockSavedRouteSignsData = null;
+    mockParams = { savedRouteId: 'saved-bm-1' };
+
+    const screen = await render(<NavigationMapScreen />);
+    await waitFor(() => {
+      expect(capturedBottomSheetProps.isRouteBookmarked).toBe(true);
+      expect(capturedBookmarkProps.isRouteBookmarked).toBe(true);
+      expect(capturedBookmarkProps.activeSavedRouteId).toBe('saved-bm-1');
+    });
+
+    // Simulate BookmarkRouteModal deleting the bookmark (clears preset & triggers onDeleted)
+    await act(async () => {
+      await capturedBookmarkProps.setActivePresetId(null);
+      capturedBookmarkProps.onDeleted('saved-bm-1');
+    });
+    mockSavedRouteData = null;
+    await screen.rerender(<NavigationMapScreen />);
+
+    await waitFor(() => {
+      expect(capturedBottomSheetProps.isRouteBookmarked).toBe(false);
+      expect(capturedBottomSheetProps.selectedDestination?.title).toBe('Trường');
+    });
+  });
 });

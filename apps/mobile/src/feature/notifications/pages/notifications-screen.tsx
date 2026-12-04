@@ -20,6 +20,7 @@ import {
   useGetNotifications,
   useGetUnreadNotificationCount,
   useMarkAllNotificationsAsRead,
+  useMarkNotificationAsRead,
 } from '@/feature/notifications/hooks/use-notifications';
 import { useTheme } from '@/hooks/use-theme';
 import type { NotificationItem, NotificationType } from '@/types/notificationType';
@@ -112,6 +113,7 @@ export function NotificationsScreen() {
   const { data: notificationData, isLoading, isRefetching, refetch } = useGetNotifications();
 
   const { data: unreadCount = 0 } = useGetUnreadNotificationCount();
+  const { mutate: markAsRead } = useMarkNotificationAsRead();
   const { mutate: markAllRead, isPending: isMarkingAll } = useMarkAllNotificationsAsRead();
 
   const notifications = useMemo(() => {
@@ -120,6 +122,12 @@ export function NotificationsScreen() {
 
   const handleRefresh = async () => {
     await refetch();
+  };
+
+  const handlePressNotification = (item: NotificationItem) => {
+    if (!item.isRead) {
+      markAsRead(item.id);
+    }
   };
 
   const handleMarkAllRead = () => {
@@ -136,7 +144,8 @@ export function NotificationsScreen() {
       <Pressable
         accessibilityLabel={`Thông báo: ${item.title}`}
         accessibilityRole="button"
-        onPress={() => {}}
+        accessibilityState={{ selected: item.isRead }}
+        onPress={() => handlePressNotification(item)}
         style={({ pressed }) => [
           styles.card,
           {

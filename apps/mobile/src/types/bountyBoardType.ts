@@ -7,6 +7,7 @@ export type QuestVerificationMode = 'GPS_ONLY' | 'CLASS_AND_GPS' | 'REVALIDATION
 export interface BountyQuestItem {
   targetType: QuestTargetType;
   targetId: string;
+  timeLimitMinutes?: number | null;
   targetStatus?: string | null;
   verificationMode?: QuestVerificationMode;
   requiresClassVote?: boolean;

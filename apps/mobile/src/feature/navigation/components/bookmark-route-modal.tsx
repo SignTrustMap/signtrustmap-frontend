@@ -9,6 +9,7 @@ import { categoryToCode, codeToCategory, type SavedRoute } from "@/types/savedRo
 import type { MapCoordinate, VehicleMode } from "@/types/navigationType";
 import {
   useCreateSavedRoute,
+  useDeleteSavedRoute,
   useUpdateSavedRoute,
 } from "@/feature/saved-routes/hooks/use-saved-routes";
 import { encodePolyline } from "@/feature/saved-routes/utils/polyline";
@@ -20,6 +21,7 @@ export interface BookmarkRouteModalProps {
   visible: boolean;
   onClose: () => void;
   onSaved: (savedId: string) => void;
+  onDeleted?: (deletedId: string) => void;
   isRouteBookmarked: boolean;
   plannedRouteOrigin?: MapCoordinate;
   selectedDestination?: {
@@ -47,6 +49,7 @@ export function BookmarkRouteModal({
   visible,
   onClose,
   onSaved,
+  onDeleted,
   isRouteBookmarked,
   plannedRouteOrigin,
   selectedDestination,
@@ -67,6 +70,7 @@ export function BookmarkRouteModal({
   const theme = useTheme();
   const createSavedRouteMutation = useCreateSavedRoute();
   const updateSavedRouteMutation = useUpdateSavedRoute();
+  const deleteSavedRouteMutation = useDeleteSavedRoute();
 
   const [bookmarkTitleInput, setBookmarkTitleInput] = useState("");
   const [bookmarkCategories, setBookmarkCategories] = useState<Set<SignCategory>>(
@@ -74,6 +78,7 @@ export function BookmarkRouteModal({
   );
   const [bookmarkError, setBookmarkError] = useState("");
   const [isSavingBookmark, setIsSavingBookmark] = useState(false);
+  const [isDeletingBookmark, setIsDeletingBookmark] = useState(false);
 
   useEffect(() => {
     if (!visible) return;
@@ -211,6 +216,37 @@ export function BookmarkRouteModal({
     onClose,
   ]);
 
+  const targetSavedRouteId = activeSavedRouteId || savedRouteData?.id;
+
+  const handleDeleteBookmark = useCallback(async () => {
+    if (!targetSavedRouteId) return;
+
+    setIsDeletingBookmark(true);
+    setBookmarkError("");
+    try {
+      await deleteSavedRouteMutation.mutateAsync(targetSavedRouteId);
+      await setActivePresetId(null);
+      await refetchPresets();
+      onDeleted?.(targetSavedRouteId);
+      onShowToast("Đã hủy lưu lộ trình!");
+      onClose();
+    } catch (err: any) {
+      setBookmarkError(
+        err?.message || "Không thể hủy lưu lộ trình. Vui lòng thử lại.",
+      );
+    } finally {
+      setIsDeletingBookmark(false);
+    }
+  }, [
+    targetSavedRouteId,
+    deleteSavedRouteMutation,
+    setActivePresetId,
+    refetchPresets,
+    onDeleted,
+    onShowToast,
+    onClose,
+  ]);
+
   return (
     <Modal
       animationType="fade"
@@ -308,6 +344,7 @@ export function BookmarkRouteModal({
             <View style={styles.categoryPickerList}>
               {SIGN_CATEGORIES.map((cat) => {
                 const isChecked = bookmarkCategories.has(cat.id);
+
                 return (
                   <Pressable
                     key={cat.id}
@@ -392,19 +429,54 @@ export function BookmarkRouteModal({
           </ScrollView>
 
           <View style={[styles.modalFooter, { borderTopColor: theme.border }]}>
-            <AppButton
-              accessibilityLabel="Hủy lưu lộ trình"
-              onPress={onClose}
-              style={styles.modalCancelBtn}
-              variant="ghost"
-            >
-              <Text style={[styles.modalCancelText, { color: theme.placeholder }]}>
-                Hủy
-              </Text>
-            </AppButton>
+            {isRouteBookmarked && targetSavedRouteId ? (
+              <>
+                <AppButton
+                  accessibilityLabel="Đóng lưu lộ trình"
+                  disabled={isSavingBookmark || isDeletingBookmark}
+                  onPress={onClose}
+                  style={styles.modalCancelBtn}
+                  variant="ghost"
+                >
+                  <Text style={[styles.modalCancelText, { color: theme.placeholder }]}>
+                    Đóng
+                  </Text>
+                </AppButton>
+                <AppButton
+                  accessibilityLabel="Hủy bookmark lộ trình"
+                  disabled={isSavingBookmark || isDeletingBookmark}
+                  onPress={handleDeleteBookmark}
+                  style={[
+                    styles.modalSaveBtn,
+                    {
+                      borderColor: theme.danger,
+                      backgroundColor: `${theme.danger}12`,
+                    },
+                  ]}
+                  testID="btn-delete-bookmark"
+                  variant="surface"
+                >
+                  <Text style={[styles.modalSaveText, { color: theme.danger }]}>
+                    {isDeletingBookmark ? "Đang hủy..." : "Hủy"}
+                  </Text>
+                </AppButton>
+              </>
+            ) : (
+              <AppButton
+                accessibilityLabel="Hủy lưu lộ trình"
+                disabled={isSavingBookmark || isDeletingBookmark}
+                onPress={onClose}
+                style={styles.modalCancelBtn}
+                variant="ghost"
+              >
+                <Text style={[styles.modalCancelText, { color: theme.placeholder }]}>
+                  Hủy
+                </Text>
+              </AppButton>
+            )}
             <AppButton
               accessibilityLabel="Lưu lộ trình"
-              disabled={isSavingBookmark}
+              disabled={isSavingBookmark || isDeletingBookmark}
               onPress={handleSave}
               style={styles.modalSaveBtn}
             >

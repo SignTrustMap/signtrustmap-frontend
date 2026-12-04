@@ -77,10 +77,12 @@ jest.mock('@/feature/review/hooks/use-review', () => ({
 
 let mockNotificationsState: any = { data: { items: [] }, isLoading: false, isRefetching: false, refetch: jest.fn() };
 let mockUnreadCount = 0;
+const mockMarkRead = jest.fn();
 const mockMarkAllRead = jest.fn();
 jest.mock('@/feature/notifications/hooks/use-notifications', () => ({
   useGetNotifications: () => mockNotificationsState,
   useGetUnreadNotificationCount: () => ({ data: mockUnreadCount }),
+  useMarkNotificationAsRead: () => ({ mutate: mockMarkRead, isPending: false }),
   useMarkAllNotificationsAsRead: () => ({ mutate: mockMarkAllRead, isPending: false }),
 }));
 
@@ -205,6 +207,14 @@ describe('SignCatalogScreen, NotificationsScreen & useAddressAutocomplete Branch
     };
     await screen.rerender(<NotificationsScreen />);
     expect(screen.getByText('9+')).toBeTruthy();
+
+    await fireEvent.press(screen.getByLabelText('Thông báo: T1'));
+    expect(mockMarkRead).toHaveBeenCalledWith('n1');
+
+    mockMarkRead.mockClear();
+    await fireEvent.press(screen.getByLabelText('Thông báo: T2'));
+    expect(mockMarkRead).not.toHaveBeenCalled();
+
     await fireEvent.press(screen.getByText('Đọc tất cả'));
     expect(mockMarkAllRead).toHaveBeenCalled();
 

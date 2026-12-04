@@ -236,7 +236,7 @@ export function NavigationMapView({
       center: initialCenterRef.current,
       container: mapContainerRef.current,
       doubleClickZoom: true,
-      maxZoom: 19,
+      maxZoom: 17.5,
       minZoom: 11,
       pitchWithRotate: false,
       style: openStreetMapStyle,

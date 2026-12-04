@@ -1,6 +1,10 @@
 import React from 'react';
 import { render, fireEvent, waitFor, cleanup, act } from '@testing-library/react-native';
-import { useCreateSavedRoute, useUpdateSavedRoute } from '@/feature/saved-routes/hooks/use-saved-routes';
+import {
+  useCreateSavedRoute,
+  useDeleteSavedRoute,
+  useUpdateSavedRoute,
+} from '@/feature/saved-routes/hooks/use-saved-routes';
 import { resolveLocation, formatResolvedLocationTitle } from '@/api/spatial/spatial';
 
 jest.mock('@expo/vector-icons', () => {
@@ -28,6 +32,7 @@ jest.mock('@/hooks/use-theme', () => ({
 jest.mock('@/feature/saved-routes/hooks/use-saved-routes', () => ({
   useCreateSavedRoute: jest.fn(),
   useUpdateSavedRoute: jest.fn(),
+  useDeleteSavedRoute: jest.fn(),
 }));
 
 jest.mock('@/api/spatial/spatial', () => ({
@@ -44,8 +49,10 @@ import { BookmarkRouteModal } from '@/feature/navigation/components/bookmark-rou
 describe('BookmarkRouteModal Component', () => {
   const mockCreateMutateAsync = jest.fn();
   const mockUpdateMutateAsync = jest.fn();
+  const mockDeleteMutateAsync = jest.fn();
   const mockOnClose = jest.fn();
   const mockOnSaved = jest.fn();
+  const mockOnDeleted = jest.fn();
   const mockOnShowToast = jest.fn();
   const mockRefetchPresets = jest.fn().mockResolvedValue(undefined);
   const mockSetActivePresetId = jest.fn().mockResolvedValue(undefined);
@@ -54,6 +61,7 @@ describe('BookmarkRouteModal Component', () => {
     visible: true,
     onClose: mockOnClose,
     onSaved: mockOnSaved,
+    onDeleted: mockOnDeleted,
     isRouteBookmarked: false,
     plannedRouteOrigin: [106.68, 10.77] as [number, number],
     selectedDestination: {
@@ -76,12 +84,17 @@ describe('BookmarkRouteModal Component', () => {
     jest.clearAllMocks();
     mockCreateMutateAsync.mockResolvedValue({ id: 'new-route-id' });
     mockUpdateMutateAsync.mockResolvedValue({ id: 'updated-route-id' });
+    mockDeleteMutateAsync.mockResolvedValue({ success: true, id: 'existing-id' });
     (useCreateSavedRoute as jest.Mock).mockReturnValue({
       mutateAsync: mockCreateMutateAsync,
       isPending: false,
     });
     (useUpdateSavedRoute as jest.Mock).mockReturnValue({
       mutateAsync: mockUpdateMutateAsync,
+      isPending: false,
+    });
+    (useDeleteSavedRoute as jest.Mock).mockReturnValue({
+      mutateAsync: mockDeleteMutateAsync,
       isPending: false,
     });
   });
@@ -236,5 +249,66 @@ describe('BookmarkRouteModal Component', () => {
       fireEvent.press(getByText('Hủy'));
     });
     expect(mockOnClose).toHaveBeenCalledTimes(2);
+  });
+
+  it('shows delete ("Hủy") button next to "Cập nhật" when bookmarked and deletes bookmark on press', async () => {
+    const savedRouteData = {
+      id: 'existing-id',
+      title: 'Tuyến đường đi làm',
+      filterRules: {
+        onlyFixedSigns: true,
+        categories: ['P'],
+      },
+    };
+
+    const { getByText, getByTestId } = await render(
+      <BookmarkRouteModal
+        {...baseProps}
+        isRouteBookmarked={true}
+        activeSavedRouteId="existing-id"
+        savedRouteData={savedRouteData as any}
+      />,
+    );
+
+    expect(getByText('Cập nhật')).toBeTruthy();
+    const deleteBtn = getByTestId('btn-delete-bookmark');
+    expect(deleteBtn).toBeTruthy();
+
+    await act(async () => {
+      fireEvent.press(deleteBtn);
+    });
+
+    await waitFor(() => {
+      expect(mockDeleteMutateAsync).toHaveBeenCalledWith('existing-id');
+    });
+
+    expect(mockSetActivePresetId).toHaveBeenCalledWith(null);
+    expect(mockRefetchPresets).toHaveBeenCalled();
+    expect(mockOnDeleted).toHaveBeenCalledWith('existing-id');
+    expect(mockOnShowToast).toHaveBeenCalledWith('Đã hủy lưu lộ trình!');
+    expect(mockOnClose).toHaveBeenCalled();
+  });
+
+  it('displays error message when deleting bookmark fails without closing modal', async () => {
+    mockDeleteMutateAsync.mockRejectedValueOnce(new Error('Không thể xóa lộ trình'));
+
+    const { getByTestId, getByText } = await render(
+      <BookmarkRouteModal
+        {...baseProps}
+        isRouteBookmarked={true}
+        activeSavedRouteId="existing-id"
+        savedRouteData={{ id: 'existing-id', title: 'Tuyến' } as any}
+      />,
+    );
+
+    await act(async () => {
+      fireEvent.press(getByTestId('btn-delete-bookmark'));
+    });
+
+    await waitFor(() => {
+      expect(getByText('Không thể xóa lộ trình')).toBeTruthy();
+    });
+    expect(mockOnClose).not.toHaveBeenCalled();
+    expect(mockOnDeleted).not.toHaveBeenCalled();
   });
 });
