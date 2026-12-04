@@ -97,6 +97,15 @@ jest.mock('@/feature/upload/utils/image-file-gps', () => ({
   extractGpsFromImageFile: jest.fn().mockResolvedValue(null),
 }));
 
+jest.mock('@/feature/upload/hooks/use-reverse-geocode', () => ({
+  useReverseGeocode: () => ({
+    data: {
+      roadName: 'Đường Lê Lợi',
+      displayAddress: 'Đường Lê Lợi, Quận 1, TP. Hồ Chí Minh',
+    },
+  }),
+}));
+
 jest.mock('expo-blob', () => ({
   Blob: class MockBlob {},
 }));

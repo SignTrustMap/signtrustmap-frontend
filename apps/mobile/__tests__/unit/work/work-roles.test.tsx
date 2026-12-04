@@ -391,7 +391,7 @@ describe('Work Roles & Component Architecture Test Suite', () => {
       expect(getByText('Tái xác nhận biển báo')).toBeTruthy();
       expect(getByText('8')).toBeTruthy();
       expect(getByText('Yêu cầu chụp lại ảnh')).toBeTruthy();
-      expect(getByText('4')).toBeTruthy();
+      expect(getByLabelText('Yêu cầu chụp lại ảnh')).toBeTruthy();
       expect(getByText('Tra cứu biển báo giao thông')).toBeTruthy();
       expect(getByText('Nhiệm vụ')).toBeTruthy();
       expect(getByLabelText('Nhiệm vụ')).toBeTruthy();

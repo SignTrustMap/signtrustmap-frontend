@@ -56,14 +56,6 @@ jest.mock('@/feature/review/pages/submission-review-screen', () => ({
   },
 }));
 
-jest.mock('@/feature/review/pages/submission-summary-screen', () => ({
-  SubmissionSummaryScreen: () => {
-    const React = require('react');
-    const { Text } = require('react-native');
-    return React.createElement(Text, { testID: 'submission-summary-screen' }, 'Submission Summary Screen');
-  },
-}));
-
 jest.mock('@/feature/upload/pages/survey-history-screen', () => ({
   SurveyHistoryScreen: () => {
     const React = require('react');

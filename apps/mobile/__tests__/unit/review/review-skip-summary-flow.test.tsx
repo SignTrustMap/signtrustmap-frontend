@@ -1,7 +1,6 @@
 import React from 'react';
 import { render, fireEvent, waitFor, act } from '@testing-library/react-native';
 import { SubmissionReviewScreen } from '@/feature/review/pages/submission-review-screen';
-import { SubmissionSummaryScreen } from '@/feature/review/pages/submission-summary-screen';
 import {
   ReviewWorkflowContext,
   ReviewWorkflowProvider,
@@ -298,105 +297,9 @@ describe('Reviewer Screen: Skip to Summary & Re-vote Only Voted Submissions', ()
   });
 
   // =========================================================================
-  // Requirement 2: Summary Screen Back Button & Resuming Review Index
+  // Requirement 2: Resuming Review Index
   // =========================================================================
-  describe('Requirement 2: Summary screen back button & resumeIndex navigation', () => {
-    it('navigates back to submission-review preserving resumeIndex param when navigated from skip button', async () => {
-      mockSearchParams = { resumeIndex: '2' };
-
-      const mockWorkflowValue: ReviewWorkflowContextValue = {
-        beginSubmissionCheck: jest.fn(),
-        checkedReviewIndex: 0,
-        checkingSubmission: false,
-        isCheckingSubmission: false,
-        completeCurrentReview: jest.fn().mockResolvedValue(true),
-        error: undefined,
-        finishSubmissionCheck: jest.fn(),
-        goToNextCheckedReview: jest.fn(),
-        goToPreviousCheckedReview: jest.fn(),
-        isLoading: false,
-        jumpToSubmissionIndex: jest.fn(),
-        pendingSubmissions: [sampleCandidate3],
-        refresh: jest.fn().mockResolvedValue(undefined),
-        recheckingPreviousAction: undefined,
-        recheckingReviewIndex: undefined,
-        recheckingSubmission: false,
-        isRecheckingSubmission: false,
-        resetReviewWorkflow: jest.fn().mockResolvedValue(undefined),
-        reviewCheckedSubmissionAgain: jest.fn().mockResolvedValue(false),
-        reviewHistory: [
-          { action: 'approved', submission: sampleCandidate1 },
-          { action: 'declined', submission: sampleCandidate2 },
-        ],
-        sessionReviewCount: 2,
-        skipCurrentReview: jest.fn().mockResolvedValue(true),
-        totalSubmissions: 3,
-        undoLastReview: jest.fn().mockResolvedValue(true),
-      };
-
-      const { getByTestId } = await render(
-        <ReviewWorkflowContext.Provider value={mockWorkflowValue}>
-          <SubmissionSummaryScreen />
-        </ReviewWorkflowContext.Provider>
-      );
-
-      const backButton = getByTestId('summary-back-button');
-      expect(backButton).toBeTruthy();
-
-      fireEvent.press(backButton);
-      expect(mockReplace).toHaveBeenCalledWith({
-        pathname: '/work/submission-review',
-        params: { resumeIndex: '2' },
-      });
-    });
-
-    it('navigates back to submission-review without params when no resumeIndex was passed (all submissions reviewed)', async () => {
-      mockSearchParams = {}; // No resumeIndex
-
-      const mockWorkflowValue: ReviewWorkflowContextValue = {
-        beginSubmissionCheck: jest.fn(),
-        checkedReviewIndex: 0,
-        checkingSubmission: false,
-        isCheckingSubmission: false,
-        completeCurrentReview: jest.fn().mockResolvedValue(true),
-        error: undefined,
-        finishSubmissionCheck: jest.fn(),
-        goToNextCheckedReview: jest.fn(),
-        goToPreviousCheckedReview: jest.fn(),
-        isLoading: false,
-        jumpToSubmissionIndex: jest.fn(),
-        pendingSubmissions: [],
-        refresh: jest.fn().mockResolvedValue(undefined),
-        recheckingPreviousAction: undefined,
-        recheckingReviewIndex: undefined,
-        recheckingSubmission: false,
-        isRecheckingSubmission: false,
-        resetReviewWorkflow: jest.fn().mockResolvedValue(undefined),
-        reviewCheckedSubmissionAgain: jest.fn().mockResolvedValue(false),
-        reviewHistory: [
-          { action: 'approved', submission: sampleCandidate1 },
-          { action: 'declined', submission: sampleCandidate2 },
-          { action: 'approved', submission: sampleCandidate3 },
-        ],
-        sessionReviewCount: 3,
-        skipCurrentReview: jest.fn().mockResolvedValue(true),
-        totalSubmissions: 3,
-        undoLastReview: jest.fn().mockResolvedValue(true),
-      };
-
-      const { getByTestId } = await render(
-        <ReviewWorkflowContext.Provider value={mockWorkflowValue}>
-          <SubmissionSummaryScreen />
-        </ReviewWorkflowContext.Provider>
-      );
-
-      const backButton = getByTestId('summary-back-button');
-      fireEvent.press(backButton);
-
-      // Navigates back without any params
-      expect(mockReplace).toHaveBeenCalledWith('/work/submission-review');
-    });
-
+  describe('Requirement 2: resumeIndex navigation', () => {
     it('jumps right back to index in SubmissionReviewScreen when resumeIndex is passed', async () => {
       mockSearchParams = { resumeIndex: '2' };
       const mockJumpToSubmissionIndex = jest.fn();
@@ -483,98 +386,6 @@ describe('Reviewer Screen: Skip to Summary & Re-vote Only Voted Submissions', ()
       expect(workflowState!.pendingSubmissions[0].id).toBe('cand-1');
       expect(workflowState!.totalSubmissions).toBe(1);
       expect(workflowState!.reviewHistory.length).toBe(0);
-    });
-
-    it('clicking "Kiểm tra lại hồ sơ" on summary screen invokes beginSubmissionCheck and navigates to review', async () => {
-      const mockBeginSubmissionCheck = jest.fn();
-      const mockWorkflowValue: ReviewWorkflowContextValue = {
-        beginSubmissionCheck: mockBeginSubmissionCheck,
-        checkedReviewIndex: 0,
-        checkingSubmission: false,
-        isCheckingSubmission: false,
-        completeCurrentReview: jest.fn().mockResolvedValue(true),
-        error: undefined,
-        finishSubmissionCheck: jest.fn(),
-        goToNextCheckedReview: jest.fn(),
-        goToPreviousCheckedReview: jest.fn(),
-        isLoading: false,
-        jumpToSubmissionIndex: jest.fn(),
-        pendingSubmissions: [sampleCandidate3], // 1 unvoted still pending
-        refresh: jest.fn().mockResolvedValue(undefined),
-        recheckingPreviousAction: undefined,
-        recheckingReviewIndex: undefined,
-        recheckingSubmission: false,
-        isRecheckingSubmission: false,
-        resetReviewWorkflow: jest.fn().mockResolvedValue(undefined),
-        reviewCheckedSubmissionAgain: jest.fn().mockResolvedValue(false),
-        reviewHistory: [
-          { action: 'approved', submission: sampleCandidate1 },
-          { action: 'declined', submission: sampleCandidate2 },
-        ],
-        sessionReviewCount: 2,
-        skipCurrentReview: jest.fn().mockResolvedValue(true),
-        totalSubmissions: 3,
-        undoLastReview: jest.fn().mockResolvedValue(true),
-      };
-
-      const { getByText } = await render(
-        <ReviewWorkflowContext.Provider value={mockWorkflowValue}>
-          <SubmissionSummaryScreen />
-        </ReviewWorkflowContext.Provider>
-      );
-
-      const checkButton = getByText('Kiểm tra lại hồ sơ');
-      fireEvent.press(checkButton);
-
-      expect(mockBeginSubmissionCheck).toHaveBeenCalledWith();
-      expect(mockReplace).toHaveBeenCalledWith('/work/submission-review');
-    });
-
-    it('clicking a specific voted card in the summary list re-checks only that single voted submission', async () => {
-      const mockBeginSubmissionCheck = jest.fn();
-      const mockWorkflowValue: ReviewWorkflowContextValue = {
-        beginSubmissionCheck: mockBeginSubmissionCheck,
-        checkedReviewIndex: 0,
-        checkingSubmission: false,
-        isCheckingSubmission: false,
-        completeCurrentReview: jest.fn().mockResolvedValue(true),
-        error: undefined,
-        finishSubmissionCheck: jest.fn(),
-        goToNextCheckedReview: jest.fn(),
-        goToPreviousCheckedReview: jest.fn(),
-        isLoading: false,
-        jumpToSubmissionIndex: jest.fn(),
-        pendingSubmissions: [sampleCandidate3],
-        refresh: jest.fn().mockResolvedValue(undefined),
-        recheckingPreviousAction: undefined,
-        recheckingReviewIndex: undefined,
-        recheckingSubmission: false,
-        isRecheckingSubmission: false,
-        resetReviewWorkflow: jest.fn().mockResolvedValue(undefined),
-        reviewCheckedSubmissionAgain: jest.fn().mockResolvedValue(false),
-        reviewHistory: [
-          { action: 'approved', submission: sampleCandidate1 },
-          { action: 'declined', submission: sampleCandidate2 },
-        ],
-        sessionReviewCount: 2,
-        skipCurrentReview: jest.fn().mockResolvedValue(true),
-        totalSubmissions: 3,
-        undoLastReview: jest.fn().mockResolvedValue(true),
-      };
-
-      const { getByText } = await render(
-        <ReviewWorkflowContext.Provider value={mockWorkflowValue}>
-          <SubmissionSummaryScreen />
-        </ReviewWorkflowContext.Provider>
-      );
-
-      // Tap on the second reviewed sign card (cand-2)
-      const cand2Card = getByText('No Entry (P.102)');
-      fireEvent.press(cand2Card);
-
-      // It triggers beginSubmissionCheck with index 1 to re-vote only that card
-      expect(mockBeginSubmissionCheck).toHaveBeenCalledWith(1);
-      expect(mockReplace).toHaveBeenCalledWith('/work/submission-review');
     });
 
     it('when rechecking submission on review screen, displays voted result and "Sửa kết quả" button without voting diamond buttons until clicked', async () => {

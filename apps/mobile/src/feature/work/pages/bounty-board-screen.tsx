@@ -16,6 +16,7 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { Fonts, Rounded, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { AppToast } from '@/components/toast';
+import { moderateScale, moderateVerticalScale } from '@/utils/responsive';
 import { calculateDistanceMeters, isValidCoordinate } from '@/feature/navigation/utils/geo';
 import { fetchFreshGpsLocation } from '@/feature/navigation/utils/gps';
 import {
@@ -314,12 +315,13 @@ export function BountyBoardScreen() {
 
       {/* Sub-filter chips for available tab */}
       {activeTab === 'available' && (
-        <ScrollView
-          contentContainerStyle={styles.filterRow}
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          style={styles.filterScroll}
-        >
+        <View style={styles.filterContainer}>
+          <ScrollView
+            contentContainerStyle={styles.filterRow}
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            style={styles.filterScroll}
+          >
           <Pressable
             onPress={() => setTargetTypeFilter('ALL')}
             style={[
@@ -413,7 +415,8 @@ export function BountyBoardScreen() {
               Gần bạn nhất
             </Text>
           </Pressable>
-        </ScrollView>
+          </ScrollView>
+        </View>
       )}
 
       {/* Content list */}
@@ -531,11 +534,12 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   header: {
-    height: 52,
+    minHeight: moderateVerticalScale(52),
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: Spacing.three,
+    paddingVertical: Spacing.one,
     borderBottomWidth: 1,
   },
   backButton: {
@@ -555,9 +559,10 @@ const styles = StyleSheet.create({
   },
   tabItem: {
     flex: 1,
-    height: 44,
+    minHeight: moderateVerticalScale(44),
     alignItems: 'center',
     justifyContent: 'center',
+    paddingVertical: Spacing.one,
     borderBottomWidth: 2,
     borderBottomColor: 'transparent',
   },
@@ -585,19 +590,23 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: '#FFFFFF',
   },
+  filterContainer: {
+    flexShrink: 0,
+  },
   filterScroll: {
     flexGrow: 0,
+    flexShrink: 0,
   },
   filterRow: {
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.two,
+    paddingVertical: moderateVerticalScale(Spacing.two),
     gap: Spacing.one,
   },
   chip: {
-    paddingHorizontal: Spacing.two,
-    paddingVertical: 6,
+    paddingHorizontal: moderateScale(Spacing.two),
+    paddingVertical: moderateVerticalScale(6),
     borderRadius: Rounded.round,
     borderWidth: 1,
   },
