@@ -70,7 +70,6 @@ export default function CatalogPage() {
   const initialCache = getCatalogMemoryCache()
   const [catalog, setCatalog] = useState<CatalogEntry[]>(() => initialCache?.items || [])
   const [categories, setCategories] = useState<SignCategoryItem[]>(() => initialCache?.categories || [])
-  const [totalCount, setTotalCount] = useState<number>(() => initialCache?.totalCount || 0)
   const [isLoading, setIsLoading] = useState<boolean>(() => !initialCache)
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
 
@@ -180,17 +179,14 @@ export default function CatalogPage() {
     if (!force && cached) {
       setCategories(cached.categories)
       setCatalog(cached.items)
-      setTotalCount(cached.totalCount)
       setIsLoading(false)
-      setErrorMsg(null)
-      return
+    } else {
+      setIsLoading(true)
     }
-
-    setIsLoading(true)
     setErrorMsg(null)
     try {
       const [catsRes, signsRes] = await Promise.all([
-        catalogService.getCategories(force),
+        catalogService.getCategories(true),
         catalogService.getAllSignTypes(),
       ])
 
@@ -201,7 +197,6 @@ export default function CatalogPage() {
 
       setCategories(nextCategories)
       setCatalog(mapped)
-      setTotalCount(nextTotal)
       setCatalogMemoryCache({
         items: mapped,
         categories: nextCategories,
@@ -209,10 +204,14 @@ export default function CatalogPage() {
       })
     } catch (err: any) {
       console.error('[CatalogPage] Failed to fetch catalog data:', err)
-      setErrorMsg(err?.message || 'Không thể tải danh mục biển báo từ máy chủ')
+      setErrorMsg(
+        err?.message ||
+          (isEnglish
+            ? 'Unable to load traffic sign catalog from server'
+            : 'Không thể tải danh mục biển báo từ máy chủ')
+      )
       setCatalog([])
       setCategories([])
-      setTotalCount(0)
     } finally {
       setIsLoading(false)
     }
@@ -279,28 +278,28 @@ export default function CatalogPage() {
         case 'PROHIBITORY':
         case 'PROHIBITION':
           return {
-            label: 'Biển báo cấm',
+            label: isEnglish ? foundCat?.nameEn || 'Prohibitory sign' : 'Biển báo cấm',
             badgeClass:
               'bg-red-100 text-red-950 border-red-300 dark:bg-red-500/20 dark:text-red-300 dark:border-red-500/30',
             dot: 'bg-red-500',
           }
         case 'WARNING':
           return {
-            label: 'Biển báo nguy hiểm',
+            label: isEnglish ? foundCat?.nameEn || 'Warning sign' : 'Biển báo nguy hiểm',
             badgeClass:
               'bg-amber-100 text-amber-950 border-amber-300 dark:bg-amber-500/20 dark:text-amber-300 dark:border-amber-500/30',
             dot: 'bg-amber-500',
           }
         case 'MANDATORY':
           return {
-            label: 'Biển báo hiệu lệnh',
+            label: isEnglish ? foundCat?.nameEn || 'Mandatory sign' : 'Biển báo hiệu lệnh',
             badgeClass:
               'bg-teal-100 text-teal-950 border-teal-300 dark:bg-teal-500/20 dark:text-teal-300 dark:border-teal-500/30',
             dot: 'bg-teal-500',
           }
         case 'SPEED_LIMIT':
           return {
-            label: 'Biển giới hạn tốc độ',
+            label: isEnglish ? foundCat?.nameEn || 'Speed limit sign' : 'Biển giới hạn tốc độ',
             badgeClass:
               'bg-purple-100 text-purple-950 border-purple-300 dark:bg-purple-500/20 dark:text-purple-300 dark:border-purple-500/30',
             dot: 'bg-purple-500',
@@ -308,28 +307,32 @@ export default function CatalogPage() {
         case 'INFORMATION':
         case 'GUIDE':
           return {
-            label: 'Biển chỉ dẫn',
+            label: isEnglish ? foundCat?.nameEn || 'Information sign' : 'Biển chỉ dẫn',
             badgeClass:
               'bg-cyan-100 text-cyan-950 border-cyan-300 dark:bg-cyan-500/20 dark:text-cyan-300 dark:border-cyan-500/30',
             dot: 'bg-cyan-500',
           }
         case 'TEMPORARY':
           return {
-            label: 'Biển tạm thời',
+            label: isEnglish ? foundCat?.nameEn || 'Temporary/roadwork sign' : 'Biển tạm thời',
             badgeClass:
               'bg-orange-100 text-orange-950 border-orange-300 dark:bg-orange-500/20 dark:text-orange-300 dark:border-orange-500/30',
             dot: 'bg-orange-500',
           }
         case 'ADDITIONAL':
           return {
-            label: 'Biển phụ',
+            label: isEnglish ? foundCat?.nameEn || 'Supplementary sign' : 'Biển phụ',
             badgeClass:
               'bg-slate-100 text-slate-800 border-slate-200 dark:bg-slate-500/15 dark:text-slate-300 dark:border-slate-500/30',
             dot: 'bg-slate-400',
           }
         default:
           return {
-            label: foundCat ? (isEnglish ? foundCat.nameEn : foundCat.nameVi) : raw || 'Biển báo',
+            label: foundCat
+              ? isEnglish
+                ? foundCat.nameEn
+                : foundCat.nameVi
+              : raw || (isEnglish ? 'Traffic sign' : 'Biển báo'),
             badgeClass:
               'bg-gray-200 text-gray-900 border-gray-300 dark:bg-white/10 dark:text-white dark:border-white/20',
             dot: 'bg-gray-400',
@@ -364,15 +367,18 @@ export default function CatalogPage() {
     ]
 
     for (const cat of categories) {
-      list.push({
-        id: String(cat.id),
-        label: isEnglish ? cat.nameEn : cat.nameVi,
-        count: statusScoped.filter((s) => s.categoryId === cat.id).length,
-      })
+      const count = statusScoped.filter((s) => s.categoryId === cat.id).length
+      if (count > 0 || selectedCategory === String(cat.id)) {
+        list.push({
+          id: String(cat.id),
+          label: isEnglish ? cat.nameEn : cat.nameVi,
+          count,
+        })
+      }
     }
 
     return list
-  }, [categories, catalog, statusFilter, isEnglish, t])
+  }, [categories, catalog, statusFilter, selectedCategory, isEnglish, t])
 
   const filteredCatalog = useMemo(() => {
     const q = debouncedSearch.toLowerCase().trim()
@@ -483,18 +489,6 @@ export default function CatalogPage() {
               <ArrowsClockwise size={16} weight="bold" className={isLoading ? 'animate-spin' : ''} />
             </button>
 
-            <div className="h-10 flex items-center gap-2 px-3.5 rounded-xl border border-[#E8E4E3] dark:border-white/10 bg-white dark:bg-[#0A171C] text-xs shadow-xs">
-              <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" />
-              <span className="font-bold text-gray-900 dark:text-white font-mono">
-                {filteredCatalog.length === (totalCount || catalog.length)
-                  ? (totalCount || catalog.length)
-                  : `${filteredCatalog.length} / ${totalCount || catalog.length}`}
-              </span>
-              <span className="text-gray-500 dark:text-gray-400 font-medium">
-                {t('catalog.sign_types_unit', 'loại biển')}
-              </span>
-            </div>
-
             {isAdmin && (
               <Link
                 to="/catalog/new"
@@ -546,8 +540,12 @@ export default function CatalogPage() {
               updateQueryParams({ status: val as CatalogStatusFilter, page: 1 })
             }}
             options={[
-              { value: 'active', label: t('catalog.status_active', 'Hoạt động'), count: statusCounts.active },
-              { value: 'inactive', label: t('catalog.status_inactive', 'Không hoạt động'), count: statusCounts.inactive },
+              ...(statusCounts.active > 0 || statusFilter === 'active'
+                ? [{ value: 'active', label: t('catalog.status_active', 'Hoạt động'), count: statusCounts.active }]
+                : []),
+              ...(statusCounts.inactive > 0 || statusFilter === 'inactive'
+                ? [{ value: 'inactive', label: t('catalog.status_inactive', 'Không hoạt động'), count: statusCounts.inactive }]
+                : []),
               { value: 'all', label: t('catalog.status_all', 'Tất cả'), count: statusCounts.all },
             ]}
             className="w-40 sm:w-44 min-w-0"
@@ -558,7 +556,9 @@ export default function CatalogPage() {
       {isLoading ? (
         <div className="py-16 px-6 text-center space-y-3 rounded-2xl border border-gray-200 dark:border-white/10 bg-white dark:bg-[#0A171C] shadow-xs">
           <CircleNotch size={28} className="animate-spin text-[#007b8b] dark:text-[#00c4de] mx-auto" />
-          <p className="text-xs text-neutral-500 font-medium">Đang tải danh mục biển báo QCVN 41:2019...</p>
+          <p className="text-xs text-neutral-500 font-medium">
+            {isEnglish ? 'Loading QCVN 41:2019 traffic sign catalog...' : 'Đang tải danh mục biển báo QCVN 41:2019...'}
+          </p>
         </div>
       ) : errorMsg ? (
         <div className="py-12 px-6 text-center space-y-3 rounded-2xl border bg-red-50 dark:bg-red-500/10 border-red-200 dark:border-red-500/30 text-gray-900 dark:text-white">
@@ -581,7 +581,9 @@ export default function CatalogPage() {
       ) : isDebouncing && filteredCatalog.length === 0 ? (
         <div className="py-16 px-6 text-center space-y-3 rounded-2xl border border-gray-200 dark:border-white/10 bg-white dark:bg-[#0A171C] shadow-xs">
           <CircleNotch size={28} className="animate-spin text-[#007b8b] dark:text-[#00c4de] mx-auto" />
-          <p className="text-xs text-neutral-500 font-medium">Đang tìm kiếm biển báo...</p>
+          <p className="text-xs text-neutral-500 font-medium">
+            {isEnglish ? 'Searching traffic signs...' : 'Đang tìm kiếm biển báo...'}
+          </p>
         </div>
       ) : filteredCatalog.length === 0 ? (
         <div className="py-12 px-6 text-center rounded-2xl border border-[#E8E4E3] dark:border-white/10 bg-white dark:bg-[#0A171C] shadow-xs">

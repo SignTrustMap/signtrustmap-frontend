@@ -33,6 +33,7 @@ export interface SignMiniMapProps {
   lng: number
   title?: string
   heightClassName?: string
+  hideGoogleMapsLink?: boolean
 }
 
 export function SignMiniMap({
@@ -40,6 +41,7 @@ export function SignMiniMap({
   lng,
   title,
   heightClassName = 'h-[160px] sm:h-[180px]',
+  hideGoogleMapsLink = false,
 }: SignMiniMapProps) {
   const { isDark } = useTheme()
   const mapContainerRef = useRef<HTMLDivElement>(null)
@@ -140,15 +142,17 @@ export function SignMiniMap({
         >
           <Minus size={11} weight="bold" />
         </button>
-        <a
-          href={`https://www.google.com/maps?q=${validLat},${validLng}`}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="w-6 h-6 rounded-md bg-white/90 dark:bg-black/80 hover:bg-white dark:hover:bg-black backdrop-blur-xs border border-gray-200/80 dark:border-white/10 text-[#007b8b] dark:text-[#00c4de] flex items-center justify-center text-[10px] shadow-2xs transition-colors cursor-pointer"
-          title="Mở Google Maps"
-        >
-          <ArrowSquareOut size={12} weight="bold" />
-        </a>
+        {!hideGoogleMapsLink && (
+          <a
+            href={`https://www.google.com/maps?q=${validLat},${validLng}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="w-6 h-6 rounded-md bg-white/90 dark:bg-black/80 hover:bg-white dark:hover:bg-black backdrop-blur-xs border border-gray-200/80 dark:border-white/10 text-[#007b8b] dark:text-[#00c4de] flex items-center justify-center text-[10px] shadow-2xs transition-colors cursor-pointer"
+            title="Mở Google Maps"
+          >
+            <ArrowSquareOut size={12} weight="bold" />
+          </a>
+        )}
       </div>
     </div>
   )

@@ -451,17 +451,6 @@ export function CandidateInspectionModal({
                   <div className="p-3 rounded-xl border border-gray-200/80 dark:border-white/10 bg-gray-50/50 dark:bg-white/[0.02] space-y-2">
                     <div className="flex items-center justify-between text-xs font-bold text-gray-900 dark:text-white">
                       <span>Vị trí tọa độ</span>
-                      {hasValidLocation && (
-                        <a
-                          href={`https://www.google.com/maps?q=${lat},${lng}`}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#007b8b] dark:text-[#00c4de] hover:underline"
-                        >
-                          <span>Mở Google Maps</span>
-                          <ArrowSquareOut size={12} />
-                        </a>
-                      )}
                     </div>
 
                     <div className="grid grid-cols-3 gap-2 text-xs font-mono">
@@ -514,7 +503,7 @@ export function CandidateInspectionModal({
 
                     {possibleSigns && possibleSigns.length > 0 ? (
                       <div className="space-y-1">
-                        {possibleSigns.slice(0, 5).map((p: any, idx: number) => {
+                        {possibleSigns.slice(0, 1).map((p: any, idx: number) => {
                           const pCode = p.standardCode || p.signCode || '—'
                           const pName = p.nameVi || p.nameEn || pCode
                           const pConf = Math.round(Number(p.confidence || 0) * 100)
@@ -578,27 +567,37 @@ export function CandidateInspectionModal({
 
                     {Array.isArray(candidate?.reviews) && candidate.reviews.length > 0 && (
                       <div className="space-y-1 pt-1">
-                        {candidate.reviews.map((rev: any) => (
-                          <div
-                            key={rev.id}
-                            className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-white dark:bg-black/20 text-[11px]"
-                          >
-                            <span className="font-semibold text-gray-800 dark:text-gray-200 truncate">
-                              {rev.reviewer?.fullName || rev.reviewerName || 'Người đánh giá'}
-                            </span>
-                            <span
-                              className={`font-bold shrink-0 ${
-                                rev.vote === 1
-                                  ? 'text-emerald-600 dark:text-emerald-400'
-                                  : rev.vote === -1
-                                    ? 'text-red-600 dark:text-red-400'
-                                    : 'text-gray-500'
-                              }`}
+                        {candidate.reviews.map((rev: any) => {
+                          const revTime = rev.reviewedAt || rev.reviewed_at || rev.createdAt || rev.created_at
+                          return (
+                            <div
+                              key={rev.id}
+                              className="flex items-center justify-between gap-3 px-2.5 py-1.5 rounded-lg bg-white dark:bg-black/20 text-[11px]"
                             >
-                              {rev.vote === 1 ? 'Đồng ý' : rev.vote === -1 ? 'Từ chối' : 'Bỏ qua'}
-                            </span>
-                          </div>
-                        ))}
+                              <span className="font-semibold text-gray-800 dark:text-gray-200 truncate">
+                                {rev.reviewer?.fullName || rev.reviewerName || 'Người đánh giá'}
+                              </span>
+                              <div className="flex items-center gap-2.5 shrink-0">
+                                {revTime && (
+                                  <span className="font-mono tabular-nums text-[10px] text-gray-400">
+                                    {new Date(revTime).toLocaleString('vi-VN')}
+                                  </span>
+                                )}
+                                <span
+                                  className={`font-bold text-right min-w-[48px] ${
+                                    rev.vote === 1
+                                      ? 'text-emerald-600 dark:text-emerald-400'
+                                      : rev.vote === -1
+                                        ? 'text-red-600 dark:text-red-400'
+                                        : 'text-gray-500'
+                                  }`}
+                                >
+                                  {rev.vote === 1 ? 'Đồng ý' : rev.vote === -1 ? 'Từ chối' : 'Bỏ qua'}
+                                </span>
+                              </div>
+                            </div>
+                          )
+                        })}
                       </div>
                     )}
 

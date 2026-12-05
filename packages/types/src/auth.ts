@@ -289,3 +289,20 @@ export function isValidVietnamPhone(phone?: string | null): boolean {
   return VIETNAM_PHONE_REGEX.test(clean)
 }
 
+/**
+ * Regex for person display names: allows Unicode letters (including Vietnamese) and whitespace only.
+ * Input should be normalized to NFC before testing.
+ */
+export const PERSON_NAME_REGEX = /^[\p{L}\s]+$/u
+
+/**
+ * Validates whether a given name contains only letters (including Vietnamese diacritics) and spaces,
+ * disallowing special characters and digits.
+ */
+export function isValidPersonName(name?: string | null): boolean {
+  if (!name) return false
+  const normalized = name.normalize('NFC').trim()
+  if (!normalized) return false
+  return PERSON_NAME_REGEX.test(normalized)
+}
+

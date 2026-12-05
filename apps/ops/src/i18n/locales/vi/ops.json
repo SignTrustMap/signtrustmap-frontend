@@ -90,6 +90,7 @@
     "status_inactive": "Không hoạt động",
     "status_all": "Tất cả",
     "filter_status_label": "Trạng thái",
+    "filter_category_label": "Phân loại",
     "status_draft": "Bản nháp",
     "status_deprecated": "Ngừng áp dụng",
     "inspect": "Xem chi tiết",

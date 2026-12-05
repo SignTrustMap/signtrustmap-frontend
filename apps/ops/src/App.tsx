@@ -37,6 +37,7 @@ const AuditLogsPage = lazy(() => import('@/features/audit/AuditLogsPage'))
 const AuditLogDetailPage = lazy(() => import('@/features/audit/AuditLogDetailPage'))
 const TaskHistoryDetailPage = lazy(() => import('@/features/audit/TaskHistoryDetailPage'))
 const CandidatesListPage = lazy(() => import('@/features/candidates/CandidatesListPage'))
+const CandidateDetailPage = lazy(() => import('@/features/candidates/CandidateDetailPage'))
 const MapPage = lazy(() => import('@/features/map/MapPage'))
 const TasksPage = lazy(() => import('@/features/tasks/TasksPage'))
 const TaskDetailPage = lazy(() => import('@/features/tasks/TaskDetailPage'))
@@ -249,7 +250,14 @@ function ProtectedLayout() {
               </StaffGuard>
             }
           />
-          <Route path="/candidates/:id" element={<Navigate to="/candidates" replace />} />
+          <Route
+            path="/candidates/:id"
+            element={
+              <StaffGuard>
+                <CandidateDetailPage />
+              </StaffGuard>
+            }
+          />
           <Route
             path="/map"
             element={<MapPage />}

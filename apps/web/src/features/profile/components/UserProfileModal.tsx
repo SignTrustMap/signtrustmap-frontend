@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect, type FormEvent, type ChangeEvent } from 'react'
 import { X, User, Envelope, ShieldCheck, Coins, Key, SignOut, Phone, CircleNotch, WarningCircle, Camera } from '@phosphor-icons/react'
-import { isValidVietnamPhone, normalizeVietnamPhone } from '@shared/types'
+import { isValidVietnamPhone, normalizeVietnamPhone, isValidPersonName } from '@shared/types'
 import { useAuth } from '@/context/AuthContext'
 import { useTheme } from '@/context/ThemeContext'
 import { useToast } from '@/context/ToastContext'
@@ -91,6 +91,9 @@ export default function UserProfileModal({ isOpen, onClose }: UserProfileModalPr
     const cleanName = name.trim()
     if (!cleanName) {
       setNameError(t('profile.name_required'))
+      hasError = true
+    } else if (!isValidPersonName(cleanName)) {
+      setNameError(t('profile.name_invalid'))
       hasError = true
     } else {
       setNameError(null)
@@ -341,12 +344,19 @@ export default function UserProfileModal({ isOpen, onClose }: UserProfileModalPr
                       if (nameError) setNameError(null)
                     }}
                     onBlur={() => {
-                      if (!name.trim()) setNameError(t('profile.name_required'))
+                      const trimmed = name.trim()
+                      if (!trimmed) {
+                        setNameError(t('profile.name_required'))
+                      } else if (!isValidPersonName(trimmed)) {
+                        setNameError(t('profile.name_invalid'))
+                      }
                     }}
                     aria-invalid={!!nameError}
-                    className={`w-full pl-10 pr-3.5 py-2.5 text-xs rounded-xl border outline-none transition-colors ${
+                    className={`w-full pl-10 pr-3.5 py-2.5 text-xs rounded-xl border outline-none transition-all ${
                       nameError
-                        ? 'border-rose-500 text-rose-600 dark:text-rose-400 bg-rose-50/50 dark:bg-rose-500/10 focus:border-rose-500'
+                        ? isDark
+                          ? 'bg-white/5 border-rose-500 text-white placeholder:text-gray-500 focus:border-rose-500 focus:ring-2 focus:ring-rose-500/20'
+                          : 'bg-white border-rose-500 text-gray-900 placeholder:text-gray-400 focus:border-rose-500 focus:ring-2 focus:ring-rose-500/20 shadow-xs'
                         : isDark
                         ? 'bg-white/5 border-white/10 focus:border-[#00c4de] text-white'
                         : 'bg-white border-gray-300 focus:border-[#007b8b] text-gray-900'
@@ -377,9 +387,11 @@ export default function UserProfileModal({ isOpen, onClose }: UserProfileModalPr
                     onBlur={handlePhoneBlur}
                     placeholder={t('profile.placeholder_phone')}
                     aria-invalid={!!phoneError}
-                    className={`w-full pl-10 pr-3.5 py-2.5 text-xs rounded-xl border outline-none transition-colors ${
+                    className={`w-full pl-10 pr-3.5 py-2.5 text-xs rounded-xl border outline-none transition-all ${
                       phoneError
-                        ? 'border-rose-500 text-rose-600 dark:text-rose-400 bg-rose-50/50 dark:bg-rose-500/10 focus:border-rose-500'
+                        ? isDark
+                          ? 'bg-white/5 border-rose-500 text-white placeholder:text-gray-500 focus:border-rose-500 focus:ring-2 focus:ring-rose-500/20'
+                          : 'bg-white border-rose-500 text-gray-900 placeholder:text-gray-400 focus:border-rose-500 focus:ring-2 focus:ring-rose-500/20 shadow-xs'
                         : isDark
                         ? 'bg-white/5 border-white/10 focus:border-[#00c4de] text-white'
                         : 'bg-white border-gray-300 focus:border-[#007b8b] text-gray-900'

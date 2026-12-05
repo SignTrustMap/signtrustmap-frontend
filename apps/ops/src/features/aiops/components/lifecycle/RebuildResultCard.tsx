@@ -3,7 +3,6 @@ import { useNavigate } from 'react-router-dom'
 import { ModalPortal } from '@/components/common/ModalPortal'
 import type { ClassifierRebuildResponse, MetricItem } from '@/api/services/aiops.service'
 import { DynamicMetricsRenderer } from './DynamicMetricsRenderer'
-import { RebuildPipelineStepper } from './RebuildPipelineStepper'
 
 interface RebuildResultCardProps {
   result: ClassifierRebuildResponse
@@ -107,13 +106,6 @@ export function RebuildResultCard({
         comparisonWithActive={comparison}
         sampleCount={evalMetrics?.sample_count}
       />
-
-      {/* Pipeline Phases */}
-      {result.phases && result.phases.length > 0 && (
-        <div className="pt-3 border-t border-gray-100 dark:border-white/5">
-          <RebuildPipelineStepper phases={result.phases} />
-        </div>
-      )}
 
       {/* Action Buttons */}
       <div className="pt-2 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-t border-gray-100 dark:border-white/5 font-mono text-xs">

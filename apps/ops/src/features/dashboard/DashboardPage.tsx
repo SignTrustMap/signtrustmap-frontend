@@ -328,7 +328,6 @@ export default function DashboardPage() {
 
     const communityTotal = communitySegments.reduce((acc, seg) => acc + seg.value, 0)
     const internalTotal = internalSegments.reduce((acc, seg) => acc + seg.value, 0)
-    const totalAllUsers = s?.totalUsers || communityTotal + internalTotal
 
     const cpuPercent = systemMetrics?.cpu?.total_percent
     const mem = systemMetrics?.memory
@@ -371,20 +370,6 @@ export default function DashboardPage() {
       },
     ]
 
-    const communityFooter = [
-      {
-        label: isEn ? 'Share of users' : 'Tỉ lệ người dùng',
-        value: `${totalAllUsers > 0 ? Math.round((communityTotal / totalAllUsers) * 100) : 0}%`,
-      },
-    ]
-
-    const internalFooter = [
-      {
-        label: isEn ? 'Share of users' : 'Tỉ lệ người dùng',
-        value: `${totalAllUsers > 0 ? Math.round((internalTotal / totalAllUsers) * 100) : 0}%`,
-      },
-    ]
-
     return (
       <div className="p-4 sm:p-6 w-full space-y-6">
         <PageHeader title={t('dashboard.admin_title')} actions={refreshButton} />
@@ -397,7 +382,6 @@ export default function DashboardPage() {
             segments={communitySegments}
             total={communityTotal}
             centerLabel={t('dashboard.account_unit', isEn ? 'Users' : 'Người dùng')}
-            footerItems={communityFooter}
             isLoading={isLoading}
           />
           <DonutChartCard
@@ -405,7 +389,6 @@ export default function DashboardPage() {
             segments={internalSegments}
             total={internalTotal}
             centerLabel={t('dashboard.account_unit', isEn ? 'Users' : 'Người dùng')}
-            footerItems={internalFooter}
             isLoading={isLoading}
           />
         </div>

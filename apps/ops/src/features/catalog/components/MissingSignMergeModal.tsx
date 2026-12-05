@@ -85,17 +85,18 @@ export function MissingSignMergeModal({
   const [signTypes, setSignTypes] = useState<CatalogSignTypeItem[]>([])
   const [categories, setCategories] = useState<SignCategoryItem[]>([])
   const [isLoading, setIsLoading] = useState(false)
-  const [hasLoaded, setHasLoaded] = useState(false)
 
-  // Fetch live categories and all sign types from NestJS Backend API
+  // Always fetch fresh categories and sign types from NestJS Backend API when modal opens
   useEffect(() => {
-    if (!isOpen || hasLoaded) return
+    if (!isOpen) return
 
     let active = true
-    setIsLoading(true)
+    if (signTypes.length === 0) {
+      setIsLoading(true)
+    }
 
     Promise.all([
-      catalogService.getCategories().catch(() => []),
+      catalogService.getCategories(true).catch(() => []),
       catalogService.getAllSignTypes().catch(() => ({ items: [], total: 0 })),
     ])
       .then(([cats, signsRes]) => {
@@ -108,7 +109,6 @@ export function MissingSignMergeModal({
         if (signsRes?.items && Array.isArray(signsRes.items)) {
           setSignTypes(signsRes.items)
         }
-        setHasLoaded(true)
       })
       .catch((err) => {
         console.error('[MissingSignMergeModal] Failed to load catalog from backend API:', err)
@@ -120,7 +120,7 @@ export function MissingSignMergeModal({
     return () => {
       active = false
     }
-  }, [isOpen, hasLoaded])
+  }, [isOpen])
 
   const statusCounts = useMemo(() => {
     let active = 0
@@ -142,24 +142,28 @@ export function MissingSignMergeModal({
 
     const allOption = {
       value: 'all',
-      label: t('catalog.filter_all', 'Tất cả'),
+      label: t('catalog.cat_all', isEn ? 'All Categories' : 'Tất cả'),
       count: statusScoped.length,
     }
 
-    const catOptions = categories.map((cat) => {
-      const catCount = statusScoped.filter(
-        (s) => s.categoryId === cat.id || s.category?.id === cat.id
-      ).length
+    const catOptions = categories
+      .map((cat) => {
+        const catCount = statusScoped.filter(
+          (s) => s.categoryId === cat.id || s.category?.id === cat.id
+        ).length
 
-      return {
-        value: String(cat.id),
-        label: isEn ? cat.nameEn || cat.nameVi : cat.nameVi,
-        count: catCount,
-      }
-    })
+        return {
+          id: cat.id,
+          value: String(cat.id),
+          label: isEn ? cat.nameEn || cat.nameVi : cat.nameVi,
+          count: catCount,
+        }
+      })
+      .filter((cat) => cat.count > 0 || selectedCatId === cat.id)
+      .map(({ value, label, count }) => ({ value, label, count }))
 
     return [allOption, ...catOptions]
-  }, [categories, signTypes, statusFilter, isEn, t])
+  }, [categories, signTypes, statusFilter, selectedCatId, isEn, t])
 
   // Filtered & sorted signs
   const filteredSigns = useMemo(() => {
@@ -181,28 +185,29 @@ export function MissingSignMergeModal({
       const matchCode = sign.signCode.toLowerCase().includes(q)
       const matchNameVi = sign.nameVi.toLowerCase().includes(q)
       const matchNameEn = (sign.nameEn || '').toLowerCase().includes(q)
+      const matchDesc = (sign.description || '').toLowerCase().includes(q)
+      const matchPrompt = (sign.aiLabelPrompt || '').toLowerCase().includes(q)
+      const matchOsm = (sign.osmMapping || '').toLowerCase().includes(q)
 
-      return matchCode || matchNameVi || matchNameEn
+      return matchCode || matchNameVi || matchNameEn || matchDesc || matchPrompt || matchOsm
     })
 
     return [...list].sort((a, b) => {
       if (sortBy === 'name') {
         const nameA = isEn ? a.nameEn || a.nameVi : a.nameVi || a.nameEn
         const nameB = isEn ? b.nameEn || b.nameVi : b.nameVi || b.nameEn
-        return nameA.localeCompare(nameB, 'vi')
+        return nameA.localeCompare(nameB)
       }
-      return a.signCode.localeCompare(b.signCode, 'vi', { numeric: true })
+      return a.signCode.localeCompare(b.signCode, undefined, { numeric: true, sensitivity: 'base' })
     })
   }, [signTypes, statusFilter, selectedCatId, debouncedSearch, sortBy, isEn])
 
   const handleSelectSign = (sign: CatalogSignTypeItem) => {
-    setSelectedSign((prev) => {
-      const next = prev?.id === sign.id ? null : sign
-      if (next) {
-        onSelectCatalogCode?.(next.signCode, next.id)
-      }
-      return next
-    })
+    const next = selectedSign?.id === sign.id ? null : sign
+    setSelectedSign(next)
+    if (next) {
+      onSelectCatalogCode?.(next.signCode, next.id)
+    }
   }
 
   const handleConfirmMerge = async () => {
@@ -299,8 +304,12 @@ export function MissingSignMergeModal({
                   value={statusFilter}
                   onChange={(val) => setStatusFilter(val as 'active' | 'inactive' | 'all')}
                   options={[
-                    { value: 'active', label: t('catalog.status_active', isEn ? 'Active' : 'Hoạt động'), count: statusCounts.active },
-                    { value: 'inactive', label: t('catalog.status_inactive', isEn ? 'Inactive' : 'Không hoạt động'), count: statusCounts.inactive },
+                    ...(statusCounts.active > 0 || statusFilter === 'active'
+                      ? [{ value: 'active', label: t('catalog.status_active', isEn ? 'Active' : 'Hoạt động'), count: statusCounts.active }]
+                      : []),
+                    ...(statusCounts.inactive > 0 || statusFilter === 'inactive'
+                      ? [{ value: 'inactive', label: t('catalog.status_inactive', isEn ? 'Inactive' : 'Không hoạt động'), count: statusCounts.inactive }]
+                      : []),
                     { value: 'all', label: t('catalog.status_all', isEn ? 'All' : 'Tất cả'), count: statusCounts.all },
                   ]}
                   className="w-full sm:w-40 shrink-0"
@@ -328,19 +337,25 @@ export function MissingSignMergeModal({
               <div className="h-64 flex flex-col items-center justify-center gap-3">
                 <CircleNotch size={32} className="animate-spin text-[#007b8b] dark:text-[#00c4de]" />
                 <p className="text-xs text-gray-500 font-medium">
-                  {t('reviewer.catalog_loading', 'Đang tải toàn bộ danh mục biển báo QCVN 41...')}
+                  {t(
+                    'reviewer.catalog_loading',
+                    isEn ? 'Loading QCVN 41 traffic sign catalog...' : 'Đang tải toàn bộ danh mục biển báo QCVN 41...'
+                  )}
                 </p>
               </div>
             ) : filteredSigns.length > 0 ? (
               <div className="space-y-1.5">
                 {filteredSigns.map((sign) => {
-                  const categoryName = sign.category?.nameVi || ''
+                  const categoryName = isEn
+                    ? sign.category?.nameEn || sign.category?.nameVi || ''
+                    : sign.category?.nameVi || ''
+                  const displayName = isEn ? sign.nameEn || sign.nameVi : sign.nameVi
                   const isSelected = selectedSign?.id === sign.id
 
                   return (
                     <div
                       key={sign.id}
-                      title={`${sign.signCode} - ${sign.nameVi}${categoryName ? ` (${categoryName})` : ''}`}
+                      title={`${sign.signCode} - ${displayName}${categoryName ? ` (${categoryName})` : ''}`}
                       onClick={() => handleSelectSign(sign)}
                       className={`py-2 px-3 sm:px-3.5 rounded-xl border transition-all cursor-pointer group flex items-center justify-between gap-3 shadow-2xs ${
                         isSelected
@@ -370,7 +385,7 @@ export function MissingSignMergeModal({
                             {sign.signCode}
                           </span>
                           <h4 className="font-semibold text-xs sm:text-sm text-gray-900 dark:text-white truncate">
-                            {sign.nameVi}
+                            {displayName}
                           </h4>
                           {categoryName && (
                             <span className="text-[10px] sm:text-[11px] font-medium text-gray-500 dark:text-gray-400 px-2 py-0.5 rounded-md bg-gray-100 dark:bg-white/5 border border-gray-200/80 dark:border-white/10 shrink-0 hidden sm:inline">
@@ -392,8 +407,10 @@ export function MissingSignMergeModal({
                           {isSelected && <Check size={13} weight="bold" />}
                           <span>
                             {isSelected
-                              ? 'Đã chọn'
-                              : t('reviewer.btn_select_approve', 'Chọn mã này')}
+                              ? isEn
+                                ? 'Selected'
+                                : 'Đã chọn'
+                              : t('reviewer.btn_select_approve', isEn ? 'Select' : 'Chọn mã này')}
                           </span>
                         </span>
                       </div>
@@ -404,7 +421,9 @@ export function MissingSignMergeModal({
             ) : isDebouncing ? (
               <div className="py-16 text-center space-y-3">
                 <CircleNotch size={24} className="animate-spin text-[#007b8b] dark:text-[#00c4de] mx-auto" />
-                <p className="text-xs text-gray-500">Đang tìm kiếm biển báo...</p>
+                <p className="text-xs text-gray-500">
+                  {isEn ? 'Searching signs...' : 'Đang tìm kiếm biển báo...'}
+                </p>
               </div>
             ) : (
               <div className="py-16 text-center space-y-2">

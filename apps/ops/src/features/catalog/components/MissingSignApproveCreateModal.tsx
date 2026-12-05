@@ -44,6 +44,7 @@ export function MissingSignApproveCreateModal({
   // Representative Image state (Mandatory)
   const [imageMode, setImageMode] = useState<'crop' | 'upload' | 'url'>('crop')
   const [imageFile, setImageFile] = useState<File | null>(null)
+  const [isDraggingFile, setIsDraggingFile] = useState(false)
   const [imageUrl, setImageUrl] = useState('')
   const [imagePreview, setImagePreview] = useState('')
   const [imageError, setImageError] = useState('')
@@ -80,13 +81,43 @@ export function MissingSignApproveCreateModal({
 
   if (!isOpen || !selectedReport) return null
 
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0]
-    if (file) {
-      setImageFile(file)
-      setImagePreview(URL.createObjectURL(file))
-      setImageError('')
+  const processSelectedFile = (file?: File | null) => {
+    if (!file) return
+    const validTypes = ['image/svg+xml', 'image/png', 'image/jpeg', 'image/webp']
+    const ext = file.name.split('.').pop()?.toLowerCase() || ''
+    const validExts = ['svg', 'png', 'jpg', 'jpeg', 'webp']
+    if (!validTypes.includes(file.type) && !validExts.includes(ext)) {
+      setImageError('Chỉ hỗ trợ tệp ảnh SVG, PNG, JPG hoặc WebP')
+      return
     }
+    setImageFile(file)
+    setImagePreview(URL.createObjectURL(file))
+    setImageError('')
+  }
+
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    processSelectedFile(e.target.files?.[0])
+  }
+
+  const handleDragOver = (e: React.DragEvent<HTMLLabelElement>) => {
+    e.preventDefault()
+    e.stopPropagation()
+    if (!isDraggingFile) setIsDraggingFile(true)
+  }
+
+  const handleDragLeave = (e: React.DragEvent<HTMLLabelElement>) => {
+    e.preventDefault()
+    e.stopPropagation()
+    if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+      setIsDraggingFile(false)
+    }
+  }
+
+  const handleDrop = (e: React.DragEvent<HTMLLabelElement>) => {
+    e.preventDefault()
+    e.stopPropagation()
+    setIsDraggingFile(false)
+    processSelectedFile(e.dataTransfer.files?.[0])
   }
 
   const handleUrlChange = (val: string) => {
@@ -374,7 +405,17 @@ export function MissingSignApproveCreateModal({
 
               {imageMode === 'upload' ? (
                 <div>
-                  <label className="flex flex-col items-center justify-center p-4 border-2 border-dashed border-gray-300 dark:border-white/15 rounded-xl hover:border-emerald-500 hover:bg-gray-100/50 dark:hover:bg-white/5 transition-all cursor-pointer">
+                  <label
+                    onDragEnter={handleDragOver}
+                    onDragOver={handleDragOver}
+                    onDragLeave={handleDragLeave}
+                    onDrop={handleDrop}
+                    className={`flex flex-col items-center justify-center p-4 border-2 border-dashed rounded-xl transition-all cursor-pointer ${
+                      isDraggingFile
+                        ? 'border-emerald-500 bg-emerald-500/10'
+                        : 'border-gray-300 dark:border-white/15 hover:border-emerald-500 hover:bg-gray-100/50 dark:hover:bg-white/5'
+                    }`}
+                  >
                     <UploadSimple size={24} className="text-emerald-600 dark:text-emerald-400 mb-1.5" />
                     <span className="text-xs font-semibold text-gray-700 dark:text-gray-200">
                       {t('catalog.upload_or_drag')}

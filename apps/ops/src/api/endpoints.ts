@@ -62,6 +62,7 @@ export const API_ENDPOINTS = {
     BASE: '/api/v1/catalog/sign-types',
     SIGN_TYPES: '/api/v1/catalog/sign-types',
     SIGN_TYPE_DETAIL: (id: number | string) => `/api/v1/catalog/sign-types/${id}`,
+    SIGN_TYPE_HARD_DELETE: (id: number | string) => `/api/v1/catalog/sign-types/${id}/hard`,
     CATEGORIES: '/api/v1/catalog/categories',
     CATEGORY_DETAIL: (id: number | string) => `/api/v1/catalog/categories/${id}`,
     SUPPORT_SHOTS: (signTypeId: number | string) => `/api/v1/catalog/sign-types/${signTypeId}/support-shots`,

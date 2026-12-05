@@ -20,7 +20,7 @@ import {
   WarningCircle,
   Camera,
 } from '@phosphor-icons/react'
-import { isValidVietnamPhone, normalizeVietnamPhone } from '@shared/types'
+import { isValidVietnamPhone, normalizeVietnamPhone, isValidPersonName } from '@shared/types'
 import { useAuth } from '@/context/AuthContext'
 import { useTheme } from '@/context/ThemeContext'
 import { useToast } from '@/context/ToastContext'
@@ -136,6 +136,9 @@ export default function ProfilePage() {
     const cleanName = name.trim()
     if (!cleanName) {
       setNameError(t('profile.name_required'))
+      hasError = true
+    } else if (!isValidPersonName(cleanName)) {
+      setNameError(t('profile.name_invalid'))
       hasError = true
     } else {
       setNameError(null)
@@ -452,7 +455,12 @@ export default function ProfilePage() {
                         if (nameError) setNameError(null)
                       }}
                       onBlur={() => {
-                        if (!name.trim()) setNameError(t('profile.name_required'))
+                        const trimmed = name.trim()
+                        if (!trimmed) {
+                          setNameError(t('profile.name_required'))
+                        } else if (!isValidPersonName(trimmed)) {
+                          setNameError(t('profile.name_invalid'))
+                        }
                       }}
                       placeholder={t('profile.placeholder_fullname')}
                       aria-invalid={!!nameError}
@@ -466,14 +474,10 @@ export default function ProfilePage() {
                           : 'bg-white border-gray-300 text-gray-900 placeholder:text-gray-400 focus:border-[#007b8b] focus:ring-1 focus:ring-[#007b8b]'
                       }`}
                     />
-                    {nameError ? (
+                    {nameError && (
                       <p className="mt-1.5 text-[12px] text-rose-500 dark:text-rose-400 font-medium flex items-center gap-1.5 animate-in fade-in slide-in-from-top-0.5 duration-150">
                         <WarningCircle size={14} weight="fill" className="shrink-0" />
                         <span>{nameError}</span>
-                      </p>
-                    ) : (
-                      <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
-                        {t('profile.fullname_helper')}
                       </p>
                     )}
                   </div>
@@ -502,14 +506,10 @@ export default function ProfilePage() {
                           : 'bg-white border-gray-300 text-gray-900 placeholder:text-gray-400 focus:border-[#007b8b] focus:ring-1 focus:ring-[#007b8b]'
                       }`}
                     />
-                    {phoneError ? (
+                    {phoneError && (
                       <p className="mt-1.5 text-[12px] text-rose-500 dark:text-rose-400 font-medium flex items-center gap-1.5 animate-in fade-in slide-in-from-top-0.5 duration-150">
                         <WarningCircle size={14} weight="fill" className="shrink-0" />
                         <span>{phoneError}</span>
-                      </p>
-                    ) : (
-                      <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
-                        {t('profile.phone_helper')}
                       </p>
                     )}
                   </div>
