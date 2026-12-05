@@ -63,6 +63,8 @@ import {
   RevalidationBottomSheet,
   RevalidationReviewSkeleton,
   revalActionDetails,
+  resolveBaselineFrameRaw,
+  resolveRevalidationItemImageRaw,
   type RevalidationReviewAction,
   type RevalidationSheetType,
 } from '../components/revalidation-review-sheets';
@@ -553,18 +555,10 @@ export function RevalidationReviewScreen() {
     [handleAgree, handleDecline, handleReport, handleSkip, isEditingVote, isRecheckMode, isSubmittingVote, pan],
   );
 
-  const verifiedAny = currentItem?.verifiedSign as Record<string, any> | undefined;
   const currentVerifiedSignId = currentItem?.verifiedSign?.id;
-  const directBaselineFrameRaw: string | undefined =
-    verifiedAny?.actualFrameUrl ??
-    verifiedAny?.actualFrameURl ??
-    verifiedAny?.actual_frame_url ??
-    verifiedAny?.frameUrl ??
-    verifiedAny?.frame_url ??
-    verifiedAny?.bestFrameUrl ??
-    verifiedAny?.best_frame_url ??
-    verifiedAny?.scenePhotoUrl ??
-    verifiedAny?.scene_photo_url;
+  const directBaselineFrameRaw = resolveBaselineFrameRaw(
+    currentItem?.verifiedSign as Record<string, any> | undefined,
+  );
 
   useEffect(() => {
     if (!currentVerifiedSignId || directBaselineFrameRaw) return;
@@ -652,15 +646,13 @@ export function RevalidationReviewScreen() {
         ? baselineWholeFrameCache.get(currentVerifiedSignId)
         : undefined);
 
-  // Active displayed image URI (baseline prefers full actualFrame/frameUrl over small crop)
-  const rawImageUri =
-    viewMode === 'evidence'
-      ? currentItem?.evidence.mediaUrl ||
-        baselineWholeFrameRaw ||
-        currentItem?.verifiedSign.signCropUrl
-      : baselineWholeFrameRaw ||
-        currentItem?.verifiedSign.signCropUrl ||
-        currentItem?.evidence.mediaUrl;
+  const isChangedEvidence = currentItem?.evidence.evidenceType === 'CHANGED';
+  const isShowingBaseline = !isChangedEvidence || viewMode === 'baseline';
+
+  // Active displayed image URI (STILL_ACTIVE/REMOVED show only old/baseline image; CHANGED toggles evidence vs baseline)
+  const rawImageUri = currentItem
+    ? resolveRevalidationItemImageRaw(currentItem, viewMode, baselineWholeFrameRaw)
+    : undefined;
   const displayImageUri = resolveS3Url(rawImageUri);
 
   const scorePercent =
@@ -741,9 +733,7 @@ export function RevalidationReviewScreen() {
                   <Image
                     contentFit="cover"
                     source={{
-                      uri: resolveS3Url(
-                        nextItem.evidence.mediaUrl || nextItem.verifiedSign.signCropUrl,
-                      ),
+                      uri: resolveS3Url(resolveRevalidationItemImageRaw(nextItem, 'evidence')),
                     }}
                     style={styles.cardImage}
                     transition={180}
@@ -773,9 +763,7 @@ export function RevalidationReviewScreen() {
                 >
                   <Image
                     accessibilityLabel={currentItem.verifiedSign.signCode}
-                    contentFit={
-                      viewMode === 'baseline' && baselineWholeFrameRaw ? 'contain' : 'cover'
-                    }
+                    contentFit={isShowingBaseline && baselineWholeFrameRaw ? 'contain' : 'cover'}
                     source={{ uri: displayImageUri }}
                     style={styles.cardImage}
                     transition={180}
@@ -816,52 +804,54 @@ export function RevalidationReviewScreen() {
                   </View>
                 </Pressable>
 
-                {/* Floating Top-Left Tab: Switch between Evidence and Baseline Original Sign */}
-                <View style={styles.imageSourceToggleContainer}>
-                  <Pressable
-                    accessibilityLabel="Xem ảnh mới"
-                    accessibilityRole="tab"
-                    onPress={() => setViewMode('evidence')}
-                    style={[
-                      styles.imageSourcePill,
-                      viewMode === 'evidence' && [
-                        styles.imageSourcePillActive,
-                        { backgroundColor: theme.primary },
-                      ],
-                    ]}
-                  >
-                    <Text
+                {/* Floating Top-Left Tab: Only allow switching Evidence vs Baseline when sign was CHANGED */}
+                {isChangedEvidence ? (
+                  <View style={styles.imageSourceToggleContainer}>
+                    <Pressable
+                      accessibilityLabel="Xem ảnh mới"
+                      accessibilityRole="tab"
+                      onPress={() => setViewMode('evidence')}
                       style={[
-                        styles.imageSourcePillText,
-                        viewMode === 'evidence' && styles.imageSourcePillTextActive,
+                        styles.imageSourcePill,
+                        viewMode === 'evidence' && [
+                          styles.imageSourcePillActive,
+                          { backgroundColor: theme.primary },
+                        ],
                       ]}
                     >
-                      Ảnh mới
-                    </Text>
-                  </Pressable>
+                      <Text
+                        style={[
+                          styles.imageSourcePillText,
+                          viewMode === 'evidence' && styles.imageSourcePillTextActive,
+                        ]}
+                      >
+                        Ảnh mới
+                      </Text>
+                    </Pressable>
 
-                  <Pressable
-                    accessibilityLabel="Xem ảnh gốc"
-                    accessibilityRole="tab"
-                    onPress={() => setViewMode('baseline')}
-                    style={[
-                      styles.imageSourcePill,
-                      viewMode === 'baseline' && [
-                        styles.imageSourcePillActive,
-                        { backgroundColor: theme.primary },
-                      ],
-                    ]}
-                  >
-                    <Text
+                    <Pressable
+                      accessibilityLabel="Xem ảnh gốc"
+                      accessibilityRole="tab"
+                      onPress={() => setViewMode('baseline')}
                       style={[
-                        styles.imageSourcePillText,
-                        viewMode === 'baseline' && styles.imageSourcePillTextActive,
+                        styles.imageSourcePill,
+                        viewMode === 'baseline' && [
+                          styles.imageSourcePillActive,
+                          { backgroundColor: theme.primary },
+                        ],
                       ]}
                     >
-                      Ảnh cũ
-                    </Text>
-                  </Pressable>
-                </View>
+                      <Text
+                        style={[
+                          styles.imageSourcePillText,
+                          viewMode === 'baseline' && styles.imageSourcePillTextActive,
+                        ]}
+                      >
+                        Ảnh cũ
+                      </Text>
+                    </Pressable>
+                  </View>
+                ) : null}
               </Animated.View>
             </View>
 

@@ -9,8 +9,13 @@ import {
   stripDirectionTagFromNote,
 } from '@/feature/upload/utils/survey-record-details.utils';
 import {
+  findSuggestedRoadBearing,
+  flipBearing180,
+  getRoadAxisOptions,
+  normalizeBearingDegrees,
   normalizeCardinalDirection,
   resolveSignHeadingDegrees,
+  smallestAngleDiffDegrees,
 } from '@/utils/cardinal-direction';
 
 describe('Sign Direction (Hướng biển báo) Utilities', () => {
@@ -103,6 +108,96 @@ describe('Sign Direction (Hướng biển báo) Utilities', () => {
       expect(extractDirectionFromNote('Ghi chú\n[TrafficDirection: 135°]')).toBe(135);
       expect(extractDirectionFromNote('Không có tag')).toBeUndefined();
       expect(stripDirectionTagFromNote('Ghi chú\n[TrafficDirection: 135°]')).toBe('Ghi chú');
+    });
+  });
+
+  describe('road axis bearing helpers', () => {
+    it('normalizes bearings, computes shortest angular diff, and flips 180 degrees', () => {
+      expect(normalizeBearingDegrees(360)).toBe(0);
+      expect(normalizeBearingDegrees(-45)).toBe(315);
+      expect(normalizeBearingDegrees(undefined)).toBeUndefined();
+      expect(smallestAngleDiffDegrees(350, 10)).toBe(20);
+      expect(smallestAngleDiffDegrees(42, 222)).toBe(180);
+      expect(flipBearing180(42)).toBe(222);
+      expect(flipBearing180(222)).toBe(42);
+    });
+
+    it('extracts nearbyRoadAxes or synthesizes from roadAxisBearings / roadBearingDegrees', () => {
+      expect(
+        getRoadAxisOptions({
+          roadName: 'Đường Võ Văn Ngân',
+          roadBearingDegrees: 42,
+          roadAxisBearings: [42, 222],
+          nearbyRoadAxes: [
+            {
+              roadName: 'Đường Võ Văn Ngân',
+              highway: 'primary',
+              bearingDegrees: 42,
+              oppositeBearingDegrees: 222,
+              distanceMeters: 4.2,
+            },
+            {
+              roadName: 'Đường Đặng Văn Bi',
+              highway: 'secondary',
+              bearingDegrees: 132,
+              oppositeBearingDegrees: 312,
+              distanceMeters: 14.6,
+            },
+          ],
+        }),
+      ).toHaveLength(2);
+
+      expect(
+        getRoadAxisOptions({
+          roadName: 'Đường Lê Lợi',
+          roadBearingDegrees: 90,
+          roadAxisBearings: [90, 270],
+        }),
+      ).toEqual([
+        {
+          roadName: 'Đường Lê Lợi',
+          highway: null,
+          bearingDegrees: 90,
+          oppositeBearingDegrees: 270,
+          distanceMeters: 0,
+        },
+      ]);
+
+      expect(
+        getRoadAxisOptions({
+          roadName: 'Đường Nguyễn Huệ',
+          roadBearingDegrees: 15,
+        }),
+      ).toEqual([
+        {
+          roadName: 'Đường Nguyễn Huệ',
+          highway: null,
+          bearingDegrees: 15,
+          oppositeBearingDegrees: 195,
+          distanceMeters: 0,
+        },
+      ]);
+
+      expect(getRoadAxisOptions({ roadName: 'Xa lộ', roadBearingDegrees: null })).toEqual([]);
+    });
+
+    it('suggests the closest road direction for a raw EXIF heading within threshold', () => {
+      const axes = getRoadAxisOptions({
+        roadName: 'Đường Võ Văn Ngân',
+        nearbyRoadAxes: [
+          {
+            roadName: 'Đường Võ Văn Ngân',
+            highway: 'primary',
+            bearingDegrees: 42,
+            oppositeBearingDegrees: 222,
+            distanceMeters: 5,
+          },
+        ],
+      });
+
+      expect(findSuggestedRoadBearing(55, axes)).toBe(42);
+      expect(findSuggestedRoadBearing(205, axes)).toBe(222);
+      expect(findSuggestedRoadBearing(132, axes, 60)).toBeUndefined();
     });
   });
 });

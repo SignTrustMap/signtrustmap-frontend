@@ -72,6 +72,17 @@ describe('Spatial API & Location Resolution Helper', () => {
         latitude: 10.7731,
         longitude: 106.7005,
         roadName: 'Đường Lê Lợi',
+        roadBearingDegrees: 42,
+        roadAxisBearings: [42, 222] as [number, number],
+        nearbyRoadAxes: [
+          {
+            roadName: 'Đường Lê Lợi',
+            highway: 'primary',
+            bearingDegrees: 42,
+            oppositeBearingDegrees: 222,
+            distanceMeters: 4.5,
+          },
+        ],
         displayAddress: 'Takashimaya, Đường Lê Lợi, Quận 1',
         source: 'INTERNAL_SPATIAL' as const,
       };
@@ -86,6 +97,45 @@ describe('Spatial API & Location Resolution Helper', () => {
         'token-xyz'
       );
       expect(result).toEqual(mockResult);
+    });
+
+    it('preserves road bearing fields when displayAddress triggers client fallback', async () => {
+      const backendGenericResult = {
+        latitude: 10.7731,
+        longitude: 106.7005,
+        roadName: null,
+        roadBearingDegrees: 90,
+        roadAxisBearings: [90, 270] as [number, number],
+        nearbyRoadAxes: [
+          {
+            roadName: null,
+            highway: 'service',
+            bearingDegrees: 90,
+            oppositeBearingDegrees: 270,
+            distanceMeters: 6.2,
+          },
+        ],
+        displayAddress: 'Việt Nam',
+        source: 'INTERNAL_SPATIAL' as const,
+      };
+
+      (apiClient.apiRequest as jest.Mock)
+        .mockResolvedValueOnce(backendGenericResult)
+        .mockResolvedValueOnce({
+          roadName: 'Đường D1',
+          displayAddress: 'Đường D1, Thủ Đức',
+        });
+
+      const result = await resolveLocation(10.7731, 106.7005, 'token-xyz');
+
+      expect(result).toMatchObject({
+        roadName: 'Đường D1',
+        roadBearingDegrees: 90,
+        roadAxisBearings: [90, 270],
+        displayAddress: 'Đường D1, Thủ Đức',
+        source: 'FALLBACK_GEOCODER',
+      });
+      expect(result?.nearbyRoadAxes).toHaveLength(1);
     });
   });
 });
