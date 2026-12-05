@@ -22,9 +22,12 @@ function formatDate(val?: string, isEn = false): string {
   try {
     const d = new Date(val)
     if (isNaN(d.getTime())) return val
-    return isEn
+    const hours = String(d.getHours()).padStart(2, '0')
+    const minutes = String(d.getMinutes()).padStart(2, '0')
+    const datePart = isEn
       ? d.toLocaleDateString('en-US', { year: 'numeric', month: '2-digit', day: '2-digit' })
       : d.toLocaleDateString('vi-VN', { year: 'numeric', month: '2-digit', day: '2-digit' })
+    return `${hours}:${minutes} • ${datePart}`
   } catch {
     return val
   }

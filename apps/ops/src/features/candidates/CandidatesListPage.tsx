@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
+import { useTranslation } from 'react-i18next'
 import CustomSelect, { type OptionItem } from '@/components/common/CustomSelect'
 import { Pagination } from '@/components/common/Pagination'
 import { DataFilterBar } from '@/components/common/DataFilterBar'
@@ -104,6 +105,8 @@ function getStatusDisplay(
 export default function CandidatesListPage() {
   const navigate = useNavigate()
   const location = useLocation()
+  const { i18n } = useTranslation('ops')
+  const isEn = i18n.language?.startsWith('en')
   const [candidates, setCandidates] = useState<CandidateTableItem[]>([])
   const [totalCount, setTotalCount] = useState<number>(0)
   const [isLoading, setIsLoading] = useState<boolean>(false)
@@ -310,7 +313,7 @@ export default function CandidatesListPage() {
     <div className="p-6 sm:p-8 w-full max-w-[1680px] mx-auto space-y-6 animate-in fade-in duration-200">
       {/* Header */}
       <PageHeader
-        title="Ứng viên biển báo"
+        title={isEn ? 'Sign Moderation' : 'Kiểm duyệt biển báo'}
         actions={
           <button
             type="button"

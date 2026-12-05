@@ -9,14 +9,12 @@ import {
 } from '@/api/services/aiops.service'
 import { TrainingDataStatusCard } from './TrainingDataStatusCard'
 import { ClassifierRebuildForm } from './ClassifierRebuildForm'
-import { RebuildResultCard } from './RebuildResultCard'
 import { ModelVersionsTable } from './ModelVersionsTable'
 import { InferenceSandboxPanel } from './InferenceSandboxPanel'
 
 export function ModelLifecycleTab() {
   const toast = useToast()
   const [subTab, setSubTab] = useState<'classifier' | 'detector' | 'sandbox'>('classifier')
-  const [sandboxVersionId, setSandboxVersionId] = useState<number | null>(null)
 
   // Status & Diff State
   const [statusData, setStatusData] = useState<TrainingDataStatusResponse | null>(null)
@@ -27,9 +25,6 @@ export function ModelLifecycleTab() {
   const [classifierVersions, setClassifierVersions] = useState<ModelVersionItem[]>([])
   const [detectorVersions, setDetectorVersions] = useState<ModelVersionItem[]>([])
   const [versionsLoading, setVersionsLoading] = useState(false)
-
-  // Rebuild result state
-  const [rebuildResult, setRebuildResult] = useState<ClassifierRebuildResponse | null>(null)
 
   // 1. Fetch Training Data Status & Class Diff
   const fetchStatusAndDiff = useCallback(async () => {
@@ -103,23 +98,9 @@ export function ModelLifecycleTab() {
 
   // Rebuild Success Handler
   const handleRebuildSuccess = (res: ClassifierRebuildResponse) => {
-    setRebuildResult(res)
     toast.success(`Mô hình ${res.new_model.version_tag} đã được tạo và kiểm thử thành công`)
     fetchClassifierVersions()
     fetchStatusAndDiff()
-  }
-
-  // Deploy Classifier
-  const handleDeployClassifier = async (versionId: number) => {
-    try {
-      const res = await AiopsService.deployClassifier(versionId)
-      toast.success(res.message || `Đã triển khai thành công phiên bản ${res.version_tag}`)
-      fetchClassifierVersions()
-      fetchStatusAndDiff()
-    } catch (err: any) {
-      toast.error(err?.response?.data?.detail || err?.message || 'Không thể triển khai mô hình phân loại')
-      throw err
-    }
   }
 
   // Rollback Classifier
@@ -240,20 +221,7 @@ export function ModelLifecycleTab() {
             onRebuildSuccess={handleRebuildSuccess}
           />
 
-          {/* Block 3: Rebuild Evaluation Results Card (shows after rebuild) */}
-          {rebuildResult && (
-            <RebuildResultCard
-              result={rebuildResult}
-              onDeploy={handleDeployClassifier}
-              onTestSandbox={(versionId) => {
-                setSandboxVersionId(versionId)
-                setSubTab('sandbox')
-              }}
-              onDismiss={() => setRebuildResult(null)}
-            />
-          )}
-
-          {/* Block 4: Classifier Version History Table */}
+          {/* Block 3: Classifier Version History Table */}
           <ModelVersionsTable
             modelType="CLASSIFIER"
             versions={classifierVersions}
@@ -284,7 +252,7 @@ export function ModelLifecycleTab() {
       {subTab === 'sandbox' && (
         <InferenceSandboxPanel
           versions={classifierVersions}
-          initialVersionId={sandboxVersionId}
+          initialVersionId={null}
         />
       )}
     </div>

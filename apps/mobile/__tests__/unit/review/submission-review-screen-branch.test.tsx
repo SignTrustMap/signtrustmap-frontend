@@ -418,8 +418,8 @@ describe('SubmissionReviewScreen Branch Coverage', () => {
     await waitFor(() => {
       expect(screen.getByText('REVIEWING 1 OF 1')).toBeTruthy();
       expect(screen.getByText('Chưa đủ điều kiện vị trí')).toBeTruthy();
-      expect(screen.getByText('Xác nhận GPS')).toBeTruthy();
-      expect(screen.getByText('Không thấy')).toBeTruthy();
+      expect(screen.getByText('Đồng ý')).toBeTruthy();
+      expect(screen.getByText('Từ chối')).toBeTruthy();
     });
 
     // Blocked when outside 50m
@@ -447,16 +447,10 @@ describe('SubmissionReviewScreen Branch Coverage', () => {
       expect(screen.getByText('Vị trí hợp lệ · 18m')).toBeTruthy();
     });
 
-    // Pressing Decline in GPS_ONLY submits Sign Not Found directly without opening catalog sheet
+    // Pressing Decline opens the standard decline catalog/reason sheet
     await fireEvent.press(screen.getByLabelText('Decline submission'));
     await waitFor(() => {
-      expect(mockWorkflow.completeCurrentReview).toHaveBeenCalledWith(
-        'declined',
-        expect.objectContaining({
-          declineReason: 'Sign Not Found',
-          gpsCoords: { latitude: 10.77, longitude: 106.7, accuracyMeters: 8 },
-        }),
-      );
+      expect(screen.getByText('Gợi ý biển báo')).toBeTruthy();
     });
   });
 });

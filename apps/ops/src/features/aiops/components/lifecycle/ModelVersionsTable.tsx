@@ -255,7 +255,7 @@ export function ModelVersionsTable({
                           disabled={actionLoading}
                           className="px-2.5 py-1 rounded bg-[#007b8b] hover:bg-[#006876] text-white text-[11px] font-bold transition-all shadow-2xs cursor-pointer"
                         >
-                          Switch
+                          {modelType === 'CLASSIFIER' ? 'Deploy' : 'Switch'}
                         </button>
                       )}
                     </div>
@@ -363,15 +363,19 @@ export function ModelVersionsTable({
             >
               <div>
                 <span className="text-xs font-bold text-gray-400 uppercase tracking-wider block">
-                  Xác nhận switch
+                  {modelType === 'CLASSIFIER' ? 'Xác nhận deploy' : 'Xác nhận switch'}
                 </span>
                 <h3 className="text-base font-bold text-gray-900 dark:text-white mt-1">
-                  Switch sang phiên bản {confirmSwitchId}
+                  {modelType === 'CLASSIFIER'
+                    ? `Deploy sang phiên bản ${confirmSwitchId}`
+                    : `Switch sang phiên bản ${confirmSwitchId}`}
                 </h3>
               </div>
 
               <p className="text-xs text-gray-600 dark:text-gray-300 leading-relaxed">
-                Bạn có chắc chắn muốn switch mô hình active sang phiên bản ID {confirmSwitchId} không?
+                {modelType === 'CLASSIFIER'
+                  ? `Bạn có chắc chắn muốn deploy mô hình active sang phiên bản ID ${confirmSwitchId} không?`
+                  : `Bạn có chắc chắn muốn switch mô hình active sang phiên bản ID ${confirmSwitchId} không?`}
               </p>
 
               <div className="flex items-center justify-end gap-2 pt-2 border-t border-gray-100 dark:border-white/5">
@@ -389,7 +393,11 @@ export function ModelVersionsTable({
                   disabled={actionLoading}
                   className="px-4 py-1.5 rounded-lg bg-[#007b8b] hover:bg-[#006876] text-white text-xs font-bold transition-all shadow-xs cursor-pointer"
                 >
-                  {actionLoading ? 'Đang kích hoạt...' : 'Switch ngay'}
+                  {actionLoading
+                    ? 'Đang kích hoạt...'
+                    : modelType === 'CLASSIFIER'
+                      ? 'Deploy ngay'
+                      : 'Switch ngay'}
                 </button>
               </div>
             </div>

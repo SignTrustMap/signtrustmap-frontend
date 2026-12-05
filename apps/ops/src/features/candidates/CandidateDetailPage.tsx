@@ -1,6 +1,8 @@
 import { useState, useEffect, useCallback } from 'react'
 import { useParams, useNavigate, useLocation } from 'react-router-dom'
+import { useTranslation } from 'react-i18next'
 import {
+  ArrowsClockwise,
   ArrowSquareOut,
   Check,
   CircleNotch,
@@ -97,6 +99,8 @@ export default function CandidateDetailPage() {
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
   const location = useLocation()
+  const { i18n } = useTranslation('ops')
+  const isEn = i18n.language?.startsWith('en')
   const { success, error } = useToast()
 
   const stateObj = location.state as { backTo?: string } | null
@@ -187,7 +191,7 @@ export default function CandidateDetailPage() {
       <div className="p-6 sm:p-8 max-w-7xl mx-auto w-full flex items-center justify-center min-h-[360px]">
         <div className="inline-flex items-center gap-2 text-sm text-neutral-500">
           <CircleNotch size={18} className="animate-spin text-[#007b8b] dark:text-[#00c4de]" />
-          <span>Đang tải chi tiết ứng viên...</span>
+          <span>{isEn ? 'Loading details...' : 'Đang tải chi tiết...'}</span>
         </div>
       </div>
     )
@@ -279,18 +283,31 @@ export default function CandidateDetailPage() {
               ← Quay lại
             </button>
             <span className="text-base sm:text-lg font-extrabold text-gray-900 dark:text-white">
-              Chi tiết ứng viên
+              {isEn ? 'Moderation Details' : 'Chi tiết kiểm duyệt'}
             </span>
           </div>
 
-          <button
-            type="button"
-            onClick={() => setTimelineTaskId(candidate.id)}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-gray-200 dark:border-white/10 bg-white dark:bg-white/5 hover:bg-gray-50 dark:hover:bg-white/10 text-[#007b8b] dark:text-[#00c4de] text-xs font-semibold transition-colors cursor-pointer shrink-0"
-          >
-            <Clock size={14} weight="bold" />
-            <span>Xem lịch sử</span>
-          </button>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              disabled={isLoading}
+              onClick={fetchCandidateDetail}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-gray-200 dark:border-white/10 bg-white dark:bg-white/5 hover:bg-gray-50 dark:hover:bg-white/10 text-gray-700 dark:text-gray-200 text-xs font-semibold transition-colors cursor-pointer shrink-0 disabled:opacity-50"
+              title="Làm mới"
+            >
+              <ArrowsClockwise size={14} weight="bold" className={isLoading ? 'animate-spin' : ''} />
+              <span>Làm mới</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setTimelineTaskId(candidate.id)}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-gray-200 dark:border-white/10 bg-white dark:bg-white/5 hover:bg-gray-50 dark:hover:bg-white/10 text-[#007b8b] dark:text-[#00c4de] text-xs font-semibold transition-colors cursor-pointer shrink-0"
+            >
+              <Clock size={14} weight="bold" />
+              <span>Xem lịch sử</span>
+            </button>
+          </div>
         </div>
 
         <div className="p-5 sm:p-6 space-y-6">

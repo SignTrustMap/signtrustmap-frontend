@@ -76,6 +76,8 @@ export const API_ENDPOINTS = {
     MY_ORDERS: '/api/v1/payments/orders/me',
     MY_ORDER_DETAIL: (orderCode: string) =>
       `/api/v1/payments/orders/me/${encodeURIComponent(orderCode)}`,
+    VNPAY_CREATE: '/api/v1/payments/vnpay/create',
+    VNPAY_RETURN: '/api/v1/payments/vnpay/return',
   },
   TASKS: {
     REVALIDATION_LIST: '/api/v1/tasks/revalidations',

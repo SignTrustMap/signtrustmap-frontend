@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
 import {
   ArrowUpRight,
   ArrowDownLeft,
@@ -32,6 +32,8 @@ export default function WalletPage() {
   const { isDark } = useTheme()
   const { t } = useTranslation('common')
   const toast = useToast()
+  const [searchParams, setSearchParams] = useSearchParams()
+  const vnpayHandledRef = useRef(false)
 
   // ─── Top-level Tab Navigation ─────────────────────────────────────────────
   const [activeTab, setActiveTab] = useState<WalletTab>('TOPUP')
@@ -157,6 +159,51 @@ export default function WalletPage() {
     await syncWalletBalance()
     await fetchTransactions(currentPage, pageSize)
   }
+
+  // ─── VNPay Return URL Verification ────────────────────────────────────────
+  useEffect(() => {
+    const vnpTxnRef = searchParams.get('vnp_TxnRef')
+    const vnpResponseCode = searchParams.get('vnp_ResponseCode')
+    if (!vnpTxnRef && !vnpResponseCode) return
+    if (vnpayHandledRef.current) return
+    vnpayHandledRef.current = true
+
+    const vnpParams: Record<string, string> = {}
+    const nextParams = new URLSearchParams(searchParams)
+    searchParams.forEach((value, key) => {
+      if (key.startsWith('vnp_')) {
+        vnpParams[key] = value
+        nextParams.delete(key)
+      }
+    })
+
+    const verifyReturn = async () => {
+      try {
+        const result = await walletService.verifyVnpayReturn(vnpParams)
+        if (result.success) {
+          const creditsText = result.creditAmount
+            ? `+${result.creditAmount.toLocaleString('vi-VN')} Credits`
+            : ''
+          toast.success(
+            creditsText
+              ? `Thanh toán VNPay thành công (${creditsText})`
+              : result.message || 'Thanh toán VNPay thành công',
+          )
+          await syncWalletBalance()
+          await fetchTransactions(1, pageSize)
+          setCurrentPage(1)
+        } else {
+          toast.error(result.message || 'Thanh toán VNPay không thành công.')
+        }
+      } catch (err: any) {
+        toast.error(err?.message || 'Không thể xác thực kết quả thanh toán VNPay.')
+      } finally {
+        setSearchParams(nextParams, { replace: true })
+      }
+    }
+
+    void verifyReturn()
+  }, [searchParams, setSearchParams, syncWalletBalance, fetchTransactions, pageSize, toast])
 
   const formatTxType = (type?: string, description?: string) => {
     const raw = (description || '').trim()

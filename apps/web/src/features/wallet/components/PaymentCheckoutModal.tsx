@@ -24,7 +24,7 @@ export interface PaymentCheckoutModalProps {
 type ModalStep = 'SELECT_METHOD' | 'CHECKOUT'
 
 const PAYMENT_METHODS: { id: PaymentGatewayOption['id']; label: string; logoSrc: string }[] = [
-  { id: 'VIETQR', label: 'Chuyển khoản ngân hàng', logoSrc: '/images/payments/VietQR_Logo.svg' },
+  { id: 'VNPAY', label: 'Chuyển khoản ngân hàng', logoSrc: '/images/payments/VietQR_Logo.svg' },
   { id: 'MOMO', label: 'Ví MoMo', logoSrc: '/images/payments/MoMo_Logo_App.svg' },
 ]
 
@@ -53,7 +53,7 @@ export function PaymentCheckoutModal({
   const toast = useToast()
 
   const [step, setStep] = useState<ModalStep>('SELECT_METHOD')
-  const [selectedGateway, setSelectedGateway] = useState<PaymentGatewayOption['id']>('VIETQR')
+  const [selectedGateway, setSelectedGateway] = useState<PaymentGatewayOption['id']>('VNPAY')
   const [isCreatingOrder, setIsCreatingOrder] = useState(false)
   const [order, setOrder] = useState<TopUpOrderResponse | null>(null)
   const [copiedField, setCopiedField] = useState<string | null>(null)
@@ -63,7 +63,7 @@ export function PaymentCheckoutModal({
   useEffect(() => {
     if (!isOpen) {
       setStep('SELECT_METHOD')
-      setSelectedGateway('VIETQR')
+      setSelectedGateway('VNPAY')
       setIsCreatingOrder(false)
       setOrder(null)
       settledOrderRef.current = ''
@@ -78,7 +78,17 @@ export function PaymentCheckoutModal({
       const idempotencyKey = `stm_checkout_${Date.now()}`
       let res: TopUpOrderResponse
 
-      if (isCustomMode) {
+      if (selectedGateway === 'VNPAY') {
+        res = await walletService.createVnpayPayment({
+          ...(isCustomMode
+            ? { customAmount: customCredits }
+            : packageItem
+              ? { packageId: packageItem.id }
+              : {}),
+          returnUrl: `${window.location.origin}/wallet`,
+          idempotencyKey,
+        })
+      } else if (isCustomMode) {
         res = await walletService.topUpCustom(customCredits, selectedGateway, idempotencyKey)
       } else if (packageItem) {
         res = await walletService.topUp(packageItem.id, selectedGateway, idempotencyKey)
@@ -94,9 +104,18 @@ export function PaymentCheckoutModal({
         return
       }
 
+      if (selectedGateway === 'VNPAY' && !res?.payUrl) {
+        toast.error('Không nhận được liên kết thanh toán VNPay.')
+        return
+      }
+
       settledOrderRef.current = ''
       setOrder(res)
       setStep('CHECKOUT')
+
+      if (selectedGateway === 'VNPAY' && res.payUrl) {
+        window.location.assign(res.payUrl)
+      }
     } catch (err: any) {
       toast.error(err?.message || 'Không thể tạo đơn thanh toán.')
     } finally {
@@ -457,6 +476,27 @@ export function PaymentCheckoutModal({
                   </a>
                 ) : (
                   <div className="text-xs text-gray-400">Chưa có liên kết thanh toán MoMo.</div>
+                )}
+              </div>
+            )}
+
+            {selectedGateway === 'VNPAY' && order && (
+              <div className="p-6 rounded-xl border border-gray-100 dark:border-white/10 bg-gray-50/70 dark:bg-white/[0.03] text-center space-y-3">
+                {order.payUrl ? (
+                  <>
+                    <a
+                      href={order.payUrl}
+                      className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl font-bold text-xs bg-[#005baa] hover:bg-[#004687] text-white transition-all cursor-pointer"
+                    >
+                      <span>Chuyển sang cổng thanh toán VNPay</span>
+                      <ArrowSquareOut size={15} />
+                    </a>
+                    <p className="text-xs text-gray-500 dark:text-gray-400">
+                      Đang chuyển hướng sang VNPay. Nếu trình duyệt chưa tự chuyển, hãy nhấn nút ở trên.
+                    </p>
+                  </>
+                ) : (
+                  <div className="text-xs text-gray-400">Chưa có liên kết thanh toán VNPay.</div>
                 )}
               </div>
             )}
