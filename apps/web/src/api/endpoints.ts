@@ -89,6 +89,8 @@ export const API_ENDPOINTS = {
     SIGNS_ALONG_ROUTE: '/api/v1/signs/along-route',
     SIGNS_IN_BOUNDS: '/api/v1/signs',
     ADDRESS_SEARCH: '/api/v1/addresses/search',
+    GEOCODING_SEARCH: '/api/v1/geocoding/search',
+    GEOCODING_REVERSE: '/api/v1/geocoding/reverse',
     SAVED_PLACES: '/api/v1/places/saved',
     RECENT_SEARCHES: '/api/v1/places/recent-searches',
     RECENT_SEARCH_DETAIL: (id: string) => `/api/v1/places/recent-searches/${id}`,

@@ -7,14 +7,25 @@ import type {
   SpatialSearchResult,
 } from '@shared/types'
 
+interface BackendGeocodingResult {
+  providerPlaceId?: number
+  osmId?: number | null
+  name?: string | null
+  displayName?: string | null
+  latitude: number
+  longitude: number
+  address?: Record<string, string>
+}
+
+interface BackendGeocodingSearchResponse {
+  results?: BackendGeocodingResult[]
+}
+
 export const placesService = {
-  /**
-   * Search administrative units, communes, or addresses by keywords.
-   */
   /**
    * Search administrative units, POIs, streets, or addresses by keywords.
    * Uses a resilient hybrid strategy:
-   * 1. Photon Geocoding API strictly bounded to Vietnam (bbox 102.14, 8.18 to 109.46, 23.39)
+   * 1. Backend Photon Geocoding API (/api/v1/geocoding/search, bounded to Vietnam)
    * 2. Internal spatial administrative search (/api/v1/addresses/search)
    */
   searchAddresses: async (query: string, limit = 10): Promise<ApiPlace[]> => {
@@ -24,14 +35,13 @@ export const placesService = {
     const places: ApiPlace[] = []
     const seenCoordinates = new Set<string>()
 
-    // Run Photon (Vietnam-bounded) and Backend spatial search in parallel
-    const [photonRes, backendRes] = await Promise.allSettled([
-      fetch(
-        `https://photon.komoot.io/api/?q=${encodeURIComponent(
-          trimmed
-        )}&limit=${limit}&lat=10.7769&lon=106.7009&bbox=102.14,8.18,109.46,23.39`
-      )
-        .then((res) => (res.ok ? res.json() : null))
+    // Run Backend Geocoding (Vietnam-bounded) and Backend spatial search in parallel
+    const [geocodingRes, backendRes] = await Promise.allSettled([
+      apiClient
+        .get<any, BackendGeocodingSearchResponse>(
+          API_ENDPOINTS.NAVIGATION.GEOCODING_SEARCH,
+          { params: { q: trimmed, limit, countryCode: 'vn' } }
+        )
         .catch(() => null),
 
       apiClient
@@ -42,24 +52,17 @@ export const placesService = {
         .catch(() => [] as SpatialSearchResult[]),
     ])
 
-    // 1. Process Photon results (strictly Vietnam only)
-    if (photonRes.status === 'fulfilled' && photonRes.value?.features) {
-      const features = photonRes.value.features
-      for (const f of features) {
-        const props = f.properties || {}
-        const coords = f.geometry?.coordinates
+    // 1. Process backend Photon geocoding results (strictly Vietnam only)
+    if (geocodingRes.status === 'fulfilled' && Array.isArray(geocodingRes.value?.results)) {
+      for (const item of geocodingRes.value.results) {
+        const lat = Number(item.latitude)
+        const lon = Number(item.longitude)
+        if (!Number.isFinite(lat) || !Number.isFinite(lon)) continue
 
-        // Filter strictly to Vietnam
-        const isVietnam =
-          props.countrycode === 'VN' ||
-          props.country === 'Việt Nam' ||
-          props.country === 'Vietnam' ||
-          !props.countrycode
+        const addr = item.address || {}
+        const countryCode = addr.country_code?.toLowerCase()
+        if (countryCode && countryCode !== 'vn') continue
 
-        if (!isVietnam || !coords || coords.length < 2) continue
-
-        const lon = coords[0]
-        const lat = coords[1]
         // Check coordinates boundary of Vietnam (lat 8.0 - 24.0, lon 102.0 - 110.0)
         if (lat < 8.0 || lat > 24.0 || lon < 102.0 || lon > 110.0) continue
 
@@ -67,20 +70,23 @@ export const placesService = {
         if (seenCoordinates.has(coordKey)) continue
         seenCoordinates.add(coordKey)
 
-        const street = props.housenumber ? `${props.housenumber} ${props.street}` : props.street
+        const street =
+          addr.house_number && addr.road
+            ? `${addr.house_number} ${addr.road}`
+            : addr.road
         const addressParts = [
           street,
-          props.locality,
-          props.district,
-          props.city || props.state,
-          'Việt Nam',
+          addr.suburb,
+          addr.city_district,
+          addr.city || addr.state,
+          addr.country || 'Việt Nam',
         ].filter(Boolean)
 
-        const title = props.name || street || addressParts[0] || trimmed
-        const address = addressParts.join(', ') || title
+        const title = item.name || street || addressParts[0] || item.displayName || trimmed
+        const address = item.displayName || addressParts.join(', ') || title
 
         places.push({
-          id: `photon-${props.osm_id || Math.random().toString(36).slice(2, 7)}`,
+          id: `photon-${item.osmId ?? item.providerPlaceId ?? Math.random().toString(36).slice(2, 7)}`,
           title,
           address,
           latitude: lat,

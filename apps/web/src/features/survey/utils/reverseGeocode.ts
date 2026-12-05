@@ -1,12 +1,20 @@
 /**
  * @file reverseGeocode.ts
- * @description Provides fast reverse geocoding with caching for survey locations.
- * Uses OpenStreetMap Nominatim with Vietnamese language priority.
+ * @description Provides fast reverse geocoding with caching for survey locations
+ * via the self-hosted backend geocoding endpoint.
  */
+
+import { apiClient } from '@/api/client'
+import { API_ENDPOINTS } from '@/api/endpoints'
 
 export interface ResolvedLocation {
   roadName: string | null
   displayAddress: string
+}
+
+interface BackendReverseGeocodeResponse {
+  displayName?: string | null
+  address?: Record<string, string>
 }
 
 const geocodeCache = new Map<string, ResolvedLocation>()
@@ -29,29 +37,29 @@ export async function reverseGeocodeCoordinates(
   }
 
   try {
-    const url = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lng}&addressdetails=1`
-    const res = await fetch(url, {
-      headers: {
-        'Accept-Language': 'vi,en',
-        'User-Agent': 'SignTrustMap-Web/1.0 (contact@signmap.site)',
-      },
-      signal,
-    })
+    const data = await apiClient.get<any, BackendReverseGeocodeResponse | null>(
+      API_ENDPOINTS.NAVIGATION.GEOCODING_REVERSE,
+      {
+        params: { lat, lon: lng },
+        signal,
+      }
+    )
 
-    if (res.ok) {
-      const data = await res.json()
+    if (data && typeof data === 'object') {
       const addr = data.address || {}
       const roadName =
         addr.road || addr.street || addr.neighbourhood || addr.suburb || addr.quarter || null
       const displayAddress =
-        data.display_name || `${lat.toFixed(6)}, ${lng.toFixed(6)}`
+        data.displayName || `${lat.toFixed(6)}, ${lng.toFixed(6)}`
 
       const resolved: ResolvedLocation = { roadName, displayAddress }
       geocodeCache.set(cacheKey, resolved)
       return resolved
     }
   } catch (err: any) {
-    if (signal?.aborted) throw err
+    if (signal?.aborted || err?.name === 'AbortError' || err?.code === 'ERR_CANCELED') {
+      throw err
+    }
     console.warn('[reverseGeocode] Failed to reverse geocode:', err)
   }
 
