@@ -1,10 +1,21 @@
 import { API_PATHS } from '@/api/api';
 import { apiRequest } from '@/api/api-client';
 
+export type RoadAxisOption = {
+  roadName: string | null;
+  highway: string | null;
+  bearingDegrees: number;
+  oppositeBearingDegrees: number;
+  distanceMeters: number;
+};
+
 export type ResolvedLocation = {
   latitude: number;
   longitude: number;
   roadName: string | null;
+  roadBearingDegrees?: number | null;
+  roadAxisBearings?: [number, number] | null;
+  nearbyRoadAxes?: RoadAxisOption[];
   communeCode?: string;
   communeName?: string;
   communeType?: string;
@@ -97,8 +108,12 @@ export async function resolveLocation(
     const fallback = await reverseGeocodeViaNominatim(latitude, longitude, signal);
     if (fallback?.displayAddress) {
       return {
-        ...result,
-        roadName: result.roadName || fallback.roadName,
+        ...fallback,
+        ...(result ?? {}),
+        roadName: result?.roadName || fallback.roadName,
+        roadBearingDegrees: result?.roadBearingDegrees ?? fallback.roadBearingDegrees ?? null,
+        roadAxisBearings: result?.roadAxisBearings ?? fallback.roadAxisBearings ?? null,
+        nearbyRoadAxes: result?.nearbyRoadAxes ?? fallback.nearbyRoadAxes,
         displayAddress: fallback.displayAddress,
         source: fallback.source,
       };

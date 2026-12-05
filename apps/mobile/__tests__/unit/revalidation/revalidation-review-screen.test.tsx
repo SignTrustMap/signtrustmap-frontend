@@ -14,9 +14,12 @@ jest.mock('@expo/vector-icons', () => ({
   MaterialCommunityIcons: 'MaterialCommunityIcons',
 }));
 
-jest.mock('expo-image', () => ({
-  Image: 'Image',
-}));
+jest.mock('expo-image', () => {
+  const ReactActual = require('react');
+  return {
+    Image: (props: any) => ReactActual.createElement('Image', props),
+  };
+});
 
 jest.mock('expo-symbols', () => ({
   SymbolView: 'SymbolView',
@@ -627,5 +630,83 @@ describe('RevalidationReviewScreen', () => {
       pathname: '/work/bounty-board',
       params: { targetType: 'REVALIDATION_TASK' },
     });
+  });
+
+  it('hides image toggle and shows only old/baseline image for STILL_ACTIVE and REMOVED', async () => {
+    const activeWithWholeFrame = {
+      ...mockEvidenceItem,
+      evidence: {
+        ...mockEvidenceItem.evidence,
+        evidenceType: 'STILL_ACTIVE',
+        mediaUrl: 'https://cdn.signmap.site/crops/should-not-display.jpg',
+      },
+      verifiedSign: {
+        ...mockEvidenceItem.verifiedSign,
+        actualFrameUrl: 'https://cdn.signmap.site/frames/orig-full.jpg',
+        signCropUrl: 'https://cdn.signmap.site/crops/orig.jpg',
+      },
+    };
+    (workflowContext.useRevalidationWorkflow as jest.Mock).mockReturnValue(
+      createMockWorkflow({ currentItem: activeWithWholeFrame, queueItems: [activeWithWholeFrame] }),
+    );
+
+    const screen = await render(<RevalidationReviewScreen />);
+    expect(screen.queryByLabelText('Xem ảnh mới')).toBeNull();
+    expect(screen.queryByLabelText('Xem ảnh gốc')).toBeNull();
+    expect(screen.getByLabelText('P.102').props.source.uri).toBe(
+      'https://s3.signmap.site/stm-sign-crops/frames/orig-full.jpg',
+    );
+    expect(screen.getByLabelText('P.102').props.contentFit).toBe('contain');
+
+    const removedItem = {
+      ...activeWithWholeFrame,
+      evidenceId: 'ev-removed-1',
+      evidence: {
+        ...activeWithWholeFrame.evidence,
+        evidenceType: 'REMOVED',
+      },
+    };
+    (workflowContext.useRevalidationWorkflow as jest.Mock).mockReturnValue(
+      createMockWorkflow({ currentItem: removedItem, queueItems: [removedItem] }),
+    );
+    await screen.rerender(<RevalidationReviewScreen />);
+    expect(screen.queryByLabelText('Xem ảnh mới')).toBeNull();
+    expect(screen.queryByLabelText('Xem ảnh gốc')).toBeNull();
+    expect(screen.getByLabelText('P.102').props.source.uri).toBe(
+      'https://s3.signmap.site/stm-sign-crops/frames/orig-full.jpg',
+    );
+  });
+
+  it('shows image toggle and defaults to new evidence image when evidenceType is CHANGED', async () => {
+    const changedItem = {
+      ...mockEvidenceItem,
+      evidenceId: 'ev-changed-1',
+      evidence: {
+        ...mockEvidenceItem.evidence,
+        evidenceType: 'CHANGED',
+        mediaUrl: 'https://cdn.signmap.site/crops/new-changed.jpg',
+      },
+      verifiedSign: {
+        ...mockEvidenceItem.verifiedSign,
+        actualFrameUrl: 'https://cdn.signmap.site/frames/orig-full.jpg',
+      },
+    };
+    (workflowContext.useRevalidationWorkflow as jest.Mock).mockReturnValue(
+      createMockWorkflow({ currentItem: changedItem, queueItems: [changedItem] }),
+    );
+
+    const screen = await render(<RevalidationReviewScreen />);
+    expect(screen.getByLabelText('Xem ảnh mới')).toBeTruthy();
+    expect(screen.getByLabelText('Xem ảnh gốc')).toBeTruthy();
+    expect(screen.getByLabelText('P.102').props.source.uri).toBe(
+      'https://s3.signmap.site/stm-sign-crops/crops/new-changed.jpg',
+    );
+
+    await act(async () => {
+      fireEvent.press(screen.getByLabelText('Xem ảnh gốc'));
+    });
+    expect(screen.getByLabelText('P.102').props.source.uri).toBe(
+      'https://s3.signmap.site/stm-sign-crops/frames/orig-full.jpg',
+    );
   });
 });

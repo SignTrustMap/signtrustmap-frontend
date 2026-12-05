@@ -11,16 +11,26 @@ import type { MapCoordinate } from '@/types/navigationType';
 import {
   cardinalDirectionToDegrees,
   degreesToCardinalDirection,
+  findSuggestedRoadBearing,
+  flipBearing180,
   getCardinalDirectionLabel,
+  getRoadAxisOptions,
+  normalizeBearingDegrees,
   normalizeCardinalDirection,
+  smallestAngleDiffDegrees,
 } from '@/utils/cardinal-direction';
 import { formatDate } from '@/utils/format-date';
 
 export {
   cardinalDirectionToDegrees,
   degreesToCardinalDirection,
+  findSuggestedRoadBearing,
+  flipBearing180,
   getCardinalDirectionLabel,
+  getRoadAxisOptions,
+  normalizeBearingDegrees,
   normalizeCardinalDirection,
+  smallestAngleDiffDegrees,
 };
 
 export function isValidCoordinate(coord?: MapCoordinate | null): coord is MapCoordinate {

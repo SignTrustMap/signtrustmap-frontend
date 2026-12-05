@@ -460,4 +460,84 @@ describe('SurveyRecordDetailsScreen branch coverage', () => {
       params: { currentRole: 'surveyor' },
     });
   });
+
+  it('requires user to choose one of two road directions when nearbyRoadAxes exist, supports 180 flip and manual fallback', async () => {
+    mockReverseGeocodeData = {
+      data: {
+        displayAddress: '100 Võ Văn Ngân, Thủ Đức',
+        roadName: 'Đường Võ Văn Ngân',
+        roadBearingDegrees: 42,
+        roadAxisBearings: [42, 222],
+        nearbyRoadAxes: [
+          {
+            roadName: 'Đường Võ Văn Ngân',
+            highway: 'primary',
+            bearingDegrees: 42,
+            oppositeBearingDegrees: 222,
+            distanceMeters: 4.2,
+          },
+          {
+            roadName: 'Đường Đặng Văn Bi',
+            highway: 'secondary',
+            bearingDegrees: 132,
+            oppositeBearingDegrees: 312,
+            distanceMeters: 14.6,
+          },
+        ],
+      },
+      isLoading: false,
+    };
+
+    mockParams = {
+      imageUri: 'file:///road-sign.jpg',
+      imageName: 'road-sign.jpg',
+      imageMimeType: 'image/jpeg',
+      startLat: '10.8505',
+      startLon: '106.7719',
+      capturedAt: recentIso,
+      heading: '50',
+    };
+
+    const screen = await render(<SurveyRecordDetailsScreen />);
+
+    // Road axis guide line is rendered and raw EXIF heading is NOT auto-submitted without user choice
+    expect(screen.getByTestId('road-axis-guide-line')).toBeTruthy();
+    expect(screen.getByText('Chọn chiều đường')).toBeTruthy();
+    expect(screen.getByText('Gần la bàn')).toBeTruthy();
+    expect(screen.getByText('Chọn chiều đường để gửi')).toBeTruthy();
+
+    // Pressing submit while unselected should not create submission
+    await fireEvent.press(screen.getByText('Chọn chiều đường để gửi'));
+    expect(mockCreateSubmission).not.toHaveBeenCalled();
+
+    // Select one of the two directions (42°) -> badge updates and cone aligns to 42°
+    await fireEvent.press(screen.getByLabelText('Chọn chiều đường 42 độ (Đông Bắc)'));
+    expect(screen.getByText('42° (Đông Bắc)')).toBeTruthy();
+    expect(screen.getByTestId('direction-arrow-cone').props.style).toEqual(
+      expect.arrayContaining([expect.objectContaining({ transform: [{ rotate: '42deg' }] })]),
+    );
+
+    // Flip 180° -> switches to opposite road direction 222°
+    await fireEvent.press(screen.getByLabelText('Đảo chiều đường 180 độ'));
+    expect(screen.getByText('222° (Tây Nam)')).toBeTruthy();
+
+    // Toggle manual fallback -> 8 cardinal chips & +/-15° are available, then switch back to road axis
+    await fireEvent.press(screen.getByLabelText('Chọn hướng thủ công'));
+    expect(screen.getByLabelText('Quay cùng chiều kim đồng hồ 15 độ')).toBeTruthy();
+    await fireEvent.press(screen.getByLabelText('Quay lại chọn theo hướng đường'));
+
+    // Choose cross street option 132° (Đông Nam -> SE) and submit
+    await fireEvent.press(screen.getByLabelText('Chọn chiều đường 132 độ (Đông Nam)'));
+    await fireEvent.press(screen.getByText('Gửi hồ sơ'));
+
+    await waitFor(() => {
+      expect(mockCreateSubmission).toHaveBeenCalledWith(
+        expect.objectContaining({
+          request: expect.objectContaining({
+            cardinalDirection: 'SE',
+          }),
+        }),
+      );
+    });
+  });
 });
