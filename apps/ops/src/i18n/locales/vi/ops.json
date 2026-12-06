@@ -1185,7 +1185,7 @@
     "joined_val": "14/03/2024 (2 năm trước)"
   },
   "audit": {
-    "title": "Nhật ký hoạt động",
+    "title": "Audit Log",
     "subtitle": "Theo dõi mọi thao tác quản trị, thay đổi quyền hạn và sự kiện hệ thống bảo mật.",
     "search_placeholder": "Tìm theo người dùng, mã sự kiện, IP...",
     "filter_event_type": "Loại sự kiện",

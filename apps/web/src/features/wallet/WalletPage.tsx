@@ -22,6 +22,7 @@ import {
 } from '@/api/services/daily-tasks.service'
 import { Pagination } from '@/components/common/Pagination'
 import { usePersistedPageSize, STANDARD_PAGE_SIZE_OPTIONS } from '@shared/ui'
+import { useUrlPage } from '@/hooks/useUrlPage'
 import { PageHeader } from '@/components/common/PageHeader'
 import { PaymentCheckoutModal } from './components/PaymentCheckoutModal'
 
@@ -53,7 +54,7 @@ export default function WalletPage() {
   const [transactions, setTransactions] = useState<WalletTransaction[]>([])
   const [totalTransactions, setTotalTransactions] = useState<number>(0)
   const [isLoadingTx, setIsLoadingTx] = useState(false)
-  const [currentPage, setCurrentPage] = useState(1)
+  const [currentPage, setCurrentPage] = useUrlPage()
   const [pageSize, setPageSize] = usePersistedPageSize('web:wallet')
   const [txFilter, setTxFilter] = useState<TransactionFilter>('ALL')
 

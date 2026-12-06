@@ -1,8 +1,10 @@
-import { useState, useEffect, useMemo, useCallback } from 'react';
+import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Pagination } from '@/components/common/Pagination';
 import { usePersistedPageSize, STANDARD_PAGE_SIZE_OPTIONS } from '@shared/ui';
+import { useUrlPage } from '@/hooks/useUrlPage';
+import { getListCache, setListCache } from '@/utils/listCache';
 import { DataFilterBar } from '@/components/common/DataFilterBar';
 import PageHeader from '@/components/common/PageHeader';
 import CustomSelect from '@/components/common/CustomSelect';
@@ -36,12 +38,28 @@ export default function TasksPage() {
   const [activeTab, setActiveTab] = useState<'all' | 'critical' | 'pending'>('all');
   const [selectedSort, setSelectedSort] = useState<'newest' | 'urgency' | 'reward_desc'>('newest');
   const [searchQuery, setSearchQuery] = useState('');
-  const [currentPage, setCurrentPage] = useState(1);
+  const [currentPage, setCurrentPage] = useUrlPage();
   const [pageSize, setPageSize] = usePersistedPageSize('ops:tasks');
+  const isFirstFilterRun = useRef(true);
 
   // Fetch tasks from live NestJS backend (/api/v1/revalidation/tasks)
-  const fetchTasks = useCallback(async () => {
-    setIsLoading(true);
+  const fetchTasks = useCallback(async (force = false) => {
+    const cacheKey = `tasks:${currentPage}:${pageSize}:${activeTab}:${selectedSort}`;
+    const cached = !force
+      ? getListCache<{
+          items: ExtendedRevalidationTask[];
+          total: number;
+          summary: RevalidationTasksSummary | null;
+        }>(cacheKey)
+      : null;
+    if (cached) {
+      setTasks(cached.items);
+      setTotalCount(cached.total);
+      if (cached.summary) setTasksSummary(cached.summary);
+      setIsLoading(false);
+    } else {
+      setIsLoading(true);
+    }
     try {
       // Map activeTab & selectedSort to backend status & sort
       let statusParam: string | undefined = undefined;
@@ -77,12 +95,16 @@ export default function TasksPage() {
 
       if (response && Array.isArray(response.items) && response.items.length > 0) {
         const mapped = response.items.map(mapBackendTaskToRevalidation);
+        const total = response.total ?? mapped.length;
         setTasks(mapped);
-        setTotalCount(response.total ?? mapped.length);
+        setTotalCount(total);
+        setListCache(cacheKey, { items: mapped, total, summary: summaryRes });
       } else if (response && response.items && response.items.length === 0) {
         // Live response with 0 items for current filter
+        const total = response.total ?? 0;
         setTasks([]);
-        setTotalCount(response.total ?? 0);
+        setTotalCount(total);
+        setListCache(cacheKey, { items: [], total, summary: summaryRes });
       } else {
         setTasks([]);
         setTotalCount(0);
@@ -102,8 +124,12 @@ export default function TasksPage() {
 
   // Keyboard accessibility: ESC to close create modal
   useEffect(() => {
+    if (isFirstFilterRun.current) {
+      isFirstFilterRun.current = false;
+      return;
+    }
     setCurrentPage(1);
-  }, [activeTab, searchQuery]);
+  }, [activeTab, searchQuery, setCurrentPage]);
 
   // KPIs
   const kpiStats = useMemo(() => {
@@ -166,7 +192,7 @@ export default function TasksPage() {
           <button
             type="button"
             disabled={isLoading}
-            onClick={fetchTasks}
+            onClick={() => fetchTasks(true)}
             className="inline-flex items-center gap-2 px-3.5 py-2 text-xs sm:text-sm font-semibold text-gray-700 dark:text-gray-300 bg-white dark:bg-[#071317] border border-[#E8E4E3] dark:border-white/10 hover:bg-gray-50 dark:hover:bg-white/5 rounded-xl transition-all cursor-pointer disabled:opacity-50"
           >
             <ArrowsClockwise
@@ -241,8 +267,12 @@ export default function TasksPage() {
                 <th className="py-3 px-4 font-semibold text-center">{isEn ? 'Details' : 'Chi tiết'}</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-gray-100 dark:divide-white/5">
-              {isLoading ? (
+            <tbody
+              className={`divide-y divide-gray-100 dark:divide-white/5 transition-opacity ${
+                isLoading && filteredTasks.length > 0 ? 'opacity-60 pointer-events-none' : ''
+              }`}
+            >
+              {isLoading && filteredTasks.length === 0 ? (
                 <tr>
                   <td colSpan={7} className="py-12 text-center text-gray-400 font-medium">
                     <div className="inline-flex items-center gap-2 text-neutral-500">

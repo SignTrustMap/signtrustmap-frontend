@@ -11,10 +11,12 @@ import { TrainingDataStatusCard } from './TrainingDataStatusCard'
 import { ClassifierRebuildForm } from './ClassifierRebuildForm'
 import { ModelVersionsTable } from './ModelVersionsTable'
 import { InferenceSandboxPanel } from './InferenceSandboxPanel'
+import { BackboneVersionsPanel } from './BackboneVersionsPanel'
 
 export function ModelLifecycleTab() {
   const toast = useToast()
-  const [subTab, setSubTab] = useState<'classifier' | 'detector' | 'sandbox'>('classifier')
+  const [subTab, setSubTab] = useState<'classifier' | 'detector' | 'backbone' | 'sandbox'>('classifier')
+  const [backboneCount, setBackboneCount] = useState<number | null>(null)
 
   // Status & Diff State
   const [statusData, setStatusData] = useState<TrainingDataStatusResponse | null>(null)
@@ -94,6 +96,9 @@ export function ModelLifecycleTab() {
     fetchStatusAndDiff()
     fetchClassifierVersions()
     fetchDetectorVersions()
+    AiopsService.listBackbones()
+      .then((items) => setBackboneCount(Array.isArray(items) ? items.length : 0))
+      .catch(() => {})
   }, [fetchStatusAndDiff, fetchClassifierVersions, fetchDetectorVersions])
 
   // Rebuild Success Handler
@@ -184,6 +189,20 @@ export function ModelLifecycleTab() {
           </button>
           <button
             type="button"
+            onClick={() => setSubTab('backbone')}
+            className={`px-3 py-1.5 rounded-md transition-colors cursor-pointer flex items-center gap-1.5 ${
+              subTab === 'backbone'
+                ? 'bg-white dark:bg-[#0A171C] text-emerald-600 dark:text-emerald-400 font-bold shadow-2xs'
+                : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white'
+            }`}
+          >
+            <span>Backbone</span>
+            {backboneCount !== null && (
+              <span className="text-[10px] opacity-75 font-mono">{backboneCount}</span>
+            )}
+          </button>
+          <button
+            type="button"
             onClick={() => setSubTab('sandbox')}
             className={`px-3 py-1.5 rounded-md transition-colors cursor-pointer flex items-center gap-1.5 ${
               subTab === 'sandbox'
@@ -248,7 +267,12 @@ export function ModelLifecycleTab() {
         </div>
       )}
 
-      {/* Sub-tab 3: Test Inference Sandbox */}
+      {/* Sub-tab 3: Backbone Versioning */}
+      {subTab === 'backbone' && (
+        <BackboneVersionsPanel onCountChange={setBackboneCount} />
+      )}
+
+      {/* Sub-tab 4: Test Inference Sandbox */}
       {subTab === 'sandbox' && (
         <InferenceSandboxPanel
           versions={classifierVersions}

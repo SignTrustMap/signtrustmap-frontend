@@ -29,6 +29,7 @@ const MissingSignDetailPage = lazy(() => import('@/features/catalog/MissingSignD
 const AdminEscalationsPage = lazy(() => import('@/features/escalations/AdminEscalationsPage'))
 const AdminEscalationDetailPage = lazy(() => import('@/features/escalations/AdminEscalationDetailPage'))
 const CreditRulesPage = lazy(() => import('@/features/economy/CreditRulesPage'))
+const PaymentOrderDetailPage = lazy(() => import('@/features/economy/PaymentOrderDetailPage'))
 const AiopsPage = lazy(() => import('@/features/aiops/AiopsPage'))
 const ClassifierVersionDetailPage = lazy(() => import('@/features/aiops/ClassifierVersionDetailPage'))
 const SystemSettingsPage = lazy(() => import('@/features/settings/SystemSettingsPage'))
@@ -162,6 +163,14 @@ function ProtectedLayout() {
             element={
               <AdminGuard>
                 <CreditRulesPage defaultTab="orders" />
+              </AdminGuard>
+            }
+          />
+          <Route
+            path="/credits/orders/:orderId"
+            element={
+              <AdminGuard>
+                <PaymentOrderDetailPage />
               </AdminGuard>
             }
           />

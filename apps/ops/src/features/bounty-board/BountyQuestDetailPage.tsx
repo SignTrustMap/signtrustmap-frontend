@@ -1,5 +1,5 @@
 import { lazy, Suspense } from 'react'
-import { useParams, useNavigate } from 'react-router-dom'
+import { useParams, useNavigate, useLocation } from 'react-router-dom'
 import { CircleNotch } from '@phosphor-icons/react'
 
 const CandidateDetailPage = lazy(() => import('@/features/candidates/CandidateDetailPage'))
@@ -18,6 +18,8 @@ function DetailFallback() {
 export default function BountyQuestDetailPage() {
   const { targetType } = useParams<{ targetType: string; targetId: string }>()
   const navigate = useNavigate()
+  const location = useLocation()
+  const backUrl = (location.state as { backTo?: string } | null)?.backTo || '/bounty-board'
 
   if (targetType === 'CANDIDATE_VALIDATION') {
     return (
@@ -43,7 +45,7 @@ export default function BountyQuestDetailPage() {
         </p>
         <button
           type="button"
-          onClick={() => navigate('/bounty-board')}
+          onClick={() => navigate(backUrl)}
           className="px-4 py-2 rounded-xl border border-gray-200 dark:border-white/10 text-xs font-bold hover:bg-gray-50 dark:hover:bg-white/5 cursor-pointer"
         >
           ← Quay lại

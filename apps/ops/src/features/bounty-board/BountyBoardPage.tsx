@@ -7,6 +7,8 @@ import { DataFilterBar } from '@/components/common/DataFilterBar'
 import CustomSelect, { type OptionItem } from '@/components/common/CustomSelect'
 import { Pagination } from '@/components/common/Pagination'
 import { usePersistedPageSize, STANDARD_PAGE_SIZE_OPTIONS } from '@shared/ui'
+import { useUrlPage } from '@/hooks/useUrlPage'
+import { getListCache, setListCache } from '@/utils/listCache'
 import { TrafficSignGraphic } from '@/features/catalog/components/TrafficSignGraphic'
 import {
   bountyBoardService,
@@ -85,19 +87,31 @@ export default function BountyBoardPage() {
   const [selectedSort, setSelectedSort] = useState<SortKey>('newest')
   const [searchQuery, setSearchQuery] = useState('')
   const [debouncedSearch, setDebouncedSearch] = useState('')
-  const [currentPage, setCurrentPage] = useState(1)
+  const [currentPage, setCurrentPage] = useUrlPage()
   const [pageSize, setPageSize] = usePersistedPageSize('ops:bounty-board')
 
   useEffect(() => {
+    if (searchQuery === debouncedSearch) return
     const timer = window.setTimeout(() => {
       setDebouncedSearch(searchQuery)
       setCurrentPage(1)
     }, 350)
     return () => window.clearTimeout(timer)
-  }, [searchQuery])
+  }, [searchQuery, debouncedSearch, setCurrentPage])
 
-  const loadQuests = useCallback(async () => {
-    setIsLoading(true)
+  const loadQuests = useCallback(async (force = false) => {
+    const cacheKey = `bounty:${currentPage}:${pageSize}:${targetTypeFilter}:${statusFilter}:${claimsFilter}:${promotedFilter}:${debouncedSearch.trim()}:${selectedSort}`
+    const cached = !force
+      ? getListCache<{ items: AdminBountyBoardItem[]; total: number; summary?: AdminBountyBoardSummary }>(cacheKey)
+      : null
+    if (cached) {
+      setItems(cached.items)
+      setTotalCount(cached.total)
+      if (cached.summary) setSummary(cached.summary)
+      setIsLoading(false)
+    } else {
+      setIsLoading(true)
+    }
     try {
       const params: AdminBountyBoardQueryParams = {
         page: currentPage,
@@ -141,11 +155,14 @@ export default function BountyBoardPage() {
       }
 
       const res = await bountyBoardService.getQuests(params)
-      setItems(Array.isArray(res?.items) ? res.items : [])
-      setTotalCount(res?.total ?? 0)
+      const nextItems = Array.isArray(res?.items) ? res.items : []
+      const nextTotal = res?.total ?? 0
+      setItems(nextItems)
+      setTotalCount(nextTotal)
       if (res?.summary) {
         setSummary(res.summary)
       }
+      setListCache(cacheKey, { items: nextItems, total: nextTotal, summary: res?.summary })
     } catch {
       setItems([])
       setTotalCount(0)
@@ -234,7 +251,7 @@ export default function BountyBoardPage() {
           <button
             type="button"
             disabled={isLoading}
-            onClick={() => void loadQuests()}
+            onClick={() => void loadQuests(true)}
             className="inline-flex items-center gap-2 px-3.5 py-2 text-xs sm:text-sm font-semibold text-gray-700 dark:text-gray-300 bg-white dark:bg-[#071317] border border-[#E8E4E3] dark:border-white/10 hover:bg-gray-50 dark:hover:bg-white/5 rounded-xl transition-all cursor-pointer disabled:opacity-50"
           >
             <ArrowsClockwise size={16} className={isLoading ? 'animate-spin' : ''} />
@@ -341,8 +358,12 @@ export default function BountyBoardPage() {
               </tr>
             </thead>
 
-            <tbody className="divide-y divide-gray-100 dark:divide-white/5">
-              {isLoading ? (
+            <tbody
+              className={`divide-y divide-gray-100 dark:divide-white/5 transition-opacity ${
+                isLoading && items.length > 0 ? 'opacity-60 pointer-events-none' : ''
+              }`}
+            >
+              {isLoading && items.length === 0 ? (
                 <tr>
                   <td colSpan={8} className="py-12 text-center text-gray-400 font-medium">
                     <div className="inline-flex items-center gap-2 text-neutral-500">

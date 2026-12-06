@@ -4,6 +4,8 @@ import { useTranslation } from 'react-i18next'
 import CustomSelect, { type OptionItem } from '@/components/common/CustomSelect'
 import { Pagination } from '@/components/common/Pagination'
 import { usePersistedPageSize, STANDARD_PAGE_SIZE_OPTIONS } from '@shared/ui'
+import { useUrlPage } from '@/hooks/useUrlPage'
+import { getListCache, setListCache } from '@/utils/listCache'
 import { DataFilterBar } from '@/components/common/DataFilterBar'
 import PageHeader from '@/components/common/PageHeader'
 import {
@@ -120,7 +122,7 @@ export default function CandidatesListPage() {
   const [selectedSort, setSelectedSort] = useState<'newest' | 'oldest' | 'conf_asc' | 'conf_desc'>('newest')
 
   // Pagination
-  const [currentPage, setCurrentPage] = useState(1)
+  const [currentPage, setCurrentPage] = useUrlPage()
   const [pageSize, setPageSize] = usePersistedPageSize('ops:candidates')
   const [inspectingUser, setInspectingUser] = useState<{
     id: string
@@ -141,16 +143,25 @@ export default function CandidatesListPage() {
   )
 
   useEffect(() => {
+    if (searchQuery === debouncedSearch) return
     const timer = setTimeout(() => {
       setDebouncedSearch(searchQuery)
       setCurrentPage(1)
     }, 300)
     return () => clearTimeout(timer)
-  }, [searchQuery])
+  }, [searchQuery, debouncedSearch, setCurrentPage])
 
-  const loadCandidates = useCallback(async () => {
-    try {
+  const loadCandidates = useCallback(async (force = false) => {
+    const cacheKey = `candidates:${currentPage}:${pageSize}:${statusFilter}:${confidenceFilter}:${selectedSort}:${debouncedSearch.trim()}`
+    const cached = !force ? getListCache<{ items: CandidateTableItem[]; total: number }>(cacheKey) : null
+    if (cached) {
+      setCandidates(cached.items)
+      setTotalCount(cached.total)
+      setIsLoading(false)
+    } else {
       setIsLoading(true)
+    }
+    try {
       const params: CandidateQueryParams = {
         page: currentPage,
         pageSize,
@@ -282,8 +293,10 @@ export default function CandidatesListPage() {
         }
 
         setCandidates(filtered)
+        setListCache(cacheKey, { items: filtered, total })
       } else {
         setCandidates([])
+        setListCache(cacheKey, { items: [], total: 0 })
       }
     } catch (err) {
       console.warn('[CandidatesListPage] Failed to load candidates:', err)
@@ -321,7 +334,7 @@ export default function CandidatesListPage() {
           <button
             type="button"
             disabled={isLoading}
-            onClick={loadCandidates}
+            onClick={() => loadCandidates(true)}
             className="inline-flex items-center gap-2 px-3.5 py-2 text-xs sm:text-sm font-semibold text-gray-700 dark:text-gray-300 bg-white dark:bg-[#071317] border border-[#E8E4E3] dark:border-white/10 hover:bg-gray-50 dark:hover:bg-white/5 rounded-xl transition-all cursor-pointer disabled:opacity-50"
           >
             <ArrowsClockwise size={16} className={isLoading ? 'animate-spin' : ''} />
@@ -385,8 +398,12 @@ export default function CandidatesListPage() {
                 <th className="py-3 px-4 font-semibold text-center whitespace-nowrap">Chi tiết</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-gray-100 dark:divide-white/5">
-              {isLoading ? (
+            <tbody
+              className={`divide-y divide-gray-100 dark:divide-white/5 transition-opacity ${
+                isLoading && candidates.length > 0 ? 'opacity-60 pointer-events-none' : ''
+              }`}
+            >
+              {isLoading && candidates.length === 0 ? (
                 <tr>
                   <td colSpan={7} className="py-12 text-center text-gray-400 font-medium">
                     <div className="inline-flex items-center gap-2 text-neutral-500">

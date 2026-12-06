@@ -4,6 +4,8 @@ import { useTranslation } from 'react-i18next'
 import { useToast } from '@/context/ToastContext'
 import { Pagination } from '@/components/common/Pagination'
 import { usePersistedPageSize, STANDARD_PAGE_SIZE_OPTIONS } from '@shared/ui'
+import { useUrlPage } from '@/hooks/useUrlPage'
+import { getListCache, setListCache } from '@/utils/listCache'
 import { DataFilterBar } from '@/components/common/DataFilterBar'
 import PageHeader from '@/components/common/PageHeader'
 import CustomSelect from '@/components/common/CustomSelect'
@@ -71,7 +73,7 @@ export default function AuditLogsPage() {
   const [taskHistoryItems, setTaskHistoryItems] = useState<AdminTaskHistoryListItem[]>([])
   const [taskHistoryTotal, setTaskHistoryTotal] = useState<number>(0)
   const [isLoadingTasks, setIsLoadingTasks] = useState<boolean>(false)
-  const [taskPage, setTaskPage] = useState<number>(1)
+  const [taskPage, setTaskPage] = useUrlPage('taskPage')
   const [taskPageSize, setTaskPageSize] = useState<number>(10)
   const [taskSearch, setTaskSearch] = useState('')
   const [taskTypeFilter, setTaskTypeFilter] = useState('all')
@@ -80,7 +82,7 @@ export default function AuditLogsPage() {
   const [searchTerm, setSearchTerm] = useState('')
   const [actionFilter, setActionFilter] = useState('all')
   const [resourceFilter, setResourceFilter] = useState('all')
-  const [currentPage, setCurrentPage] = useState(1)
+  const [currentPage, setCurrentPage] = useUrlPage()
   const [pageSize, setPageSize] = usePersistedPageSize('ops:audit-logs')
 
   const [inspectingUser, setInspectingUser] = useState<{
@@ -96,8 +98,16 @@ export default function AuditLogsPage() {
   )
 
   // Fetch Logs from Real Backend API
-  const fetchAuditLogs = useCallback(async () => {
-    setIsLoading(true)
+  const fetchAuditLogs = useCallback(async (force = false) => {
+    const cacheKey = `audit:${currentPage}:${pageSize}:${actionFilter}:${resourceFilter}`
+    const cached = !force ? getListCache<{ items: AuditLogRecord[]; total: number }>(cacheKey) : null
+    if (cached) {
+      setLogs(cached.items)
+      setTotalCount(cached.total)
+      setIsLoading(false)
+    } else {
+      setIsLoading(true)
+    }
     try {
       const response = await auditService.getAuditLogs({
         page: currentPage,
@@ -106,8 +116,10 @@ export default function AuditLogsPage() {
         resourceName: resourceFilter !== 'all' ? resourceFilter : undefined,
       })
       if (response && Array.isArray(response.items)) {
+        const total = response.total ?? response.items.length
         setLogs(response.items)
-        setTotalCount(response.total ?? response.items.length)
+        setTotalCount(total)
+        setListCache(cacheKey, { items: response.items, total })
       } else {
         setLogs([])
         setTotalCount(0)
@@ -127,16 +139,26 @@ export default function AuditLogsPage() {
     }
   }, [currentPage, pageSize, actionFilter, resourceFilter, error, isEn])
 
-  const fetchTaskHistory = useCallback(async () => {
-    setIsLoadingTasks(true)
+  const fetchTaskHistory = useCallback(async (force = false) => {
+    const cacheKey = `audit-tasks:${taskPage}:${taskPageSize}`
+    const cached = !force ? getListCache<{ items: AdminTaskHistoryListItem[]; total: number }>(cacheKey) : null
+    if (cached) {
+      setTaskHistoryItems(cached.items)
+      setTaskHistoryTotal(cached.total)
+      setIsLoadingTasks(false)
+    } else {
+      setIsLoadingTasks(true)
+    }
     try {
       const response = await auditService.getTaskHistoryList({
         page: taskPage,
         pageSize: taskPageSize,
       })
       if (response && Array.isArray(response.items)) {
+        const total = response.total ?? response.items.length
         setTaskHistoryItems(response.items)
-        setTaskHistoryTotal(response.total ?? response.items.length)
+        setTaskHistoryTotal(total)
+        setListCache(cacheKey, { items: response.items, total })
       } else {
         setTaskHistoryItems([])
         setTaskHistoryTotal(0)
@@ -213,9 +235,22 @@ export default function AuditLogsPage() {
     <div className="p-6 sm:p-8 w-full max-w-[1680px] mx-auto space-y-6 animate-in fade-in duration-200">
       {/* ─── PAGE HEADER (Identical to Escalations) ────────────────────────── */}
       <PageHeader
-        title={t('audit.title', isEn ? 'Activity audit logs' : 'Nhật ký hoạt động')}
+        title={t('audit.title', 'Audit Log')}
         actions={
           <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => (activeTab === 'audit_logs' ? fetchAuditLogs(true) : fetchTaskHistory(true))}
+              disabled={activeTab === 'audit_logs' ? isLoading : isLoadingTasks}
+              className="inline-flex items-center gap-2 px-3.5 py-2 text-xs sm:text-sm font-semibold text-gray-700 dark:text-gray-300 bg-white dark:bg-[#071317] border border-[#E8E4E3] dark:border-white/10 hover:bg-gray-50 dark:hover:bg-white/5 rounded-xl transition-all cursor-pointer disabled:opacity-50"
+            >
+              <ArrowsClockwise
+                size={16}
+                className={(activeTab === 'audit_logs' ? isLoading : isLoadingTasks) ? 'animate-spin' : ''}
+              />
+              <span>{isEn ? 'Refresh' : 'Làm mới'}</span>
+            </button>
+
             {/* Simple 2-tab switcher */}
             <div className="inline-flex items-center p-1 rounded-xl bg-gray-100 dark:bg-white/5 border border-gray-200 dark:border-white/10 text-xs font-semibold">
               <button
@@ -241,20 +276,6 @@ export default function AuditLogsPage() {
                 {isEn ? 'Task history' : 'Lịch sử tác vụ'}
               </button>
             </div>
-
-            <button
-              type="button"
-              onClick={activeTab === 'audit_logs' ? fetchAuditLogs : fetchTaskHistory}
-              disabled={activeTab === 'audit_logs' ? isLoading : isLoadingTasks}
-              className="p-2 border border-neutral-200 dark:border-white/15 bg-white dark:bg-white/5 hover:bg-neutral-50 dark:hover:bg-white/10 text-neutral-700 dark:text-neutral-200 rounded-xl transition-colors cursor-pointer shrink-0 disabled:opacity-50"
-              title={isEn ? 'Refresh' : 'Làm mới'}
-            >
-              <ArrowsClockwise
-                size={16}
-                weight="bold"
-                className={(activeTab === 'audit_logs' ? isLoading : isLoadingTasks) ? 'animate-spin' : ''}
-              />
-            </button>
           </div>
         }
       />
@@ -359,8 +380,12 @@ export default function AuditLogsPage() {
                 <th className="py-3 px-4 font-semibold text-center">{isEn ? 'Details' : 'Chi tiết'}</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-gray-100 dark:divide-white/5">
-              {isLoading ? (
+            <tbody
+              className={`divide-y divide-gray-100 dark:divide-white/5 transition-opacity ${
+                isLoading && filteredLogs.length > 0 ? 'opacity-60 pointer-events-none' : ''
+              }`}
+            >
+              {isLoading && filteredLogs.length === 0 ? (
                 <tr>
                   <td colSpan={6} className="py-12 text-center text-gray-400 font-medium">
                     <div className="inline-flex items-center gap-2 text-neutral-500">
@@ -533,8 +558,12 @@ export default function AuditLogsPage() {
                     <th className="py-3 px-4 font-semibold text-center">{isEn ? 'Action' : 'Thao tác'}</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-gray-100 dark:divide-white/5">
-                  {isLoadingTasks ? (
+                <tbody
+                  className={`divide-y divide-gray-100 dark:divide-white/5 transition-opacity ${
+                    isLoadingTasks && filteredTaskItems.length > 0 ? 'opacity-60 pointer-events-none' : ''
+                  }`}
+                >
+                  {isLoadingTasks && filteredTaskItems.length === 0 ? (
                     <tr>
                       <td colSpan={8} className="py-12 text-center text-gray-400">
                         <div className="inline-flex items-center gap-2">

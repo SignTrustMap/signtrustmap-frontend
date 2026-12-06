@@ -28,6 +28,7 @@ import {
   X,
 } from '@phosphor-icons/react'
 import { HardDeleteSignTypeSection } from './components/HardDeleteSignTypeSection'
+import { HardDeleteModelVersionSection } from './components/HardDeleteModelVersionSection'
 
 interface SwitchDisplayMeta {
   titleVi: string
@@ -2172,7 +2173,10 @@ export default function SystemSettingsPage() {
       </div>
 
       {activeTab === 'demo_mode' && (
-        <HardDeleteSignTypeSection isEn={isEn} />
+        <div className="space-y-6">
+          <HardDeleteSignTypeSection isEn={isEn} />
+          <HardDeleteModelVersionSection isEn={isEn} />
+        </div>
       )}
 
       {/* ─── Modal: Cập nhật tham số ─── */}

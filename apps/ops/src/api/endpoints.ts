@@ -336,6 +336,7 @@ export const API_ENDPOINTS = {
     CLASSIFIER_DEPLOY: (versionId: number | string) => `/api/v1/classifier/versions/${versionId}/deploy`,
     CLASSIFIER_ROLLBACK: '/api/v1/classifier/rollback',
     CLASSIFIER_SWITCH: (versionId: number | string) => `/api/v1/classifier/switch/${versionId}`,
+    CLASSIFIER_VERSION_BY_ID: (versionId: number | string) => `/api/v1/classifier/versions/${versionId}`,
 
     // Detector Lifecycle (strictly no rebuild endpoint)
     DETECTOR_VERSIONS: '/api/v1/detector/versions',
@@ -343,5 +344,12 @@ export const API_ENDPOINTS = {
     DETECTOR_DEPLOY: (versionId: number | string) => `/api/v1/detector/versions/${versionId}/deploy`,
     DETECTOR_ROLLBACK: '/api/v1/detector/rollback',
     DETECTOR_SWITCH: (versionId: number | string) => `/api/v1/detector/switch/${versionId}`,
+    DETECTOR_VERSION_BY_ID: (versionId: number | string) => `/api/v1/detector/versions/${versionId}`,
+
+    // Backbone Versioning
+    BACKBONES: '/api/v1/backbones',
+    BACKBONES_ACTIVE: '/api/v1/backbones/active',
+    BACKBONE_ACTIVATE: (backboneId: number | string) => `/api/v1/backbones/${backboneId}/activate`,
+    BACKBONE_BY_ID: (backboneId: number | string) => `/api/v1/backbones/${backboneId}`,
   },
 } as const

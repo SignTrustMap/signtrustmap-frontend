@@ -12,6 +12,7 @@ import {
 } from '@phosphor-icons/react'
 import { useTheme } from '@/context/ThemeContext'
 import { usePersistedPageSize, STANDARD_PAGE_SIZE_OPTIONS } from '@shared/ui'
+import { useUrlPage } from '@/hooks/useUrlPage'
 import { useTranslation } from 'react-i18next'
 import {
   type SurveySubmissionItem,
@@ -231,7 +232,7 @@ export default function SurveyHistoryPage() {
   const hasActiveFilters = searchQuery !== '' || statusFilter !== 'all' || sortBy !== 'date_desc'
 
   // Pagination state
-  const [currentPage, setCurrentPage] = useState(1)
+  const [currentPage, setCurrentPage] = useUrlPage()
   const [pageSize, setPageSize] = usePersistedPageSize('web:survey-history')
 
   const handleResetFilters = () => {
