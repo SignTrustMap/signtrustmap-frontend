@@ -820,6 +820,18 @@ export default function AdminEscalationDetailPage() {
                       )}
 
                       <div className="flex items-center justify-between py-2 px-3 text-gray-500 dark:text-gray-400 text-[11px] font-mono">
+                        <span className="flex items-center gap-1.5 text-gray-500 dark:text-gray-400 shrink-0">
+                          <MapPin size={12} className="text-gray-400 shrink-0" />
+                          <span>{isEn ? 'Location:' : 'Vị trí:'}</span>
+                        </span>
+                        <span className="text-gray-700 dark:text-gray-300 select-all truncate">
+                          {hasValidMapLocation
+                            ? `${lat!.toFixed(5)}, ${lng!.toFixed(5)}`
+                            : '—'}
+                        </span>
+                      </div>
+
+                      <div className="flex items-center justify-between py-2 px-3 text-gray-500 dark:text-gray-400 text-[11px] font-mono">
                         <div className="flex items-center gap-1 min-w-0">
                           <User size={12} className="text-gray-400 shrink-0" />
                           {reporterId ? (

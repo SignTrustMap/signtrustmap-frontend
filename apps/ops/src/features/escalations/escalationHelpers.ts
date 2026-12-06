@@ -242,7 +242,7 @@ export function getTargetEntityType(type?: string): { vi: string; en: string } {
       return { vi: 'Biển báo ứng viên', en: 'Sign candidate' }
     case 'revalidation_task':
     case 'revalidation':
-      return { vi: 'Nhiệm vụ tái kiểm tra', en: 'Revalidation task' }
+      return { vi: 'Nhiệm vụ tái thẩm định', en: 'Revalidation task' }
     case 'missing_type_report':
     case 'missing_sign_type_report':
     case 'report':

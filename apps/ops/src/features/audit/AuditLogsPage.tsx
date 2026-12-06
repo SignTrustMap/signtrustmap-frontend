@@ -3,6 +3,7 @@ import { useNavigate, useLocation, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useToast } from '@/context/ToastContext'
 import { Pagination } from '@/components/common/Pagination'
+import { usePersistedPageSize, STANDARD_PAGE_SIZE_OPTIONS } from '@shared/ui'
 import { DataFilterBar } from '@/components/common/DataFilterBar'
 import PageHeader from '@/components/common/PageHeader'
 import CustomSelect from '@/components/common/CustomSelect'
@@ -80,7 +81,7 @@ export default function AuditLogsPage() {
   const [actionFilter, setActionFilter] = useState('all')
   const [resourceFilter, setResourceFilter] = useState('all')
   const [currentPage, setCurrentPage] = useState(1)
-  const [pageSize, setPageSize] = useState(10)
+  const [pageSize, setPageSize] = usePersistedPageSize('ops:audit-logs')
 
   const [inspectingUser, setInspectingUser] = useState<{
     id: string
@@ -670,7 +671,7 @@ export default function AuditLogsPage() {
                   setTaskPageSize(newSize)
                   setTaskPage(1)
                 }}
-                pageSizeOptions={[10, 20, 50]}
+                pageSizeOptions={STANDARD_PAGE_SIZE_OPTIONS}
               />
             </div>
           </div>

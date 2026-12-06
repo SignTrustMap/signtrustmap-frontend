@@ -11,7 +11,6 @@ import {
   Check,
   ArrowsClockwise,
   WarningOctagon,
-  NavigationArrow,
   User,
   ArrowSquareOut,
   Camera,
@@ -180,11 +179,10 @@ export function CandidateInspectionModal({
   // Coordinates & Location
   const lat = locationContext?.coordinates?.latitude ?? submission?.latitude ?? 0
   const lng = locationContext?.coordinates?.longitude ?? submission?.longitude ?? 0
-  const direction = locationContext?.direction ?? null
   const hasValidLocation = Number.isFinite(lat) && Number.isFinite(lng) && (lat !== 0 || lng !== 0)
-  const displayLocation = locationContext?.displayLocation || (hasValidLocation ? `${lat.toFixed(5)}, ${lng.toFixed(5)}` : 'Chưa xác định')
-  const nearbyRoad = locationContext?.nearbyRoad
-  const fullLocationText = nearbyRoad ? `${nearbyRoad} • ${displayLocation}` : displayLocation
+  const fullLocationText = hasValidLocation
+    ? `${lat.toFixed(5)}, ${lng.toFixed(5)}`
+    : locationContext?.nearbyRoad || locationContext?.displayLocation || 'Chưa xác định'
 
   const statusConfig = getStatusBadgeConfig(candidate?.status)
 
@@ -453,7 +451,7 @@ export function CandidateInspectionModal({
                       <span>Vị trí tọa độ</span>
                     </div>
 
-                    <div className="grid grid-cols-3 gap-2 text-xs font-mono">
+                    <div className="grid grid-cols-2 gap-2 text-xs font-mono">
                       <div className="p-2 rounded-lg bg-white dark:bg-black/20 border border-gray-200/60 dark:border-white/5">
                         <span className="text-[10px] text-gray-400 font-sans block">Vĩ độ</span>
                         <span className="font-bold text-gray-900 dark:text-white mt-0.5 block truncate">
@@ -464,19 +462,6 @@ export function CandidateInspectionModal({
                         <span className="text-[10px] text-gray-400 font-sans block">Kinh độ</span>
                         <span className="font-bold text-gray-900 dark:text-white mt-0.5 block truncate">
                           {lng ? lng.toFixed(6) : '—'}
-                        </span>
-                      </div>
-                      <div className="p-2 rounded-lg bg-white dark:bg-black/20 border border-gray-200/60 dark:border-white/5">
-                        <span className="text-[10px] text-gray-400 font-sans block">Hướng nhìn</span>
-                        <span className="font-bold text-gray-900 dark:text-white mt-0.5 flex items-center gap-1 truncate">
-                          {direction != null ? (
-                            <>
-                              <NavigationArrow size={12} style={{ transform: `rotate(${direction}deg)` }} />
-                              {direction}°
-                            </>
-                          ) : (
-                            '—'
-                          )}
                         </span>
                       </div>
                     </div>

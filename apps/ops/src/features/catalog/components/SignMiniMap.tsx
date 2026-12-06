@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
-import { Plus, Minus, ArrowSquareOut, MapPin } from '@phosphor-icons/react'
+import { Plus, Minus, Crosshair } from '@phosphor-icons/react'
 import { useTheme } from '@/context/ThemeContext'
 import { setupLeafletDefaultIcons } from '@shared/map'
 
@@ -41,7 +41,6 @@ export function SignMiniMap({
   lng,
   title,
   heightClassName = 'h-[160px] sm:h-[180px]',
-  hideGoogleMapsLink = false,
 }: SignMiniMapProps) {
   const { isDark } = useTheme()
   const mapContainerRef = useRef<HTMLDivElement>(null)
@@ -110,49 +109,52 @@ export function SignMiniMap({
     <div className={`relative w-full rounded-xl overflow-hidden border border-gray-200 dark:border-white/10 ${heightClassName} bg-slate-100 dark:bg-black/40 shadow-2xs group`}>
       <div ref={mapContainerRef} className="w-full h-full z-0" />
 
-      {/* Floating GPS coordinates chip */}
-      <div className="absolute top-2 left-2 z-10 px-2 py-0.5 rounded-md bg-white/90 dark:bg-black/80 backdrop-blur-xs border border-gray-200/80 dark:border-white/10 text-[10px] font-mono text-gray-700 dark:text-gray-200 flex items-center gap-1 shadow-2xs pointer-events-none">
-        <MapPin size={11} className="text-[#EA4335]" weight="bold" />
-        <span>{validLat.toFixed(5)}°, {validLng.toFixed(5)}°</span>
-      </div>
-
-      {/* Floating Controls: Recenter, Zoom In/Out, Google Maps Link */}
-      <div className="absolute top-2 right-2 z-10 flex items-center gap-1">
+      {/* Bottom-right floating controls matching /product/map */}
+      <div className="absolute bottom-3 right-3 z-10 flex flex-col items-center gap-2 pointer-events-auto">
         <button
           type="button"
           onClick={handleRecenter}
-          className="w-6 h-6 rounded-md bg-white/90 dark:bg-black/80 hover:bg-white dark:hover:bg-black backdrop-blur-xs border border-gray-200/80 dark:border-white/10 text-gray-700 dark:text-gray-200 flex items-center justify-center text-[10px] shadow-2xs transition-colors cursor-pointer"
+          className={`w-9 h-9 rounded-2xl border flex items-center justify-center shadow-lg hover:shadow-xl transition-all cursor-pointer active:scale-95 ${
+            isDark
+              ? 'bg-[#071317] border-[#00c4de]/50 text-[#00c4de] hover:bg-[#0c1e24]'
+              : 'bg-white border-teal-400 text-[#007b8b] hover:bg-gray-50'
+          }`}
           title="Đưa về vị trí biển"
         >
-          <MapPin size={12} weight="bold" />
+          <Crosshair size={17} weight="bold" />
         </button>
-        <button
-          type="button"
-          onClick={handleZoomIn}
-          className="w-6 h-6 rounded-md bg-white/90 dark:bg-black/80 hover:bg-white dark:hover:bg-black backdrop-blur-xs border border-gray-200/80 dark:border-white/10 text-gray-700 dark:text-gray-200 flex items-center justify-center text-[10px] shadow-2xs transition-colors cursor-pointer"
-          title="Phóng to"
+
+        <div
+          className={`flex flex-col rounded-2xl border shadow-lg overflow-hidden ${
+            isDark
+              ? 'bg-[#071317] border-white/10 text-gray-100'
+              : 'bg-white border-gray-200 text-gray-800'
+          }`}
         >
-          <Plus size={11} weight="bold" />
-        </button>
-        <button
-          type="button"
-          onClick={handleZoomOut}
-          className="w-6 h-6 rounded-md bg-white/90 dark:bg-black/80 hover:bg-white dark:hover:bg-black backdrop-blur-xs border border-gray-200/80 dark:border-white/10 text-gray-700 dark:text-gray-200 flex items-center justify-center text-[10px] shadow-2xs transition-colors cursor-pointer"
-          title="Thu nhỏ"
-        >
-          <Minus size={11} weight="bold" />
-        </button>
-        {!hideGoogleMapsLink && (
-          <a
-            href={`https://www.google.com/maps?q=${validLat},${validLng}`}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="w-6 h-6 rounded-md bg-white/90 dark:bg-black/80 hover:bg-white dark:hover:bg-black backdrop-blur-xs border border-gray-200/80 dark:border-white/10 text-[#007b8b] dark:text-[#00c4de] flex items-center justify-center text-[10px] shadow-2xs transition-colors cursor-pointer"
-            title="Mở Google Maps"
+          <button
+            type="button"
+            onClick={handleZoomIn}
+            className={`w-9 h-8 flex items-center justify-center transition-colors cursor-pointer active:bg-gray-200 dark:active:bg-white/20 ${
+              isDark ? 'hover:bg-white/10' : 'hover:bg-gray-100'
+            }`}
+            title="Phóng to"
           >
-            <ArrowSquareOut size={12} weight="bold" />
-          </a>
-        )}
+            <Plus size={15} weight="bold" />
+          </button>
+
+          <div className={`w-full h-px ${isDark ? 'bg-white/10' : 'bg-gray-200'}`} />
+
+          <button
+            type="button"
+            onClick={handleZoomOut}
+            className={`w-9 h-8 flex items-center justify-center transition-colors cursor-pointer active:bg-gray-200 dark:active:bg-white/20 ${
+              isDark ? 'hover:bg-white/10' : 'hover:bg-gray-100'
+            }`}
+            title="Thu nhỏ"
+          >
+            <Minus size={15} weight="bold" />
+          </button>
+        </div>
       </div>
     </div>
   )

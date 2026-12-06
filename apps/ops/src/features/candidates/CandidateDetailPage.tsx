@@ -4,11 +4,18 @@ import { useTranslation } from 'react-i18next'
 import {
   ArrowsClockwise,
   ArrowSquareOut,
+  CalendarBlank,
   Check,
+  CheckCircle,
   CircleNotch,
   Clock,
   Copy,
+  Hash,
   MapPin,
+  ShieldCheck,
+  Sparkle,
+  Tag,
+  User,
   X,
 } from '@phosphor-icons/react'
 import { useToast } from '@/context/ToastContext'
@@ -35,8 +42,19 @@ const RECAPTURE_REASONS = [
   { value: 'OTHER', label: 'Lý do khác' },
 ]
 
-function getSavedReturnUrl(stateBackTo?: string): string {
-  if (stateBackTo && stateBackTo.startsWith('/candidates')) return stateBackTo
+function getSavedReturnUrl(stateBackTo?: string, isBountyBoard?: boolean): string {
+  if (stateBackTo && (stateBackTo.startsWith('/candidates') || stateBackTo.startsWith('/bounty-board'))) {
+    return stateBackTo
+  }
+  if (isBountyBoard) {
+    try {
+      const saved = sessionStorage.getItem('stm_ops_bounty_board_return')
+      if (saved && saved.startsWith('/bounty-board')) return saved
+    } catch {
+      // Ignore storage errors
+    }
+    return '/bounty-board'
+  }
   try {
     const saved = sessionStorage.getItem(CANDIDATES_RETURN_STORAGE_KEY)
     if (saved && saved.startsWith('/candidates')) return saved
@@ -96,7 +114,8 @@ function formatDate(dateStr?: string | Date): string {
 }
 
 export default function CandidateDetailPage() {
-  const { id } = useParams<{ id: string }>()
+  const { id: routeId, targetId } = useParams<{ id?: string; targetId?: string }>()
+  const id = routeId || targetId
   const navigate = useNavigate()
   const location = useLocation()
   const { i18n } = useTranslation('ops')
@@ -104,7 +123,7 @@ export default function CandidateDetailPage() {
   const { success, error } = useToast()
 
   const stateObj = location.state as { backTo?: string } | null
-  const backUrl = getSavedReturnUrl(stateObj?.backTo)
+  const backUrl = getSavedReturnUrl(stateObj?.backTo, location.pathname.startsWith('/bounty-board'))
 
   const [isLoading, setIsLoading] = useState<boolean>(true)
   const [data, setData] = useState<CandidateDetailResponse | null>(null)
@@ -247,12 +266,9 @@ export default function CandidateDetailPage() {
     Number.isFinite(lat) &&
     Number.isFinite(lng) &&
     (lat !== 0 || lng !== 0)
-  const direction = locationContext?.direction ?? null
-  const displayLocation =
-    locationContext?.displayLocation ||
-    (hasValidLocation ? `${lat!.toFixed(5)}, ${lng!.toFixed(5)}` : '—')
-  const nearbyRoad = locationContext?.nearbyRoad
-  const fullLocationText = nearbyRoad ? `${nearbyRoad} • ${displayLocation}` : displayLocation
+  const fullLocationText = hasValidLocation
+    ? `${lat!.toFixed(5)}, ${lng!.toFixed(5)}`
+    : locationContext?.nearbyRoad || locationContext?.displayLocation || '—'
 
   const surveyorId =
     candidate.surveyor?.id || submission?.surveyor_id || (submission as any)?.surveyorId
@@ -283,7 +299,7 @@ export default function CandidateDetailPage() {
               ← Quay lại
             </button>
             <span className="text-base sm:text-lg font-extrabold text-gray-900 dark:text-white">
-              {isEn ? 'Moderation Details' : 'Chi tiết kiểm duyệt'}
+              {isEn ? 'Sign Moderation Task Details' : 'Chi tiết nhiệm vụ kiểm duyệt biển báo'}
             </span>
           </div>
 
@@ -395,14 +411,22 @@ export default function CandidateDetailPage() {
             </div>
 
             {/* Right Column: Info, Top 5 AI, Reviews */}
-            <div className="lg:col-span-7 space-y-5">
-              {/* Info Card */}
-              <div className="rounded-xl border border-gray-200/80 dark:border-white/10 bg-gray-50/50 dark:bg-white/[0.02] divide-y divide-gray-200/60 dark:divide-white/5 text-xs">
-                <div className="flex items-center justify-between gap-4 py-2.5 px-4">
-                  <span className="text-gray-500 dark:text-gray-400 shrink-0">Biển báo</span>
-                  <div className="flex items-center gap-2 min-w-0">
+            <div className="lg:col-span-7 space-y-4">
+              <div className="space-y-2">
+                <h2 className="text-xs font-mono font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">
+                  {isEn ? 'Task information' : 'Thông tin nhiệm vụ'}
+                </h2>
+
+                {/* Info Card (Aligned with AdminEscalationDetailPage) */}
+              <div className="rounded-xl border border-gray-200/80 dark:border-white/10 bg-gray-50/50 dark:bg-white/[0.02] divide-y divide-gray-200/60 dark:divide-white/5 text-[11px] font-mono">
+                <div className="flex items-center justify-between gap-4 py-2 px-3 text-gray-500 dark:text-gray-400">
+                  <span className="flex items-center gap-1.5 shrink-0">
+                    <Tag size={12} className="text-gray-400 shrink-0" />
+                    <span>Biển báo:</span>
+                  </span>
+                  <div className="flex items-center gap-2 min-w-0 font-sans text-xs">
                     {signGraphicEntry && (
-                      <div className="w-6 h-6 shrink-0">
+                      <div className="w-5 h-5 shrink-0">
                         <TrafficSignGraphic
                           sign={signGraphicEntry}
                           className="w-full h-full object-contain"
@@ -420,11 +444,14 @@ export default function CandidateDetailPage() {
                   </div>
                 </div>
 
-                <div className="flex items-center justify-between gap-4 py-2.5 px-4">
-                  <span className="text-gray-500 dark:text-gray-400 shrink-0">Mã ứng viên</span>
+                <div className="flex items-center justify-between gap-4 py-2 px-3 text-gray-500 dark:text-gray-400">
+                  <span className="flex items-center gap-1.5 shrink-0">
+                    <Hash size={12} className="text-[#007b8b] dark:text-[#00c4de] shrink-0" />
+                    <span>Mã ứng viên:</span>
+                  </span>
                   <div className="flex items-center gap-1.5 min-w-0 font-mono">
-                    <span className="text-gray-700 dark:text-gray-300 select-all truncate">
-                      {candidate.id}
+                    <span className="font-bold text-[#007b8b] dark:text-[#00c4de] select-all truncate">
+                      #{candidate.id}
                     </span>
                     <button
                       type="button"
@@ -433,7 +460,7 @@ export default function CandidateDetailPage() {
                         setCopiedId(true)
                         setTimeout(() => setCopiedId(false), 2000)
                       }}
-                      className="p-0.5 rounded text-gray-400 hover:text-gray-700 dark:hover:text-white cursor-pointer shrink-0 transition-colors"
+                      className="p-0.5 rounded text-gray-400 hover:text-[#007b8b] dark:hover:text-[#00c4de] cursor-pointer shrink-0 transition-colors"
                       title="Sao chép UUID"
                     >
                       {copiedId ? <Check size={12} className="text-emerald-500" /> : <Copy size={12} />}
@@ -441,28 +468,45 @@ export default function CandidateDetailPage() {
                   </div>
                 </div>
 
-                <div className="flex items-center justify-between gap-4 py-2.5 px-4">
-                  <span className="text-gray-500 dark:text-gray-400 shrink-0">Trạng thái</span>
-                  <span className={`font-semibold ${statusConfig.textClass}`}>
+                <div className="flex items-center justify-between gap-4 py-2 px-3 text-gray-500 dark:text-gray-400">
+                  <span className="flex items-center gap-1.5 shrink-0">
+                    <MapPin size={12} className="text-gray-400 shrink-0" />
+                    <span>Vị trí:</span>
+                  </span>
+                  <span className="text-gray-700 dark:text-gray-300 select-all truncate">
+                    {fullLocationText}
+                  </span>
+                </div>
+
+                <div className="flex items-center justify-between gap-4 py-2 px-3 text-gray-500 dark:text-gray-400">
+                  <span className="flex items-center gap-1.5 shrink-0">
+                    <ShieldCheck size={12} className="text-gray-400 shrink-0" />
+                    <span>Trạng thái:</span>
+                  </span>
+                  <span className={`font-sans text-xs font-semibold ${statusConfig.textClass}`}>
                     {statusConfig.label}
                   </span>
                 </div>
 
                 {confidencePercent !== null && (
-                  <div className="flex items-center justify-between gap-4 py-2.5 px-4">
-                    <span className="text-gray-500 dark:text-gray-400 shrink-0">Độ tin cậy AI</span>
-                    <span className="font-mono font-semibold text-gray-900 dark:text-white">
+                  <div className="flex items-center justify-between gap-4 py-2 px-3 text-gray-500 dark:text-gray-400">
+                    <span className="flex items-center gap-1.5 shrink-0">
+                      <Sparkle size={12} className="text-gray-400 shrink-0" />
+                      <span>Độ tin cậy AI:</span>
+                    </span>
+                    <span className="font-semibold text-gray-800 dark:text-gray-200">
                       {confidencePercent}%
                     </span>
                   </div>
                 )}
 
-                <div className="flex items-center justify-between gap-4 py-2.5 px-4">
-                  <span className="text-gray-500 dark:text-gray-400 shrink-0">Người gửi</span>
-                  <div className="flex items-center gap-3 min-w-0">
+                <div className="flex items-center justify-between gap-4 py-2 px-3 text-gray-500 dark:text-gray-400">
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    <User size={12} className="text-gray-400 shrink-0" />
                     {surveyorId ? (
                       <UserIdentityButton
                         userId={String(surveyorId)}
+                        prefix="Người gửi"
                         initialUser={
                           candidate.surveyor
                             ? {
@@ -475,36 +519,27 @@ export default function CandidateDetailPage() {
                         onOpenProfile={(uid, summary) => setInspectingUser({ id: uid, summary })}
                       />
                     ) : (
-                      <span className="font-semibold text-gray-900 dark:text-white">
-                        {surveyorName}
+                      <span className="truncate">
+                        Người gửi:{' '}
+                        <span className="text-gray-700 dark:text-gray-200 font-semibold">
+                          {surveyorName}
+                        </span>
                       </span>
                     )}
-                    <span className="text-gray-400 font-mono">
-                      {formatDate(candidate.createdAt || submission?.captured_at)}
-                    </span>
                   </div>
-                </div>
-
-                <div className="flex items-center justify-between gap-4 py-2.5 px-4">
-                  <span className="text-gray-500 dark:text-gray-400 shrink-0">Vị trí</span>
-                  <div className="flex items-center gap-2 min-w-0">
-                    <span className="text-gray-800 dark:text-gray-200 truncate">
-                      {fullLocationText}
-                    </span>
-                    {direction != null && (
-                      <span className="font-mono text-gray-500 dark:text-gray-400 shrink-0">
-                        · {direction}°
-                      </span>
-                    )}
+                  <div className="flex items-center gap-1 text-gray-400 shrink-0">
+                    <CalendarBlank size={12} />
+                    <span>{formatDate(candidate.createdAt || submission?.captured_at)}</span>
                   </div>
                 </div>
 
                 {(isWaitingForGps || data?.voteCount != null) && (
-                  <div className="flex items-center justify-between gap-4 py-2.5 px-4">
-                    <span className="text-gray-500 dark:text-gray-400 shrink-0">
-                      {isWaitingForGps ? 'Xác thực GPS' : 'Biểu quyết'}
+                  <div className="flex items-center justify-between gap-4 py-2 px-3 text-gray-500 dark:text-gray-400">
+                    <span className="flex items-center gap-1.5 shrink-0">
+                      <CheckCircle size={12} className="text-gray-400 shrink-0" />
+                      <span>{isWaitingForGps ? 'Xác thực GPS:' : 'Biểu quyết:'}</span>
                     </span>
-                    <span className="font-mono font-semibold text-gray-900 dark:text-white">
+                    <span className="font-semibold text-gray-800 dark:text-gray-200">
                       {isWaitingForGps
                         ? `${gpsVotesCount} / ${requiredGpsCount} lượt`
                         : `${data?.voteCount ?? 0} phiếu`}
@@ -512,14 +547,16 @@ export default function CandidateDetailPage() {
                   </div>
                 )}
               </div>
+              </div>
 
               {/* AI Top 5 */}
               {possibleSigns.length > 0 && (
-                <div className="space-y-2">
-                  <h2 className="text-xs font-mono font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">
-                    Gợi ý từ AI
-                  </h2>
-                  <div className="rounded-xl border border-gray-200/80 dark:border-white/10 divide-y divide-gray-100 dark:divide-white/5 overflow-hidden text-xs">
+                <div className="space-y-1.5">
+                  <span className="text-[11px] font-semibold text-gray-500 dark:text-gray-400 flex items-center gap-1.5">
+                    <Sparkle size={12} className="text-gray-400 shrink-0" />
+                    <span>{isEn ? 'AI Suggestions:' : 'Gợi ý từ AI:'}</span>
+                  </span>
+                  <div className="rounded-xl border border-gray-200/80 dark:border-white/10 bg-gray-50/50 dark:bg-white/[0.02] divide-y divide-gray-200/60 dark:divide-white/5 overflow-hidden text-[11px] font-mono">
                     {possibleSigns.slice(0, 1).map((p: any, idx: number) => {
                       const pCode = p.standardCode || p.signCode || '—'
                       const pName = p.nameVi || p.nameEn || pCode
@@ -527,20 +564,18 @@ export default function CandidateDetailPage() {
                       return (
                         <div
                           key={idx}
-                          className={`flex items-center justify-between gap-3 py-2 px-3.5 ${
-                            idx === 0
-                              ? 'bg-[#007b8b]/5 dark:bg-[#00c4de]/10 font-semibold'
-                              : 'bg-white dark:bg-transparent'
-                          }`}
+                          className="flex items-center justify-between gap-3 py-2 px-3"
                         >
-                          <div className="flex items-center gap-2.5 min-w-0">
-                            <span className="font-mono text-gray-400 w-4 shrink-0">{idx + 1}.</span>
-                            <span className="font-mono font-bold text-[#007b8b] dark:text-[#00c4de] shrink-0">
+                          <div className="flex items-center gap-2 min-w-0">
+                            <span className="text-gray-400 w-4 shrink-0">{idx + 1}.</span>
+                            <span className="font-bold text-[#007b8b] dark:text-[#00c4de] shrink-0">
                               {pCode}
                             </span>
-                            <span className="text-gray-900 dark:text-white truncate">{pName}</span>
+                            <span className="font-sans text-xs font-medium text-gray-900 dark:text-white truncate">
+                              {pName}
+                            </span>
                           </div>
-                          <span className="font-mono font-semibold text-gray-700 dark:text-gray-300 shrink-0">
+                          <span className="font-semibold text-gray-800 dark:text-gray-200 shrink-0">
                             {pConf}%
                           </span>
                         </div>
@@ -552,11 +587,12 @@ export default function CandidateDetailPage() {
 
               {/* Reviewer Votes */}
               {Array.isArray(candidate.reviews) && candidate.reviews.length > 0 && (
-                <div className="space-y-2">
-                  <h2 className="text-xs font-mono font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">
-                    Đánh giá từ Reviewer
-                  </h2>
-                  <div className="rounded-xl border border-gray-200/80 dark:border-white/10 divide-y divide-gray-100 dark:divide-white/5 overflow-hidden text-xs">
+                <div className="space-y-1.5">
+                  <span className="text-[11px] font-semibold text-gray-500 dark:text-gray-400 flex items-center gap-1.5">
+                    <CheckCircle size={12} className="text-gray-400 shrink-0" />
+                    <span>{isEn ? 'Reviewer Votes:' : 'Đánh giá từ Reviewer:'}</span>
+                  </span>
+                  <div className="rounded-xl border border-gray-200/80 dark:border-white/10 bg-gray-50/50 dark:bg-white/[0.02] divide-y divide-gray-200/60 dark:divide-white/5 overflow-hidden text-[11px] font-mono">
                     {candidate.reviews.map((rev: any) => {
                       const revId = rev.reviewer?.id || rev.reviewerId
                       const revName = rev.reviewer?.fullName || rev.reviewerName || 'Reviewer'
@@ -564,9 +600,10 @@ export default function CandidateDetailPage() {
                       return (
                         <div
                           key={rev.id}
-                          className="flex items-center justify-between gap-3 py-2.5 px-3.5 bg-gray-50/50 dark:bg-white/[0.02]"
+                          className="flex items-center justify-between gap-3 py-2 px-3"
                         >
-                          <div className="min-w-0">
+                          <div className="flex items-center gap-1.5 min-w-0">
+                            <User size={12} className="text-gray-400 shrink-0" />
                             {revId ? (
                               <UserIdentityButton
                                 userId={String(revId)}
@@ -580,19 +617,20 @@ export default function CandidateDetailPage() {
                                 }
                               />
                             ) : (
-                              <span className="font-semibold text-gray-900 dark:text-white">
+                              <span className="font-semibold text-gray-900 dark:text-white truncate">
                                 {revName}
                               </span>
                             )}
                           </div>
                           <div className="flex items-center gap-3 shrink-0">
                             {revTime && (
-                              <span className="text-[11px] font-mono tabular-nums text-gray-400 dark:text-gray-500">
-                                {formatDate(revTime)}
-                              </span>
+                              <div className="flex items-center gap-1 text-gray-400 dark:text-gray-500 tabular-nums">
+                                <CalendarBlank size={12} />
+                                <span>{formatDate(revTime)}</span>
+                              </div>
                             )}
                             <span
-                              className={`font-semibold text-right min-w-[54px] ${
+                              className={`font-sans text-xs font-semibold text-right min-w-[54px] ${
                                 rev.vote === 1
                                   ? 'text-emerald-700 dark:text-emerald-400'
                                   : rev.vote === -1

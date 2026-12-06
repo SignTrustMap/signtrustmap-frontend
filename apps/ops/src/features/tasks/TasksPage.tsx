@@ -1,16 +1,13 @@
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { useToast } from '@/context/ToastContext';
 import { Pagination } from '@/components/common/Pagination';
+import { usePersistedPageSize, STANDARD_PAGE_SIZE_OPTIONS } from '@shared/ui';
 import { DataFilterBar } from '@/components/common/DataFilterBar';
 import PageHeader from '@/components/common/PageHeader';
-import { ModalPortal } from '@/components/common/ModalPortal';
 import CustomSelect from '@/components/common/CustomSelect';
 import {
   ArrowsClockwise,
-  X,
-  Plus,
   CircleNotch,
 } from '@phosphor-icons/react';
 import { TrafficSignGraphic } from '@/features/catalog/components/TrafficSignGraphic';
@@ -29,7 +26,6 @@ export default function TasksPage() {
   const location = useLocation();
   const { t, i18n } = useTranslation('ops');
   const isEn = i18n.language?.startsWith('en');
-  const { success, error } = useToast();
 
   const [tasks, setTasks] = useState<ExtendedRevalidationTask[]>([]);
   const [totalCount, setTotalCount] = useState<number>(0);
@@ -41,14 +37,7 @@ export default function TasksPage() {
   const [selectedSort, setSelectedSort] = useState<'newest' | 'urgency' | 'reward_desc'>('newest');
   const [searchQuery, setSearchQuery] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
-  const [pageSize, setPageSize] = useState(10);
-
-  // Create Task Modal State
-  const [isCreateModalOpen, setIsCreateModalOpen] = useState<boolean>(false);
-  const [newSignId, setNewSignId] = useState('');
-  const [newTaskPriority, setNewTaskPriority] = useState<'LOW' | 'MEDIUM' | 'HIGH'>('HIGH');
-  const [newTaskBounty, setNewTaskBounty] = useState(20);
-  const [isCreatingTask, setIsCreatingTask] = useState(false);
+  const [pageSize, setPageSize] = usePersistedPageSize('ops:tasks');
 
   // Fetch tasks from live NestJS backend (/api/v1/revalidation/tasks)
   const fetchTasks = useCallback(async () => {
@@ -113,16 +102,6 @@ export default function TasksPage() {
 
   // Keyboard accessibility: ESC to close create modal
   useEffect(() => {
-    function handleKeyDown(e: KeyboardEvent) {
-      if (e.key === 'Escape' && isCreateModalOpen) {
-        setIsCreateModalOpen(false);
-      }
-    }
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isCreateModalOpen]);
-
-  useEffect(() => {
     setCurrentPage(1);
   }, [activeTab, searchQuery]);
 
@@ -147,44 +126,12 @@ export default function TasksPage() {
       } catch {
         // Ignore storage errors
       }
-      navigate(`/tasks/${task.id}`, {
+      navigate(`/revalidation-tasks/${task.id}`, {
         state: { task, backTo: currentListUrl },
       });
     },
     [location.pathname, location.search, navigate],
   );
-
-  // Create new revalidation task via POST /revalidation/tasks
-  async function handleCreateTask(e: React.FormEvent) {
-    e.preventDefault();
-    const trimmedSignId = newSignId.trim();
-    if (!trimmedSignId) return;
-
-    setIsCreatingTask(true);
-    try {
-      await revalidationService.createTask({
-        verifiedSignId: trimmedSignId,
-        priority: newTaskPriority,
-        rewardCredits: newTaskBounty,
-      });
-
-      setIsCreateModalOpen(false);
-      setNewSignId('');
-      setNewTaskPriority('HIGH');
-      setNewTaskBounty(20);
-      success(isEn ? 'Revalidation task created' : 'Đã tạo nhiệm vụ mới');
-      await fetchTasks();
-      window.dispatchEvent(new CustomEvent('stm:refresh-badges'));
-    } catch (err: any) {
-      error(
-        err?.response?.data?.message ||
-          err?.message ||
-          (isEn ? 'Unable to create task' : 'Không thể tạo nhiệm vụ'),
-      );
-    } finally {
-      setIsCreatingTask(false);
-    }
-  }
 
   // Filter & sort tasks client-side
   const filteredTasks = useMemo(() => {
@@ -214,31 +161,20 @@ export default function TasksPage() {
     <div className="p-6 sm:p-8 w-full max-w-[1680px] mx-auto space-y-6 animate-in fade-in duration-200">
       {/* Header */}
       <PageHeader
-        title={t('tasks.title', isEn ? 'Revalidation Tasks' : 'Nhiệm vụ tái kiểm tra')}
+        title={t('tasks.title', isEn ? 'Revalidation Tasks' : 'Nhiệm vụ tái thẩm định')}
         actions={
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              disabled={isLoading}
-              onClick={fetchTasks}
-              className="p-2 border border-neutral-200 dark:border-white/15 bg-white dark:bg-white/5 hover:bg-neutral-50 dark:hover:bg-white/10 text-neutral-700 dark:text-neutral-200 rounded-xl transition-colors cursor-pointer shrink-0 disabled:opacity-50"
-              title={isEn ? 'Refresh' : 'Làm mới danh sách'}
-            >
-              <ArrowsClockwise
-                size={16}
-                weight="bold"
-                className={isLoading ? 'animate-spin' : ''}
-              />
-            </button>
-            <button
-              type="button"
-              onClick={() => setIsCreateModalOpen(true)}
-              className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#007b8b] hover:bg-[#00606d] text-white text-xs font-bold rounded-xl shadow-xs transition-all cursor-pointer shrink-0"
-            >
-              <Plus size={15} weight="bold" />
-              <span>{t('tasks.btn_create_task', isEn ? 'Create task' : 'Tạo nhiệm vụ')}</span>
-            </button>
-          </div>
+          <button
+            type="button"
+            disabled={isLoading}
+            onClick={fetchTasks}
+            className="inline-flex items-center gap-2 px-3.5 py-2 text-xs sm:text-sm font-semibold text-gray-700 dark:text-gray-300 bg-white dark:bg-[#071317] border border-[#E8E4E3] dark:border-white/10 hover:bg-gray-50 dark:hover:bg-white/5 rounded-xl transition-all cursor-pointer disabled:opacity-50"
+          >
+            <ArrowsClockwise
+              size={16}
+              className={isLoading ? 'animate-spin' : ''}
+            />
+            <span>{isEn ? 'Refresh' : 'Làm mới'}</span>
+          </button>
         }
       />
 
@@ -395,7 +331,7 @@ export default function TasksPage() {
                       </td>
 
                       <td className="py-3.5 px-4 text-right font-mono font-semibold text-gray-900 dark:text-gray-100 whitespace-nowrap">
-                        +{task.rewardCredits} credits
+                        +{task.rewardCredits}
                       </td>
 
                       <td
@@ -429,105 +365,10 @@ export default function TasksPage() {
               setPageSize(newSize);
               setCurrentPage(1);
             }}
-            pageSizeOptions={[5, 10, 20]}
+            pageSizeOptions={STANDARD_PAGE_SIZE_OPTIONS}
           />
         </div>
       </div>
-
-      {/* ─── MODAL: TẠO NHIỆM VỤ TÁI KIỂM ĐỊNH MỚI ─────────────────── */}
-      {isCreateModalOpen && (
-        <ModalPortal>
-          <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in">
-            <div className="bg-white dark:bg-[#0A171C] border border-gray-200 dark:border-white/15 rounded-2xl p-6 max-w-md w-full shadow-2xl space-y-4">
-              <div className="flex justify-between items-center border-b border-gray-100 dark:border-white/10 pb-3">
-                <h3 className="font-bold text-gray-900 dark:text-white text-base">
-                  {t('tasks.btn_create_task', isEn ? 'Create task' : 'Tạo nhiệm vụ')}
-                </h3>
-                <button
-                  type="button"
-                  onClick={() => setIsCreateModalOpen(false)}
-                  className="text-gray-400 hover:text-gray-600 dark:hover:text-white cursor-pointer"
-                >
-                  <X size={18} />
-                </button>
-              </div>
-
-              <form onSubmit={handleCreateTask} className="space-y-4 text-xs">
-                <div>
-                  <label className="block text-gray-600 dark:text-gray-300 font-medium mb-1">
-                    {isEn ? 'Verified sign ID' : 'ID biển báo'}
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={newSignId}
-                    onChange={(e) => setNewSignId(e.target.value)}
-                    placeholder="8bc1a80f-0fce-5f7c-af12-61dc2ed15296"
-                    className="w-full p-2.5 bg-gray-50 dark:bg-black/40 border border-gray-200 dark:border-white/10 rounded-xl font-mono text-xs focus:outline-none focus:border-[#007b8b]"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-gray-600 dark:text-gray-300 font-medium mb-1">
-                    {isEn ? 'Priority' : 'Mức độ ưu tiên'}
-                  </label>
-                  <CustomSelect
-                    value={newTaskPriority}
-                    onChange={(val) => setNewTaskPriority(val as 'LOW' | 'MEDIUM' | 'HIGH')}
-                    className="w-full"
-                    buttonClassName="w-full"
-                    options={[
-                      { value: 'HIGH', label: isEn ? 'High' : 'Cao' },
-                      { value: 'MEDIUM', label: isEn ? 'Medium' : 'Trung bình' },
-                      { value: 'LOW', label: isEn ? 'Low' : 'Thấp' },
-                    ]}
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-gray-600 dark:text-gray-300 font-medium mb-1">
-                    {isEn ? 'Reward credits' : 'Số credits thưởng'}
-                  </label>
-                  <input
-                    type="number"
-                    min={1}
-                    max={500}
-                    value={newTaskBounty}
-                    onChange={(e) => setNewTaskBounty(Number(e.target.value))}
-                    className="w-full p-2.5 bg-gray-50 dark:bg-black/40 border border-gray-200 dark:border-white/10 rounded-xl font-mono text-xs focus:outline-none focus:border-[#007b8b]"
-                  />
-                </div>
-
-                <div className="flex justify-end gap-2 pt-2 border-t border-gray-100 dark:border-white/10">
-                  <button
-                    type="button"
-                    onClick={() => setIsCreateModalOpen(false)}
-                    className="px-4 py-2 rounded-xl text-xs font-semibold text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-white/5 cursor-pointer"
-                  >
-                    {isEn ? 'Cancel' : 'Hủy'}
-                  </button>
-                  <button
-                    type="submit"
-                    disabled={isCreatingTask || !newSignId.trim()}
-                    className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#007b8b] hover:bg-[#00606d] disabled:opacity-50 text-white text-xs font-bold rounded-xl shadow-xs cursor-pointer transition-all"
-                  >
-                    {isCreatingTask ? <CircleNotch size={14} className="animate-spin" /> : null}
-                    <span>
-                      {isCreatingTask
-                        ? isEn
-                          ? 'Creating...'
-                          : 'Đang tạo...'
-                        : isEn
-                          ? 'Create task'
-                          : 'Tạo nhiệm vụ'}
-                    </span>
-                  </button>
-                </div>
-              </form>
-            </div>
-          </div>
-        </ModalPortal>
-      )}
     </div>
   );
 }

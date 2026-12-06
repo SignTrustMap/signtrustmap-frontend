@@ -48,6 +48,11 @@ export const API_ENDPOINTS = {
     TASK_HISTORY_DETAIL: (taskId: string) => `/api/v1/admin/tasks/${encodeURIComponent(taskId)}/history`,
   },
 
+  // ── Admin Bounty Board ────────────────────────────────────────────
+  BOUNTY_BOARD: {
+    LIST: '/api/v1/admin/bounty-board',
+  },
+
   // ── GIS Spatial Data Export ───────────────────────────────────────
   EXPORTS: {
     SIGNS: (format: string = 'geojson', status?: string) =>

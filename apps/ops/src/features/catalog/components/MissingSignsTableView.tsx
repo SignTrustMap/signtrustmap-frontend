@@ -230,7 +230,7 @@ export function MissingSignsTableView({
           pageSize={pageSize}
           onPageChange={onPageChange}
           onPageSizeChange={onPageSizeChange}
-          pageSizeOptions={[5, 10, 20]}
+          pageSizeOptions={[10, 20, 50]}
         />
       </div>
     </div>

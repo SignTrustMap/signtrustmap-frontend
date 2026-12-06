@@ -3,6 +3,7 @@ import { useNavigate, useLocation } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useSidebar } from '@/context/SidebarContext'
 import { DataFilterBar } from '@/components/common/DataFilterBar'
+import { usePersistedPageSize } from '@shared/ui'
 import PageHeader from '@/components/common/PageHeader'
 import CustomSelect, { type OptionItem } from '@/components/common/CustomSelect'
 import { Funnel, ArrowsClockwise, CircleNotch } from '@phosphor-icons/react'
@@ -73,7 +74,7 @@ export default function MissingSignsPage() {
     'newest' | 'oldest' | 'confidence_asc' | 'confidence_desc' | 'name_asc' | 'name_desc'
   >('newest')
   const [currentPage, setCurrentPage] = useState(1)
-  const [pageSize, setPageSize] = useState(10)
+  const [pageSize, setPageSize] = usePersistedPageSize('ops:new-types')
 
   useEffect(() => {
     const normalized = searchQuery.trim().replace(/^#+/, '').trim()
@@ -339,10 +340,10 @@ export default function MissingSignsPage() {
             type="button"
             disabled={isLoading}
             onClick={fetchReports}
-            className="p-2 border border-gray-200 dark:border-white/15 bg-white dark:bg-white/5 hover:bg-gray-50 dark:hover:bg-white/10 text-gray-700 dark:text-gray-200 rounded-xl transition-colors cursor-pointer shrink-0 disabled:opacity-50 shadow-2xs"
-            title={isEn ? 'Refresh' : 'Làm mới dữ liệu'}
+            className="inline-flex items-center gap-2 px-3.5 py-2 text-xs sm:text-sm font-semibold text-gray-700 dark:text-gray-300 bg-white dark:bg-[#071317] border border-[#E8E4E3] dark:border-white/10 hover:bg-gray-50 dark:hover:bg-white/5 rounded-xl transition-all cursor-pointer disabled:opacity-50"
           >
-            <ArrowsClockwise size={16} weight="bold" className={isLoading ? 'animate-spin' : ''} />
+            <ArrowsClockwise size={16} className={isLoading ? 'animate-spin' : ''} />
+            <span>{isEn ? 'Refresh' : 'Làm mới'}</span>
           </button>
         }
       />

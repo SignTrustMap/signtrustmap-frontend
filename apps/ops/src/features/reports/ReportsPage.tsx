@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { useSidebar } from '@/context/SidebarContext'
 import { useToast } from '@/context/ToastContext'
 import { DataFilterBar } from '@/components/common/DataFilterBar'
+import { usePersistedPageSize } from '@shared/ui'
 import PageHeader from '@/components/common/PageHeader'
 import CustomSelect, { type OptionItem } from '@/components/common/CustomSelect'
 import {
@@ -75,7 +76,7 @@ export default function ReportsPage() {
   const [selectedPriority, setSelectedPriority] = useState<string>('all')
   const [selectedReport, setSelectedReport] = useState<SignReportItem | null>(null)
   const [currentPage, setCurrentPage] = useState(1)
-  const [pageSize, setPageSize] = useState(10)
+  const [pageSize, setPageSize] = usePersistedPageSize('ops:reports')
 
   const loadCases = useCallback(async () => {
     setIsLoading(true)

@@ -3,6 +3,7 @@ import { useNavigate, useLocation } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useToast } from '@/context/ToastContext'
 import { Pagination } from '@/components/common/Pagination'
+import { usePersistedPageSize, STANDARD_PAGE_SIZE_OPTIONS } from '@shared/ui'
 import { DataFilterBar } from '@/components/common/DataFilterBar'
 import PageHeader from '@/components/common/PageHeader'
 import CustomSelect from '@/components/common/CustomSelect'
@@ -54,7 +55,7 @@ export default function AdminEscalationsPage() {
   const [statusFilter, setStatusFilter] = useState('all')
   const [selectedSort, setSelectedSort] = useState<'newest' | 'oldest' | 'a_z' | 'z_a'>('newest')
   const [currentPage, setCurrentPage] = useState(1)
-  const [pageSize, setPageSize] = useState(10)
+  const [pageSize, setPageSize] = usePersistedPageSize('ops:escalations')
 
   // Debounce search query so backend calls remain smooth
   useEffect(() => {
@@ -242,10 +243,10 @@ export default function AdminEscalationsPage() {
             type="button"
             disabled={isLoading}
             onClick={fetchCases}
-            className="p-2 border border-neutral-200 dark:border-white/15 bg-white dark:bg-white/5 hover:bg-neutral-50 dark:hover:bg-white/10 text-neutral-700 dark:text-neutral-200 rounded-xl transition-colors cursor-pointer shrink-0 disabled:opacity-50"
-            title={isEn ? 'Refresh list' : 'Làm mới danh sách'}
+            className="inline-flex items-center gap-2 px-3.5 py-2 text-xs sm:text-sm font-semibold text-gray-700 dark:text-gray-300 bg-white dark:bg-[#071317] border border-[#E8E4E3] dark:border-white/10 hover:bg-gray-50 dark:hover:bg-white/5 rounded-xl transition-all cursor-pointer disabled:opacity-50"
           >
-            <ArrowsClockwise size={16} weight="bold" className={isLoading ? 'animate-spin' : ''} />
+            <ArrowsClockwise size={16} className={isLoading ? 'animate-spin' : ''} />
+            <span>{isEn ? 'Refresh' : 'Làm mới'}</span>
           </button>
         }
       />
@@ -429,7 +430,7 @@ export default function AdminEscalationsPage() {
               setPageSize(newSize)
               setCurrentPage(1)
             }}
-            pageSizeOptions={[5, 10, 20]}
+            pageSizeOptions={STANDARD_PAGE_SIZE_OPTIONS}
           />
         </div>
       </div>

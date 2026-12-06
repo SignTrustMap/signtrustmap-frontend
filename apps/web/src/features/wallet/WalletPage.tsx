@@ -21,6 +21,7 @@ import {
   type MissionsOverviewResponse,
 } from '@/api/services/daily-tasks.service'
 import { Pagination } from '@/components/common/Pagination'
+import { usePersistedPageSize, STANDARD_PAGE_SIZE_OPTIONS } from '@shared/ui'
 import { PageHeader } from '@/components/common/PageHeader'
 import { PaymentCheckoutModal } from './components/PaymentCheckoutModal'
 
@@ -53,7 +54,7 @@ export default function WalletPage() {
   const [totalTransactions, setTotalTransactions] = useState<number>(0)
   const [isLoadingTx, setIsLoadingTx] = useState(false)
   const [currentPage, setCurrentPage] = useState(1)
-  const [pageSize, setPageSize] = useState(10)
+  const [pageSize, setPageSize] = usePersistedPageSize('web:wallet')
   const [txFilter, setTxFilter] = useState<TransactionFilter>('ALL')
 
   // ─── Daily Contributor Tasks & Missions State ─────────────────────────────
@@ -861,7 +862,7 @@ export default function WalletPage() {
                   setPageSize(sz)
                   setCurrentPage(1)
                 }}
-                pageSizeOptions={[5, 10, 20]}
+                pageSizeOptions={STANDARD_PAGE_SIZE_OPTIONS}
                 itemLabel={t('wallet.unit_transactions')}
               />
             </div>

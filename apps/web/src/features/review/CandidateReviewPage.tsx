@@ -207,7 +207,7 @@ export function CandidateReviewPage() {
                 ...c,
                 lat: parsedCoords.lat,
                 lng: parsedCoords.lng,
-                roadName: road || c.roadName,
+                roadName: `${parsedCoords.lat.toFixed(5)}, ${parsedCoords.lng.toFixed(5)}`,
                 directionHeading: typeof direction === 'number' ? direction : c.directionHeading,
               }
             })

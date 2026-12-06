@@ -15,7 +15,6 @@ import {
   Question,
   Brain,
   ShieldWarning,
-  SlidersHorizontal,
   CaretUp,
   Gear,
 } from '@phosphor-icons/react'
@@ -58,7 +57,7 @@ export function Sidebar() {
 
   const displayName = user?.name || (isAdmin ? 'Phan Tài Đức' : 'Nguyễn Long Vũ')
 
-  // Streamlined Admin Sections: 3 clear workflow-oriented groups (matching Staff UI structure)
+  // Streamlined Admin Sections: 4 clear workflow-oriented groups
   const adminNavSections: NavSection[] = [
     {
       title: t('nav.overview'),
@@ -74,12 +73,6 @@ export function Sidebar() {
       title: t('nav.personnel_section'),
       items: [
         {
-          icon: <ShieldWarning size={18} weight="duotone" />,
-          label: t('nav.escalations'),
-          href: '/escalations',
-          badge: badges.escalations,
-        },
-        {
           icon: <Users size={18} weight="duotone" />,
           label: t('nav.users'),
           href: '/users',
@@ -92,7 +85,7 @@ export function Sidebar() {
       ],
     },
     {
-      title: t('nav.governance_ai_section'),
+      title: t('nav.map_catalog_section'),
       items: [
         {
           icon: <MapTrifold size={18} weight="duotone" />,
@@ -104,15 +97,21 @@ export function Sidebar() {
           label: t('nav.catalog'),
           href: '/catalog',
         },
+      ],
+    },
+    {
+      title: t('nav.operations_system_section'),
+      items: [
         {
-          icon: <SlidersHorizontal size={18} weight="duotone" />,
-          label: t('nav.spatial_data'),
-          href: '/spatial-data',
+          icon: <ShieldWarning size={18} weight="duotone" />,
+          label: t('nav.escalations'),
+          href: '/escalations',
+          badge: badges.escalations,
         },
         {
-          icon: <Brain size={18} weight="duotone" />,
-          label: t('nav.mlops'),
-          href: '/mlops',
+          icon: <ClipboardText size={18} weight="duotone" />,
+          label: t('nav.bounty_board'),
+          href: '/bounty-board',
         },
         {
           icon: <Coins size={18} weight="duotone" />,
@@ -120,14 +119,19 @@ export function Sidebar() {
           href: '/credits',
         },
         {
-          icon: <CheckSquare size={18} weight="duotone" />,
-          label: t('nav.audit'),
-          href: '/audit-logs',
+          icon: <Brain size={18} weight="duotone" />,
+          label: t('nav.mlops'),
+          href: '/mlops',
         },
         {
           icon: <Gear size={18} weight="duotone" />,
           label: t('nav.settings'),
           href: '/settings',
+        },
+        {
+          icon: <CheckSquare size={18} weight="duotone" />,
+          label: t('nav.audit'),
+          href: '/audit-logs',
         },
       ],
     },
@@ -155,14 +159,9 @@ export function Sidebar() {
           badge: badges.candidates,
         },
         {
-          icon: <MapTrifold size={18} weight="duotone" />,
-          label: t('nav.map'),
-          href: '/map',
-        },
-        {
           icon: <CheckSquare size={18} weight="duotone" />,
           label: t('nav.tasks'),
-          href: '/tasks',
+          href: '/revalidation-tasks',
           badge: badges.tasks,
         },
       ],
@@ -170,6 +169,11 @@ export function Sidebar() {
     {
       title: t('nav.data_catalog_section'),
       items: [
+        {
+          icon: <MapTrifold size={18} weight="duotone" />,
+          label: t('nav.map'),
+          href: '/map',
+        },
         {
           icon: <BookOpen size={18} weight="duotone" />,
           label: t('nav.catalog'),

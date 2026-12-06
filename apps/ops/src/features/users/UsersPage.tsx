@@ -6,6 +6,7 @@ import PageHeader from '@/components/common/PageHeader'
 import { DataFilterBar } from '@/components/common/DataFilterBar'
 import CustomSelect from '@/components/common/CustomSelect'
 import { Pagination } from '@/components/common/Pagination'
+import { usePersistedPageSize, STANDARD_PAGE_SIZE_OPTIONS } from '@shared/ui'
 import { ModalPortal } from '@/components/common/ModalPortal'
 import {
   ArrowsClockwise,
@@ -143,7 +144,7 @@ export default function UsersPage() {
   const [statusFilter, setStatusFilter] = useState('ACTIVE')
   const [sortOption, setSortOption] = useState<'createdAt_desc' | 'createdAt_asc' | 'fullName_asc' | 'fullName_desc'>('createdAt_desc')
   const [currentPage, setCurrentPage] = useState(1)
-  const [pageSize, setPageSize] = useState(10)
+  const [pageSize, setPageSize] = usePersistedPageSize('ops:users')
 
   // Low Reliability Users State
   const [lowUsers, setLowUsers] = useState<LowReliabilityUserItem[]>([])
@@ -347,10 +348,10 @@ export default function UsersPage() {
                 fetchLowUsers()
               }
             }}
-            className="p-2 border border-neutral-200 dark:border-white/15 bg-white dark:bg-white/5 hover:bg-neutral-50 dark:hover:bg-white/10 text-neutral-700 dark:text-neutral-200 rounded-xl transition-colors cursor-pointer shrink-0 disabled:opacity-50"
-            title="Làm mới danh sách"
+            className="inline-flex items-center gap-2 px-3.5 py-2 text-xs sm:text-sm font-semibold text-gray-700 dark:text-gray-300 bg-white dark:bg-[#071317] border border-[#E8E4E3] dark:border-white/10 hover:bg-gray-50 dark:hover:bg-white/5 rounded-xl transition-all cursor-pointer disabled:opacity-50"
           >
-            <ArrowsClockwise size={16} weight="bold" className={(activeTab === 'all' ? isLoading : isLowLoading) ? 'animate-spin' : ''} />
+            <ArrowsClockwise size={16} className={(activeTab === 'all' ? isLoading : isLowLoading) ? 'animate-spin' : ''} />
+            <span>{t('common.refresh', 'Làm mới')}</span>
           </button>
         }
       />
@@ -573,7 +574,7 @@ export default function UsersPage() {
                   setPageSize(newSize)
                   setCurrentPage(1)
                 }}
-                pageSizeOptions={[5, 10, 20, 50]}
+                pageSizeOptions={STANDARD_PAGE_SIZE_OPTIONS}
               />
             </div>
           </div>
@@ -742,7 +743,7 @@ export default function UsersPage() {
                   setLowPageSize(newSize)
                   setLowCurrentPage(1)
                 }}
-                pageSizeOptions={[5, 10, 20, 50]}
+                pageSizeOptions={STANDARD_PAGE_SIZE_OPTIONS}
               />
             </div>
           </div>

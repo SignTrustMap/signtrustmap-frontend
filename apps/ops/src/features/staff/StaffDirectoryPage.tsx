@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import CustomSelect from '@/components/common/CustomSelect'
 import { Pagination } from '@/components/common/Pagination'
+import { usePersistedPageSize, STANDARD_PAGE_SIZE_OPTIONS } from '@shared/ui'
 import { DataFilterBar } from '@/components/common/DataFilterBar'
 import PageHeader from '@/components/common/PageHeader'
 import { UserPlus, Funnel, MapPin } from '@phosphor-icons/react'
@@ -45,7 +46,7 @@ export default function StaffDirectoryPage() {
   const [locationFilter, setLocationFilter] = useState('all')
   const [selectedUserIds, setSelectedUserIds] = useState<string[]>([])
   const [currentPage, setCurrentPage] = useState(1)
-  const [pageSize, setPageSize] = useState(10)
+  const [pageSize, setPageSize] = usePersistedPageSize('ops:staff-directory')
 
   function handleClearFilters() {
     setRoleFilter('all')
@@ -264,7 +265,7 @@ export default function StaffDirectoryPage() {
               setPageSize(newSize)
               setCurrentPage(1)
             }}
-            pageSizeOptions={[5, 10, 20]}
+            pageSizeOptions={STANDARD_PAGE_SIZE_OPTIONS}
           />
         </div>
       </div>

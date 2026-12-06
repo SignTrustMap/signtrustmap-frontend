@@ -4,6 +4,7 @@ import { X } from '@phosphor-icons/react'
 import { useToast } from '@/context/ToastContext'
 import { extractApiErrorMessage } from '@/api/client'
 import { Pagination } from '@/components/common/Pagination'
+import { usePersistedPageSize, STANDARD_PAGE_SIZE_OPTIONS } from '@shared/ui'
 import { ModalPortal } from '@/components/common/ModalPortal'
 import CustomSelect from '@/components/common/CustomSelect'
 import {
@@ -71,6 +72,7 @@ export function PaymentOrdersTab() {
   const [search, setSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState<string>('all')
   const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = usePersistedPageSize('ops:payment-orders')
   const [totalCount, setTotalCount] = useState(0)
   const [isExpiring, setIsExpiring] = useState(false)
 
@@ -85,7 +87,7 @@ export function PaymentOrdersTab() {
       const [ordersRes, summaryRes] = await Promise.allSettled([
         economyService.getPaymentOrders({
           page,
-          pageSize: 15,
+          pageSize,
           status: statusFilter !== 'all' ? statusFilter : undefined,
           search: search.trim() || undefined,
         }),
@@ -104,7 +106,7 @@ export function PaymentOrdersTab() {
     } finally {
       setIsLoading(false)
     }
-  }, [page, statusFilter, search, toast, isEn])
+  }, [page, pageSize, statusFilter, search, toast, isEn])
 
   useEffect(() => {
     void fetchOrders()
@@ -329,8 +331,13 @@ export function PaymentOrdersTab() {
         <Pagination
           currentPage={page}
           totalItems={totalCount}
-          pageSize={15}
+          pageSize={pageSize}
           onPageChange={setPage}
+          onPageSizeChange={(nextSize) => {
+            setPageSize(nextSize)
+            setPage(1)
+          }}
+          pageSizeOptions={STANDARD_PAGE_SIZE_OPTIONS}
         />
       </div>
 

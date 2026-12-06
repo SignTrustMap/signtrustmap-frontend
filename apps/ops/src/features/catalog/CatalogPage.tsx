@@ -483,10 +483,10 @@ export default function CatalogPage() {
               type="button"
               disabled={isLoading}
               onClick={() => fetchCatalogData(true)}
-              className="h-10 w-10 flex items-center justify-center border border-neutral-200 dark:border-white/15 bg-white dark:bg-white/5 hover:bg-neutral-50 dark:hover:bg-white/10 text-neutral-700 dark:text-neutral-200 rounded-xl transition-colors cursor-pointer shrink-0 disabled:opacity-50"
-              title="Làm mới danh mục"
+              className="inline-flex items-center gap-2 px-3.5 py-2 text-xs sm:text-sm font-semibold text-gray-700 dark:text-gray-300 bg-white dark:bg-[#071317] border border-[#E8E4E3] dark:border-white/10 hover:bg-gray-50 dark:hover:bg-white/5 rounded-xl transition-all cursor-pointer disabled:opacity-50"
             >
-              <ArrowsClockwise size={16} weight="bold" className={isLoading ? 'animate-spin' : ''} />
+              <ArrowsClockwise size={16} className={isLoading ? 'animate-spin' : ''} />
+              <span>{t('common.refresh', 'Làm mới')}</span>
             </button>
 
             {isAdmin && (

@@ -11,6 +11,7 @@ import {
   ClockCounterClockwise,
 } from '@phosphor-icons/react'
 import { useTheme } from '@/context/ThemeContext'
+import { usePersistedPageSize, STANDARD_PAGE_SIZE_OPTIONS } from '@shared/ui'
 import { useTranslation } from 'react-i18next'
 import {
   type SurveySubmissionItem,
@@ -231,7 +232,7 @@ export default function SurveyHistoryPage() {
 
   // Pagination state
   const [currentPage, setCurrentPage] = useState(1)
-  const [pageSize, setPageSize] = useState(5)
+  const [pageSize, setPageSize] = usePersistedPageSize('web:survey-history')
 
   const handleResetFilters = () => {
     setSearchQuery('')
@@ -563,7 +564,7 @@ export default function SurveyHistoryPage() {
                   setPageSize(sz)
                   setCurrentPage(1)
                 }}
-                pageSizeOptions={[3, 5, 10]}
+                pageSizeOptions={STANDARD_PAGE_SIZE_OPTIONS}
                 itemLabel={t('survey.unit_trips')}
               />
             </div>

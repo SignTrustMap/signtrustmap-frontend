@@ -20,7 +20,7 @@ export function Pagination({
   pageSize,
   onPageChange,
   onPageSizeChange,
-  pageSizeOptions = [5, 10, 20],
+  pageSizeOptions = [10, 20, 50],
   itemLabel,
   className = '',
   showPageSizeSelector = true,
