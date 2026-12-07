@@ -2,6 +2,9 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { TFunction } from 'i18next'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
+import 'maplibre-gl/dist/maplibre-gl.css'
+import '@maplibre/maplibre-gl-leaflet'
+import { createProtomapsStyle, VECTOR_TILE_URL } from '../utils/vectorMapStyle'
 import { signsService } from '@/api/services/signs.service'
 import { catalogService } from '@/api/services/catalog.service'
 import { navigationService } from '@/api/services/navigation.service'
@@ -41,7 +44,7 @@ export function useProductMap({ isDark, t }: UseProductMapProps) {
   const markersLayerRef = useRef<L.LayerGroup | null>(null)
   const markersMapRef = useRef<Record<string, L.Marker>>({})
   const routeLayerRef = useRef<L.LayerGroup | null>(null)
-  const tileLayerRef = useRef<L.TileLayer | null>(null)
+  const tileLayerRef = useRef<L.Layer | null>(null)
   const userLocationLayerRef = useRef<L.LayerGroup | null>(null)
   const selectedDestinationRef = useRef<ApiPlace | null>(null)
   const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -49,8 +52,8 @@ export function useProductMap({ isDark, t }: UseProductMapProps) {
   const focusedSignIdRef = useRef<string | null>(null)
   const [viewportRevision, setViewportRevision] = useState(0)
 
-  // Map state — default to 'esri' matching mobile app
-  const [tileMode, setTileMode] = useState<'osm' | 'esri'>('esri')
+  // Map state — default to self-hosted Protomaps vector tiles
+  const [tileMode, setTileMode] = useState<'vector' | 'osm' | 'esri'>('vector')
   const [isLoadingGis, setIsLoadingGis] = useState(false)
   const [mapSigns, setMapSigns] = useState<RouteSign[]>([])
 
@@ -76,7 +79,8 @@ export function useProductMap({ isDark, t }: UseProductMapProps) {
     selectedDestinationRef.current = selectedDestination
   }, [selectedDestination])
 
-  const getTileModeLabel = (mode: 'osm' | 'esri') => {
+  const getTileModeLabel = (mode: 'vector' | 'osm' | 'esri') => {
+    if (mode === 'vector') return 'SignTrustMap Vector'
     return mode === 'esri'
       ? t('map_page.tile_voyager')
       : t('map_page.tile_osm')
@@ -176,10 +180,9 @@ export function useProductMap({ isDark, t }: UseProductMapProps) {
       attributionControl: false,
     })
 
-    // Esri World Street Map is the default tile layer (identical to mobile)
-    const initialTile = L.tileLayer(ESRI_TILE_URL, {
-      attribution: 'Tiles &copy; Esri &mdash; Source: Esri, USGS',
-      maxZoom: 19,
+    // Self-hosted Protomaps vector tiles (served by Martin stm-tiles)
+    const initialTile = (L as any).maplibreGL({
+      style: createProtomapsStyle(VECTOR_TILE_URL, isDark),
     }).addTo(map)
     tileLayerRef.current = initialTile
 
@@ -288,11 +291,19 @@ export function useProductMap({ isDark, t }: UseProductMapProps) {
     }
   }, [userCoordinate, isDark])
 
-  // ─── Switch Tile Layer (Esri vs OSM) ───────────────────────────────────────
+  // ─── Switch Tile Layer (Vector vs Esri vs OSM) & Dark Mode ────────────────
   useEffect(() => {
     if (!mapInstanceRef.current || !tileLayerRef.current) return
 
     mapInstanceRef.current.removeLayer(tileLayerRef.current)
+
+    if (tileMode === 'vector') {
+      const vectorLayer = (L as any).maplibreGL({
+        style: createProtomapsStyle(VECTOR_TILE_URL, isDark),
+      }).addTo(mapInstanceRef.current)
+      tileLayerRef.current = vectorLayer
+      return
+    }
 
     const newUrl = tileMode === 'osm' ? OSM_TILE_URL : ESRI_TILE_URL
     const newAttribution =
@@ -306,7 +317,7 @@ export function useProductMap({ isDark, t }: UseProductMapProps) {
     }).addTo(mapInstanceRef.current)
 
     tileLayerRef.current = newLayer
-  }, [tileMode])
+  }, [tileMode, isDark])
 
   // ─── Listen to Crop Preview Click in Leaflet Popups ────────────────────────
   useEffect(() => {
