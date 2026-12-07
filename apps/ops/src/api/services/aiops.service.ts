@@ -1,6 +1,6 @@
 import { http, type ApiResponse } from '../client'
-import { API_ENDPOINTS, AIOPS_BASE_URL } from '../endpoints'
-import { edgeFetch } from '../edgeClient'
+import { API_ENDPOINTS, AIOPS_BASE_URL, AIOPS_FALLBACK_URL } from '../endpoints'
+import { edgeFetch, getActiveAiopsBaseUrl, isFailoverStatus, markPrimaryDown } from '../edgeClient'
 import type { ModelRetrainingRun } from '@shared/types'
 
 export interface SystemHardwareMetrics {
@@ -817,14 +817,39 @@ export const aiopsService = {
 
     const startStream = async () => {
       try {
-        const response = await fetch(API_ENDPOINTS.AIOPS.STREAM, {
-          method: 'GET',
-          headers: {
-            'ngrok-skip-browser-warning': '69420',
-            Accept: 'text/event-stream',
-          },
-          signal: controller.signal,
-        })
+        const streamPath = '/api/v1/system/stream'
+        const activeBase = getActiveAiopsBaseUrl()
+        const streamHeaders = {
+          'ngrok-skip-browser-warning': '69420',
+          Accept: 'text/event-stream',
+        }
+        let response: Response
+        try {
+          response = await fetch(`${activeBase}${streamPath}`, {
+            method: 'GET',
+            headers: streamHeaders,
+            signal: controller.signal,
+          })
+          if (AIOPS_FALLBACK_URL && activeBase !== AIOPS_FALLBACK_URL && isFailoverStatus(response.status)) {
+            markPrimaryDown()
+            response = await fetch(`${AIOPS_FALLBACK_URL}${streamPath}`, {
+              method: 'GET',
+              headers: streamHeaders,
+              signal: controller.signal,
+            })
+          }
+        } catch (err) {
+          if (AIOPS_FALLBACK_URL && activeBase !== AIOPS_FALLBACK_URL && !controller.signal.aborted) {
+            markPrimaryDown()
+            response = await fetch(`${AIOPS_FALLBACK_URL}${streamPath}`, {
+              method: 'GET',
+              headers: streamHeaders,
+              signal: controller.signal,
+            })
+          } else {
+            throw err
+          }
+        }
 
         if (!response.ok || !response.body) {
           throw new Error(`Stream HTTP error: ${response.status} ${response.statusText}`)

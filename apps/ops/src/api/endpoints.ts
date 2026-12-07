@@ -10,6 +10,7 @@ import { env } from '@/config/env'
  * Pulled dynamically from centralized env configuration.
  */
 export const AIOPS_BASE_URL: string = env.aiopsEdgeUrl.replace(/\/$/, '')
+export const AIOPS_FALLBACK_URL: string = env.aiFallbackUrl.replace(/\/$/, '')
 
 export const API_ENDPOINTS = {
   AUTH: {
