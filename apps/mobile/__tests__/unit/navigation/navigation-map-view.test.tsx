@@ -55,15 +55,6 @@ jest.mock('react-native-safe-area-context', () => ({
   SafeAreaView: ({ children }: any) => children,
 }));
 
-let mockActiveOfflinePack: any = null;
-jest.mock('@/services/offline-map-service', () => ({
-  offlineMapService: {
-    getActiveOfflinePack: jest.fn(() => Promise.resolve(mockActiveOfflinePack)),
-    subscribeToMetadata: jest.fn(() => () => {}),
-    subscribeToProgress: jest.fn(() => () => {}),
-  },
-}));
-
 let mockTaskEvidences: any[] = [];
 let mockSignEvidences: any[] = [];
 jest.mock('@/feature/revalidation/hooks/use-revalidation', () => ({
@@ -110,7 +101,6 @@ describe('NavigationMapView Component with Native MapLibre', () => {
   ];
 
   beforeEach(() => {
-    mockActiveOfflinePack = null;
     mockTaskEvidences = [];
     mockSignEvidences = [];
   });
@@ -322,21 +312,6 @@ describe('NavigationMapView Component with Native MapLibre', () => {
 
     expect(screen.getByText('S')).toBeTruthy();
     expect(screen.getByTestId('map-location-pin')).toBeTruthy();
-  });
-
-  it('displays offline pack indicator badge when active pack is present', async () => {
-    mockActiveOfflinePack = { id: 'pack-hcm', name: 'TP. Hồ Chí Minh' };
-
-    let screen: any;
-    await act(async () => {
-      screen = await render(
-        <NavigationMapView
-          focusCoordinate={[106.7, 10.7]}
-        />
-      );
-    });
-
-    expect(await screen.findByText('Offline: TP. Hồ Chí Minh')).toBeTruthy();
   });
 
   it('reports bounds on region change and clears selected sign on map press', async () => {

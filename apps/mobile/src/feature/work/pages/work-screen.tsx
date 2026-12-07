@@ -8,7 +8,6 @@ import { ACCOUNT_ROLES, type AccountRole, useSession } from '@/context/session-p
 import { DriverWork } from '@/feature/work/components/driver-work';
 import { ReviewerWork } from '@/feature/work/components/reviewer-work';
 import { SurveyorWork, SurveyorFab } from '@/feature/work/components/surveyor-work';
-import { OfflineMapModal } from '@/components/offline-map-modal';
 import { CreditBalanceCard } from '@/components/credit-balance-card';
 import { WorkDailyTipCard } from '@/feature/work/components/work-daily-tip-card';
 import { useTheme } from '@/hooks/use-theme';
@@ -47,7 +46,6 @@ export function WorkScreen({ currentRole }: { currentRole: CurrentRole }) {
 
   const [activeRole, setActiveRole] = useState<AccountRole>(currentRole);
   const [prevCurrentRole, setPrevCurrentRole] = useState<CurrentRole>(currentRole);
-  const [isOfflineMapModalOpen, setIsOfflineMapModalOpen] = useState(false);
 
   if (prevCurrentRole !== currentRole) {
     setPrevCurrentRole(currentRole);
@@ -125,7 +123,7 @@ export function WorkScreen({ currentRole }: { currentRole: CurrentRole }) {
 
           {/* Role-Specific Work Actions (Section 1: Tính năng khác & Section 2: Nhiệm vụ và tiện ích) */}
           {selectedRole === 'surveyor' ? (
-            <SurveyorWork onOpenOfflineMap={() => setIsOfflineMapModalOpen(true)} />
+            <SurveyorWork />
           ) : selectedRole === 'reviewer' ? (
             <ReviewerWork />
           ) : (
@@ -141,12 +139,6 @@ export function WorkScreen({ currentRole }: { currentRole: CurrentRole }) {
 
         {/* Surveyor Floating Action Button */}
         {selectedRole === 'surveyor' ? <SurveyorFab /> : null}
-
-        <OfflineMapModal
-          accessToken={session?.accessToken}
-          onClose={() => setIsOfflineMapModalOpen(false)}
-          visible={isOfflineMapModalOpen}
-        />
       </SafeAreaView>
     </View>
   );
