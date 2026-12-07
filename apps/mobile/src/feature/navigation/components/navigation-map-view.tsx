@@ -67,9 +67,10 @@ type NavigationMapViewProps = {
 };
 
 import { env } from '@/config/env';
+import { buildMapStyle } from '@/utils/map-style';
 import { styles } from '@/feature/navigation/styles/navigation-map-view.styles';
 
-const mapTileUrl = env.mapTileUrl;
+const signMapStyle = buildMapStyle(env.mapTileUrl) as unknown as StyleSpecification;
 
 function getRouteBounds(start: MapCoordinate, destination: MapCoordinate) {
   return [
@@ -83,25 +84,6 @@ function getRouteBounds(start: MapCoordinate, destination: MapCoordinate) {
 function loadMapLibre(): MapLibreModule | null {
   return getMapLibre();
 }
-
-const openStreetMapStyle: StyleSpecification = {
-  version: 8,
-  sources: {
-    osm: {
-      type: 'raster',
-      tiles: [mapTileUrl],
-      tileSize: 256,
-      attribution: 'Esri, HERE, Garmin, USGS, OpenStreetMap contributors, GIS user community',
-    },
-  },
-  layers: [
-    {
-      id: 'osm',
-      type: 'raster',
-      source: 'osm',
-    },
-  ],
-};
 
 // ─── Sign callout tooltip & freshness ────────────────────────────────────────
 
@@ -1062,7 +1044,7 @@ export function NavigationMapView({
         compass
         compassPosition={{ top: 112, right: 16 }}
         logo={false}
-        mapStyle={openStreetMapStyle}
+        mapStyle={signMapStyle}
         style={styles.map}
         touchPitch={navigationActive}
         touchRotate={navigationActive}

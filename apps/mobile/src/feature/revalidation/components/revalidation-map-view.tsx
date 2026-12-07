@@ -27,27 +27,9 @@ export type RevalidationMapViewProps = {
 };
 
 import { env } from '@/config/env';
+import { buildMapStyle } from '@/utils/map-style';
 
-const mapTileUrl = env.mapTileUrl;
-
-const openStreetMapStyle: StyleSpecification = {
-  version: 8,
-  sources: {
-    osm: {
-      type: 'raster',
-      tiles: [mapTileUrl],
-      tileSize: 256,
-      attribution: 'Esri, HERE, Garmin, USGS, OpenStreetMap contributors, GIS user community',
-    },
-  },
-  layers: [
-    {
-      id: 'osm',
-      type: 'raster',
-      source: 'osm',
-    },
-  ],
-};
+const signMapStyle = buildMapStyle(env.mapTileUrl) as unknown as StyleSpecification;
 
 function loadMapLibre(): MapLibreModule | null {
   return getMapLibre();
@@ -207,7 +189,7 @@ export function RevalidationMapView({
       attributionPosition={{ bottom: 8, right: 8 }}
       compass={false}
       logo={false}
-      mapStyle={openStreetMapStyle}
+      mapStyle={signMapStyle}
       onDidFinishLoadingMap={() => {
         isMapReadyRef.current = true;
         lastHandledFocusRequestIdRef.current = focusRequestId;

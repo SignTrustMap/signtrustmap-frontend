@@ -136,7 +136,13 @@ describe('NavigationMapView Component with Native MapLibre', () => {
       />
     );
 
-    expect(screen.getByTestId('maplibre-map')).toBeTruthy();
+    const mapNode = screen.getByTestId('maplibre-map');
+    expect(mapNode).toBeTruthy();
+    expect(mapNode.props.mapStyle?.sources?.protomaps?.type).toBe('vector');
+    expect(mapNode.props.mapStyle?.sources?.protomaps?.tiles).toEqual([
+      'https://tiles.signmap.site/osm/{z}/{x}/{y}',
+    ]);
+    expect(mapNode.props.mapStyle?.sources?.protomaps?.maxzoom).toBe(14);
     expect(screen.getByTestId('maplibre-camera')).toBeTruthy();
     expect(screen.getByTestId('map-destination-pin')).toBeTruthy();
   });
