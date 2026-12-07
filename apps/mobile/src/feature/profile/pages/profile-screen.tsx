@@ -6,7 +6,6 @@ import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 
 import { PrimaryGradientBackdrop } from '@/components/primary-gradient-backdrop';
 import { UpdateModal } from '@/components/update-modal';
-import { OfflineMapModal } from '@/components/offline-map-modal';
 import { Fonts, MaxContentWidth, Rounded, Spacing } from '@/constants/theme';
 import {
   ACCOUNT_ROLES,
@@ -118,7 +117,6 @@ export function ProfileScreen() {
   const [isRoleSectionOpen, setIsRoleSectionOpen] = useState(true);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [dropdownPosition, setDropdownPosition] = useState({ top: 195, right: 20 });
-  const [isOfflineMapModalOpen, setIsOfflineMapModalOpen] = useState(false);
 
   useEffect(() => {
     if (scrollTo === 'signFilter' || scrollTo === 'sign-filter') {
@@ -524,36 +522,6 @@ export function ProfileScreen() {
             </Pressable>
           </View>
 
-          {/* Section 3: Offline Maps Card */}
-          <View
-            style={[
-              styles.collapsibleCard,
-              { backgroundColor: theme.backgroundElement, borderColor: theme.border },
-            ]}
-          >
-            <Pressable
-              accessibilityLabel="Mở quản lý bản đồ ngoại tuyến"
-              accessibilityRole="button"
-              onPress={() => setIsOfflineMapModalOpen(true)}
-              style={styles.collapsibleHeader}
-            >
-              <View style={styles.headerLeft}>
-                <View style={[styles.sectionIconBadge]}>
-                  <MaterialCommunityIcons color={theme.primary} name="map-marker-down" size={20} />
-                </View>
-                <View style={styles.headerTitles}>
-                  <Text style={[styles.sectionTitle, { color: theme.text }]}>
-                    Bản đồ ngoại tuyến
-                  </Text>
-                  <Text style={[styles.sectionSubtitle, { color: theme.placeholder }]}>
-                    Tải và quản lý bản đồ ngoại tuyến
-                  </Text>
-                </View>
-              </View>
-              <MaterialCommunityIcons color={theme.placeholder} name="chevron-right" size={22} />
-            </Pressable>
-          </View>
-
           {/* Log out */}
           <View
             style={[
@@ -629,31 +597,6 @@ export function ProfileScreen() {
             <View style={[styles.dropdownDivider, { backgroundColor: theme.border }]} />
 
             <Pressable
-              accessibilityLabel="Bản đồ ngoại tuyến"
-              accessibilityRole="button"
-              onPress={() => {
-                setIsMenuOpen(false);
-                setIsOfflineMapModalOpen(true);
-              }}
-              style={({ pressed }) => [
-                styles.dropdownItem,
-                { backgroundColor: pressed ? theme.background : 'transparent' },
-              ]}
-            >
-              <MaterialCommunityIcons color={theme.primary} name="map-marker-down" size={18} />
-              <View style={styles.dropdownItemTextGroup}>
-                <Text style={[styles.dropdownItemLabel, { color: theme.text }]}>
-                  Bản đồ ngoại tuyến
-                </Text>
-                <Text style={[styles.dropdownItemSublabel, { color: theme.placeholder }]}>
-                  Quản lý gói PMTiles
-                </Text>
-              </View>
-            </Pressable>
-
-            <View style={[styles.dropdownDivider, { backgroundColor: theme.border }]} />
-
-            <Pressable
               accessibilityLabel="Đăng xuất"
               accessibilityRole="button"
               onPress={() => {
@@ -681,12 +624,6 @@ export function ProfileScreen() {
         releaseInfo={releaseInfo}
         status={status}
         visible={isModalOpen}
-      />
-
-      <OfflineMapModal
-        accessToken={session?.accessToken}
-        onClose={() => setIsOfflineMapModalOpen(false)}
-        visible={isOfflineMapModalOpen}
       />
     </View>
   );

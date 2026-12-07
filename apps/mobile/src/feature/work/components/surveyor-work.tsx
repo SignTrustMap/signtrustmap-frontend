@@ -26,7 +26,6 @@ export interface SurveyorWorkProps {
   revalidationTaskCount?: number;
   recapturesCount?: number;
   returnedSubmissionsCount?: number;
-  onOpenOfflineMap?: () => void;
   onOpenRevalidationMap?: () => void;
   incompleteMissionsCount?: number;
 }
@@ -36,7 +35,6 @@ export function SurveyorWork({
   revalidationTaskCount: propRevalidationTaskCount,
   recapturesCount: propRecapturesCount,
   returnedSubmissionsCount: propReturnedSubmissionsCount,
-  onOpenOfflineMap,
   onOpenRevalidationMap,
   incompleteMissionsCount: propMissionsCount,
 }: SurveyorWorkProps = {}) {
@@ -116,16 +114,6 @@ export function SurveyorWork({
             label="Yêu cầu chụp lại ảnh"
             onPress={() => router.push('/work/recaptures')}
           />
-
-          {/* Standout Action: Offline Maps */}
-          {onOpenOfflineMap ? (
-            <WorkActionBadge
-              accentColor={theme.primary}
-              icon="map-marker-down"
-              label="Bản đồ ngoại tuyến"
-              onPress={onOpenOfflineMap}
-            />
-          ) : null}
 
           <WorkActionBadge
             accentColor={theme.primary}

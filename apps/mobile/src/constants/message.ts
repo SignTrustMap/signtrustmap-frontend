@@ -175,10 +175,6 @@ export const formatGithubApiErrorMessage = (status: number, statusText: string) 
   `API GitHub trả về mã trạng thái ${status}: ${statusText}`;
 export const UNABLE_TO_CONNECT_UPDATE_SERVER_MESSAGE = 'Không thể kết nối đến máy chủ cập nhật.';
 
-// Offline Maps Error Messages
-export const OFFLINE_MAPS_SERVICE_UNAVAILABLE_MESSAGE = 'Không thể tải bản đồ ngoại tuyến.';
-export const OFFLINE_MAPS_DELETE_UNAVAILABLE_TITLE = '';
-
 // ============================================================================
 // API Client Error Messages
 // ============================================================================

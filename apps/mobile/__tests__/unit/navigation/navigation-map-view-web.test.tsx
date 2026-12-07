@@ -98,29 +98,12 @@ jest.mock('@/hooks/use-theme', () => ({
   }),
 }));
 
-let mockActiveOfflinePack: any = null;
-let metadataSubscriber: ((meta: any) => void) | null = null;
-
-jest.mock('@/services/offline-map-service', () => ({
-  offlineMapService: {
-    getActiveOfflinePack: jest.fn(() => Promise.resolve(mockActiveOfflinePack)),
-    subscribeToMetadata: jest.fn((cb) => {
-      metadataSubscriber = cb;
-      return () => {
-        metadataSubscriber = null;
-      };
-    }),
-  },
-}));
-
 import { NavigationMapView } from '@/feature/navigation/components/navigation-map-view.web';
 
 describe('NavigationMapView Web Component', () => {
   afterEach(() => {
     cleanup();
     jest.clearAllMocks();
-    mockActiveOfflinePack = null;
-    metadataSubscriber = null;
   });
 
   it('renders web map and registers NavigationControl and cleanup', async () => {
@@ -370,27 +353,5 @@ describe('NavigationMapView Web Component', () => {
     });
     expect(mockRemoveLayer).toHaveBeenCalledWith('selected-route-line');
     expect(mockRemoveSource).toHaveBeenCalledWith('selected-route-source');
-  });
-
-  it('renders offline indicator badge when active offline map pack is present', async () => {
-    mockActiveOfflinePack = { id: 'pack-hcm', name: 'TP. Hồ Chí Minh' };
-
-    const { getByText } = await render(
-      <NavigationMapView />
-    );
-
-    await act(async () => {
-      // Trigger metadata update
-      if (metadataSubscriber) {
-        metadataSubscriber({
-          activePackId: 'pack-hcm',
-          installedPacks: {
-            'pack-hcm': { id: 'pack-hcm', name: 'TP. Hồ Chí Minh' },
-          },
-        });
-      }
-    });
-
-    expect(getByText('Offline: TP. Hồ Chí Minh')).toBeTruthy();
   });
 });

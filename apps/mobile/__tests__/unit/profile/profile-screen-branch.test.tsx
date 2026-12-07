@@ -27,7 +27,6 @@ jest.mock('react-native-safe-area-context', () => {
 
 jest.mock('@/components/primary-gradient-backdrop', () => ({ PrimaryGradientBackdrop: () => null }));
 jest.mock('@/components/update-modal', () => ({ UpdateModal: () => null }));
-jest.mock('@/components/offline-map-modal', () => ({ OfflineMapModal: () => null }));
 
 const mockGetProfile = jest.fn();
 jest.mock('@/api/auth/auth', () => ({
@@ -110,8 +109,6 @@ describe('ProfileScreen Branch Coverage', () => {
 
     await fireEvent.press(screen.getByLabelText('Mở màn hình bộ lọc biển báo'));
     expect(mockPush).toHaveBeenCalledWith('/(authenticated)/(tabs)/profile/sign-filters');
-
-    await fireEvent.press(screen.getByLabelText('Mở quản lý bản đồ ngoại tuyến'));
 
     // Back with canGoBack vs fallback
     await fireEvent.press(screen.getByLabelText('Quay lại'));
