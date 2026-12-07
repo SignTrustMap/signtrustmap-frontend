@@ -3,7 +3,7 @@ import { CircleNotch, Trash, PushPin, Plus, X } from '@phosphor-icons/react'
 import { ModalPortal } from '@/components/common/ModalPortal'
 import { useToast } from '@/context/ToastContext'
 import { catalogService } from '@/api/services/catalog.service'
-import { AiopsService } from '@/api/services/aiops.service'
+import { resolveImageUrl } from '@/features/map/utils/signUrlHelpers'
 
 export interface SupportShotItem {
   id: string
@@ -39,6 +39,7 @@ export const CatalogSupportShotsSection: React.FC<CatalogSupportShotsSectionProp
   const [shotImageUrl, setShotImageUrl] = useState('')
   const [shotImageFile, setShotImageFile] = useState<File | null>(null)
   const [shotImagePreview, setShotImagePreview] = useState('')
+  const [isDraggingOver, setIsDraggingOver] = useState(false)
   const [shotShowUrlInput, setShotShowUrlInput] = useState(false)
   const [shotRole, setShotRole] = useState<'ANCHOR' | 'MEDOID'>('MEDOID')
   const [shotIsPinned, setShotIsPinned] = useState(false)
@@ -59,18 +60,24 @@ export const CatalogSupportShotsSection: React.FC<CatalogSupportShotsSectionProp
   }, [])
 
   const fetchSupportShots = useCallback(async () => {
-    if (!signCode || Number.isNaN(numericId)) return
+    if (Number.isNaN(numericId)) return
     setIsLoadingShots(true)
     try {
-      const res = await AiopsService.getActiveSupportShots(signCode)
-      const rawList: SupportShotItem[] = (res?.shots || [])
-        .filter((s) => Boolean(s.image_url))
-        .map((s) => ({
-          id: s.id,
-          imageUrl: s.image_url!,
-          role: (s.role as SupportShotItem['role']) || 'MEDOID',
-          isPrimary: false,
-          isPinned: false,
+      const res: any = await catalogService.getSupportShots(numericId)
+      const list = Array.isArray(res) ? res : Array.isArray(res?.shots) ? res.shots : []
+      const rawList: SupportShotItem[] = list
+        .filter((s: any) => {
+          const type = String(s.imageType ?? s.image_type ?? '').toUpperCase()
+          return type !== 'REPRESENTATIVE' && Boolean(s.imageUrl || s.image_url)
+        })
+        .map((s: any) => ({
+          id: String(s.id),
+          imageUrl: resolveImageUrl(s.imageUrl || s.image_url),
+          imageType: s.imageType ?? s.image_type,
+          role: ((s.role as string) || 'MEDOID') as SupportShotItem['role'],
+          isPrimary: Boolean(s.isPrimary ?? s.is_primary),
+          isPinned: Boolean(s.isPinned ?? s.is_pinned),
+          sharpness: s.sharpness ?? null,
         }))
       setSupportShots(rawList)
     } catch (err) {
@@ -78,7 +85,7 @@ export const CatalogSupportShotsSection: React.FC<CatalogSupportShotsSectionProp
     } finally {
       setIsLoadingShots(false)
     }
-  }, [signCode, numericId])
+  }, [numericId])
 
   useEffect(() => {
     if (signCode && !Number.isNaN(numericId)) {
@@ -116,6 +123,7 @@ export const CatalogSupportShotsSection: React.FC<CatalogSupportShotsSectionProp
     setConfirmDeleteId(null)
     handleClearShotImage()
     setShotShowUrlInput(false)
+    setIsDraggingOver(false)
     setShotRole('MEDOID')
     setShotIsPinned(false)
     setIsAddShotOpen(true)
@@ -124,35 +132,75 @@ export const CatalogSupportShotsSection: React.FC<CatalogSupportShotsSectionProp
   const handleCloseAddShot = useCallback(() => {
     if (isShotSubmitting) return
     handleClearShotImage()
+    setIsDraggingOver(false)
     setIsAddShotOpen(false)
   }, [isShotSubmitting])
 
   useEffect(() => {
-    if (!isAddShotOpen) return
+    if (!isAddShotOpen && !previewShot) return
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        handleCloseAddShot()
+        if (previewShot) {
+          setPreviewShot(null)
+        } else if (isAddShotOpen) {
+          handleCloseAddShot()
+        }
       }
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [isAddShotOpen, handleCloseAddShot])
+  }, [isAddShotOpen, previewShot, handleCloseAddShot])
+
+  const processShotFile = (file: File) => {
+    const isImage =
+      file.type.startsWith('image/') ||
+      /\.(jpe?g|png|webp|heic|heif)$/i.test(file.name)
+    if (!isImage) {
+      toast.error('Vui lòng chọn tệp hình ảnh (JPG, PNG, WEBP, HEIC)')
+      return
+    }
+    if (file.size > 50 * 1024 * 1024) {
+      toast.error('Dung lượng tệp vượt quá giới hạn tối đa 50MB')
+      return
+    }
+    setShotShowUrlInput(false)
+    setShotImageFile(file)
+    if (shotObjectUrlRef.current) {
+      URL.revokeObjectURL(shotObjectUrlRef.current)
+    }
+    const newUrl = URL.createObjectURL(file)
+    shotObjectUrlRef.current = newUrl
+    setShotImagePreview(newUrl)
+    setShotImageUrl('')
+  }
 
   const handleShotFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
     if (file) {
-      if (file.size > 50 * 1024 * 1024) {
-        toast.error('Dung lượng tệp vượt quá giới hạn tối đa 50MB')
-        return
-      }
-      setShotImageFile(file)
-      if (shotObjectUrlRef.current) {
-        URL.revokeObjectURL(shotObjectUrlRef.current)
-      }
-      const newUrl = URL.createObjectURL(file)
-      shotObjectUrlRef.current = newUrl
-      setShotImagePreview(newUrl)
-      setShotImageUrl('')
+      processShotFile(file)
+    }
+  }
+
+  const handleShotDragOver = (e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault()
+    e.stopPropagation()
+    if (!isDraggingOver) setIsDraggingOver(true)
+  }
+
+  const handleShotDragLeave = (e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault()
+    e.stopPropagation()
+    if (e.currentTarget.contains(e.relatedTarget as Node | null)) return
+    setIsDraggingOver(false)
+  }
+
+  const handleShotDrop = (e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault()
+    e.stopPropagation()
+    setIsDraggingOver(false)
+    const file = e.dataTransfer.files?.[0]
+    if (file) {
+      processShotFile(file)
     }
   }
 
@@ -219,50 +267,63 @@ export const CatalogSupportShotsSection: React.FC<CatalogSupportShotsSectionProp
         </div>
       </div>
 
-      {/* Inline large preview panel */}
+      {/* Preview support shot modal */}
       {previewShot && (
-        <div className="rounded-xl border border-gray-200 dark:border-white/15 bg-gray-50/70 dark:bg-white/[0.02] p-4 flex flex-col gap-3">
-          <div className="flex items-center justify-between border-b border-gray-200 dark:border-white/10 pb-2.5">
-            <div className="flex items-center gap-2">
-              <span className="font-bold text-xs text-gray-900 dark:text-white">
-                Chi tiết ảnh mẫu
-              </span>
-              <span
-                className={`px-2 py-0.5 rounded text-[10px] font-bold text-white ${
-                  previewShot.role === 'ANCHOR' ? 'bg-blue-600' : 'bg-purple-600'
-                }`}
-              >
-                {previewShot.role === 'ANCHOR' ? 'Mẫu chuẩn' : 'Biến thể'}
-              </span>
-              {previewShot.isPinned && (
-                <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-500 text-white">
-                  Đã ghim
-                </span>
+        <ModalPortal>
+          <div
+            className="fixed inset-0 z-[100] flex items-center justify-center bg-black/65 backdrop-blur-xs p-4"
+            onClick={() => setPreviewShot(null)}
+          >
+            <div
+              className="w-full max-w-3xl rounded-2xl border border-gray-200 dark:border-white/15 bg-white dark:bg-[#0A171C] shadow-2xl overflow-hidden flex flex-col"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="px-5 py-3.5 flex items-center justify-between border-b border-gray-200 dark:border-white/10">
+                <div className="flex items-center gap-2">
+                  <span className="font-bold text-sm text-gray-900 dark:text-white">
+                    Chi tiết ảnh mẫu
+                  </span>
+                  <span
+                    className={`px-2 py-0.5 rounded text-[10px] font-bold text-white ${
+                      previewShot.role === 'ANCHOR' ? 'bg-blue-600' : 'bg-purple-600'
+                    }`}
+                  >
+                    {previewShot.role === 'ANCHOR' ? 'Mẫu chuẩn' : 'Biến thể'}
+                  </span>
+                  {previewShot.isPinned && (
+                    <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-500 text-white">
+                      Đã ghim
+                    </span>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setPreviewShot(null)}
+                  className="p-1.5 rounded-lg text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-white/10 transition-colors cursor-pointer"
+                  aria-label="Đóng"
+                >
+                  <X size={16} weight="bold" />
+                </button>
+              </div>
+
+              <div className="p-4 sm:p-5 bg-gray-50/70 dark:bg-black/30 flex items-center justify-center">
+                <div className="w-full max-h-[70vh] bg-white dark:bg-black/40 rounded-xl overflow-hidden flex items-center justify-center p-3 border border-gray-200 dark:border-white/10">
+                  <img
+                    src={previewShot.imageUrl}
+                    alt="Chi tiết ảnh mẫu"
+                    className="max-h-[62vh] w-auto max-w-full object-contain rounded-lg"
+                  />
+                </div>
+              </div>
+
+              {previewShot.sharpness !== null && previewShot.sharpness !== undefined && (
+                <div className="px-5 py-2.5 border-t border-gray-200 dark:border-white/10 text-[11px] text-gray-500 dark:text-gray-400">
+                  Độ nét {Math.round(previewShot.sharpness)} phần trăm
+                </div>
               )}
             </div>
-            <button
-              type="button"
-              onClick={() => setPreviewShot(null)}
-              className="px-3 py-1 rounded-lg bg-gray-100 dark:bg-white/10 hover:bg-gray-200 dark:hover:bg-white/15 text-gray-700 dark:text-gray-200 font-semibold text-[11px] cursor-pointer"
-            >
-              Đóng
-            </button>
           </div>
-
-          <div className="w-full max-h-[380px] bg-white dark:bg-black/40 rounded-xl overflow-hidden flex items-center justify-center p-3 border border-gray-200 dark:border-white/10">
-            <img
-              src={previewShot.imageUrl}
-              alt="Chi tiết ảnh mẫu"
-              className="max-h-[340px] w-auto max-w-full object-contain rounded-lg"
-            />
-          </div>
-
-          {previewShot.sharpness !== null && previewShot.sharpness !== undefined && (
-            <div className="text-[11px] text-gray-500 dark:text-gray-400">
-              Độ nét {Math.round(previewShot.sharpness)} phần trăm
-            </div>
-          )}
-        </div>
+        </ModalPortal>
       )}
 
       {/* Add support shot modal */}
@@ -327,7 +388,17 @@ export const CatalogSupportShotsSection: React.FC<CatalogSupportShotsSectionProp
 
               {!shotShowUrlInput ? (
                 shotImagePreview ? (
-                  <div className="rounded-xl border border-gray-200 dark:border-white/10 bg-white dark:bg-black/30 p-3 flex flex-col items-center justify-center gap-3">
+                  <div
+                    onDragEnter={handleShotDragOver}
+                    onDragOver={handleShotDragOver}
+                    onDragLeave={handleShotDragLeave}
+                    onDrop={handleShotDrop}
+                    className={`rounded-xl border p-3 flex flex-col items-center justify-center gap-3 transition-colors ${
+                      isDraggingOver
+                        ? 'border-[#007b8b] bg-[#007b8b]/10 dark:border-[#00c4de] dark:bg-[#00c4de]/10'
+                        : 'border-gray-200 dark:border-white/10 bg-white dark:bg-black/30'
+                    }`}
+                  >
                     <div className="relative rounded-lg overflow-hidden bg-gray-50 dark:bg-black/40 border border-gray-200 dark:border-white/10 max-h-44 flex items-center justify-center p-1">
                       <img
                         src={shotImagePreview}
@@ -355,10 +426,18 @@ export const CatalogSupportShotsSection: React.FC<CatalogSupportShotsSectionProp
                 ) : (
                   <div
                     onClick={() => shotFileInputRef.current?.click()}
-                    className="border-2 border-dashed border-gray-300 dark:border-white/20 hover:border-[#007b8b] dark:hover:border-[#00c4de] rounded-xl p-6 flex flex-col items-center justify-center text-center cursor-pointer transition-all bg-white dark:bg-white/[0.02] hover:bg-[#007b8b]/5 dark:hover:bg-[#00c4de]/5"
+                    onDragEnter={handleShotDragOver}
+                    onDragOver={handleShotDragOver}
+                    onDragLeave={handleShotDragLeave}
+                    onDrop={handleShotDrop}
+                    className={`border-2 border-dashed rounded-xl p-6 flex flex-col items-center justify-center text-center cursor-pointer transition-all ${
+                      isDraggingOver
+                        ? 'border-[#007b8b] dark:border-[#00c4de] bg-[#007b8b]/10 dark:bg-[#00c4de]/10 scale-[1.01]'
+                        : 'border-gray-300 dark:border-white/20 hover:border-[#007b8b] dark:hover:border-[#00c4de] bg-white dark:bg-white/[0.02] hover:bg-[#007b8b]/5 dark:hover:bg-[#00c4de]/5'
+                    }`}
                   >
                     <span className="text-xs font-bold text-gray-800 dark:text-gray-200">
-                      Chọn tệp ảnh từ thiết bị
+                      {isDraggingOver ? 'Thả ảnh vào đây để tải lên' : 'Kéo thả ảnh hoặc nhấn để chọn tệp'}
                     </span>
                     <span className="text-[11px] text-gray-500 dark:text-gray-400 mt-1">
                       Hỗ trợ JPG, PNG, WEBP tối đa 50MB

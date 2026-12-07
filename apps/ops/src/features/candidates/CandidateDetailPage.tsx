@@ -208,12 +208,6 @@ export default function CandidateDetailPage() {
   const gpsVotesCount = candidate.votesCount ?? data?.voteCount ?? 0
   const requiredGpsCount = data?.requiredGpsVerifications ?? candidate.requiredGpsVerifications ?? 3
 
-  const rawScore = candidate.confidenceScore
-  const confidencePercent =
-    typeof rawScore === 'number' && Number.isFinite(rawScore)
-      ? Math.round((rawScore <= 1 ? rawScore * 100 : rawScore) * 10) / 10
-      : null
-
   const lat = locationContext?.coordinates?.latitude ?? submission?.latitude
   const lng = locationContext?.coordinates?.longitude ?? submission?.longitude
   const hasValidLocation =
@@ -351,6 +345,8 @@ export default function CandidateDetailPage() {
                   lat={lat!}
                   lng={lng!}
                   title={signName}
+                  direction={locationContext?.direction}
+                  cardinalDirection={locationContext?.cardinalDirection}
                   heightClassName="h-[220px]"
                   hideGoogleMapsLink
                 />
@@ -439,18 +435,6 @@ export default function CandidateDetailPage() {
                     {statusConfig.label}
                   </span>
                 </div>
-
-                {confidencePercent !== null && (
-                  <div className="flex items-center justify-between gap-4 py-2 px-3 text-gray-500 dark:text-gray-400">
-                    <span className="flex items-center gap-1.5 shrink-0">
-                      <Sparkle size={12} className="text-gray-400 shrink-0" />
-                      <span>Độ tin cậy AI:</span>
-                    </span>
-                    <span className="font-semibold text-gray-800 dark:text-gray-200">
-                      {confidencePercent}%
-                    </span>
-                  </div>
-                )}
 
                 <div className="flex items-center justify-between gap-4 py-2 px-3 text-gray-500 dark:text-gray-400">
                   <div className="flex items-center gap-1.5 min-w-0">

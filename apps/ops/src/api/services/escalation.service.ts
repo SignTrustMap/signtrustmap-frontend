@@ -41,6 +41,8 @@ export interface ModerationCaseItem {
   targetTitle?: string | null
   reportStatus?: string | null
   reporter?: UserProfileSummary | null
+  trafficDirection?: number | null
+  cardinalDirection?: string | null
 }
 
 export interface PaginatedCasesResponse {

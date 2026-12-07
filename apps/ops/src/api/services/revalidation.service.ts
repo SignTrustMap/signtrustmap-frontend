@@ -83,6 +83,8 @@ export interface RevalidationTaskItem {
   urgency?: number
   route_classification_id?: number | null
   status: 'OPEN' | 'EVALUATING' | 'COMPLETED' | 'EXPIRED' | 'ESCALATED_MODERATION' | string
+  trafficDirection?: number | null
+  cardinalDirection?: string | null
   created_at?: string
   createdAt?: string
   expired_at?: string | null

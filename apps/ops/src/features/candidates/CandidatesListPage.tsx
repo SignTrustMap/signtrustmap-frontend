@@ -119,7 +119,7 @@ export default function CandidatesListPage() {
   const [debouncedSearch, setDebouncedSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState('all')
   const [confidenceFilter, setConfidenceFilter] = useState('all')
-  const [selectedSort, setSelectedSort] = useState<'newest' | 'oldest' | 'conf_asc' | 'conf_desc'>('newest')
+  const [selectedSort, setSelectedSort] = useState<'newest' | 'oldest'>('newest')
 
   // Pagination
   const [currentPage, setCurrentPage] = useUrlPage()
@@ -162,9 +162,10 @@ export default function CandidatesListPage() {
       setIsLoading(true)
     }
     try {
+      const isLocalStatusFilter = statusFilter === 'WAITING_FOR_GPS'
       const params: CandidateQueryParams = {
-        page: currentPage,
-        pageSize,
+        page: isLocalStatusFilter ? 1 : currentPage,
+        pageSize: isLocalStatusFilter ? 100 : pageSize,
       }
 
       if (statusFilter !== 'all') {
@@ -179,12 +180,6 @@ export default function CandidatesListPage() {
         params.sortOrder = 'DESC'
       } else if (selectedSort === 'oldest') {
         params.sortBy = 'createdAt'
-        params.sortOrder = 'ASC'
-      } else if (selectedSort === 'conf_desc') {
-        params.sortBy = 'confidence'
-        params.sortOrder = 'DESC'
-      } else if (selectedSort === 'conf_asc') {
-        params.sortBy = 'confidence'
         params.sortOrder = 'ASC'
       }
 
@@ -282,6 +277,11 @@ export default function CandidatesListPage() {
         })
 
         let filtered = mapped
+        if (statusFilter !== 'all') {
+          filtered = filtered.filter(
+            (c) => (c.status || '').toUpperCase() === statusFilter.toUpperCase(),
+          )
+        }
         if (confidenceFilter === 'high') {
           filtered = filtered.filter((c) => c.confidenceScore !== null && c.confidenceScore >= 90)
         } else if (confidenceFilter === 'med') {
@@ -292,8 +292,14 @@ export default function CandidatesListPage() {
           filtered = filtered.filter((c) => c.confidenceScore !== null && c.confidenceScore < 70)
         }
 
-        setCandidates(filtered)
-        setListCache(cacheKey, { items: filtered, total })
+        const effectiveTotal = isLocalStatusFilter ? filtered.length : total
+        const finalItems = isLocalStatusFilter
+          ? filtered.slice((currentPage - 1) * pageSize, currentPage * pageSize)
+          : filtered
+
+        setTotalCount(effectiveTotal)
+        setCandidates(finalItems)
+        setListCache(cacheKey, { items: finalItems, total: effectiveTotal })
       } else {
         setCandidates([])
         setListCache(cacheKey, { items: [], total: 0 })
@@ -351,12 +357,10 @@ export default function CandidatesListPage() {
         sortOptions={[
           { id: 'newest', label: 'Mới nhất' },
           { id: 'oldest', label: 'Cũ nhất' },
-          { id: 'conf_desc', label: 'Độ tin cậy cao nhất' },
-          { id: 'conf_asc', label: 'Độ tin cậy thấp nhất' },
         ]}
         selectedSort={selectedSort}
         onSelectSort={(val) => {
-          setSelectedSort(val as 'newest' | 'oldest' | 'conf_asc' | 'conf_desc')
+          setSelectedSort(val as 'newest' | 'oldest')
           setCurrentPage(1)
         }}
       >
@@ -391,7 +395,6 @@ export default function CandidatesListPage() {
               <tr>
                 <th className="py-3 px-4 font-semibold whitespace-nowrap">Mã</th>
                 <th className="py-3 px-4 font-semibold min-w-[200px]">Biển báo</th>
-                <th className="py-3 px-4 font-semibold whitespace-nowrap">Độ tin cậy</th>
                 <th className="py-3 px-4 font-semibold whitespace-nowrap">Vị trí</th>
                 <th className="py-3 px-4 font-semibold whitespace-nowrap">Người gửi</th>
                 <th className="py-3 px-4 font-semibold whitespace-nowrap">Trạng thái</th>
@@ -405,7 +408,7 @@ export default function CandidatesListPage() {
             >
               {isLoading && candidates.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="py-12 text-center text-gray-400 font-medium">
+                  <td colSpan={6} className="py-12 text-center text-gray-400 font-medium">
                     <div className="inline-flex items-center gap-2 text-neutral-500">
                       <CircleNotch
                         size={18}
@@ -417,7 +420,7 @@ export default function CandidatesListPage() {
                 </tr>
               ) : candidates.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="py-12 text-center text-gray-500 dark:text-gray-400">
+                  <td colSpan={6} className="py-12 text-center text-gray-500 dark:text-gray-400">
                     <p className="font-semibold text-sm text-gray-700 dark:text-gray-300">
                       Không có dữ liệu
                     </p>
@@ -432,14 +435,6 @@ export default function CandidatesListPage() {
                     c.requiredGpsVerifications,
                   )
                   const signEntry = c.signCode !== '—' ? { code: c.signCode, nameVi: c.signName } : null
-                  const confColor =
-                    c.confidenceScore === null
-                      ? 'text-gray-400'
-                      : c.confidenceScore >= 90
-                        ? 'text-emerald-700 dark:text-emerald-400'
-                        : c.confidenceScore >= 70
-                          ? 'text-[#007b8b] dark:text-[#00c4de]'
-                          : 'text-amber-700 dark:text-amber-400'
 
                   return (
                     <tr
@@ -476,10 +471,6 @@ export default function CandidatesListPage() {
                             </span>
                           </div>
                         </div>
-                      </td>
-
-                      <td className={`py-3.5 px-4 font-mono font-semibold whitespace-nowrap ${confColor}`}>
-                        {c.confidenceScore !== null ? `${c.confidenceScore}%` : '—'}
                       </td>
 
                       <td className="py-3.5 px-4 text-gray-700 dark:text-gray-300">

@@ -15,6 +15,7 @@ export default defineConfig({
     },
   },
   optimizeDeps: {
+    exclude: ['maplibre-gl', '@maplibre/maplibre-gl-leaflet'],
     include: [
       'react',
       'react-dom',

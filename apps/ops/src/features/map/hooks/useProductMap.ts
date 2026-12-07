@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { TFunction } from 'i18next'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
+import { createTileLayer, updateVectorTileStyle } from '@shared/map'
 import { signsService } from '@/api/services/signs.service'
 import { catalogService } from '@/api/services/catalog.service'
 import { navigationService } from '@/api/services/navigation.service'
@@ -21,13 +22,12 @@ import {
 // Fix Leaflet default marker icons using localized assets
 setupLeafletDefaultIcons()
 
-const ESRI_TILE_URL =
-  'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}'
-const OSM_TILE_URL = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'
-
 interface UseProductMapProps {
   isDark: boolean
   t: TFunction<'product'>
+  showDemoActions?: boolean
+  onDemoAdjustFreshness?: (sign: RouteSign) => void
+  onDemoDeleteSign?: (sign: RouteSign) => void
 }
 
 /**
@@ -35,13 +35,20 @@ interface UseProductMapProps {
  * real-time device geolocation tracking (pulsing driver marker),
  * Esri/OSM tile switching, and vehicle navigation state.
  */
-export function useProductMap({ isDark, t }: UseProductMapProps) {
+export function useProductMap({
+  isDark,
+  t,
+  showDemoActions = false,
+  onDemoAdjustFreshness,
+  onDemoDeleteSign,
+}: UseProductMapProps) {
   const mapContainerRef = useRef<HTMLDivElement>(null)
   const mapInstanceRef = useRef<L.Map | null>(null)
   const markersLayerRef = useRef<L.LayerGroup | null>(null)
   const markersMapRef = useRef<Record<string, L.Marker>>({})
   const routeLayerRef = useRef<L.LayerGroup | null>(null)
-  const tileLayerRef = useRef<L.TileLayer | null>(null)
+  const tileLayerRef = useRef<L.MaplibreGL | null>(null)
+  const prevTileModeRef = useRef<'osm' | 'esri' | null>(null)
   const userLocationLayerRef = useRef<L.LayerGroup | null>(null)
   const selectedDestinationRef = useRef<ApiPlace | null>(null)
   const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -176,11 +183,7 @@ export function useProductMap({ isDark, t }: UseProductMapProps) {
       attributionControl: false,
     })
 
-    // Esri World Street Map is the default tile layer (identical to mobile)
-    const initialTile = L.tileLayer(ESRI_TILE_URL, {
-      attribution: 'Tiles &copy; Esri &mdash; Source: Esri, USGS',
-      maxZoom: 19,
-    }).addTo(map)
+    const initialTile = createTileLayer(tileMode === 'osm' ? 'osm' : 'esri').addTo(map)
     tileLayerRef.current = initialTile
 
     const routeLayer = L.layerGroup().addTo(map)
@@ -288,33 +291,54 @@ export function useProductMap({ isDark, t }: UseProductMapProps) {
     }
   }, [userCoordinate, isDark])
 
-  // ─── Switch Tile Layer (Esri vs OSM) ───────────────────────────────────────
+  // ─── Switch Tile Layer (Vector Style) ──────────────────────────────────────
   useEffect(() => {
-    if (!mapInstanceRef.current || !tileLayerRef.current) return
-
-    mapInstanceRef.current.removeLayer(tileLayerRef.current)
-
-    const newUrl = tileMode === 'osm' ? OSM_TILE_URL : ESRI_TILE_URL
-    const newAttribution =
-      tileMode === 'osm'
-        ? '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
-        : 'Tiles &copy; Esri &mdash; Source: Esri, USGS'
-
-    const newLayer = L.tileLayer(newUrl, {
-      attribution: newAttribution,
-      maxZoom: 19,
-    }).addTo(mapInstanceRef.current)
-
-    tileLayerRef.current = newLayer
+    if (prevTileModeRef.current === null || prevTileModeRef.current === tileMode) {
+      prevTileModeRef.current = tileMode
+      return
+    }
+    prevTileModeRef.current = tileMode
+    updateVectorTileStyle(tileLayerRef.current, tileMode === 'osm' ? 'osm' : 'esri')
   }, [tileMode])
 
-  // ─── Listen to Crop Preview Click in Leaflet Popups ────────────────────────
+  // ─── Listen to Crop Preview & Demo Actions Click in Leaflet Popups ────────
+  const visibleSigns = activeRoute ? routeSigns : mapSigns
+  const visibleSignsRef = useRef<RouteSign[]>(visibleSigns)
+  visibleSignsRef.current = visibleSigns
+
+  const onDemoAdjustFreshnessRef = useRef(onDemoAdjustFreshness)
+  onDemoAdjustFreshnessRef.current = onDemoAdjustFreshness
+  const onDemoDeleteSignRef = useRef(onDemoDeleteSign)
+  onDemoDeleteSignRef.current = onDemoDeleteSign
+
   useEffect(() => {
     const container = mapContainerRef.current
     if (!container) return
 
     const handleContainerClick = (e: MouseEvent) => {
-      const target = (e.target as HTMLElement).closest('[data-crop-preview]')
+      const targetEl = e.target as HTMLElement
+
+      const freshnessBtn = targetEl.closest('[data-demo-freshness]')
+      if (freshnessBtn) {
+        const signId = freshnessBtn.getAttribute('data-demo-freshness')
+        const found = visibleSignsRef.current.find((s) => String(s.id) === String(signId))
+        if (found) {
+          onDemoAdjustFreshnessRef.current?.(found)
+        }
+        return
+      }
+
+      const deleteBtn = targetEl.closest('[data-demo-delete]')
+      if (deleteBtn) {
+        const signId = deleteBtn.getAttribute('data-demo-delete')
+        const found = visibleSignsRef.current.find((s) => String(s.id) === String(signId))
+        if (found) {
+          onDemoDeleteSignRef.current?.(found)
+        }
+        return
+      }
+
+      const target = targetEl.closest('[data-crop-preview]')
       if (target) {
         const cropUrl = target.getAttribute('data-crop-preview')
         if (cropUrl) {
@@ -328,7 +352,6 @@ export function useProductMap({ isDark, t }: UseProductMapProps) {
   }, [])
 
   // ─── Render Traffic Sign Markers on Map (With Smart Reconciliation) ────────
-  const visibleSigns = activeRoute ? routeSigns : mapSigns
   const prevIsDarkRef = useRef(isDark)
   const prevActiveRouteRef = useRef(activeRoute)
 
@@ -388,12 +411,13 @@ export function useProductMap({ isDark, t }: UseProductMapProps) {
         sign,
         isDark,
         t,
+        showDemoActions,
       })
 
       currentLayer.addLayer(marker)
       currentMarkers[sign.id] = marker
     })
-  }, [visibleSigns, isDark, activeRoute, viewportRevision, t])
+  }, [visibleSigns, isDark, activeRoute, viewportRevision, t, showDemoActions])
 
   // ─── Draw Route Polyline, Start & Destination Markers ──────────────────────
   useEffect(() => {
@@ -758,6 +782,23 @@ export function useProductMap({ isDark, t }: UseProductMapProps) {
     mapInstanceRef.current?.zoomOut(1)
   }
 
+  const removeSignById = useCallback((id: string) => {
+    setMapSigns((prev) => prev.filter((s) => String(s.id) !== String(id)))
+    setRouteSigns((prev) => prev.filter((s) => String(s.id) !== String(id)))
+    const marker = markersMapRef.current[id]
+    if (marker && markersLayerRef.current) {
+      marker.closePopup()
+      markersLayerRef.current.removeLayer(marker)
+      delete markersMapRef.current[id]
+    }
+  }, [])
+
+  const refreshViewportSigns = useCallback(() => {
+    if (mapInstanceRef.current) {
+      fetchViewportSigns(mapInstanceRef.current)
+    }
+  }, [fetchViewportSigns])
+
   return {
     mapContainerRef,
     tileMode,
@@ -785,5 +826,7 @@ export function useProductMap({ isDark, t }: UseProductMapProps) {
     handleZoomOut,
     handleFocusSign,
     handleFocusStep,
+    removeSignById,
+    refreshViewportSigns,
   }
 }

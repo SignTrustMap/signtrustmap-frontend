@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { TFunction } from 'i18next'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
+import { createTileLayer, updateVectorTileStyle } from '@shared/map'
 import { signsService } from '@/api/services/signs.service'
 import { navigationService } from '@/api/services/navigation.service'
 import { catalogService } from '@/api/services/catalog.service'
@@ -20,10 +21,6 @@ import {
 
 // Fix Leaflet default marker icons using localized assets
 setupLeafletDefaultIcons()
-
-const ESRI_TILE_URL =
-  'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}'
-const OSM_TILE_URL = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'
 
 interface UseProductMapProps {
   isDark: boolean
@@ -48,7 +45,8 @@ export function useProductMap({
   const markersLayerRef = useRef<L.LayerGroup | null>(null)
   const markersMapRef = useRef<Record<string, L.Marker>>({})
   const routeLayerRef = useRef<L.LayerGroup | null>(null)
-  const tileLayerRef = useRef<L.TileLayer | null>(null)
+  const tileLayerRef = useRef<L.MaplibreGL | null>(null)
+  const prevTileStyleRef = useRef<{ tileMode: 'osm' | 'esri'; isDark: boolean } | null>(null)
   const userLocationLayerRef = useRef<L.LayerGroup | null>(null)
   const selectedDestinationRef = useRef<ApiPlace | null>(null)
   const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -198,12 +196,7 @@ export function useProductMap({
       scrollWheelZoom,
     })
 
-    // Esri World Street Map is the default tile layer (identical to mobile)
-    const initialTile = L.tileLayer(ESRI_TILE_URL, {
-      attribution: 'Tiles &copy; Esri &mdash; Source: Esri, USGS',
-      maxZoom: 19,
-      className: isDark ? 'dark-tiles' : '',
-    }).addTo(map)
+    const initialTile = createTileLayer(tileMode === 'osm' ? 'osm' : 'esri', { isDark }).addTo(map)
     tileLayerRef.current = initialTile
 
     const routeLayer = L.layerGroup().addTo(map)
@@ -312,39 +305,18 @@ export function useProductMap({
     }
   }, [userCoordinate, isDark])
 
-  // ─── Switch Tile Layer (Esri vs OSM) ───────────────────────────────────────
+  // ─── Switch Tile Layer & Dark Mode (Vector Style) ─────────────────────────
   useEffect(() => {
-    if (!mapInstanceRef.current || !tileLayerRef.current) return
-
-    mapInstanceRef.current.removeLayer(tileLayerRef.current)
-
-    const newUrl = tileMode === 'osm' ? OSM_TILE_URL : ESRI_TILE_URL
-    const newAttribution =
-      tileMode === 'osm'
-        ? '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
-        : 'Tiles &copy; Esri &mdash; Source: Esri, USGS'
-
-    const newLayer = L.tileLayer(newUrl, {
-      attribution: newAttribution,
-      maxZoom: 19,
-      className: isDark ? 'dark-tiles' : '',
-    }).addTo(mapInstanceRef.current)
-
-    tileLayerRef.current = newLayer
-  }, [tileMode])
-
-  // ─── Synchronize Dark Mode Tiles Class ────────────────────────────────────
-  useEffect(() => {
-    if (!tileLayerRef.current) return
-    const container = tileLayerRef.current.getContainer()
-    if (container) {
-      if (isDark) {
-        container.classList.add('dark-tiles')
-      } else {
-        container.classList.remove('dark-tiles')
-      }
+    if (
+      prevTileStyleRef.current === null ||
+      (prevTileStyleRef.current.tileMode === tileMode && prevTileStyleRef.current.isDark === isDark)
+    ) {
+      prevTileStyleRef.current = { tileMode, isDark }
+      return
     }
-  }, [isDark])
+    prevTileStyleRef.current = { tileMode, isDark }
+    updateVectorTileStyle(tileLayerRef.current, tileMode === 'osm' ? 'osm' : 'esri', isDark)
+  }, [tileMode, isDark])
 
   // ─── Listen to Crop Preview Click in Leaflet Popups ────────────────────────
   useEffect(() => {

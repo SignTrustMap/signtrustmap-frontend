@@ -210,7 +210,11 @@ export default function AdminEscalationsPage() {
       typeFilter === 'all' ||
       (c.caseType || c.case_type || '').toUpperCase() === typeFilter.toUpperCase()
 
-    return matchesSearch && matchesType
+    const matchesStatus =
+      statusFilter === 'all' ||
+      (c.status || '').toUpperCase() === statusFilter.toUpperCase()
+
+    return matchesSearch && matchesType && matchesStatus
   })
 
   const sortedCases = [...filteredCases].sort((a, b) => {

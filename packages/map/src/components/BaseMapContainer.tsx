@@ -23,7 +23,8 @@ export function BaseMapContainer({
 }: BaseMapContainerProps) {
   const containerRef = useRef<HTMLDivElement>(null)
   const mapInstanceRef = useRef<L.Map | null>(null)
-  const tileLayerRef = useRef<L.TileLayer | null>(null)
+  const tileLayerRef = useRef<L.MaplibreGL | null>(null)
+  const tileMountedRef = useRef(false)
   const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   // Initialize Map
@@ -88,6 +89,10 @@ export function BaseMapContainer({
 
   // Switch Tile Layer when tileMode changes
   useEffect(() => {
+    if (!tileMountedRef.current) {
+      tileMountedRef.current = true
+      return
+    }
     const map = mapInstanceRef.current
     if (!map) return
 

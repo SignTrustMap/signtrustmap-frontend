@@ -29,6 +29,7 @@ import {
 } from '@phosphor-icons/react'
 import { HardDeleteSignTypeSection } from './components/HardDeleteSignTypeSection'
 import { HardDeleteModelVersionSection } from './components/HardDeleteModelVersionSection'
+import { DemoSignsMapSection } from './components/DemoSignsMapSection'
 
 interface SwitchDisplayMeta {
   titleVi: string
@@ -2176,6 +2177,7 @@ export default function SystemSettingsPage() {
         <div className="space-y-6">
           <HardDeleteSignTypeSection isEn={isEn} />
           <HardDeleteModelVersionSection isEn={isEn} />
+          <DemoSignsMapSection isEn={isEn} />
         </div>
       )}
 

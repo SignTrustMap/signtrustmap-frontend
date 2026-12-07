@@ -3,7 +3,7 @@ import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import { ArrowsOutSimple, Plus, Minus } from '@phosphor-icons/react'
 import { useTheme } from '@/context/ThemeContext'
-import { setupLeafletDefaultIcons } from '@shared/map'
+import { createTileLayer, setupLeafletDefaultIcons } from '@shared/map'
 
 // Initialize default Leaflet marker assets safely
 setupLeafletDefaultIcons()
@@ -52,14 +52,7 @@ export function PhotoLocationPicker({
       doubleClickZoom: true,
     })
 
-    // Esri World Street Map (Identical to Web ProductMap & Mobile)
-    const ESRI_TILE_URL =
-      'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}'
-    L.tileLayer(ESRI_TILE_URL, {
-      maxZoom: 19,
-      attribution: 'Tiles &copy; Esri &mdash; Source: Esri, USGS',
-      className: isDark ? 'dark-tiles' : '',
-    }).addTo(map)
+    createTileLayer('esri', { isDark }).addTo(map)
 
     mapInstanceRef.current = map
 

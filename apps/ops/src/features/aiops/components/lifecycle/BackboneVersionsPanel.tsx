@@ -5,7 +5,6 @@ import {
   AiopsService,
   type BackboneVersionItem,
 } from '@/api/services/aiops.service'
-import { BackboneCreateModal } from './BackboneCreateModal'
 
 interface BackboneVersionsPanelProps {
   onCountChange?: (count: number) => void
@@ -15,7 +14,6 @@ export function BackboneVersionsPanel({ onCountChange }: BackboneVersionsPanelPr
   const toast = useToast()
   const [backbones, setBackbones] = useState<BackboneVersionItem[]>([])
   const [loading, setLoading] = useState(false)
-  const [createOpen, setCreateOpen] = useState(false)
 
   const fetchBackbones = useCallback(async () => {
     setLoading(true)
@@ -70,13 +68,6 @@ export function BackboneVersionsPanel({ onCountChange }: BackboneVersionsPanelPr
               className="px-3 py-1.5 rounded-lg border border-gray-200 dark:border-white/15 bg-white dark:bg-white/5 text-xs font-semibold text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-white/10 cursor-pointer disabled:opacity-50"
             >
               Làm mới
-            </button>
-            <button
-              type="button"
-              onClick={() => setCreateOpen(true)}
-              className="px-3 py-1.5 rounded-lg bg-[#007b8b] hover:bg-[#006674] text-xs font-semibold text-white cursor-pointer"
-            >
-              Đăng ký Backbone
             </button>
           </div>
         </div>
@@ -152,12 +143,6 @@ export function BackboneVersionsPanel({ onCountChange }: BackboneVersionsPanelPr
           </div>
         )}
       </div>
-
-      <BackboneCreateModal
-        isOpen={createOpen}
-        onClose={() => setCreateOpen(false)}
-        onCreated={fetchBackbones}
-      />
     </div>
   )
 }

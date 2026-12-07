@@ -469,11 +469,6 @@ export default function BountyBoardPage() {
                         <span>
                           {item.votesCount}/{item.requiredVotes}
                         </span>
-                        {item.activeClaimsCount > 0 && (
-                          <span className="ml-2 text-[#007b8b] dark:text-[#00c4de] font-semibold">
-                            · {item.activeClaimsCount} {isEn ? 'claimed' : 'nhận'}
-                          </span>
-                        )}
                       </td>
 
                       <td className="py-3.5 px-4 text-right font-mono font-semibold text-gray-900 dark:text-gray-100 whitespace-nowrap">

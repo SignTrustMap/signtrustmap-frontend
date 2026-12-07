@@ -8,41 +8,36 @@ interface ClassDeltaDivergingChartProps {
   onSelectClass: (item: ClassEvaluationDeltaItem, changeType: 'improved' | 'regressed') => void
 }
 
-type MetricKey = 'delta_acc' | 'delta_f1'
-
 export function ClassDeltaDivergingChart({
   classDeltas,
   loading = false,
   selectedClassIndex,
   onSelectClass,
 }: ClassDeltaDivergingChartProps) {
-  const [metricKey, setMetricKey] = useState<MetricKey>('delta_acc')
   const [topLimit, setTopLimit] = useState<number>(15)
 
   const changedRows = useMemo(() => {
     return classDeltas
-      .filter((item) => Math.abs(item[metricKey]) > 1e-6)
-      .sort((a, b) => Math.abs(b[metricKey]) - Math.abs(a[metricKey]))
-  }, [classDeltas, metricKey])
+      .filter((item) => Math.abs(item.delta_acc) > 1e-6)
+      .sort((a, b) => Math.abs(b.delta_acc) - Math.abs(a.delta_acc))
+  }, [classDeltas])
 
   const visibleRows = useMemo(() => {
     const sliced = topLimit > 0 ? changedRows.slice(0, topLimit) : changedRows
-    return [...sliced].sort((a, b) => b[metricKey] - a[metricKey])
-  }, [changedRows, topLimit, metricKey])
+    return [...sliced].sort((a, b) => b.delta_acc - a.delta_acc)
+  }, [changedRows, topLimit])
 
   const maxAbs = useMemo(() => {
     if (visibleRows.length === 0) return 1
-    return Math.max(...visibleRows.map((r) => Math.abs(r[metricKey])), 0.0001)
-  }, [visibleRows, metricKey])
+    return Math.max(...visibleRows.map((r) => Math.abs(r.delta_acc)), 0.0001)
+  }, [visibleRows])
 
   const formatDelta = (val: number) => {
     const prefix = val > 0 ? '+' : ''
-    return metricKey === 'delta_acc' ? `${prefix}${val.toFixed(2)}%` : `${prefix}${val.toFixed(4)}`
+    return `${prefix}${val.toFixed(2)}%`
   }
 
-  const formatScore = (val: number) => {
-    return metricKey === 'delta_acc' ? `${val.toFixed(1)}%` : val.toFixed(3)
-  }
+  const formatScore = (val: number) => `${val.toFixed(1)}%`
 
   return (
     <div className="h-full p-4 sm:p-5 rounded-xl border border-[#E8E4E3] dark:border-white/10 bg-white dark:bg-[#0A171C] shadow-xs space-y-3 text-left flex flex-col">
@@ -58,31 +53,6 @@ export function ClassDeltaDivergingChart({
         </div>
 
         <div className="flex items-center gap-1.5">
-          <div className="inline-flex items-center p-0.5 rounded-lg bg-gray-100 dark:bg-white/5 border border-gray-200/80 dark:border-white/10 text-[11px] font-mono">
-            <button
-              type="button"
-              onClick={() => setMetricKey('delta_acc')}
-              className={`px-2 py-1 rounded-md transition-colors cursor-pointer ${
-                metricKey === 'delta_acc'
-                  ? 'bg-white dark:bg-[#0A171C] text-[#007b8b] dark:text-[#00c4de] font-bold shadow-2xs'
-                  : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white'
-              }`}
-            >
-              Accuracy
-            </button>
-            <button
-              type="button"
-              onClick={() => setMetricKey('delta_f1')}
-              className={`px-2 py-1 rounded-md transition-colors cursor-pointer ${
-                metricKey === 'delta_f1'
-                  ? 'bg-white dark:bg-[#0A171C] text-[#007b8b] dark:text-[#00c4de] font-bold shadow-2xs'
-                  : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white'
-              }`}
-            >
-              F1
-            </button>
-          </div>
-
           <div className="inline-flex items-center p-0.5 rounded-lg bg-gray-100 dark:bg-white/5 border border-gray-200/80 dark:border-white/10 text-[11px] font-mono">
             {[15, 20].map((lim) => (
               <button
@@ -143,11 +113,11 @@ export function ClassDeltaDivergingChart({
           {/* Bars (no artificial height clipping so it stretches cleanly alongside Confusion Matrix) */}
           <div className="space-y-0.5">
             {visibleRows.map((item) => {
-              const delta = item[metricKey]
+              const delta = item.delta_acc
               const isPos = delta > 0
               const widthPct = Math.min(100, (Math.abs(delta) / maxAbs) * 100)
-              const beforeVal = metricKey === 'delta_acc' ? item.before_acc : item.before_f1
-              const afterVal = metricKey === 'delta_acc' ? item.after_acc : item.after_f1
+              const beforeVal = item.before_acc
+              const afterVal = item.after_acc
               const isSelected = selectedClassIndex === item.class_index
 
               return (

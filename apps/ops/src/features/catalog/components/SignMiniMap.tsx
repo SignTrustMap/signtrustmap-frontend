@@ -3,12 +3,84 @@ import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import { Plus, Minus, Crosshair } from '@phosphor-icons/react'
 import { useTheme } from '@/context/ThemeContext'
-import { setupLeafletDefaultIcons } from '@shared/map'
+import { createTileLayer, setupLeafletDefaultIcons } from '@shared/map'
 
 setupLeafletDefaultIcons()
 
-const ESRI_TILE_URL =
-  'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}'
+const CARDINAL_TO_DEGREES: Record<string, number> = {
+  N: 0,
+  NNE: 22.5,
+  NE: 45,
+  ENE: 67.5,
+  E: 90,
+  ESE: 112.5,
+  SE: 135,
+  SSE: 157.5,
+  S: 180,
+  SSW: 202.5,
+  SW: 225,
+  WSW: 247.5,
+  W: 270,
+  WNW: 292.5,
+  NW: 315,
+  NNW: 337.5,
+}
+
+function resolveBearingDegrees(
+  direction?: number | null,
+  cardinalDirection?: string | null
+): number | null {
+  if (direction !== null && direction !== undefined && Number.isFinite(Number(direction))) {
+    return ((Number(direction) % 360) + 360) % 360
+  }
+  if (cardinalDirection) {
+    const key = cardinalDirection.trim().toUpperCase()
+    if (key in CARDINAL_TO_DEGREES) {
+      return CARDINAL_TO_DEGREES[key]
+    }
+  }
+  return null
+}
+
+function createDirectionArrowIcon(bearingDeg: number, isDark: boolean): L.DivIcon {
+  const arrowColor = isDark ? '#00c4de' : '#007b8b'
+  return L.divIcon({
+    className: 'sign-minimap-direction',
+    html: `
+      <div style="width: 120px; height: 120px; position: relative; display: flex; align-items: center; justify-content: center; pointer-events: none;">
+        <div style="
+          position: absolute;
+          inset: 0;
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          justify-content: flex-start;
+          padding-top: 6px;
+          transform: rotate(${bearingDeg}deg);
+          transform-origin: center center;
+          filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.3));
+        ">
+          <div style="
+            width: 0;
+            height: 0;
+            border-left: 9px solid transparent;
+            border-right: 9px solid transparent;
+            border-bottom: 13px solid ${arrowColor};
+            margin-bottom: -2px;
+          "></div>
+          <div style="
+            width: 6px;
+            height: 44px;
+            background: ${arrowColor};
+            border-radius: 3px;
+          "></div>
+        </div>
+      </div>
+    `,
+    iconSize: [120, 120],
+    iconAnchor: [60, 60],
+  })
+}
 
 function createMapPinIcon(): L.DivIcon {
   return L.divIcon({
@@ -32,6 +104,8 @@ export interface SignMiniMapProps {
   lat: number
   lng: number
   title?: string
+  direction?: number | null
+  cardinalDirection?: string | null
   heightClassName?: string
   hideGoogleMapsLink?: boolean
 }
@@ -40,15 +114,18 @@ export function SignMiniMap({
   lat,
   lng,
   title,
+  direction,
+  cardinalDirection,
   heightClassName = 'h-[160px] sm:h-[180px]',
 }: SignMiniMapProps) {
   const { isDark } = useTheme()
   const mapContainerRef = useRef<HTMLDivElement>(null)
   const mapInstanceRef = useRef<L.Map | null>(null)
-  const tileLayerRef = useRef<L.TileLayer | null>(null)
+  const tileLayerRef = useRef<L.MaplibreGL | null>(null)
 
   const validLat = Number.isFinite(Number(lat)) && Math.abs(Number(lat)) <= 90 ? Number(lat) : 10.7769
   const validLng = Number.isFinite(Number(lng)) && Math.abs(Number(lng)) <= 180 ? Number(lng) : 106.7009
+  const bearingDeg = resolveBearingDegrees(direction, cardinalDirection)
 
   useEffect(() => {
     if (!mapContainerRef.current || mapInstanceRef.current) return
@@ -63,12 +140,16 @@ export function SignMiniMap({
       dragging: true,
     })
 
-    const tile = L.tileLayer(ESRI_TILE_URL, {
-      maxZoom: 19,
-      attribution: 'Esri',
-      className: isDark ? 'dark-tiles' : '',
-    }).addTo(map)
+    const tile = createTileLayer('esri', { isDark }).addTo(map)
     tileLayerRef.current = tile
+
+    if (bearingDeg !== null) {
+      L.marker([validLat, validLng], {
+        icon: createDirectionArrowIcon(bearingDeg, isDark),
+        interactive: false,
+        zIndexOffset: -10,
+      }).addTo(map)
+    }
 
     const marker = L.marker([validLat, validLng], { icon: createMapPinIcon() }).addTo(map)
     if (title) {
@@ -88,7 +169,7 @@ export function SignMiniMap({
       mapInstanceRef.current = null
       tileLayerRef.current = null
     }
-  }, [validLat, validLng, isDark, title])
+  }, [validLat, validLng, isDark, title, bearingDeg])
 
   const handleZoomIn = (e: React.MouseEvent) => {
     e.stopPropagation()

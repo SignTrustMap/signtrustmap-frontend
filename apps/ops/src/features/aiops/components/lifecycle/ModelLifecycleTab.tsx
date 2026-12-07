@@ -236,6 +236,7 @@ export function ModelLifecycleTab() {
           <ClassifierRebuildForm
             currentHyperparams={statusData?.classifier_pool?.current_hyperparams}
             activeVersionTag={statusData?.classifier_pool?.active_version_tag}
+            versions={classifierVersions}
             isEligible={statusData?.classifier_pool?.is_eligible_for_rebuild ?? false}
             onRebuildSuccess={handleRebuildSuccess}
           />

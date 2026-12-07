@@ -27,7 +27,7 @@ import {
   type CategoryMeta,
 } from './catalogUtils'
 
-const PAGE_SIZE_OPTIONS = [6, 12, 24]
+const PAGE_SIZE_OPTIONS = [9, 18, 45]
 type CatalogStatusFilter = 'active' | 'all' | 'inactive'
 
 function parseStatusFilter(raw: string | null): CatalogStatusFilter {
@@ -42,8 +42,8 @@ function parsePositiveInt(raw: string | null, fallback: number): number {
 }
 
 function parsePageSize(raw: string | null): number {
-  const n = parsePositiveInt(raw, 6)
-  return PAGE_SIZE_OPTIONS.includes(n) ? n : 6
+  const n = parsePositiveInt(raw, 9)
+  return PAGE_SIZE_OPTIONS.includes(n) ? n : 9
 }
 
 /**
@@ -136,7 +136,7 @@ export default function CatalogPage() {
           }
 
           if (updates.size !== undefined) {
-            if (updates.size !== 6 && PAGE_SIZE_OPTIONS.includes(updates.size)) {
+            if (updates.size !== 9 && PAGE_SIZE_OPTIONS.includes(updates.size)) {
               next.set('size', String(updates.size))
             } else {
               next.delete('size')
