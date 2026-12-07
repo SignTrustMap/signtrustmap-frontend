@@ -102,7 +102,7 @@ export function ClassifierRebuildForm({
     <div className="p-5 rounded-xl border bg-white dark:bg-[#0A171C] border-[#E8E4E3] dark:border-white/10 shadow-xs space-y-4 text-left">
       <div>
         <h4 className="text-sm font-bold font-mono text-gray-900 dark:text-white">
-          Rebuild classifier
+          Build classifier
         </h4>
       </div>
 
@@ -198,7 +198,7 @@ export function ClassifierRebuildForm({
             {isSubmitting && (
               <span className="w-3.5 h-3.5 border-2 border-white/20 border-t-white rounded-full animate-spin shrink-0" />
             )}
-            <span>{isSubmitting ? 'Rebuild classifier...' : 'Rebuild classifier'}</span>
+            <span>{isSubmitting ? 'Build classifier...' : 'Build classifier'}</span>
           </button>
         </div>
       </form>

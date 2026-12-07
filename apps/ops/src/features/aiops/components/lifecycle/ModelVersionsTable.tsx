@@ -133,18 +133,20 @@ export function ModelVersionsTable({
             Làm mới
           </button>
 
-          <button
-            type="button"
-            onClick={() => setConfirmRollbackModal(true)}
-            disabled={!canRollback || actionLoading}
-            className={`px-3 py-1.5 rounded-lg text-xs font-mono font-bold transition-all cursor-pointer ${
-              !canRollback
-                ? 'opacity-40 cursor-not-allowed bg-gray-100 dark:bg-white/5 text-gray-400 border border-transparent'
-                : 'bg-gray-100 hover:bg-gray-200 dark:bg-white/10 dark:hover:bg-white/15 text-gray-800 dark:text-gray-200 border border-gray-200 dark:border-white/10'
-            }`}
-          >
-            Rollback về phiên bản trước
-          </button>
+          {modelType !== 'CLASSIFIER' && (
+            <button
+              type="button"
+              onClick={() => setConfirmRollbackModal(true)}
+              disabled={!canRollback || actionLoading}
+              className={`px-3 py-1.5 rounded-lg text-xs font-mono font-bold transition-all cursor-pointer ${
+                !canRollback
+                  ? 'opacity-40 cursor-not-allowed bg-gray-100 dark:bg-white/5 text-gray-400 border border-transparent'
+                  : 'bg-gray-100 hover:bg-gray-200 dark:bg-white/10 dark:hover:bg-white/15 text-gray-800 dark:text-gray-200 border border-gray-200 dark:border-white/10'
+              }`}
+            >
+              Rollback về phiên bản trước
+            </button>
+          )}
         </div>
       </div>
 

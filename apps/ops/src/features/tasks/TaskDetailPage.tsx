@@ -10,7 +10,6 @@ import {
   Coins,
   Copy,
   Hash,
-  MagnifyingGlass,
   MapPin,
   ShieldCheck,
   Sparkle,
@@ -20,7 +19,6 @@ import {
 } from '@phosphor-icons/react';
 import { useToast } from '@/context/ToastContext';
 import { ModalPortal } from '@/components/common/ModalPortal';
-import { MissingSignMergeModal } from '@/features/catalog/components/MissingSignMergeModal';
 import {
   UserIdentityButton,
   UserProfileDetailModal,
@@ -44,8 +42,6 @@ import {
   mapBackendTaskToRevalidation,
   TASKS_RETURN_STORAGE_KEY,
 } from './taskHelpers';
-
-type TaskDecisionType = 'unchanged' | 'changed' | 'retired' | 'recapture' | 'invalid';
 
 function getSavedReturnUrl(stateBackTo?: string, isBountyBoard?: boolean): string {
   if (stateBackTo && (stateBackTo.startsWith('/revalidation-tasks') || stateBackTo.startsWith('/bounty-board'))) {
@@ -74,7 +70,7 @@ export default function TaskDetailPage() {
   const taskId = routeTaskId || targetId;
   const navigate = useNavigate();
   const location = useLocation();
-  const { t, i18n } = useTranslation('ops');
+  const { i18n } = useTranslation('ops');
   const { success, error } = useToast();
   const isEn = i18n.language?.startsWith('en');
 
@@ -99,13 +95,6 @@ export default function TaskDetailPage() {
   const [aiMatchedSign, setAiMatchedSign] = useState<CatalogSignTypeItem | null>(null);
   const [evidenceDecisions, setEvidenceDecisions] = useState<RevalidationDecisionItem[]>([]);
 
-  const [decision, setDecision] = useState<TaskDecisionType>('unchanged');
-  const [selectedChangeCode, setSelectedChangeCode] = useState<string>('');
-  const [selectedChangeTypeId, setSelectedChangeTypeId] = useState<number | null>(null);
-  const [isSignPickerOpen, setIsSignPickerOpen] = useState<boolean>(false);
-  const [recaptureReason, setRecaptureReason] = useState<string>('Ảnh bị mờ hoặc bị che khuất');
-  const [decisionNote, setDecisionNote] = useState<string>('');
-  const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [origImageFailed, setOrigImageFailed] = useState<boolean>(false);
   const [copiedTaskId, setCopiedTaskId] = useState<boolean>(false);
   const [isSignModalOpen, setIsSignModalOpen] = useState<boolean>(false);
@@ -338,10 +327,6 @@ export default function TaskDetailPage() {
         setAiMatchedSign(matchedSign);
 
         const displayCode = matchedSign?.signCode || aiCode;
-        if (displayCode && !selectedChangeCode) {
-          setSelectedChangeCode(displayCode);
-          setSelectedChangeTypeId(matchedSign?.id ?? aiTypeId ?? null);
-        }
 
         success(
           displayCode
@@ -363,79 +348,6 @@ export default function TaskDetailPage() {
       );
     } finally {
       setIsEarlyClassifying(false);
-    }
-  }
-
-  async function handleConfirmDecision() {
-    if (!task) return;
-    setIsSubmitting(true);
-    try {
-      if (decision === 'recapture') {
-        if (!latestEvidence) {
-          error(isEn ? 'No evidence to recapture' : 'Chưa có bằng chứng để yêu cầu chụp lại');
-          return;
-        }
-        if (!recaptureReason.trim()) {
-          error(isEn ? 'Please enter a reason' : 'Vui lòng nhập lý do chụp lại');
-          return;
-        }
-        await revalidationService.requestEvidenceRecapture(latestEvidence.id, {
-          reason: recaptureReason.trim(),
-          note: decisionNote.trim() || undefined,
-        });
-        success(isEn ? 'Recapture requested' : 'Đã gửi yêu cầu chụp lại cho Surveyor');
-      } else if (decision === 'unchanged') {
-        await revalidationService.resolveTask(task.id, {
-          decision: 'STILL_ACTIVE',
-          note: decisionNote.trim() || 'Xác nhận biển còn nguyên vẹn',
-        });
-        success(
-          t('tasks.toast_confirmed', {
-            taskId: task.id.slice(0, 8),
-            reward: task.rewardCredits || 20,
-          }),
-        );
-      } else if (decision === 'changed') {
-        const catEntry = catalogSigns.find(
-          (c) => c.signCode.toLowerCase() === selectedChangeCode.toLowerCase(),
-        );
-        const suggestedSignTypeId =
-          selectedChangeTypeId ??
-          (typeof catEntry?.id === 'number' ? catEntry.id : Number(catEntry?.id));
-        if (!suggestedSignTypeId || Number.isNaN(suggestedSignTypeId)) {
-          error(isEn ? 'Invalid sign type selected' : 'Vui lòng chọn loại biển hợp lệ');
-          return;
-        }
-        await revalidationService.resolveTask(task.id, {
-          decision: 'CHANGED',
-          suggestedSignTypeId,
-          note: decisionNote.trim() || `Đổi sang loại biển ${selectedChangeCode}`,
-        });
-        success(t('tasks.toast_updated', { taskId: task.id.slice(0, 8) }));
-      } else if (decision === 'retired') {
-        await revalidationService.resolveTask(task.id, {
-          decision: 'REMOVED',
-          note: decisionNote.trim() || 'Biển báo đã bị tháo dỡ',
-        });
-        success(t('tasks.toast_retired', { taskId: task.id.slice(0, 8) }));
-      } else if (decision === 'invalid') {
-        await revalidationService.resolveTask(task.id, {
-          decision: 'INVALID',
-          note: decisionNote.trim() || 'Bằng chứng không hợp lệ',
-        });
-        success(t('tasks.toast_invalid', { taskId: task.id.slice(0, 8) }));
-      }
-
-      window.dispatchEvent(new CustomEvent('stm:refresh-badges'));
-      navigate(backUrl);
-    } catch (err: any) {
-      error(
-        err?.response?.data?.message ||
-        err?.message ||
-        (isEn ? 'Unable to process task' : 'Không thể xử lý nhiệm vụ'),
-      );
-    } finally {
-      setIsSubmitting(false);
     }
   }
 
@@ -513,44 +425,6 @@ export default function TaskDetailPage() {
     latestEvidence?.surveyor_name ||
     task.assignedSurveyor ||
     'Surveyor';
-
-  const confirmButtonClass =
-    decision === 'retired' || decision === 'invalid'
-      ? 'bg-red-600 hover:bg-red-700 text-white'
-      : decision === 'recapture'
-        ? 'bg-amber-600 hover:bg-amber-700 text-white'
-        : 'bg-[#007b8b] hover:bg-[#00606d] text-white';
-
-  const confirmButtonLabel =
-    decision === 'unchanged'
-      ? isEn
-        ? 'Confirm unchanged'
-        : 'Xác nhận còn nguyên vẹn'
-      : decision === 'changed'
-        ? isEn
-          ? 'Confirm sign change'
-          : 'Xác nhận đổi loại biển'
-        : decision === 'retired'
-          ? isEn
-            ? 'Confirm removed'
-            : 'Xác nhận đã tháo dỡ'
-          : decision === 'recapture'
-            ? isEn
-              ? 'Send recapture request'
-              : 'Gửi yêu cầu chụp lại'
-            : isEn
-              ? 'Confirm rejection'
-              : 'Xác nhận từ chối';
-
-  const decisionOptions: { id: TaskDecisionType; label: string }[] = [
-    { id: 'unchanged', label: isEn ? 'Unchanged' : 'Còn nguyên vẹn' },
-    { id: 'changed', label: isEn ? 'Sign changed' : 'Đổi loại biển' },
-    { id: 'retired', label: isEn ? 'Removed' : 'Đã tháo dỡ' },
-    ...(latestEvidence
-      ? [{ id: 'recapture' as const, label: isEn ? 'Recapture' : 'Yêu cầu chụp lại' }]
-      : []),
-    { id: 'invalid', label: isEn ? 'Reject evidence' : 'Từ chối bằng chứng' },
-  ];
 
   return (
     <div className="p-6 sm:p-8 max-w-7xl mx-auto w-full text-left animate-in fade-in duration-200">
@@ -1008,179 +882,6 @@ export default function TaskDetailPage() {
               </div>
             )}
           </section>
-
-          {/* ZONE 3: QUYẾT ĐỊNH XỬ LÝ */}
-          {!isCompleted && (
-            <section className="rounded-xl border border-gray-200 dark:border-white/15 bg-gray-50/40 dark:bg-white/[0.01] p-4 sm:p-5 space-y-4">
-              <h2 className="text-sm font-bold text-gray-900 dark:text-white">
-                {isEn ? 'Decision' : 'Quyết định xử lý'}
-              </h2>
-
-              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5">
-                {decisionOptions.map((opt) => {
-                  const isSelected = decision === opt.id;
-                  let activeStyle = 'bg-[#007b8b] border-[#007b8b] text-white shadow-xs';
-                  if (opt.id === 'retired' || opt.id === 'invalid') {
-                    activeStyle = 'bg-red-600 border-red-600 text-white shadow-xs';
-                  } else if (opt.id === 'recapture') {
-                    activeStyle = 'bg-amber-600 border-amber-600 text-white shadow-xs';
-                  }
-
-                  return (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      onClick={() => setDecision(opt.id)}
-                      className={`px-3 py-2.5 rounded-xl border text-xs font-semibold transition-all cursor-pointer ${isSelected
-                        ? activeStyle
-                        : 'bg-white dark:bg-white/5 border-gray-200 dark:border-white/10 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-white/10'
-                        }`}
-                    >
-                      {opt.label}
-                    </button>
-                  );
-                })}
-              </div>
-
-              {decision === 'changed' && (() => {
-                const pickedEntry = selectedChangeCode
-                  ? catalogSigns.find(
-                      (c) => c.signCode.toLowerCase() === selectedChangeCode.toLowerCase(),
-                    )
-                  : undefined;
-                return (
-                  <div className="space-y-1.5">
-                    <label className="block text-xs font-medium text-gray-600 dark:text-gray-300">
-                      {isEn ? 'New sign type' : 'Loại biển mới'}
-                    </label>
-                    <div
-                      className={`w-full flex items-center justify-between gap-3 px-4 py-2.5 rounded-xl text-xs transition-colors ${
-                        selectedChangeCode
-                          ? 'border border-gray-200 dark:border-white/15 bg-white dark:bg-black/40'
-                          : 'border border-dashed border-gray-300 dark:border-white/20 bg-white/70 dark:bg-black/20 hover:border-[#007b8b]/60 dark:hover:border-[#00c4de]/60'
-                      }`}
-                    >
-                      <button
-                        type="button"
-                        onClick={() => setIsSignPickerOpen(true)}
-                        className="flex-1 flex items-center gap-3 min-w-0 text-left cursor-pointer"
-                      >
-                        {selectedChangeCode ? (
-                          <>
-                            <div className="w-8 h-8 rounded-lg bg-gray-50 dark:bg-white/5 border border-gray-100 dark:border-white/10 flex items-center justify-center p-1 shrink-0">
-                              <TrafficSignGraphic
-                                sign={{
-                                  code: selectedChangeCode,
-                                  nameVi: pickedEntry?.nameVi || selectedChangeCode,
-                                  shape: (pickedEntry?.shape as any) || 'Circle',
-                                  color: (pickedEntry?.colorScheme as any) || 'Red-White',
-                                }}
-                                className="w-full h-full object-contain"
-                              />
-                            </div>
-                            <div className="min-w-0">
-                              <span className="font-mono font-bold text-[#007b8b] dark:text-[#00c4de] mr-2">
-                                {selectedChangeCode}
-                              </span>
-                              <span className="font-semibold text-gray-900 dark:text-white truncate">
-                                {pickedEntry
-                                  ? isEn
-                                    ? pickedEntry.nameEn || pickedEntry.nameVi
-                                    : pickedEntry.nameVi || pickedEntry.nameEn
-                                  : selectedChangeCode}
-                              </span>
-                            </div>
-                          </>
-                        ) : (
-                          <>
-                            <MagnifyingGlass size={15} className="text-gray-400 shrink-0" />
-                            <span className="text-gray-500 dark:text-gray-400">
-                              {isEn ? 'No new sign selected' : 'Chưa chọn loại biển mới'}
-                            </span>
-                          </>
-                        )}
-                      </button>
-
-                      <div className="flex items-center gap-2 shrink-0">
-                        {selectedChangeCode && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setSelectedChangeCode('');
-                              setSelectedChangeTypeId(null);
-                            }}
-                            className="p-1.5 rounded-lg text-gray-400 hover:text-gray-700 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-white/10 transition-colors cursor-pointer"
-                            title={isEn ? 'Clear selection' : 'Bỏ chọn'}
-                          >
-                            <X size={14} />
-                          </button>
-                        )}
-                        <button
-                          type="button"
-                          onClick={() => setIsSignPickerOpen(true)}
-                          className="px-3 py-1.5 rounded-lg bg-gray-100 hover:bg-[#007b8b]/10 dark:bg-white/10 dark:hover:bg-[#00c4de]/15 text-gray-700 hover:text-[#007b8b] dark:text-gray-200 dark:hover:text-[#00c4de] font-semibold transition-colors cursor-pointer"
-                        >
-                          {selectedChangeCode
-                            ? isEn
-                              ? 'Change'
-                              : 'Đổi biển'
-                            : isEn
-                              ? 'Browse catalog'
-                              : 'Chọn từ danh mục'}
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                );
-              })()}
-
-              {decision === 'recapture' && (
-                <div className="space-y-1.5">
-                  <label className="block text-xs font-medium text-gray-600 dark:text-gray-300">
-                    {isEn ? 'Recapture reason' : 'Lý do chụp lại'}
-                  </label>
-                  <input
-                    type="text"
-                    value={recaptureReason}
-                    onChange={(e) => setRecaptureReason(e.target.value)}
-                    placeholder={isEn ? 'Enter reason...' : 'Nhập lý do chụp lại...'}
-                    className="w-full px-3.5 py-2 bg-white dark:bg-black/40 border border-gray-200 dark:border-white/10 rounded-xl text-xs text-gray-900 dark:text-white focus:outline-none focus:border-[#007b8b]"
-                  />
-                </div>
-              )}
-
-              <div className="space-y-1.5">
-                <label className="block text-xs font-medium text-gray-600 dark:text-gray-300">
-                  {isEn ? 'Note' : 'Ghi chú'}
-                </label>
-                <input
-                  type="text"
-                  value={decisionNote}
-                  onChange={(e) => setDecisionNote(e.target.value)}
-                  placeholder={isEn ? 'Optional note...' : 'Nhập ghi chú nếu có...'}
-                  className="w-full px-3.5 py-2 bg-white dark:bg-black/40 border border-gray-200 dark:border-white/10 rounded-xl text-xs text-gray-900 dark:text-white focus:outline-none focus:border-[#007b8b]"
-                />
-              </div>
-
-              <div className="flex justify-end pt-1">
-                <button
-                  type="button"
-                  disabled={
-                    isSubmitting ||
-                    (decision === 'recapture' && !recaptureReason.trim()) ||
-                    (decision === 'changed' && !selectedChangeCode)
-                  }
-                  onClick={handleConfirmDecision}
-                  className={`inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs font-bold shadow-xs transition-all cursor-pointer disabled:opacity-50 ${confirmButtonClass}`}
-                >
-                  {isSubmitting && <CircleNotch size={14} className="animate-spin" />}
-                  <span>
-                    {isSubmitting ? (isEn ? 'Processing...' : 'Đang xử lý...') : confirmButtonLabel}
-                  </span>
-                </button>
-              </div>
-            </section>
-          )}
         </div>
       </div>
 
@@ -1533,17 +1234,6 @@ export default function TaskDetailPage() {
           </div>
         </ModalPortal>
       )}
-
-      <MissingSignMergeModal
-        isOpen={isSignPickerOpen}
-        pickerMode
-        selectedReport={null}
-        onClose={() => setIsSignPickerOpen(false)}
-        onSelectCatalogCode={(code, signTypeId) => {
-          setSelectedChangeCode(code);
-          setSelectedChangeTypeId(signTypeId ?? null);
-        }}
-      />
 
       {lightboxUrl && (
         <ModalPortal>

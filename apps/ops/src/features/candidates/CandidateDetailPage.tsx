@@ -18,8 +18,6 @@ import {
   User,
   X,
 } from '@phosphor-icons/react'
-import { useToast } from '@/context/ToastContext'
-import CustomSelect from '@/components/common/CustomSelect'
 import { ModalPortal } from '@/components/common/ModalPortal'
 import {
   UserIdentityButton,
@@ -33,14 +31,6 @@ import type { UserProfileSummary } from '@/api/services/user.service'
 import { resolveImageUrl } from '@/features/map/utils/signUrlHelpers'
 
 export const CANDIDATES_RETURN_STORAGE_KEY = 'stm_ops_candidates_return'
-
-const RECAPTURE_REASONS = [
-  { value: 'BLURRY', label: 'Ảnh mờ hoặc rung tay' },
-  { value: 'POOR_LIGHTING', label: 'Ngược sáng hoặc thiếu sáng' },
-  { value: 'WRONG_ANGLE', label: 'Góc chụp quá nghiêng' },
-  { value: 'OCCLUDED', label: 'Bị vật cản che khuất' },
-  { value: 'OTHER', label: 'Lý do khác' },
-]
 
 function getSavedReturnUrl(stateBackTo?: string, isBountyBoard?: boolean): string {
   if (stateBackTo && (stateBackTo.startsWith('/candidates') || stateBackTo.startsWith('/bounty-board'))) {
@@ -120,7 +110,6 @@ export default function CandidateDetailPage() {
   const location = useLocation()
   const { i18n } = useTranslation('ops')
   const isEn = i18n.language?.startsWith('en')
-  const { success, error } = useToast()
 
   const stateObj = location.state as { backTo?: string } | null
   const backUrl = getSavedReturnUrl(stateObj?.backTo, location.pathname.startsWith('/bounty-board'))
@@ -133,12 +122,6 @@ export default function CandidateDetailPage() {
   const [activeImageTab, setActiveImageTab] = useState<'crop' | 'bestFrame'>('crop')
   const [imgLoadError, setImgLoadError] = useState<boolean>(false)
   const [lightboxUrl, setLightboxUrl] = useState<string | null>(null)
-
-  const [actionType, setActionType] = useState<'RECAPTURE' | 'ESCALATE'>('RECAPTURE')
-  const [recaptureReason, setRecaptureReason] = useState<string>('BLURRY')
-  const [recaptureNote, setRecaptureNote] = useState<string>('')
-  const [escalateNote, setEscalateNote] = useState<string>('')
-  const [isSubmitting, setIsSubmitting] = useState<boolean>(false)
 
   const [timelineTaskId, setTimelineTaskId] = useState<string | null>(null)
   const [inspectingUser, setInspectingUser] = useState<{
@@ -177,33 +160,6 @@ export default function CandidateDetailPage() {
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
   }, [lightboxUrl])
-
-  const handleConfirmDecision = async () => {
-    if (!id) return
-    const cleanId = id.replace(/^#/, '')
-    setIsSubmitting(true)
-    try {
-      if (actionType === 'RECAPTURE') {
-        await candidatesService.requestRecapture(cleanId, {
-          reason: recaptureReason,
-          note: recaptureNote.trim() || undefined,
-        })
-        success('Đã gửi yêu cầu chụp lại ảnh')
-      } else {
-        if (!escalateNote.trim()) return
-        await candidatesService.reportOrEscalate(cleanId, {
-          reason: escalateNote.trim(),
-        })
-        success('Đã chuyển Admin kiểm tra')
-      }
-      window.dispatchEvent(new CustomEvent('stm:refresh-badges'))
-      navigate(backUrl)
-    } catch (err: any) {
-      error(err?.response?.data?.message || err?.message || 'Không thể xử lý yêu cầu')
-    } finally {
-      setIsSubmitting(false)
-    }
-  }
 
   if (isLoading) {
     return (
@@ -280,10 +236,6 @@ export default function CandidateDetailPage() {
     (surveyorId ? `#${String(surveyorId).slice(0, 8)}` : '—')
 
   const statusConfig = getStatusConfig(candidate.status)
-  const isClosed =
-    candidate.status === 'VERIFIED' ||
-    candidate.status === 'RESOLVED' ||
-    candidate.status === 'REJECTED'
 
   return (
     <div className="p-6 sm:p-8 max-w-7xl mx-auto w-full text-left animate-in fade-in duration-200">
@@ -678,104 +630,6 @@ export default function CandidateDetailPage() {
               )}
             </div>
           </div>
-
-          {/* Decision Box */}
-          {!isClosed && (
-            <section className="rounded-xl border border-gray-200 dark:border-white/15 bg-gray-50/40 dark:bg-white/[0.01] p-4 sm:p-5 space-y-4">
-              <h2 className="text-sm font-bold text-gray-900 dark:text-white">
-                Quyết định xử lý
-              </h2>
-
-              <div className="grid grid-cols-2 gap-2.5 max-w-md">
-                <button
-                  type="button"
-                  onClick={() => setActionType('RECAPTURE')}
-                  className={`px-3 py-2.5 rounded-xl border text-xs font-semibold transition-all cursor-pointer ${
-                    actionType === 'RECAPTURE'
-                      ? 'bg-amber-600 border-amber-600 text-white shadow-xs'
-                      : 'bg-white dark:bg-white/5 border-gray-200 dark:border-white/10 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-white/10'
-                  }`}
-                >
-                  Yêu cầu chụp lại
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setActionType('ESCALATE')}
-                  className={`px-3 py-2.5 rounded-xl border text-xs font-semibold transition-all cursor-pointer ${
-                    actionType === 'ESCALATE'
-                      ? 'bg-[#007b8b] border-[#007b8b] text-white shadow-xs'
-                      : 'bg-white dark:bg-white/5 border-gray-200 dark:border-white/10 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-white/10'
-                  }`}
-                >
-                  Chuyển Admin
-                </button>
-              </div>
-
-              {actionType === 'RECAPTURE' ? (
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div className="space-y-1.5">
-                    <label className="block text-xs font-medium text-gray-600 dark:text-gray-300">
-                      Lý do chụp lại
-                    </label>
-                    <CustomSelect
-                      value={recaptureReason}
-                      onChange={setRecaptureReason}
-                      className="w-full"
-                      buttonClassName="w-full"
-                      options={RECAPTURE_REASONS}
-                    />
-                  </div>
-                  <div className="space-y-1.5">
-                    <label className="block text-xs font-medium text-gray-600 dark:text-gray-300">
-                      Ghi chú
-                    </label>
-                    <input
-                      type="text"
-                      value={recaptureNote}
-                      onChange={(e) => setRecaptureNote(e.target.value)}
-                      placeholder="Nhập ghi chú nếu có..."
-                      className="w-full px-3.5 py-2 bg-white dark:bg-black/40 border border-gray-200 dark:border-white/10 rounded-xl text-xs text-gray-900 dark:text-white focus:outline-none focus:border-[#007b8b]"
-                    />
-                  </div>
-                </div>
-              ) : (
-                <div className="space-y-1.5">
-                  <label className="block text-xs font-medium text-gray-600 dark:text-gray-300">
-                    Lý do chuyển Admin
-                  </label>
-                  <input
-                    type="text"
-                    value={escalateNote}
-                    onChange={(e) => setEscalateNote(e.target.value)}
-                    placeholder="Nhập lý do chuyển Admin..."
-                    className="w-full px-3.5 py-2 bg-white dark:bg-black/40 border border-gray-200 dark:border-white/10 rounded-xl text-xs text-gray-900 dark:text-white focus:outline-none focus:border-[#007b8b]"
-                  />
-                </div>
-              )}
-
-              <div className="flex justify-end pt-1">
-                <button
-                  type="button"
-                  disabled={isSubmitting || (actionType === 'ESCALATE' && !escalateNote.trim())}
-                  onClick={handleConfirmDecision}
-                  className={`inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs font-bold shadow-xs transition-all cursor-pointer disabled:opacity-50 ${
-                    actionType === 'RECAPTURE'
-                      ? 'bg-amber-600 hover:bg-amber-700 text-white'
-                      : 'bg-[#007b8b] hover:bg-[#00606d] text-white'
-                  }`}
-                >
-                  {isSubmitting && <CircleNotch size={14} className="animate-spin" />}
-                  <span>
-                    {isSubmitting
-                      ? 'Đang xử lý...'
-                      : actionType === 'RECAPTURE'
-                        ? 'Gửi yêu cầu chụp lại'
-                        : 'Xác nhận chuyển Admin'}
-                  </span>
-                </button>
-              </div>
-            </section>
-          )}
         </div>
       </div>
 

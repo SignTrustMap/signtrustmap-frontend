@@ -20,7 +20,6 @@ import {
 } from '@phosphor-icons/react'
 import { UserDropdownMenu } from './UserDropdownMenu'
 import { ProfileModal } from './ProfileModal'
-import { useNavBadges } from '@/hooks/useNavBadges'
 
 interface NavSection {
   title: string
@@ -34,7 +33,6 @@ interface NavSection {
 
 export function Sidebar() {
   const { user } = useAuth()
-  const { badges } = useNavBadges()
   const { t } = useTranslation('common')
   const location = useLocation()
   const { isCollapsed } = useSidebar()
@@ -106,7 +104,6 @@ export function Sidebar() {
           icon: <ShieldWarning size={18} weight="duotone" />,
           label: t('nav.escalations'),
           href: '/escalations',
-          badge: badges.escalations,
         },
         {
           icon: <ClipboardText size={18} weight="duotone" />,
@@ -156,13 +153,11 @@ export function Sidebar() {
           icon: <ShieldCheck size={18} weight="duotone" />,
           label: t('nav.candidates'),
           href: '/candidates',
-          badge: badges.candidates,
         },
         {
           icon: <CheckSquare size={18} weight="duotone" />,
           label: t('nav.tasks'),
           href: '/revalidation-tasks',
-          badge: badges.tasks,
         },
       ],
     },
@@ -183,7 +178,6 @@ export function Sidebar() {
           icon: <Question size={18} weight="duotone" />,
           label: t('nav.new_types'),
           href: '/new-types',
-          badge: badges.newTypes,
         },
       ],
     },
