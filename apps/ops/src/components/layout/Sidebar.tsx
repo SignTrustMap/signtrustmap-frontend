@@ -15,13 +15,11 @@ import {
   Question,
   Brain,
   ShieldWarning,
-  SlidersHorizontal,
   CaretUp,
   Gear,
 } from '@phosphor-icons/react'
 import { UserDropdownMenu } from './UserDropdownMenu'
 import { ProfileModal } from './ProfileModal'
-import { useNavBadges } from '@/hooks/useNavBadges'
 
 interface NavSection {
   title: string
@@ -35,7 +33,6 @@ interface NavSection {
 
 export function Sidebar() {
   const { user } = useAuth()
-  const { badges } = useNavBadges()
   const { t } = useTranslation('common')
   const location = useLocation()
   const { isCollapsed } = useSidebar()
@@ -58,7 +55,7 @@ export function Sidebar() {
 
   const displayName = user?.name || (isAdmin ? 'Phan Tài Đức' : 'Nguyễn Long Vũ')
 
-  // Streamlined Admin Sections: 3 clear workflow-oriented groups (matching Staff UI structure)
+  // Streamlined Admin Sections: 4 clear workflow-oriented groups
   const adminNavSections: NavSection[] = [
     {
       title: t('nav.overview'),
@@ -74,12 +71,6 @@ export function Sidebar() {
       title: t('nav.personnel_section'),
       items: [
         {
-          icon: <ShieldWarning size={18} weight="duotone" />,
-          label: t('nav.escalations'),
-          href: '/escalations',
-          badge: badges.escalations,
-        },
-        {
           icon: <Users size={18} weight="duotone" />,
           label: t('nav.users'),
           href: '/users',
@@ -92,7 +83,7 @@ export function Sidebar() {
       ],
     },
     {
-      title: t('nav.governance_ai_section'),
+      title: t('nav.map_catalog_section'),
       items: [
         {
           icon: <MapTrifold size={18} weight="duotone" />,
@@ -104,15 +95,20 @@ export function Sidebar() {
           label: t('nav.catalog'),
           href: '/catalog',
         },
+      ],
+    },
+    {
+      title: t('nav.operations_system_section'),
+      items: [
         {
-          icon: <SlidersHorizontal size={18} weight="duotone" />,
-          label: t('nav.spatial_data'),
-          href: '/spatial-data',
+          icon: <ShieldWarning size={18} weight="duotone" />,
+          label: t('nav.escalations'),
+          href: '/escalations',
         },
         {
-          icon: <Brain size={18} weight="duotone" />,
-          label: t('nav.mlops'),
-          href: '/mlops',
+          icon: <ClipboardText size={18} weight="duotone" />,
+          label: t('nav.bounty_board'),
+          href: '/bounty-board',
         },
         {
           icon: <Coins size={18} weight="duotone" />,
@@ -120,14 +116,19 @@ export function Sidebar() {
           href: '/credits',
         },
         {
-          icon: <CheckSquare size={18} weight="duotone" />,
-          label: t('nav.audit'),
-          href: '/audit-logs',
+          icon: <Brain size={18} weight="duotone" />,
+          label: t('nav.mlops'),
+          href: '/mlops',
         },
         {
           icon: <Gear size={18} weight="duotone" />,
           label: t('nav.settings'),
           href: '/settings',
+        },
+        {
+          icon: <CheckSquare size={18} weight="duotone" />,
+          label: t('nav.audit'),
+          href: '/audit-logs',
         },
       ],
     },
@@ -152,24 +153,22 @@ export function Sidebar() {
           icon: <ShieldCheck size={18} weight="duotone" />,
           label: t('nav.candidates'),
           href: '/candidates',
-          badge: badges.candidates,
-        },
-        {
-          icon: <MapTrifold size={18} weight="duotone" />,
-          label: t('nav.map'),
-          href: '/map',
         },
         {
           icon: <CheckSquare size={18} weight="duotone" />,
           label: t('nav.tasks'),
-          href: '/tasks',
-          badge: badges.tasks,
+          href: '/revalidation-tasks',
         },
       ],
     },
     {
       title: t('nav.data_catalog_section'),
       items: [
+        {
+          icon: <MapTrifold size={18} weight="duotone" />,
+          label: t('nav.map'),
+          href: '/map',
+        },
         {
           icon: <BookOpen size={18} weight="duotone" />,
           label: t('nav.catalog'),
@@ -179,7 +178,6 @@ export function Sidebar() {
           icon: <Question size={18} weight="duotone" />,
           label: t('nav.new_types'),
           href: '/new-types',
-          badge: badges.newTypes,
         },
       ],
     },

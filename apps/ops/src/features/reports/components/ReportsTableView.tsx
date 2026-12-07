@@ -208,7 +208,7 @@ export function ReportsTableView({
             onPageSizeChange(newSize)
             onPageChange(1)
           }}
-          pageSizeOptions={[5, 10, 20]}
+          pageSizeOptions={[10, 20, 50]}
         />
       </div>
     </div>

@@ -378,6 +378,14 @@ export const catalogService = {
     return http.delete<{ deleted: boolean; id: number }>(API_ENDPOINTS.CATALOG.SIGN_TYPE_DETAIL(id))
   },
 
+  hardDeleteSignType: async (
+    id: number
+  ): Promise<{ deleted: boolean; hardDeleted?: boolean; id: number; signCode?: string }> => {
+    return http.delete<{ deleted: boolean; hardDeleted?: boolean; id: number; signCode?: string }>(
+      API_ENDPOINTS.CATALOG.SIGN_TYPE_HARD_DELETE(id)
+    )
+  },
+
   getMissingReports: async (
     params?: {
       status?: string

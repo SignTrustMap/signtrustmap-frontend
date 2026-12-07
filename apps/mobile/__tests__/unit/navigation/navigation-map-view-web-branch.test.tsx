@@ -80,17 +80,6 @@ jest.mock('@/hooks/use-theme', () => ({
   useTheme: () => ({ primary: '#0671EB', text: '#0F172A' }),
 }));
 
-let mockSubCb: ((meta: any) => void) | undefined;
-jest.mock('@/services/offline-map-service', () => ({
-  offlineMapService: {
-    getActiveOfflinePack: jest.fn().mockResolvedValue({ id: 'p1', name: 'TP.HCM' }),
-    subscribeToMetadata: jest.fn((cb: any) => {
-      mockSubCb = cb;
-      return jest.fn();
-    }),
-  },
-}));
-
 import { NavigationMapView } from '@/feature/navigation/components/navigation-map-view.web';
 
 describe('NavigationMapView Web Branch Coverage', () => {
@@ -104,7 +93,7 @@ describe('NavigationMapView Web Branch Coverage', () => {
     cleanup();
   });
 
-  it('covers sign deduplication/onerror fallback, freshness dots, offline badge, focusCoordinate, locationPin, and all vehicle route colors/layers', async () => {
+  it('covers sign deduplication/onerror fallback, freshness dots, focusCoordinate, locationPin, and all vehicle route colors/layers', async () => {
     const onBoundsChange = jest.fn();
     const screen = await render(
       <NavigationMapView
@@ -121,16 +110,12 @@ describe('NavigationMapView Web Branch Coverage', () => {
       />,
     );
 
-    await waitFor(() => expect(screen.getByText('Offline: TP.HCM')).toBeTruthy());
     expect(onBoundsChange).toHaveBeenCalled();
 
     // Trigger image onerror first to swap to actualCropUrl, then fallback div
     const signEl = mockCreatedElements.find((el) => el.children?.[1]?.onerror);
     signEl?.children[1]?.onerror?.();
     signEl?.children[1]?.onerror?.();
-
-    // Metadata listener clears offline badge
-    mockSubCb?.({ activePackId: null, installedPacks: {} });
 
     // Destination + route without existing source -> adds source & layer (CYCLING = #F59E0B)
     mockGetLayer.mockReturnValue(true);

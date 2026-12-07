@@ -15,7 +15,6 @@ import {
 } from '@/api/services/aiops.service'
 import { catalogService } from '@/api/services/catalog.service'
 import { OverallMetricsDiffStrip } from './components/lifecycle/OverallMetricsDiffStrip'
-import { RebuildPipelineStepper } from './components/lifecycle/RebuildPipelineStepper'
 import { ClassDeltaDivergingChart } from './components/lifecycle/ClassDeltaDivergingChart'
 import {
   ConfusionDiffHeatmap,
@@ -228,12 +227,6 @@ export default function ClassifierVersionDetailPage() {
       })),
     [otherVersions]
   )
-
-  const phases = useMemo(() => {
-    if (evalMeta?.phases && evalMeta.phases.length > 0) return evalMeta.phases
-    if (currentVersion?.phases && currentVersion.phases.length > 0) return currentVersion.phases
-    return []
-  }, [evalMeta, currentVersion])
 
   // Fetch Breakdown
   const fetchBreakdown = useCallback(async () => {
@@ -659,13 +652,6 @@ export default function ClassifierVersionDetailPage() {
           )}
         </div>
       </div>
-
-      {/* Pipeline Phases (only shown when phases exist) */}
-      {!metaLoading && phases.length > 0 && (
-        <div className="p-4 sm:p-5 rounded-xl border border-[#E8E4E3] dark:border-white/10 bg-white dark:bg-[#0A171C] shadow-xs">
-          <RebuildPipelineStepper phases={phases} />
-        </div>
-      )}
 
       {/* Tab 1: Evaluation Charts & Test Samples (shows skeleton boilerplate while loading, No data on failure) */}
       {tabParam === 'evaluation' && (

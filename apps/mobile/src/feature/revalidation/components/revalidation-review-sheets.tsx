@@ -119,6 +119,39 @@ export function RevalSummaryMetric({
   );
 }
 
+export function resolveBaselineFrameRaw(
+  verifiedSign?: Record<string, any> | null,
+): string | undefined {
+  if (!verifiedSign) return undefined;
+  return (
+    verifiedSign.actualFrameUrl ??
+    verifiedSign.actualFrameURl ??
+    verifiedSign.actual_frame_url ??
+    verifiedSign.frameUrl ??
+    verifiedSign.frame_url ??
+    verifiedSign.bestFrameUrl ??
+    verifiedSign.best_frame_url ??
+    verifiedSign.scenePhotoUrl ??
+    verifiedSign.scene_photo_url
+  );
+}
+
+export function resolveRevalidationItemImageRaw(
+  item: RevalidationQueueEvidenceItem,
+  viewMode: 'evidence' | 'baseline' = 'evidence',
+  resolvedBaselineFrame?: string,
+): string | undefined {
+  const baselineRaw = resolvedBaselineFrame || resolveBaselineFrameRaw(item.verifiedSign as any);
+  const cropRaw = item.verifiedSign?.signCropUrl;
+  const isChanged = item.evidence?.evidenceType === 'CHANGED';
+
+  if (!isChanged || viewMode === 'baseline') {
+    return baselineRaw || cropRaw;
+  }
+
+  return item.evidence?.mediaUrl || baselineRaw || cropRaw;
+}
+
 export function RevalReviewedSignRow({
   record,
 }: {
@@ -130,7 +163,7 @@ export function RevalReviewedSignRow({
 }) {
   const theme = useTheme();
   const details = revalActionDetails[record.action];
-  const imageUri = record.item.evidence.mediaUrl || record.item.verifiedSign.signCropUrl;
+  const imageUri = resolveRevalidationItemImageRaw(record.item, 'evidence');
 
   return (
     <View

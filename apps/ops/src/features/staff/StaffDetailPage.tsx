@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useNavigate, useLocation } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useToast } from '@/context/ToastContext'
 import {
@@ -11,6 +11,8 @@ import {
 export default function StaffDetailPage() {
   const { t } = useTranslation('ops')
   const navigate = useNavigate()
+  const location = useLocation()
+  const backUrl = (location.state as { backTo?: string } | null)?.backTo || '/staff'
   const toast = useToast()
   const [activeTab, setActiveTab] = useState<'profile' | 'history' | 'records'>('profile')
 
@@ -25,7 +27,7 @@ export default function StaffDetailPage() {
         <div className="flex items-start gap-4">
           <button
             type="button"
-            onClick={() => navigate('/staff')}
+            onClick={() => navigate(backUrl)}
             className="w-9 h-9 rounded-xl border border-[#E8E4E3] dark:border-white/15 bg-white dark:bg-white/5 hover:bg-[#F8F7F7] dark:hover:bg-white/10 flex items-center justify-center text-gray-600 dark:text-gray-300 transition-colors shrink-0 mt-0.5 cursor-pointer"
           >
             <ArrowLeft size={18} />

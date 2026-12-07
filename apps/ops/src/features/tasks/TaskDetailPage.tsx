@@ -3,17 +3,22 @@ import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
   ArrowSquareOut,
+  CalendarBlank,
   Check,
   CircleNotch,
   Clock,
+  Coins,
   Copy,
-  MagnifyingGlass,
+  Hash,
   MapPin,
+  ShieldCheck,
+  Sparkle,
+  Tag,
+  User,
   X,
 } from '@phosphor-icons/react';
 import { useToast } from '@/context/ToastContext';
 import { ModalPortal } from '@/components/common/ModalPortal';
-import { MissingSignMergeModal } from '@/features/catalog/components/MissingSignMergeModal';
 import {
   UserIdentityButton,
   UserProfileDetailModal,
@@ -33,33 +38,44 @@ import { signsService, type SignHistoryResponse } from '@/api/services/signs.ser
 import { resolveImageUrl } from '@/features/map/utils/signUrlHelpers';
 import {
   type ExtendedRevalidationTask,
+  formatTaskDateTime,
   mapBackendTaskToRevalidation,
   TASKS_RETURN_STORAGE_KEY,
 } from './taskHelpers';
 
-type TaskDecisionType = 'unchanged' | 'changed' | 'retired' | 'recapture' | 'invalid';
-
-function getSavedReturnUrl(stateBackTo?: string): string {
-  if (stateBackTo && stateBackTo.startsWith('/tasks')) return stateBackTo;
+function getSavedReturnUrl(stateBackTo?: string, isBountyBoard?: boolean): string {
+  if (stateBackTo && (stateBackTo.startsWith('/revalidation-tasks') || stateBackTo.startsWith('/bounty-board'))) {
+    return stateBackTo;
+  }
+  if (isBountyBoard) {
+    try {
+      const saved = sessionStorage.getItem('stm_ops_bounty_board_return');
+      if (saved && saved.startsWith('/bounty-board')) return saved;
+    } catch {
+      // Ignore storage errors
+    }
+    return '/bounty-board';
+  }
   try {
     const saved = sessionStorage.getItem(TASKS_RETURN_STORAGE_KEY);
-    if (saved && saved.startsWith('/tasks')) return saved;
+    if (saved && saved.startsWith('/revalidation-tasks')) return saved;
   } catch {
     // Ignore storage errors
   }
-  return '/tasks';
+  return '/revalidation-tasks';
 }
 
 export default function TaskDetailPage() {
-  const { taskId } = useParams<{ taskId: string }>();
+  const { taskId: routeTaskId, targetId } = useParams<{ taskId?: string; targetId?: string }>();
+  const taskId = routeTaskId || targetId;
   const navigate = useNavigate();
   const location = useLocation();
-  const { t, i18n } = useTranslation('ops');
+  const { i18n } = useTranslation('ops');
   const { success, error } = useToast();
   const isEn = i18n.language?.startsWith('en');
 
   const stateObj = location.state as { task?: ExtendedRevalidationTask; backTo?: string } | null;
-  const backUrl = getSavedReturnUrl(stateObj?.backTo);
+  const backUrl = getSavedReturnUrl(stateObj?.backTo, location.pathname.startsWith('/bounty-board'));
 
   const [task, setTask] = useState<ExtendedRevalidationTask | null>(stateObj?.task ?? null);
   const [taskDetail, setTaskDetail] = useState<RevalidationTaskItem | null>(
@@ -79,13 +95,6 @@ export default function TaskDetailPage() {
   const [aiMatchedSign, setAiMatchedSign] = useState<CatalogSignTypeItem | null>(null);
   const [evidenceDecisions, setEvidenceDecisions] = useState<RevalidationDecisionItem[]>([]);
 
-  const [decision, setDecision] = useState<TaskDecisionType>('unchanged');
-  const [selectedChangeCode, setSelectedChangeCode] = useState<string>('');
-  const [selectedChangeTypeId, setSelectedChangeTypeId] = useState<number | null>(null);
-  const [isSignPickerOpen, setIsSignPickerOpen] = useState<boolean>(false);
-  const [recaptureReason, setRecaptureReason] = useState<string>('Ảnh bị mờ hoặc bị che khuất');
-  const [decisionNote, setDecisionNote] = useState<string>('');
-  const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [origImageFailed, setOrigImageFailed] = useState<boolean>(false);
   const [copiedTaskId, setCopiedTaskId] = useState<boolean>(false);
   const [isSignModalOpen, setIsSignModalOpen] = useState<boolean>(false);
@@ -318,10 +327,6 @@ export default function TaskDetailPage() {
         setAiMatchedSign(matchedSign);
 
         const displayCode = matchedSign?.signCode || aiCode;
-        if (displayCode && !selectedChangeCode) {
-          setSelectedChangeCode(displayCode);
-          setSelectedChangeTypeId(matchedSign?.id ?? aiTypeId ?? null);
-        }
 
         success(
           displayCode
@@ -343,79 +348,6 @@ export default function TaskDetailPage() {
       );
     } finally {
       setIsEarlyClassifying(false);
-    }
-  }
-
-  async function handleConfirmDecision() {
-    if (!task) return;
-    setIsSubmitting(true);
-    try {
-      if (decision === 'recapture') {
-        if (!latestEvidence) {
-          error(isEn ? 'No evidence to recapture' : 'Chưa có bằng chứng để yêu cầu chụp lại');
-          return;
-        }
-        if (!recaptureReason.trim()) {
-          error(isEn ? 'Please enter a reason' : 'Vui lòng nhập lý do chụp lại');
-          return;
-        }
-        await revalidationService.requestEvidenceRecapture(latestEvidence.id, {
-          reason: recaptureReason.trim(),
-          note: decisionNote.trim() || undefined,
-        });
-        success(isEn ? 'Recapture requested' : 'Đã gửi yêu cầu chụp lại cho Surveyor');
-      } else if (decision === 'unchanged') {
-        await revalidationService.resolveTask(task.id, {
-          decision: 'STILL_ACTIVE',
-          note: decisionNote.trim() || 'Xác nhận biển còn nguyên vẹn',
-        });
-        success(
-          t('tasks.toast_confirmed', {
-            taskId: task.id.slice(0, 8),
-            reward: task.rewardCredits || 20,
-          }),
-        );
-      } else if (decision === 'changed') {
-        const catEntry = catalogSigns.find(
-          (c) => c.signCode.toLowerCase() === selectedChangeCode.toLowerCase(),
-        );
-        const suggestedSignTypeId =
-          selectedChangeTypeId ??
-          (typeof catEntry?.id === 'number' ? catEntry.id : Number(catEntry?.id));
-        if (!suggestedSignTypeId || Number.isNaN(suggestedSignTypeId)) {
-          error(isEn ? 'Invalid sign type selected' : 'Vui lòng chọn loại biển hợp lệ');
-          return;
-        }
-        await revalidationService.resolveTask(task.id, {
-          decision: 'CHANGED',
-          suggestedSignTypeId,
-          note: decisionNote.trim() || `Đổi sang loại biển ${selectedChangeCode}`,
-        });
-        success(t('tasks.toast_updated', { taskId: task.id.slice(0, 8) }));
-      } else if (decision === 'retired') {
-        await revalidationService.resolveTask(task.id, {
-          decision: 'REMOVED',
-          note: decisionNote.trim() || 'Biển báo đã bị tháo dỡ',
-        });
-        success(t('tasks.toast_retired', { taskId: task.id.slice(0, 8) }));
-      } else if (decision === 'invalid') {
-        await revalidationService.resolveTask(task.id, {
-          decision: 'INVALID',
-          note: decisionNote.trim() || 'Bằng chứng không hợp lệ',
-        });
-        success(t('tasks.toast_invalid', { taskId: task.id.slice(0, 8) }));
-      }
-
-      window.dispatchEvent(new CustomEvent('stm:refresh-badges'));
-      navigate(backUrl);
-    } catch (err: any) {
-      error(
-        err?.response?.data?.message ||
-        err?.message ||
-        (isEn ? 'Unable to process task' : 'Không thể xử lý nhiệm vụ'),
-      );
-    } finally {
-      setIsSubmitting(false);
     }
   }
 
@@ -473,13 +405,10 @@ export default function TaskDetailPage() {
   const evidenceMedia = latestEvidence
     ? resolveImageUrl(latestEvidence.mediaUrl || latestEvidence.media_url || '')
     : null;
-  const evidenceDate = latestEvidence
+  const rawEvidenceDate = latestEvidence
     ? latestEvidence.submittedAt || latestEvidence.submitted_at
-      ? new Date(
-        latestEvidence.submittedAt || latestEvidence.submitted_at || '',
-      ).toLocaleDateString('vi-VN')
-      : null
     : null;
+  const evidenceDate = rawEvidenceDate ? formatTaskDateTime(rawEvidenceDate) : null;
   const evidenceOffset =
     latestEvidence &&
       (latestEvidence.distanceMeters !== undefined ||
@@ -497,44 +426,6 @@ export default function TaskDetailPage() {
     task.assignedSurveyor ||
     'Surveyor';
 
-  const confirmButtonClass =
-    decision === 'retired' || decision === 'invalid'
-      ? 'bg-red-600 hover:bg-red-700 text-white'
-      : decision === 'recapture'
-        ? 'bg-amber-600 hover:bg-amber-700 text-white'
-        : 'bg-[#007b8b] hover:bg-[#00606d] text-white';
-
-  const confirmButtonLabel =
-    decision === 'unchanged'
-      ? isEn
-        ? 'Confirm unchanged'
-        : 'Xác nhận còn nguyên vẹn'
-      : decision === 'changed'
-        ? isEn
-          ? 'Confirm sign change'
-          : 'Xác nhận đổi loại biển'
-        : decision === 'retired'
-          ? isEn
-            ? 'Confirm removed'
-            : 'Xác nhận đã tháo dỡ'
-          : decision === 'recapture'
-            ? isEn
-              ? 'Send recapture request'
-              : 'Gửi yêu cầu chụp lại'
-            : isEn
-              ? 'Confirm rejection'
-              : 'Xác nhận từ chối';
-
-  const decisionOptions: { id: TaskDecisionType; label: string }[] = [
-    { id: 'unchanged', label: isEn ? 'Unchanged' : 'Còn nguyên vẹn' },
-    { id: 'changed', label: isEn ? 'Sign changed' : 'Đổi loại biển' },
-    { id: 'retired', label: isEn ? 'Removed' : 'Đã tháo dỡ' },
-    ...(latestEvidence
-      ? [{ id: 'recapture' as const, label: isEn ? 'Recapture' : 'Yêu cầu chụp lại' }]
-      : []),
-    { id: 'invalid', label: isEn ? 'Reject evidence' : 'Từ chối bằng chứng' },
-  ];
-
   return (
     <div className="p-6 sm:p-8 max-w-7xl mx-auto w-full text-left animate-in fade-in duration-200">
       <div className="bg-white dark:bg-[#0A171C] border border-[#E8E4E3] dark:border-white/10 rounded-2xl shadow-xs overflow-hidden">
@@ -549,7 +440,7 @@ export default function TaskDetailPage() {
               ← {isEn ? 'Back' : 'Quay lại'}
             </button>
             <span className="text-base sm:text-lg font-extrabold text-gray-900 dark:text-white">
-              {isEn ? 'Task Details' : 'Chi tiết nhiệm vụ'}
+              {isEn ? 'Revalidation Task Details' : 'Chi tiết nhiệm vụ tái thẩm định'}
             </span>
           </div>
 
@@ -571,13 +462,14 @@ export default function TaskDetailPage() {
             </h2>
 
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
-              {/* Key-value specs card */}
-              <div className="lg:col-span-7 rounded-xl border border-gray-200/80 dark:border-white/10 bg-gray-50/50 dark:bg-white/[0.02] divide-y divide-gray-200/60 dark:divide-white/5 text-xs">
-                <div className="flex items-center justify-between gap-4 py-2.5 px-4">
-                  <span className="text-gray-500 dark:text-gray-400 shrink-0">
-                    {isEn ? 'Sign' : 'Biển báo'}
+              {/* Key-value specs card (Aligned with AdminEscalationDetailPage) */}
+              <div className="lg:col-span-7 rounded-xl border border-gray-200/80 dark:border-white/10 bg-gray-50/50 dark:bg-white/[0.02] divide-y divide-gray-200/60 dark:divide-white/5 text-[11px] font-mono">
+                <div className="flex items-center justify-between gap-4 py-2 px-3 text-gray-500 dark:text-gray-400">
+                  <span className="flex items-center gap-1.5 shrink-0">
+                    <Tag size={12} className="text-gray-400 shrink-0" />
+                    <span>{isEn ? 'Sign:' : 'Biển báo:'}</span>
                   </span>
-                  <span className="font-semibold text-gray-900 dark:text-white text-right">
+                  <span className="font-sans text-xs font-semibold text-gray-900 dark:text-white text-right">
                     <span className="font-mono font-bold text-[#007b8b] dark:text-[#00c4de] mr-1.5">
                       {task.signCode}
                     </span>
@@ -585,13 +477,14 @@ export default function TaskDetailPage() {
                   </span>
                 </div>
 
-                <div className="flex items-center justify-between gap-4 py-2.5 px-4">
-                  <span className="text-gray-500 dark:text-gray-400 shrink-0">
-                    {isEn ? 'Task ID' : 'Mã nhiệm vụ'}
+                <div className="flex items-center justify-between gap-4 py-2 px-3 text-gray-500 dark:text-gray-400">
+                  <span className="flex items-center gap-1.5 shrink-0">
+                    <Hash size={12} className="text-[#007b8b] dark:text-[#00c4de] shrink-0" />
+                    <span>{isEn ? 'Task ID:' : 'Mã nhiệm vụ:'}</span>
                   </span>
                   <div className="flex items-center gap-1.5 min-w-0 font-mono">
-                    <span className="text-gray-700 dark:text-gray-300 select-all truncate">
-                      {task.id}
+                    <span className="font-bold text-[#007b8b] dark:text-[#00c4de] select-all truncate">
+                      #{task.id}
                     </span>
                     <button
                       type="button"
@@ -600,7 +493,7 @@ export default function TaskDetailPage() {
                         setCopiedTaskId(true);
                         setTimeout(() => setCopiedTaskId(false), 2000);
                       }}
-                      className="p-0.5 rounded text-gray-400 hover:text-gray-700 dark:hover:text-white cursor-pointer shrink-0 transition-colors"
+                      className="p-0.5 rounded text-gray-400 hover:text-[#007b8b] dark:hover:text-[#00c4de] cursor-pointer shrink-0 transition-colors"
                       title={isEn ? 'Copy UUID' : 'Sao chép UUID'}
                     >
                       {copiedTaskId ? (
@@ -612,51 +505,67 @@ export default function TaskDetailPage() {
                   </div>
                 </div>
 
-                <div className="flex items-center justify-between gap-4 py-2.5 px-4">
-                  <span className="text-gray-500 dark:text-gray-400 shrink-0">
-                    {isEn ? 'Status' : 'Trạng thái'}
+                <div className="flex items-center justify-between gap-4 py-2 px-3 text-gray-500 dark:text-gray-400">
+                  <span className="flex items-center gap-1.5 shrink-0">
+                    <MapPin size={12} className="text-gray-400 shrink-0" />
+                    <span>{isEn ? 'Location:' : 'Vị trí:'}</span>
                   </span>
-                  <span className={`font-semibold ${statusClass}`}>{statusText}</span>
-                </div>
-
-                <div className="flex items-center justify-between gap-4 py-2.5 px-4">
-                  <span className="text-gray-500 dark:text-gray-400 shrink-0">
-                    {isEn ? 'Reward' : 'Thưởng'}
-                  </span>
-                  <span className="font-mono font-semibold text-gray-900 dark:text-white">
-                    +{task.rewardCredits} credits
+                  <span className="text-gray-700 dark:text-gray-300 select-all truncate">
+                    {hasValidLocation
+                      ? `${task.latitude!.toFixed(5)}, ${task.longitude!.toFixed(5)}`
+                      : '—'}
                   </span>
                 </div>
 
-                <div className="flex items-center justify-between gap-4 py-2.5 px-4">
-                  <span className="text-gray-500 dark:text-gray-400 shrink-0">
-                    {isEn ? 'Last verified' : 'Xác minh gần nhất'}
+                <div className="flex items-center justify-between gap-4 py-2 px-3 text-gray-500 dark:text-gray-400">
+                  <span className="flex items-center gap-1.5 shrink-0">
+                    <ShieldCheck size={12} className="text-gray-400 shrink-0" />
+                    <span>{isEn ? 'Status:' : 'Trạng thái:'}</span>
                   </span>
-                  <span className="font-medium text-gray-800 dark:text-gray-200">
-                    {task.lastVerifiedDate}
+                  <span className={`font-sans text-xs font-semibold ${statusClass}`}>{statusText}</span>
+                </div>
+
+                <div className="flex items-center justify-between gap-4 py-2 px-3 text-gray-500 dark:text-gray-400">
+                  <span className="flex items-center gap-1.5 shrink-0">
+                    <Coins size={12} className="text-gray-400 shrink-0" />
+                    <span>{isEn ? 'Reward:' : 'Thưởng:'}</span>
                   </span>
+                  <span className="font-semibold text-gray-800 dark:text-gray-200">
+                    +{task.rewardCredits}
+                  </span>
+                </div>
+
+                <div className="flex items-center justify-between gap-4 py-2 px-3 text-gray-500 dark:text-gray-400">
+                  <span className="flex items-center gap-1.5 shrink-0">
+                    <Clock size={12} className="text-gray-400 shrink-0" />
+                    <span>{isEn ? 'Last verified:' : 'Xác minh gần nhất:'}</span>
+                  </span>
+                  <div className="flex items-center gap-1 text-gray-400 shrink-0">
+                    <CalendarBlank size={12} />
+                    <span>{task.lastVerifiedDate}</span>
+                  </div>
                 </div>
 
                 {freshnessPct !== null && (
-                  <div className="flex items-center justify-between gap-4 py-2.5 px-4">
-                    <span className="text-gray-500 dark:text-gray-400 shrink-0">
-                      {isEn ? 'Freshness' : 'Độ mới'}
+                  <div className="flex items-center justify-between gap-4 py-2 px-3 text-gray-500 dark:text-gray-400">
+                    <span className="flex items-center gap-1.5 shrink-0">
+                      <Sparkle size={12} className="text-gray-400 shrink-0" />
+                      <span>{isEn ? 'Freshness:' : 'Độ mới:'}</span>
                     </span>
-                    <span className="font-mono font-semibold text-gray-900 dark:text-white">
+                    <span className="font-semibold text-gray-800 dark:text-gray-200">
                       {freshnessPct}%
                     </span>
                   </div>
                 )}
 
                 {latestEvidence && (
-                  <div className="flex items-center justify-between gap-4 py-2.5 px-4">
-                    <span className="text-gray-500 dark:text-gray-400 shrink-0">
-                      {isEn ? 'Submitted by' : 'Người gửi'}
-                    </span>
-                    <div className="flex items-center gap-3 min-w-0">
+                  <div className="flex items-center justify-between gap-4 py-2 px-3 text-gray-500 dark:text-gray-400">
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <User size={12} className="text-gray-400 shrink-0" />
                       {surveyorId ? (
                         <UserIdentityButton
                           userId={surveyorId}
+                          prefix={isEn ? 'Submitted by' : 'Người gửi'}
                           initialUser={
                             latestEvidence.surveyor
                               ? {
@@ -670,23 +579,30 @@ export default function TaskDetailPage() {
                           onOpenProfile={(uid, summary) => setInspectingUser({ id: uid, summary })}
                         />
                       ) : (
-                        <span className="font-semibold text-gray-900 dark:text-white">
-                          {surveyorName}
+                        <span className="truncate">
+                          {isEn ? 'Submitted by:' : 'Người gửi:'}{' '}
+                          <span className="text-gray-700 dark:text-gray-200 font-semibold">
+                            {surveyorName}
+                          </span>
                         </span>
                       )}
-                      {evidenceDate && (
-                        <span className="text-gray-400 font-mono">{evidenceDate}</span>
-                      )}
                     </div>
+                    {evidenceDate && (
+                      <div className="flex items-center gap-1 text-gray-400 shrink-0">
+                        <CalendarBlank size={12} />
+                        <span>{evidenceDate}</span>
+                      </div>
+                    )}
                   </div>
                 )}
 
                 {evidenceOffset !== null && (
-                  <div className="flex items-center justify-between gap-4 py-2.5 px-4">
-                    <span className="text-gray-500 dark:text-gray-400 shrink-0">
-                      {isEn ? 'GPS offset' : 'Độ lệch GPS'}
+                  <div className="flex items-center justify-between gap-4 py-2 px-3 text-gray-500 dark:text-gray-400">
+                    <span className="flex items-center gap-1.5 shrink-0">
+                      <MapPin size={12} className="text-gray-400 shrink-0" />
+                      <span>{isEn ? 'GPS offset:' : 'Độ lệch GPS:'}</span>
                     </span>
-                    <span className="font-mono font-medium text-gray-800 dark:text-gray-200">
+                    <span className="font-semibold text-gray-800 dark:text-gray-200">
                       {evidenceOffset}m
                     </span>
                   </div>
@@ -957,9 +873,7 @@ export default function TaskDetailPage() {
                           )}
                         </div>
                         <span className="text-[11px] font-mono text-gray-400 shrink-0">
-                          {d.decidedAt
-                            ? new Date(d.decidedAt).toLocaleDateString('vi-VN')
-                            : ''}
+                          {d.decidedAt ? formatTaskDateTime(d.decidedAt) : ''}
                         </span>
                       </div>
                     );
@@ -968,179 +882,6 @@ export default function TaskDetailPage() {
               </div>
             )}
           </section>
-
-          {/* ZONE 3: QUYẾT ĐỊNH XỬ LÝ */}
-          {!isCompleted && (
-            <section className="rounded-xl border border-gray-200 dark:border-white/15 bg-gray-50/40 dark:bg-white/[0.01] p-4 sm:p-5 space-y-4">
-              <h2 className="text-sm font-bold text-gray-900 dark:text-white">
-                {isEn ? 'Decision' : 'Quyết định xử lý'}
-              </h2>
-
-              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5">
-                {decisionOptions.map((opt) => {
-                  const isSelected = decision === opt.id;
-                  let activeStyle = 'bg-[#007b8b] border-[#007b8b] text-white shadow-xs';
-                  if (opt.id === 'retired' || opt.id === 'invalid') {
-                    activeStyle = 'bg-red-600 border-red-600 text-white shadow-xs';
-                  } else if (opt.id === 'recapture') {
-                    activeStyle = 'bg-amber-600 border-amber-600 text-white shadow-xs';
-                  }
-
-                  return (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      onClick={() => setDecision(opt.id)}
-                      className={`px-3 py-2.5 rounded-xl border text-xs font-semibold transition-all cursor-pointer ${isSelected
-                        ? activeStyle
-                        : 'bg-white dark:bg-white/5 border-gray-200 dark:border-white/10 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-white/10'
-                        }`}
-                    >
-                      {opt.label}
-                    </button>
-                  );
-                })}
-              </div>
-
-              {decision === 'changed' && (() => {
-                const pickedEntry = selectedChangeCode
-                  ? catalogSigns.find(
-                      (c) => c.signCode.toLowerCase() === selectedChangeCode.toLowerCase(),
-                    )
-                  : undefined;
-                return (
-                  <div className="space-y-1.5">
-                    <label className="block text-xs font-medium text-gray-600 dark:text-gray-300">
-                      {isEn ? 'New sign type' : 'Loại biển mới'}
-                    </label>
-                    <div
-                      className={`w-full flex items-center justify-between gap-3 px-4 py-2.5 rounded-xl text-xs transition-colors ${
-                        selectedChangeCode
-                          ? 'border border-gray-200 dark:border-white/15 bg-white dark:bg-black/40'
-                          : 'border border-dashed border-gray-300 dark:border-white/20 bg-white/70 dark:bg-black/20 hover:border-[#007b8b]/60 dark:hover:border-[#00c4de]/60'
-                      }`}
-                    >
-                      <button
-                        type="button"
-                        onClick={() => setIsSignPickerOpen(true)}
-                        className="flex-1 flex items-center gap-3 min-w-0 text-left cursor-pointer"
-                      >
-                        {selectedChangeCode ? (
-                          <>
-                            <div className="w-8 h-8 rounded-lg bg-gray-50 dark:bg-white/5 border border-gray-100 dark:border-white/10 flex items-center justify-center p-1 shrink-0">
-                              <TrafficSignGraphic
-                                sign={{
-                                  code: selectedChangeCode,
-                                  nameVi: pickedEntry?.nameVi || selectedChangeCode,
-                                  shape: (pickedEntry?.shape as any) || 'Circle',
-                                  color: (pickedEntry?.colorScheme as any) || 'Red-White',
-                                }}
-                                className="w-full h-full object-contain"
-                              />
-                            </div>
-                            <div className="min-w-0">
-                              <span className="font-mono font-bold text-[#007b8b] dark:text-[#00c4de] mr-2">
-                                {selectedChangeCode}
-                              </span>
-                              <span className="font-semibold text-gray-900 dark:text-white truncate">
-                                {pickedEntry
-                                  ? isEn
-                                    ? pickedEntry.nameEn || pickedEntry.nameVi
-                                    : pickedEntry.nameVi || pickedEntry.nameEn
-                                  : selectedChangeCode}
-                              </span>
-                            </div>
-                          </>
-                        ) : (
-                          <>
-                            <MagnifyingGlass size={15} className="text-gray-400 shrink-0" />
-                            <span className="text-gray-500 dark:text-gray-400">
-                              {isEn ? 'No new sign selected' : 'Chưa chọn loại biển mới'}
-                            </span>
-                          </>
-                        )}
-                      </button>
-
-                      <div className="flex items-center gap-2 shrink-0">
-                        {selectedChangeCode && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setSelectedChangeCode('');
-                              setSelectedChangeTypeId(null);
-                            }}
-                            className="p-1.5 rounded-lg text-gray-400 hover:text-gray-700 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-white/10 transition-colors cursor-pointer"
-                            title={isEn ? 'Clear selection' : 'Bỏ chọn'}
-                          >
-                            <X size={14} />
-                          </button>
-                        )}
-                        <button
-                          type="button"
-                          onClick={() => setIsSignPickerOpen(true)}
-                          className="px-3 py-1.5 rounded-lg bg-gray-100 hover:bg-[#007b8b]/10 dark:bg-white/10 dark:hover:bg-[#00c4de]/15 text-gray-700 hover:text-[#007b8b] dark:text-gray-200 dark:hover:text-[#00c4de] font-semibold transition-colors cursor-pointer"
-                        >
-                          {selectedChangeCode
-                            ? isEn
-                              ? 'Change'
-                              : 'Đổi biển'
-                            : isEn
-                              ? 'Browse catalog'
-                              : 'Chọn từ danh mục'}
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                );
-              })()}
-
-              {decision === 'recapture' && (
-                <div className="space-y-1.5">
-                  <label className="block text-xs font-medium text-gray-600 dark:text-gray-300">
-                    {isEn ? 'Recapture reason' : 'Lý do chụp lại'}
-                  </label>
-                  <input
-                    type="text"
-                    value={recaptureReason}
-                    onChange={(e) => setRecaptureReason(e.target.value)}
-                    placeholder={isEn ? 'Enter reason...' : 'Nhập lý do chụp lại...'}
-                    className="w-full px-3.5 py-2 bg-white dark:bg-black/40 border border-gray-200 dark:border-white/10 rounded-xl text-xs text-gray-900 dark:text-white focus:outline-none focus:border-[#007b8b]"
-                  />
-                </div>
-              )}
-
-              <div className="space-y-1.5">
-                <label className="block text-xs font-medium text-gray-600 dark:text-gray-300">
-                  {isEn ? 'Note' : 'Ghi chú'}
-                </label>
-                <input
-                  type="text"
-                  value={decisionNote}
-                  onChange={(e) => setDecisionNote(e.target.value)}
-                  placeholder={isEn ? 'Optional note...' : 'Nhập ghi chú nếu có...'}
-                  className="w-full px-3.5 py-2 bg-white dark:bg-black/40 border border-gray-200 dark:border-white/10 rounded-xl text-xs text-gray-900 dark:text-white focus:outline-none focus:border-[#007b8b]"
-                />
-              </div>
-
-              <div className="flex justify-end pt-1">
-                <button
-                  type="button"
-                  disabled={
-                    isSubmitting ||
-                    (decision === 'recapture' && !recaptureReason.trim()) ||
-                    (decision === 'changed' && !selectedChangeCode)
-                  }
-                  onClick={handleConfirmDecision}
-                  className={`inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs font-bold shadow-xs transition-all cursor-pointer disabled:opacity-50 ${confirmButtonClass}`}
-                >
-                  {isSubmitting && <CircleNotch size={14} className="animate-spin" />}
-                  <span>
-                    {isSubmitting ? (isEn ? 'Processing...' : 'Đang xử lý...') : confirmButtonLabel}
-                  </span>
-                </button>
-              </div>
-            </section>
-          )}
         </div>
       </div>
 
@@ -1238,7 +979,7 @@ export default function TaskDetailPage() {
                         const isLast = idx === signHistory.lifecycleEvents.length - 1;
                         const eventType = String(ev.eventType || ev.status || 'EVENT');
                         const eventLabels: Record<string, { vi: string; en: string }> = {
-                          MARKED_STALE: { vi: 'Cần tái kiểm tra', en: 'Marked stale' },
+                          MARKED_STALE: { vi: 'Cần tái thẩm định', en: 'Marked stale' },
                           AUTO_DELISTED: { vi: 'Tạm ẩn do quá hạn', en: 'Auto delisted' },
                           REVALIDATED: { vi: 'Xác nhận còn nguyên vẹn', en: 'Revalidated' },
                           REVALIDATION_CHANGED: { vi: 'Đổi loại biển', en: 'Sign type changed' },
@@ -1493,17 +1234,6 @@ export default function TaskDetailPage() {
           </div>
         </ModalPortal>
       )}
-
-      <MissingSignMergeModal
-        isOpen={isSignPickerOpen}
-        pickerMode
-        selectedReport={null}
-        onClose={() => setIsSignPickerOpen(false)}
-        onSelectCatalogCode={(code, signTypeId) => {
-          setSelectedChangeCode(code);
-          setSelectedChangeTypeId(signTypeId ?? null);
-        }}
-      />
 
       {lightboxUrl && (
         <ModalPortal>

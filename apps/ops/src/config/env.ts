@@ -40,6 +40,7 @@ export const env = {
   mapTileUrl:   import.meta.env.VITE_MAP_TILE_URL || '',
   aiApiUrl:     import.meta.env.VITE_AI_API_URL || '/ai',
   aiopsEdgeUrl: import.meta.env.VITE_AIOPS_EDGE_URL || import.meta.env.VITE_AI_API_URL || '/ai',
+  aiFallbackUrl: import.meta.env.VITE_AI_FALLBACK_URL || '',
   storageUrl:   import.meta.env.VITE_STORAGE_URL || import.meta.env.VITE_S3_URL || '/storage',
   isDev:        import.meta.env.DEV,
   isProd:       import.meta.env.PROD,

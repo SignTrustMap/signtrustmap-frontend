@@ -8,8 +8,6 @@ interface OverallMetricsDiffStripProps {
 const DEFAULT_PLACEHOLDER_ITEMS: OverallMetricDiffItem[] = [
   { key: 'top1_accuracy', label: 'Top-1 Accuracy', before: Number.NaN, after: Number.NaN, delta: Number.NaN, unit: '%' },
   { key: 'top5_accuracy', label: 'Top-5 Accuracy', before: Number.NaN, after: Number.NaN, delta: Number.NaN, unit: '%' },
-  { key: 'macro_f1', label: 'Macro F1', before: Number.NaN, after: Number.NaN, delta: Number.NaN, unit: null },
-  { key: 'latency_ms', label: 'Eval Latency', before: Number.NaN, after: Number.NaN, delta: Number.NaN, unit: 'ms' },
 ]
 
 function formatStatValue(val: number, unit?: string | null): string {
@@ -33,8 +31,8 @@ export function OverallMetricsDiffStrip({
 }: OverallMetricsDiffStripProps) {
   if (loading) {
     return (
-      <div className="grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-gray-100 dark:divide-white/10">
-        {[0, 1, 2, 3].map((i) => (
+      <div className="grid grid-cols-1 sm:grid-cols-2 divide-y sm:divide-y-0 sm:divide-x divide-gray-100 dark:divide-white/10">
+        {[0, 1].map((i) => (
           <div key={i} className="p-4 space-y-2 animate-pulse">
             <div className="h-3 w-24 rounded bg-gray-100 dark:bg-white/10" />
             <div className="h-6 w-20 rounded bg-gray-100 dark:bg-white/10" />
@@ -44,10 +42,20 @@ export function OverallMetricsDiffStrip({
     )
   }
 
-  const displayItems = items && items.length > 0 ? items : DEFAULT_PLACEHOLDER_ITEMS
+  const rawItems = items && items.length > 0 ? items : DEFAULT_PLACEHOLDER_ITEMS
+  const displayItems = rawItems.filter((item) => {
+    const keyLower = item.key.toLowerCase()
+    const labelLower = item.label.toLowerCase()
+    return (
+      keyLower !== 'macro_f1' &&
+      !keyLower.includes('latency') &&
+      !labelLower.includes('macro f1') &&
+      !labelLower.includes('eval latency')
+    )
+  })
 
   return (
-    <div className="grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-gray-100 dark:divide-white/10 text-left">
+    <div className="grid grid-cols-1 sm:grid-cols-2 divide-y sm:divide-y-0 sm:divide-x divide-gray-100 dark:divide-white/10 text-left">
       {displayItems.map((item) => {
         const isLatency = item.key.toLowerCase().includes('latency')
         const hasDelta = item.delta !== undefined && item.delta !== null && !Number.isNaN(item.delta)

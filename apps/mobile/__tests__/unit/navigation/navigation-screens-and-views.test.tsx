@@ -149,19 +149,6 @@ jest.mock('@/api/spatial/spatial', () => ({
   formatResolvedLocationTitle: jest.fn().mockReturnValue('Vị trí đã định vị'),
 }));
 
-jest.mock('@/services/offline-map-service', () => ({
-  offlineMapService: {
-    loadMetadata: jest.fn().mockResolvedValue({ installedPacks: {}, activePackId: null }),
-    fetchAvailablePacks: jest.fn().mockResolvedValue([]),
-    subscribeToProgress: jest.fn(() => () => {}),
-    subscribeToMetadata: jest.fn(() => () => {}),
-    deleteMapPack: jest.fn().mockResolvedValue(undefined),
-    setActivePack: jest.fn().mockResolvedValue(undefined),
-    getActiveOfflinePack: jest.fn().mockResolvedValue(null),
-  },
-  formatBytes: (bytes: number) => `${bytes} B`,
-}));
-
 jest.mock('@/services/maplibre', () => ({
   getMapLibre: () => null,
   isMapLibreAvailable: () => false,

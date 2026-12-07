@@ -15,6 +15,18 @@ export interface ExtendedRevalidationTask extends RevalidationTask {
   rawBackendItem?: RevalidationTaskItem;
 }
 
+export function formatTaskDateTime(value?: string | Date | null): string {
+  if (!value) return '—';
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return String(value);
+  const hours = String(d.getHours()).padStart(2, '0');
+  const minutes = String(d.getMinutes()).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  const month = String(d.getMonth() + 1).padStart(2, '0');
+  const year = d.getFullYear();
+  return `${hours}:${minutes} • ${day}/${month}/${year}`;
+}
+
 export function mapBackendTaskToRevalidation(t: RevalidationTaskItem): ExtendedRevalidationTask {
   const isUrgent =
     t.priority === 'HIGH' ||
@@ -49,9 +61,7 @@ export function mapBackendTaskToRevalidation(t: RevalidationTaskItem): ExtendedR
       : 0;
 
   const createdDate = t.created_at || t.createdAt;
-  const lastVerifiedDate = createdDate
-    ? new Date(createdDate).toLocaleDateString('vi-VN')
-    : '—';
+  const lastVerifiedDate = formatTaskDateTime(createdDate);
 
   return {
     id: t.id,

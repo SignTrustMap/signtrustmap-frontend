@@ -59,15 +59,6 @@ jest.mock('@/hooks/use-theme', () => ({
   }),
 }));
 
-jest.mock('@/components/offline-map-modal', () => {
-  const React = require('react');
-  const { View } = require('react-native');
-  return {
-    OfflineMapModal: ({ isOpen, visible, onClose }: any) =>
-      (isOpen ?? visible) ? React.createElement(View, { testID: 'offline-map-modal' }) : null,
-  };
-});
-
 // ---------------------------------------------------------------------------
 // 3. Session Provider Mock
 // ---------------------------------------------------------------------------
@@ -404,17 +395,6 @@ describe('Work Roles & Component Architecture Test Suite', () => {
       expect(mockPush).toHaveBeenCalledWith('/work/survey-history');
     });
 
-    it('renders offline map badge when onOpenOfflineMap callback is provided', async () => {
-      const mockOnOpenOfflineMap = jest.fn();
-      const { getByText } = await render(<SurveyorWork onOpenOfflineMap={mockOnOpenOfflineMap} />);
-
-      const offlineCard = getByText('Bản đồ ngoại tuyến');
-      expect(offlineCard).toBeTruthy();
-
-      fireEvent.press(offlineCard);
-      expect(mockOnOpenOfflineMap).toHaveBeenCalled();
-    });
-
     it('navigates to revalidation-map when revalidation badge is pressed', async () => {
       const { getByText } = await render(<SurveyorWork />);
 
@@ -542,17 +522,6 @@ describe('Work Roles & Component Architecture Test Suite', () => {
         expect(getByTestId('work-screen-title').props.children).toBe('Thẩm định');
         expect(getByText('Duyệt khảo sát')).toBeTruthy();
         expect(getByText('7')).toBeTruthy();
-      });
-    });
-
-    it('opens offline map modal when pressing offline map badge in surveyor role', async () => {
-      const { getByLabelText, getByTestId } = await render(<WorkScreen currentRole="surveyor" />);
-
-      const offlineBtn = getByLabelText('Bản đồ ngoại tuyến');
-      fireEvent.press(offlineBtn);
-
-      await waitFor(() => {
-        expect(getByTestId('offline-map-modal')).toBeTruthy();
       });
     });
 

@@ -202,14 +202,24 @@ describe('RevalidationReviewScreen Branch Coverage', () => {
     expect(mockWorkflowValue.cancelEvidenceCheck).toHaveBeenCalled();
   });
 
-  it('covers view mode tabs, zoom modal, help modal, map navigation, recapture sheet, decline/report sheets, and 4-way swipes', async () => {
+  it('covers view mode tabs for CHANGED, zoom modal, help modal, map navigation, recapture sheet, decline/report sheets, and 4-way swipes', async () => {
     const screen = await render(<RevalidationReviewScreen />);
 
-    // Toggle baseline vs evidence, zoom modal
-    await fireEvent.press(screen.getByLabelText('Xem ảnh gốc'));
-    await fireEvent.press(screen.getByLabelText('Xem ảnh mới'));
+    // REMOVED hides image toggle tabs and keeps baseline/old image only
+    expect(screen.queryByLabelText('Xem ảnh gốc')).toBeNull();
+    expect(screen.queryByLabelText('Xem ảnh mới')).toBeNull();
+
+    // Zoom modal, then advance currentItem to CHANGED item (baseItem2) to test toggle tabs
     await fireEvent.press(screen.getByLabelText('Ảnh minh chứng. Nhấn để phóng to.'));
     await fireEvent.press(screen.getAllByLabelText('Đóng xem phóng to')[0]);
+
+    mockWorkflowValue = { ...mockWorkflowValue, currentItem: baseItem2 };
+    await screen.rerender(<RevalidationReviewScreen />);
+    await fireEvent.press(screen.getByLabelText('Xem ảnh gốc'));
+    await fireEvent.press(screen.getByLabelText('Xem ảnh mới'));
+
+    mockWorkflowValue = { ...mockWorkflowValue, currentItem: baseItem1 };
+    await screen.rerender(<RevalidationReviewScreen />);
 
     // Navigate to sign location
     await fireEvent.press(screen.getByTestId('reval-move-to-sign-location-button'));
@@ -359,11 +369,13 @@ describe('RevalidationReviewScreen Branch Coverage', () => {
     mockWorkflowValue.currentItem = mockWorkflowValue.queueItems[0];
 
     await screen.rerender(<RevalidationReviewScreen />);
-    await fireEvent.press(screen.getByLabelText('Xem ảnh gốc'));
+    expect(screen.queryByLabelText('Xem ảnh gốc')).toBeNull();
+    expect(screen.queryByLabelText('Xem ảnh mới')).toBeNull();
     await waitFor(() => {
       expect(mockGetSignsInBounds).toHaveBeenCalled();
       const lookupImg = screen.getByLabelText('W.201');
       expect(lookupImg.props.source.uri).toContain('frames/full-scene-lookup.jpg');
+      expect(lookupImg.props.contentFit).toBe('contain');
     });
   });
 });

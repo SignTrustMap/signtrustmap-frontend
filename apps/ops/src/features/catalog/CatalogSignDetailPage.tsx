@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
-import { CircleNotch, X } from '@phosphor-icons/react'
-import { ModalPortal } from '@/components/common/ModalPortal'
+import { CircleNotch } from '@phosphor-icons/react'
 import { useToast } from '@/context/ToastContext'
 import { useAuth } from '@/features/auth/AuthContext'
 import CustomSelect from '@/components/common/CustomSelect'
@@ -68,8 +67,6 @@ export default function CatalogSignDetailPage() {
   const [showUrlInput, setShowUrlInput] = useState(false)
   const [imageError, setImageError] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
-  const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false)
-  const [isDeleting, setIsDeleting] = useState(false)
 
   const fileInputRef = useRef<HTMLInputElement | null>(null)
   const objectUrlRef = useRef<string | null>(null)
@@ -113,33 +110,6 @@ export default function CatalogSignDetailPage() {
   useEffect(() => {
     fetchSignDetail()
   }, [fetchSignDetail])
-
-  useEffect(() => {
-    if (!isDeleteModalOpen) return
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !isDeleting) {
-        setIsDeleteModalOpen(false)
-      }
-    }
-    window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
-  }, [isDeleteModalOpen, isDeleting])
-
-  const handleConfirmDelete = async () => {
-    if (!sign || Number.isNaN(numericId)) return
-    setIsDeleting(true)
-    try {
-      await catalogService.deleteSignType(numericId)
-      upsertCatalogCacheEntry({ ...sign, status: 'Inactive' })
-      toast.success(`Đã xóa biển báo ${sign.code} thành công`)
-      setIsDeleteModalOpen(false)
-      navigate('/catalog', { replace: true })
-    } catch (err: any) {
-      toast.error(err?.message || 'Không thể xóa biển báo')
-    } finally {
-      setIsDeleting(false)
-    }
-  }
 
   useEffect(() => {
     return () => {
@@ -417,14 +387,6 @@ export default function CatalogSignDetailPage() {
 
           {isAdmin && !isLoading && !loadError && sign && (
             <div className="flex items-center gap-2 shrink-0">
-              <button
-                type="button"
-                disabled={isSubmitting || isDeleting}
-                onClick={() => setIsDeleteModalOpen(true)}
-                className="px-3.5 py-1.5 rounded-lg text-xs font-semibold text-red-600 dark:text-red-400 border border-red-200 dark:border-red-900/50 hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors cursor-pointer disabled:opacity-50"
-              >
-                Xóa vĩnh viễn
-              </button>
               {isDirty && (
                 <button
                   type="button"
@@ -794,65 +756,6 @@ export default function CatalogSignDetailPage() {
           </>
         )}
       </div>
-
-      {isAdmin && isDeleteModalOpen && sign && (
-        <ModalPortal>
-          <div
-            role="dialog"
-            aria-modal="true"
-            onClick={() => !isDeleting && setIsDeleteModalOpen(false)}
-            className="fixed inset-0 z-[2000] flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-150"
-          >
-            <div
-              onClick={(e) => e.stopPropagation()}
-              className="bg-white dark:bg-[#0A171C] border border-gray-200 dark:border-white/15 rounded-2xl max-w-sm w-full shadow-2xl overflow-hidden text-left"
-            >
-              <div className="flex items-center justify-between px-5 py-3.5 border-b border-gray-100 dark:border-white/10">
-                <h3 className="text-sm font-bold text-gray-900 dark:text-white">
-                  Xác nhận xóa biển báo
-                </h3>
-                <button
-                  type="button"
-                  disabled={isDeleting}
-                  onClick={() => setIsDeleteModalOpen(false)}
-                  className="p-1.5 rounded-lg text-gray-400 hover:text-gray-700 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-white/10 transition-colors cursor-pointer disabled:opacity-50"
-                  aria-label="Đóng"
-                >
-                  <X size={16} weight="bold" />
-                </button>
-              </div>
-
-              <div className="px-5 py-4 text-xs sm:text-sm text-gray-700 dark:text-gray-300">
-                Bạn có chắc chắn muốn xóa biển báo{' '}
-                <span className="font-mono font-bold text-gray-900 dark:text-white">
-                  {sign.code}
-                </span>{' '}
-                không?
-              </div>
-
-              <div className="px-5 py-3 border-t border-gray-100 dark:border-white/10 flex items-center justify-end gap-2">
-                <button
-                  type="button"
-                  disabled={isDeleting}
-                  onClick={() => setIsDeleteModalOpen(false)}
-                  className="px-4 py-2 rounded-xl text-xs font-semibold text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-white/10 transition-colors cursor-pointer disabled:opacity-50"
-                >
-                  Hủy
-                </button>
-                <button
-                  type="button"
-                  disabled={isDeleting}
-                  onClick={handleConfirmDelete}
-                  className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold bg-red-600 hover:bg-red-700 text-white shadow-xs transition-colors cursor-pointer disabled:opacity-50"
-                >
-                  {isDeleting && <CircleNotch size={14} className="animate-spin" />}
-                  <span>{isDeleting ? 'Đang xóa...' : 'Xóa vĩnh viễn'}</span>
-                </button>
-              </div>
-            </div>
-          </div>
-        </ModalPortal>
-      )}
     </div>
   )
 }

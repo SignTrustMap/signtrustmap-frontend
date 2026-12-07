@@ -15,7 +15,6 @@ export { default as CatalogPage } from './catalog/CatalogPage'
 export { default as CatalogSignDetailPage } from './catalog/CatalogSignDetailPage'
 export { default as CatalogSignCreatePage } from './catalog/CatalogSignCreatePage'
 export { default as MissingSignsPage } from './catalog/MissingSignsPage'
-export { default as SpatialOverridesPage } from './spatial/SpatialOverridesPage'
 export { default as AdminEscalationsPage } from './escalations/AdminEscalationsPage'
 
 // Economy

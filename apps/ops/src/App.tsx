@@ -26,17 +26,20 @@ const CatalogSignDetailPage = lazy(() => import('@/features/catalog/CatalogSignD
 const CatalogSignCreatePage = lazy(() => import('@/features/catalog/CatalogSignCreatePage'))
 const MissingSignsPage = lazy(() => import('@/features/catalog/MissingSignsPage'))
 const MissingSignDetailPage = lazy(() => import('@/features/catalog/MissingSignDetailPage'))
-const SpatialOverridesPage = lazy(() => import('@/features/spatial/SpatialOverridesPage'))
 const AdminEscalationsPage = lazy(() => import('@/features/escalations/AdminEscalationsPage'))
 const AdminEscalationDetailPage = lazy(() => import('@/features/escalations/AdminEscalationDetailPage'))
 const CreditRulesPage = lazy(() => import('@/features/economy/CreditRulesPage'))
+const PaymentOrderDetailPage = lazy(() => import('@/features/economy/PaymentOrderDetailPage'))
 const AiopsPage = lazy(() => import('@/features/aiops/AiopsPage'))
 const ClassifierVersionDetailPage = lazy(() => import('@/features/aiops/ClassifierVersionDetailPage'))
 const SystemSettingsPage = lazy(() => import('@/features/settings/SystemSettingsPage'))
 const AuditLogsPage = lazy(() => import('@/features/audit/AuditLogsPage'))
 const AuditLogDetailPage = lazy(() => import('@/features/audit/AuditLogDetailPage'))
 const TaskHistoryDetailPage = lazy(() => import('@/features/audit/TaskHistoryDetailPage'))
+const BountyBoardPage = lazy(() => import('@/features/bounty-board/BountyBoardPage'))
+const BountyQuestDetailPage = lazy(() => import('@/features/bounty-board/BountyQuestDetailPage'))
 const CandidatesListPage = lazy(() => import('@/features/candidates/CandidatesListPage'))
+const CandidateDetailPage = lazy(() => import('@/features/candidates/CandidateDetailPage'))
 const MapPage = lazy(() => import('@/features/map/MapPage'))
 const TasksPage = lazy(() => import('@/features/tasks/TasksPage'))
 const TaskDetailPage = lazy(() => import('@/features/tasks/TaskDetailPage'))
@@ -122,14 +125,6 @@ function ProtectedLayout() {
           <Route path="/catalog/missing-types" element={<Navigate to="/new-types" replace />} />
           <Route path="/catalog/:signId" element={<CatalogSignDetailPage />} />
           <Route
-            path="/spatial-data"
-            element={
-              <AdminGuard>
-                <SpatialOverridesPage />
-              </AdminGuard>
-            }
-          />
-          <Route
             path="/escalations"
             element={
               <AdminGuard>
@@ -168,6 +163,14 @@ function ProtectedLayout() {
             element={
               <AdminGuard>
                 <CreditRulesPage defaultTab="orders" />
+              </AdminGuard>
+            }
+          />
+          <Route
+            path="/credits/orders/:orderId"
+            element={
+              <AdminGuard>
+                <PaymentOrderDetailPage />
               </AdminGuard>
             }
           />
@@ -239,6 +242,22 @@ function ProtectedLayout() {
               </AdminGuard>
             }
           />
+          <Route
+            path="/bounty-board"
+            element={
+              <AdminGuard>
+                <BountyBoardPage />
+              </AdminGuard>
+            }
+          />
+          <Route
+            path="/bounty-board/:targetType/:targetId"
+            element={
+              <AdminGuard>
+                <BountyQuestDetailPage />
+              </AdminGuard>
+            }
+          />
 
           {/* ─── Staff Operations ──────────────────────────────────── */}
           <Route
@@ -249,13 +268,20 @@ function ProtectedLayout() {
               </StaffGuard>
             }
           />
-          <Route path="/candidates/:id" element={<Navigate to="/candidates" replace />} />
+          <Route
+            path="/candidates/:id"
+            element={
+              <StaffGuard>
+                <CandidateDetailPage />
+              </StaffGuard>
+            }
+          />
           <Route
             path="/map"
             element={<MapPage />}
           />
           <Route
-            path="/tasks"
+            path="/revalidation-tasks"
             element={
               <StaffGuard>
                 <TasksPage />
@@ -263,12 +289,16 @@ function ProtectedLayout() {
             }
           />
           <Route
-            path="/tasks/:taskId"
+            path="/revalidation-tasks/:taskId"
             element={
               <StaffGuard>
                 <TaskDetailPage />
               </StaffGuard>
             }
+          />
+          <Route
+            path="/tasks"
+            element={<Navigate to="/revalidation-tasks" replace />}
           />
           <Route
             path="/staff"

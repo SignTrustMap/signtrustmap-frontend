@@ -23,27 +23,9 @@ export type RevalidationMapViewProps = {
 };
 
 import { env } from '@/config/env';
+import { buildMapStyle } from '@/utils/map-style';
 
-const mapTileUrl = env.mapTileUrl;
-
-const openStreetMapStyle: StyleSpecification = {
-  version: 8,
-  sources: {
-    osm: {
-      type: 'raster',
-      tiles: [mapTileUrl],
-      tileSize: 256,
-      attribution: 'Esri, HERE, Garmin, USGS, OpenStreetMap contributors, GIS user community',
-    },
-  },
-  layers: [
-    {
-      id: 'osm',
-      type: 'raster',
-      source: 'osm',
-    },
-  ],
-};
+const signMapStyle: StyleSpecification = buildMapStyle(env.mapTileUrl);
 
 function createWebSignMarkerElement(
   sign: RouteSign,
@@ -200,7 +182,7 @@ export function RevalidationMapView({
       maxZoom: 17.5,
       minZoom: 10,
       pitchWithRotate: false,
-      style: openStreetMapStyle,
+      style: signMapStyle,
       zoom: 15,
     });
     mapRef.current = map;

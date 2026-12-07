@@ -7,6 +7,7 @@ import { Fonts, Rounded, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { getMapLibre } from '@/services/maplibre';
 import { env } from '@/config/env';
+import { buildMapStyle } from '@/utils/map-style';
 import { resolveS3Url } from '@/api/reviews/review-workflow';
 import type { BountyQuestItem } from '@/types/bountyBoardType';
 
@@ -18,24 +19,7 @@ export interface QuestClaimConfirmModalProps {
   loading?: boolean;
 }
 
-const openStreetMapStyle: any = {
-  version: 8,
-  sources: {
-    osm: {
-      type: 'raster',
-      tiles: [env.mapTileUrl],
-      tileSize: 256,
-      attribution: 'OpenStreetMap contributors',
-    },
-  },
-  layers: [
-    {
-      id: 'osm',
-      type: 'raster',
-      source: 'osm',
-    },
-  ],
-};
+const signMapStyle: any = buildMapStyle(env.mapTileUrl);
 
 export function QuestClaimConfirmModal({
   visible,
@@ -148,7 +132,7 @@ export function QuestClaimConfirmModal({
                     attribution={false}
                     compass={false}
                     logo={false}
-                    mapStyle={openStreetMapStyle}
+                    mapStyle={signMapStyle}
                     style={styles.mapView}
                     touchPitch={false}
                     touchRotate={false}

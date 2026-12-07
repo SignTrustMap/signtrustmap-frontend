@@ -1,3 +1,4 @@
+import type { RoadAxisOption, ResolvedLocation } from '@/api/spatial/spatial';
 import {
   CARDINAL_DIRECTIONS,
   type CardinalDirection,
@@ -76,4 +77,123 @@ export function resolveSignHeadingDegrees(
     return ((trafficDirection % 360) + 360) % 360;
   }
   return cardinalDirectionToDegrees(cardinalDirection);
+}
+
+/**
+ * Normalizes a compass bearing in degrees to an integer in [0, 359].
+ */
+export function normalizeBearingDegrees(deg: number | null | undefined): number | undefined {
+  if (deg == null || !Number.isFinite(deg)) return undefined;
+  return Math.round(((deg % 360) + 360) % 360) % 360;
+}
+
+/**
+ * Returns the shortest angular separation between two compass bearings in [0, 180].
+ */
+export function smallestAngleDiffDegrees(a: number, b: number): number {
+  const normA = normalizeBearingDegrees(a);
+  const normB = normalizeBearingDegrees(b);
+  if (normA === undefined || normB === undefined) return 180;
+  const diff = Math.abs(normA - normB);
+  return Math.min(diff, 360 - diff);
+}
+
+/**
+ * Rotates a compass bearing by 180 degrees (opposite direction along the same road).
+ */
+export function flipBearing180(deg: number): number {
+  const norm = normalizeBearingDegrees(deg) ?? 0;
+  return (norm + 180) % 360;
+}
+
+/**
+ * Extracts normalized road axis options (each with two opposite bearings)
+ * from a backend /spatial/resolve response.
+ */
+export function getRoadAxisOptions(
+  location?: Pick<
+    ResolvedLocation,
+    'roadName' | 'roadBearingDegrees' | 'roadAxisBearings' | 'nearbyRoadAxes'
+  > | null,
+): RoadAxisOption[] {
+  if (!location) return [];
+
+  if (Array.isArray(location.nearbyRoadAxes) && location.nearbyRoadAxes.length > 0) {
+    const normalizedAxes: RoadAxisOption[] = [];
+    for (const axis of location.nearbyRoadAxes) {
+      const bearing = normalizeBearingDegrees(axis?.bearingDegrees);
+      const opposite = normalizeBearingDegrees(axis?.oppositeBearingDegrees);
+      if (bearing === undefined) continue;
+      normalizedAxes.push({
+        roadName: axis.roadName ?? null,
+        highway: axis.highway ?? null,
+        bearingDegrees: bearing,
+        oppositeBearingDegrees: opposite ?? flipBearing180(bearing),
+        distanceMeters:
+          typeof axis.distanceMeters === 'number' && Number.isFinite(axis.distanceMeters)
+            ? axis.distanceMeters
+            : 0,
+      });
+      if (normalizedAxes.length >= 2) break;
+    }
+    if (normalizedAxes.length > 0) return normalizedAxes;
+  }
+
+  if (Array.isArray(location.roadAxisBearings) && location.roadAxisBearings.length === 2) {
+    const first = normalizeBearingDegrees(location.roadAxisBearings[0]);
+    const second = normalizeBearingDegrees(location.roadAxisBearings[1]);
+    if (first !== undefined && second !== undefined) {
+      return [
+        {
+          roadName: location.roadName ?? null,
+          highway: null,
+          bearingDegrees: first,
+          oppositeBearingDegrees: second,
+          distanceMeters: 0,
+        },
+      ];
+    }
+  }
+
+  const primary = normalizeBearingDegrees(location.roadBearingDegrees);
+  if (primary !== undefined) {
+    return [
+      {
+        roadName: location.roadName ?? null,
+        highway: null,
+        bearingDegrees: primary,
+        oppositeBearingDegrees: flipBearing180(primary),
+        distanceMeters: 0,
+      },
+    ];
+  }
+
+  return [];
+}
+
+/**
+ * Finds the road direction option closest to a raw EXIF/compass heading (used as a UI hint).
+ */
+export function findSuggestedRoadBearing(
+  headingDeg: number | null | undefined,
+  roadAxes: RoadAxisOption[],
+  maxDiffDegrees = 60,
+): number | undefined {
+  const normHeading = normalizeBearingDegrees(headingDeg);
+  if (normHeading === undefined || roadAxes.length === 0) return undefined;
+
+  let bestBearing: number | undefined;
+  let bestDiff = Infinity;
+
+  for (const axis of roadAxes) {
+    for (const candidate of [axis.bearingDegrees, axis.oppositeBearingDegrees]) {
+      const diff = smallestAngleDiffDegrees(normHeading, candidate);
+      if (diff < bestDiff) {
+        bestDiff = diff;
+        bestBearing = candidate;
+      }
+    }
+  }
+
+  return bestDiff <= maxDiffDegrees ? bestBearing : undefined;
 }

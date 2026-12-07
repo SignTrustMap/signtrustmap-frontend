@@ -1,8 +1,10 @@
-import { useState, useEffect, useMemo, useCallback } from 'react'
+import { useState, useEffect, useMemo, useCallback, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useSidebar } from '@/context/SidebarContext'
 import { useToast } from '@/context/ToastContext'
 import { DataFilterBar } from '@/components/common/DataFilterBar'
+import { usePersistedPageSize } from '@shared/ui'
+import { useUrlPage } from '@/hooks/useUrlPage'
 import PageHeader from '@/components/common/PageHeader'
 import CustomSelect, { type OptionItem } from '@/components/common/CustomSelect'
 import {
@@ -74,8 +76,9 @@ export default function ReportsPage() {
   const [selectedIssueType, setSelectedIssueType] = useState<string>('all')
   const [selectedPriority, setSelectedPriority] = useState<string>('all')
   const [selectedReport, setSelectedReport] = useState<SignReportItem | null>(null)
-  const [currentPage, setCurrentPage] = useState(1)
-  const [pageSize, setPageSize] = useState(10)
+  const [currentPage, setCurrentPage] = useUrlPage()
+  const [pageSize, setPageSize] = usePersistedPageSize('ops:reports')
+  const isFirstFilterRun = useRef(true)
 
   const loadCases = useCallback(async () => {
     setIsLoading(true)
@@ -110,8 +113,12 @@ export default function ReportsPage() {
   }, [selectedReport])
 
   useEffect(() => {
+    if (isFirstFilterRun.current) {
+      isFirstFilterRun.current = false
+      return
+    }
     setCurrentPage(1)
-  }, [activeTab, searchQuery, selectedIssueType, selectedPriority])
+  }, [activeTab, searchQuery, selectedIssueType, selectedPriority, setCurrentPage])
 
   // KPI Metrics Calculation
   const kpiStats = useMemo(() => {

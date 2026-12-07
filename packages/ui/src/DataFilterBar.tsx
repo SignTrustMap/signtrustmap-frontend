@@ -51,8 +51,9 @@ export function DataFilterBar({
   children,
   className = '',
 }: DataFilterBarProps) {
-  const { t } = useTranslation('common')
-  const effectivePlaceholder = searchPlaceholder || t('common.search_placeholder', 'Tìm kiếm...')
+  const { t, i18n } = useTranslation('common')
+  const isEn = i18n.language?.startsWith('en')
+  const effectivePlaceholder = searchPlaceholder || t('common.search_placeholder', isEn ? 'Search...' : 'Tìm kiếm...')
 
   const handleClear = () => {
     onSearchChange('')
@@ -99,7 +100,7 @@ export function DataFilterBar({
           {isSelectMode && categories.length > 0 && onSelectCategory && selectedCategory && (
             <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
               <span className="text-xs text-gray-500 dark:text-gray-400 shrink-0 whitespace-nowrap">
-                {categorySelectLabel || t('filter.category', 'Phân loại')}:
+                {categorySelectLabel || t('filter.category', isEn ? 'Category' : 'Phân loại')}:
               </span>
               <CustomSelect
                 size="sm"
@@ -118,7 +119,7 @@ export function DataFilterBar({
           {sortOptions.length > 0 && onSelectSort && selectedSort && (
             <div className="flex items-center gap-2 shrink-0">
               <span className="text-xs text-gray-500 dark:text-gray-400 shrink-0 whitespace-nowrap">
-                {t('filter.sort_by', 'Sắp xếp')}:
+                {t('filter.sort_by', isEn ? 'Sort by' : 'Sắp xếp')}:
               </span>
               <CustomSelect
                 size="sm"

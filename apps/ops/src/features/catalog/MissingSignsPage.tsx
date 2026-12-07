@@ -3,6 +3,9 @@ import { useNavigate, useLocation } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useSidebar } from '@/context/SidebarContext'
 import { DataFilterBar } from '@/components/common/DataFilterBar'
+import { usePersistedPageSize } from '@shared/ui'
+import { useUrlPage } from '@/hooks/useUrlPage'
+import { getListCache, setListCache } from '@/utils/listCache'
 import PageHeader from '@/components/common/PageHeader'
 import CustomSelect, { type OptionItem } from '@/components/common/CustomSelect'
 import { Funnel, ArrowsClockwise, CircleNotch } from '@phosphor-icons/react'
@@ -72,8 +75,8 @@ export default function MissingSignsPage() {
   const [selectedSort, setSelectedSort] = useState<
     'newest' | 'oldest' | 'confidence_asc' | 'confidence_desc' | 'name_asc' | 'name_desc'
   >('newest')
-  const [currentPage, setCurrentPage] = useState(1)
-  const [pageSize, setPageSize] = useState(10)
+  const [currentPage, setCurrentPage] = useUrlPage()
+  const [pageSize, setPageSize] = usePersistedPageSize('ops:new-types')
 
   useEffect(() => {
     const normalized = searchQuery.trim().replace(/^#+/, '').trim()
@@ -102,8 +105,16 @@ export default function MissingSignsPage() {
     loadCatalogMeta()
   }, [])
 
-  const fetchReports = useCallback(async () => {
-    setIsLoading(true)
+  const fetchReports = useCallback(async (force = false) => {
+    const cacheKey = `missing-signs:${currentPage}:${pageSize}:${activeTab}:${selectedCategory}:${debouncedSearch}:${selectedSort}`
+    const cached = !force ? getListCache<{ items: MissingSignTypeReport[]; total: number }>(cacheKey) : null
+    if (cached) {
+      setReports(cached.items)
+      setTotalCount(cached.total)
+      setIsLoading(false)
+    } else {
+      setIsLoading(true)
+    }
     try {
       let statusQuery: string | undefined = undefined
       if (activeTab === 'Open') statusQuery = 'PENDING'
@@ -148,8 +159,10 @@ export default function MissingSignsPage() {
 
       if (hasLiveItems) {
         const mapped = response.items.map(mapBackendReportToMissingSign)
+        const total = response.total ?? mapped.length
         setReports(mapped)
-        setTotalCount(response.total ?? mapped.length)
+        setTotalCount(total)
+        setListCache(cacheKey, { items: mapped, total })
       } else {
         setReports([])
         setTotalCount(0)
@@ -338,11 +351,11 @@ export default function MissingSignsPage() {
           <button
             type="button"
             disabled={isLoading}
-            onClick={fetchReports}
-            className="p-2 border border-gray-200 dark:border-white/15 bg-white dark:bg-white/5 hover:bg-gray-50 dark:hover:bg-white/10 text-gray-700 dark:text-gray-200 rounded-xl transition-colors cursor-pointer shrink-0 disabled:opacity-50 shadow-2xs"
-            title={isEn ? 'Refresh' : 'Làm mới dữ liệu'}
+            onClick={() => fetchReports(true)}
+            className="inline-flex items-center gap-2 px-3.5 py-2 text-xs sm:text-sm font-semibold text-gray-700 dark:text-gray-300 bg-white dark:bg-[#071317] border border-[#E8E4E3] dark:border-white/10 hover:bg-gray-50 dark:hover:bg-white/5 rounded-xl transition-all cursor-pointer disabled:opacity-50"
           >
-            <ArrowsClockwise size={16} weight="bold" className={isLoading ? 'animate-spin' : ''} />
+            <ArrowsClockwise size={16} className={isLoading ? 'animate-spin' : ''} />
+            <span>{isEn ? 'Refresh' : 'Làm mới'}</span>
           </button>
         }
       />
@@ -378,30 +391,32 @@ export default function MissingSignsPage() {
       </DataFilterBar>
 
       {/* ─── MAIN CONTENT: TABLE VIEW ONLY (Consistent with /escalations) ── */}
-      {isLoading ? (
+      {isLoading && paginatedReports.length === 0 ? (
         <div className="py-16 px-6 text-center space-y-3 rounded-2xl border border-gray-200 dark:border-white/10 bg-white dark:bg-[#0A171C] shadow-xs">
           <CircleNotch size={28} className="animate-spin text-[#007b8b] dark:text-[#00c4de] mx-auto" />
           <p className="text-xs text-neutral-500 font-medium">Đang tải danh sách báo cáo biển mới/thiếu...</p>
         </div>
       ) : (
-        <MissingSignsTableView
-          reports={paginatedReports}
-          totalItems={hasLocalFilter ? filteredReports.length : totalCount}
-          currentPage={currentPage}
-          pageSize={pageSize}
-          isCollapsed={isCollapsed}
-          onPageChange={setCurrentPage}
-          onPageSizeChange={(newSize) => {
-            setPageSize(newSize)
-            setCurrentPage(1)
-          }}
-          onSelectReport={(rep) => {
-            navigate(`/new-types/${rep.id}`, {
-              state: { report: rep, backTo: currentListUrl },
-            })
-          }}
-          onInspectUser={handleInspectUser}
-        />
+        <div className={`transition-opacity ${isLoading ? 'opacity-60 pointer-events-none' : ''}`}>
+          <MissingSignsTableView
+            reports={paginatedReports}
+            totalItems={hasLocalFilter ? filteredReports.length : totalCount}
+            currentPage={currentPage}
+            pageSize={pageSize}
+            isCollapsed={isCollapsed}
+            onPageChange={setCurrentPage}
+            onPageSizeChange={(newSize) => {
+              setPageSize(newSize)
+              setCurrentPage(1)
+            }}
+            onSelectReport={(rep) => {
+              navigate(`/new-types/${rep.id}`, {
+                state: { report: rep, backTo: currentListUrl },
+              })
+            }}
+            onInspectUser={handleInspectUser}
+          />
+        </div>
       )}
 
       <UserProfileDetailModal

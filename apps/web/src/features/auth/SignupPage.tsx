@@ -4,6 +4,7 @@ import { Eye, EyeSlash, CircleNotch, WarningCircle } from '@phosphor-icons/react
 import { useTheme } from '@/context/ThemeContext'
 import { useToast } from '@/context/ToastContext'
 import { useTranslation } from 'react-i18next'
+import { isValidPersonName } from '@shared/types'
 import { useAuth } from '@/context/AuthContext'
 import { env } from '@/config/env'
 
@@ -49,6 +50,9 @@ export default function Signup() {
     const cleanName = name.trim()
     if (!cleanName) {
       setNameError(t('auth.signup.name_required'))
+      hasError = true
+    } else if (!isValidPersonName(cleanName)) {
+      setNameError(t('auth.signup.name_invalid'))
       hasError = true
     } else {
       setNameError(null)
@@ -203,6 +207,14 @@ export default function Signup() {
                 onChange={(e) => {
                   setName(e.target.value)
                   if (nameError) setNameError(null)
+                }}
+                onBlur={() => {
+                  const trimmed = name.trim()
+                  if (!trimmed) {
+                    setNameError(t('auth.signup.name_required'))
+                  } else if (!isValidPersonName(trimmed)) {
+                    setNameError(t('auth.signup.name_invalid'))
+                  }
                 }}
                 placeholder={t('auth.signup.name_placeholder')}
                 aria-invalid={!!nameError}

@@ -103,18 +103,23 @@ import {
   getVideoFileSizeBytes,
 } from '@/feature/upload/utils/video-processor';
 
+import { type RoadAxisOption } from '@/api/spatial/spatial';
 import { getMapLibre } from '@/services/maplibre';
 import { styles } from '@/feature/upload/styles/survey-record-details-screen.styles';
 import {
   cardinalDirectionToDegrees,
   degreesToCardinalDirection,
   extractDirectionFromNote,
+  findSuggestedRoadBearing,
+  flipBearing180,
   formatNoteWithDirection,
   getCardinalDirectionLabel,
   getCurrentSurveyCoordinate,
+  getRoadAxisOptions,
   isValidCoordinate,
   parseDateToDateObject,
   parseInitialCapturedDate,
+  smallestAngleDiffDegrees,
   stripDirectionTagFromNote,
 } from '@/feature/upload/utils/survey-record-details.utils';
 
@@ -329,6 +334,16 @@ export function SurveyRecordDetailsScreen() {
   const [singleSignDirection, setSingleSignDirection] = useState<number | undefined>(
     initialDefaultHeading,
   );
+  const [manualDirectionSelectionMap, setManualDirectionSelectionMap] = useState<
+    Record<string, boolean>
+  >({});
+  const [manualFallbackDirectionModeMap, setManualFallbackDirectionModeMap] = useState<
+    Record<string, boolean>
+  >({});
+  const [hydratedDraftDirectionMap, setHydratedDraftDirectionMap] = useState<
+    Record<string, boolean>
+  >({});
+  const [batchRoadAxes, setBatchRoadAxes] = useState<Record<string, RoadAxisOption[]>>({});
 
   // Synchronize directions whenever parsedAssets or paramHeading arrives with heading data
   useEffect(() => {
@@ -353,7 +368,9 @@ export function SurveyRecordDetailsScreen() {
     }
   }, [parsedAssets, batchIds, initialDefaultHeading, isBatchMode]);
 
-  const activeSignDirection = useMemo<number | undefined>(() => {
+  const currentDirectionItemKey = batchIds[currentBatchIndex] ?? currentDraftId ?? 'single';
+
+  const rawSignDirection = useMemo<number | undefined>(() => {
     const currentId = batchIds[currentBatchIndex];
     if (isBatchMode) {
       if (currentId && currentId in batchDirections) {
@@ -379,19 +396,24 @@ export function SurveyRecordDetailsScreen() {
   ]);
 
   const setSignDirection = useCallback(
-    (degrees: number | undefined) => {
+    (degrees: number | undefined, options?: { explicit?: boolean }) => {
       const normalized =
-        degrees !== undefined ? Math.round(((degrees % 360) + 360) % 360) : undefined;
+        degrees !== undefined ? Math.round(((degrees % 360) + 360) % 360) % 360 : undefined;
       const currentId = batchIds[currentBatchIndex];
+      const itemKey = currentId ?? currentDraftId ?? 'single';
+      const isExplicit = options?.explicit ?? normalized !== undefined;
       if (currentId) {
         setBatchDirections((prev) => ({ ...prev, [currentId]: normalized }));
       }
       if (!isBatchMode) {
         setSingleSignDirection(normalized);
       }
+      setManualDirectionSelectionMap((prev) => ({ ...prev, [itemKey]: isExplicit }));
+      setHydratedDraftDirectionMap((prev) => ({ ...prev, [itemKey]: false }));
       setIsModified(true);
+      setSubmitError(undefined);
     },
-    [batchIds, currentBatchIndex, isBatchMode],
+    [batchIds, currentBatchIndex, currentDraftId, isBatchMode],
   );
 
   useEffect(() => {
@@ -643,11 +665,22 @@ export function SurveyRecordDetailsScreen() {
     setSubmitError(undefined);
     setFocusRequestId((prev) => prev + 1);
     setIsLocationPickerOpen(false);
+    setManualDirectionSelectionMap((prev) => ({
+      ...prev,
+      [currentDirectionItemKey]: false,
+    }));
+    setHydratedDraftDirectionMap((prev) => ({
+      ...prev,
+      [currentDirectionItemKey]: false,
+    }));
     if (batchIds.length > 0) {
       const currentId = batchIds[currentBatchIndex];
       if (currentId) {
         setBatchCoords((prev) => ({ ...prev, [currentId]: coord }));
+        setBatchDirections((prev) => ({ ...prev, [currentId]: undefined }));
       }
+    } else {
+      setSingleSignDirection(undefined);
     }
     if (currentDraftId && !currentDraftId.startsWith('local-') && session) {
       void updateDraftCoordinates(session.account.id, currentDraftId, {
@@ -775,6 +808,104 @@ export function SurveyRecordDetailsScreen() {
     });
   };
 
+  // GPX fields are only relevant for video-based (VIDEO_GPX) submissions.
+  // For plain image submissions we hide the GPX section entirely.
+  const isImageSubmission =
+    draftQuery.data?.submission.submissionType === 'SINGLE_IMAGE' ||
+    (draftQuery.data?.submission.submissionType !== 'VIDEO_GPX' &&
+      !imageMimeType?.startsWith('video/') &&
+      !(imageUri && /\.(mp4|mov|mkv)$/i.test(imageUri)) &&
+      !activeGpxUri &&
+      !duration);
+
+  const currentRoadAxes = useMemo(
+    () => (isImageSubmission ? getRoadAxisOptions(startLocationQuery.data) : []),
+    [isImageSubmission, startLocationQuery.data],
+  );
+
+  useEffect(() => {
+    if (!isImageSubmission || !currentDirectionItemKey) return;
+    if (!startLocationQuery.data) return;
+    setBatchRoadAxes((prev) => {
+      const existing = prev[currentDirectionItemKey];
+      if (
+        existing &&
+        existing.length === currentRoadAxes.length &&
+        existing.every(
+          (item, index) =>
+            item.bearingDegrees === currentRoadAxes[index]?.bearingDegrees &&
+            item.oppositeBearingDegrees === currentRoadAxes[index]?.oppositeBearingDegrees &&
+            item.roadName === currentRoadAxes[index]?.roadName,
+        )
+      ) {
+        return prev;
+      }
+      return { ...prev, [currentDirectionItemKey]: currentRoadAxes };
+    });
+  }, [isImageSubmission, currentDirectionItemKey, startLocationQuery.data, currentRoadAxes]);
+
+  const hasRoadAxes = currentRoadAxes.length > 0;
+  const isManualFallbackActive =
+    !hasRoadAxes || Boolean(manualFallbackDirectionModeMap[currentDirectionItemKey]);
+  const isDirectionExplicitlySelected = Boolean(
+    manualDirectionSelectionMap[currentDirectionItemKey],
+  );
+  const isHydratedDirection = Boolean(hydratedDraftDirectionMap[currentDirectionItemKey]);
+
+  // When road axis data is available and not in manual fallback mode, require explicit selection
+  // instead of silently auto-picking raw EXIF/compass heading.
+  const activeSignDirection = useMemo<number | undefined>(() => {
+    if (isImageSubmission && hasRoadAxes && !isManualFallbackActive && !isDirectionExplicitlySelected) {
+      return undefined;
+    }
+    return rawSignDirection;
+  }, [
+    isImageSubmission,
+    hasRoadAxes,
+    isManualFallbackActive,
+    isDirectionExplicitlySelected,
+    rawSignDirection,
+  ]);
+
+  const suggestedRoadBearing = useMemo(
+    () => findSuggestedRoadBearing(rawSignDirection, currentRoadAxes),
+    [rawSignDirection, currentRoadAxes],
+  );
+
+  const needsRoadDirectionSelection =
+    isImageSubmission && hasRoadAxes && !isManualFallbackActive && activeSignDirection === undefined;
+
+  const missingDirectionBatchIndices = useMemo(() => {
+    if (!isImageSubmission || batchIds.length <= 1) return [];
+    const missing: number[] = [];
+    batchIds.forEach((id, index) => {
+      const axes = index === currentBatchIndex ? currentRoadAxes : (batchRoadAxes[id] ?? []);
+      if (axes.length === 0) return;
+      if (manualFallbackDirectionModeMap[id]) return;
+      const isChosen = Boolean(manualDirectionSelectionMap[id]);
+      const dir = index === currentBatchIndex ? activeSignDirection : batchDirections[id];
+      if (!isChosen || dir === undefined) {
+        missing.push(index);
+      }
+    });
+    return missing;
+  }, [
+    isImageSubmission,
+    batchIds,
+    currentBatchIndex,
+    currentRoadAxes,
+    batchRoadAxes,
+    manualFallbackDirectionModeMap,
+    manualDirectionSelectionMap,
+    activeSignDirection,
+    batchDirections,
+  ]);
+
+  const allDirectionsSatisfied =
+    batchIds.length <= 1
+      ? !needsRoadDirectionSelection
+      : !needsRoadDirectionSelection && missingDirectionBatchIndices.length === 0;
+
   const isDirty =
     isModified ||
     (Boolean(initialBaseline) &&
@@ -809,19 +940,10 @@ export function SurveyRecordDetailsScreen() {
     !isLocatingEnd &&
     currentItemHasGps &&
     allMediaSatisfyConditions &&
+    allDirectionsSatisfied &&
     captureDateValidation.isValid &&
     isFormValid,
   );
-
-  // GPX fields are only relevant for video-based (VIDEO_GPX) submissions.
-  // For plain image submissions we hide the GPX section entirely.
-  const isImageSubmission =
-    draftQuery.data?.submission.submissionType === 'SINGLE_IMAGE' ||
-    (draftQuery.data?.submission.submissionType !== 'VIDEO_GPX' &&
-      !imageMimeType?.startsWith('video/') &&
-      !(imageUri && /\.(mp4|mov|mkv)$/i.test(imageUri)) &&
-      !activeGpxUri &&
-      !duration);
 
   const isActiveVideo = Boolean(
     activeImageMimeType?.startsWith('video/') ||
@@ -944,6 +1066,14 @@ export function SurveyRecordDetailsScreen() {
           note: cleanDraftNote,
         });
         setBatchDirections((prev) => ({ ...prev, [draft.id]: hydratedDirection }));
+        setManualDirectionSelectionMap((prev) => ({
+          ...prev,
+          [draft.id]: hydratedDirection !== undefined,
+        }));
+        setHydratedDraftDirectionMap((prev) => ({
+          ...prev,
+          [draft.id]: hydratedDirection !== undefined,
+        }));
         if (!isBatchMode && hydratedDirection !== undefined) {
           setSingleSignDirection(hydratedDirection);
         }
@@ -1061,11 +1191,22 @@ export function SurveyRecordDetailsScreen() {
       setIsModified(true);
       setSubmitError(undefined);
       setFocusRequestId((requestId) => requestId + 1);
+      setManualDirectionSelectionMap((prev) => ({
+        ...prev,
+        [currentDirectionItemKey]: false,
+      }));
+      setHydratedDraftDirectionMap((prev) => ({
+        ...prev,
+        [currentDirectionItemKey]: false,
+      }));
       if (batchIds.length > 0) {
         const currentId = batchIds[currentBatchIndex];
         if (currentId) {
           setBatchCoords((prev) => ({ ...prev, [currentId]: coordinate }));
+          setBatchDirections((prev) => ({ ...prev, [currentId]: undefined }));
         }
+      } else {
+        setSingleSignDirection(undefined);
       }
     } catch (error) {
       setLocationMessage(error instanceof Error ? error.message : LIVE_GPS_UNAVAILABLE_MESSAGE);
@@ -1102,6 +1243,11 @@ export function SurveyRecordDetailsScreen() {
           ? formatBatchMissingGpsMessage(batchIds.length)
           : MISSING_GPS_FOR_SUBMISSION_MESSAGE,
       );
+      return;
+    }
+
+    if (!allDirectionsSatisfied) {
+      setSubmitError('Vui lòng chọn 1 trong 2 chiều đường cho biển báo trước khi gửi.');
       return;
     }
 
@@ -1222,12 +1368,21 @@ export function SurveyRecordDetailsScreen() {
                   (asset.gps ? [asset.gps.longitude, asset.gps.latitude] : effectiveStart));
             const itemId = batchIds[i] ?? `local-${i}`;
             const itemNote = i === currentBatchIndex ? note.trim() : (batchNotes[itemId] ?? '');
-            const itemDirection =
+            const itemRoadAxes =
+              i === currentBatchIndex ? currentRoadAxes : (batchRoadAxes[itemId] ?? []);
+            const itemUseManualFallback =
+              itemRoadAxes.length === 0 || Boolean(manualFallbackDirectionModeMap[itemId]);
+            const itemHasExplicitDirection = Boolean(manualDirectionSelectionMap[itemId]);
+            const rawItemDirection =
               itemId in batchDirections
                 ? batchDirections[itemId]
                 : asset.gps?.heading != null && Number.isFinite(asset.gps.heading)
                   ? Math.round(((asset.gps.heading % 360) + 360) % 360)
                   : undefined;
+            const itemDirection =
+              itemRoadAxes.length > 0 && !itemUseManualFallback && !itemHasExplicitDirection
+                ? undefined
+                : rawItemDirection;
             const itemCardinalDirection = degreesToCardinalDirection(itemDirection);
             const itemCapturedAt = asset.capturedAt
               ? new Date(asset.capturedAt).toISOString()
@@ -2062,12 +2217,20 @@ export function SurveyRecordDetailsScreen() {
                       {activeSignDirection}° ({getCardinalDirectionLabel(activeSignDirection)})
                     </Text>
                   </View>
+                ) : hasRoadAxes && !isManualFallbackActive ? (
+                  <View style={[styles.directionBadge, { backgroundColor: '#FEF3C7' }]}>
+                    <MaterialCommunityIcons name="alert-circle-outline" size={14} color="#D97706" />
+                    <Text style={[styles.directionBadgeText, { color: '#B45309' }]}>
+                      Chọn chiều đường
+                    </Text>
+                  </View>
                 ) : null}
               </View>
 
               <Text style={[styles.sectionSubtitle, { color: theme.textSecondary }]}>
-                Hướng luồng giao thông mà biển báo áp dụng (mặc định là hướng phía sau biển báo /
-                chiều xe chạy qua biển).
+                {hasRoadAxes && !isManualFallbackActive
+                  ? 'Chọn 1 trong 2 chiều đường mà biển báo áp dụng (tự động chiếu theo tim đường).'
+                  : 'Hướng luồng giao thông mà biển báo áp dụng (mặc định là hướng phía sau biển báo / chiều xe chạy qua biển).'}
               </Text>
 
               {/* Map Preview with Interactive Direction Indicator */}
@@ -2098,6 +2261,20 @@ export function SurveyRecordDetailsScreen() {
 
                     {/* Direction Indicator Overlay in Center of Map */}
                     <View pointerEvents="none" style={styles.directionOverlayCenter}>
+                      {hasRoadAxes ? (
+                        <View
+                          style={[
+                            styles.roadAxisGuideContainer,
+                            {
+                              transform: [{ rotate: `${currentRoadAxes[0].bearingDegrees}deg` }],
+                            },
+                          ]}
+                          testID="road-axis-guide-line"
+                        >
+                          <View style={styles.roadAxisGuideLine} />
+                        </View>
+                      ) : null}
+
                       {activeSignDirection !== undefined ? (
                         /* Direction pointer pointing along activeSignDirection toward the sign hub */
                         <View
@@ -2148,108 +2325,308 @@ export function SurveyRecordDetailsScreen() {
 
               {/* Controls to adjust direction */}
               <View style={styles.directionControlsContainer}>
-                {/* Quick Cardinal Direction Buttons */}
-                <ScrollView
-                  horizontal
-                  showsHorizontalScrollIndicator={false}
-                  contentContainerStyle={styles.cardinalScrollContent}
-                >
-                  {[
-                    { label: 'Bắc (0°)', deg: 0 },
-                    { label: 'ĐB (45°)', deg: 45 },
-                    { label: 'Đông (90°)', deg: 90 },
-                    { label: 'ĐN (135°)', deg: 135 },
-                    { label: 'Nam (180°)', deg: 180 },
-                    { label: 'TN (225°)', deg: 225 },
-                    { label: 'Tây (270°)', deg: 270 },
-                    { label: 'TB (315°)', deg: 315 },
-                  ].map(({ label, deg }) => {
-                    const isSelected =
-                      activeSignDirection !== undefined &&
-                      (Math.abs(activeSignDirection - deg) < 10 ||
-                        (deg === 0 && activeSignDirection > 350));
-                    return (
-                      <Pressable
-                        key={deg}
-                        accessibilityLabel={`Chọn hướng ${label}`}
-                        onPress={() => {
-                          if (isSelected) {
-                            setSignDirection(undefined);
-                          } else {
-                            setSignDirection(deg);
-                          }
-                        }}
-                        style={[
-                          styles.cardinalChip,
-                          {
-                            backgroundColor: isSelected ? '#0671EB' : theme.backgroundElement,
-                            borderColor: isSelected ? '#0671EB' : theme.border,
-                          },
-                        ]}
+                {hasRoadAxes && !isManualFallbackActive ? (
+                  <>
+                    {currentRoadAxes.map((axis, axisIdx) => (
+                      <View
+                        key={`${axis.bearingDegrees}-${axis.oppositeBearingDegrees}-${axisIdx}`}
+                        style={styles.roadAxisGroup}
                       >
-                        <Text
+                        {axis.roadName || currentRoadAxes.length > 1 ? (
+                          <View style={styles.roadAxisHeaderRow}>
+                            <Text
+                              numberOfLines={1}
+                              style={[styles.roadAxisTitle, { color: theme.text }]}
+                            >
+                              {axis.roadName ?? `Đường lân cận ${axisIdx + 1}`}
+                            </Text>
+                            {axis.distanceMeters > 0 ? (
+                              <Text style={[styles.roadAxisDistance, { color: theme.textSecondary }]}>
+                                ~{axis.distanceMeters}m
+                              </Text>
+                            ) : null}
+                          </View>
+                        ) : null}
+
+                        <View style={styles.roadDirectionRow}>
+                          {[axis.bearingDegrees, axis.oppositeBearingDegrees].map((deg) => {
+                            const dirLabel = getCardinalDirectionLabel(deg);
+                            const isSelected =
+                              activeSignDirection !== undefined &&
+                              (smallestAngleDiffDegrees(activeSignDirection, deg) <= 1 ||
+                                (isHydratedDirection &&
+                                  degreesToCardinalDirection(activeSignDirection) ===
+                                    degreesToCardinalDirection(deg)));
+                            const isSuggested = suggestedRoadBearing === deg && !isSelected;
+
+                            return (
+                              <Pressable
+                                key={deg}
+                                accessibilityLabel={`Chọn chiều đường ${deg} độ (${dirLabel})`}
+                                accessibilityState={{ selected: isSelected }}
+                                onPress={() => setSignDirection(deg, { explicit: true })}
+                                style={[
+                                  styles.roadDirectionBtn,
+                                  {
+                                    backgroundColor: isSelected
+                                      ? '#0671EB'
+                                      : theme.backgroundElement,
+                                    borderColor: isSelected
+                                      ? '#0671EB'
+                                      : isSuggested
+                                        ? '#0284C7'
+                                        : theme.border,
+                                  },
+                                ]}
+                              >
+                                <View style={styles.roadDirectionTopRow}>
+                                  <Text
+                                    style={[
+                                      styles.roadDirectionDegText,
+                                      { color: isSelected ? '#FFFFFF' : theme.text },
+                                    ]}
+                                  >
+                                    {deg}°
+                                  </Text>
+                                  {isSuggested ? (
+                                    <View
+                                      style={[
+                                        styles.roadDirectionSuggestedPill,
+                                        { backgroundColor: '#E0F2FE' },
+                                      ]}
+                                    >
+                                      <Text
+                                        style={[
+                                          styles.roadDirectionSuggestedText,
+                                          { color: '#0284C7' },
+                                        ]}
+                                      >
+                                        Gần la bàn
+                                      </Text>
+                                    </View>
+                                  ) : (
+                                    <MaterialCommunityIcons
+                                      name={isSelected ? 'check-circle' : 'arrow-up-circle-outline'}
+                                      size={16}
+                                      color={isSelected ? '#FFFFFF' : theme.textSecondary}
+                                    />
+                                  )}
+                                </View>
+                                <Text
+                                  numberOfLines={1}
+                                  style={[
+                                    styles.roadDirectionLabelText,
+                                    { color: isSelected ? '#E0F2FE' : theme.textSecondary },
+                                  ]}
+                                >
+                                  Hướng {dirLabel}
+                                </Text>
+                              </Pressable>
+                            );
+                          })}
+                        </View>
+                      </View>
+                    ))}
+
+                    <View style={styles.roadModeUtilityRow}>
+                      {activeSignDirection !== undefined ? (
+                        <Pressable
+                          accessibilityLabel="Đảo chiều đường 180 độ"
+                          onPress={() =>
+                            setSignDirection(flipBearing180(activeSignDirection), {
+                              explicit: true,
+                            })
+                          }
                           style={[
-                            styles.cardinalChipText,
-                            { color: isSelected ? '#FFFFFF' : theme.text },
+                            styles.roadUtilityBtn,
+                            { borderColor: theme.border, backgroundColor: theme.backgroundElement },
                           ]}
                         >
-                          {label}
+                          <MaterialCommunityIcons
+                            name="swap-vertical"
+                            size={16}
+                            color={theme.text}
+                          />
+                          <Text style={[styles.roadUtilityBtnText, { color: theme.text }]}>
+                            Đảo chiều (180°)
+                          </Text>
+                        </Pressable>
+                      ) : (
+                        <View />
+                      )}
+
+                      <Pressable
+                        accessibilityLabel="Chọn hướng thủ công"
+                        onPress={() =>
+                          setManualFallbackDirectionModeMap((prev) => ({
+                            ...prev,
+                            [currentDirectionItemKey]: true,
+                          }))
+                        }
+                        style={[
+                          styles.roadUtilityBtn,
+                          { borderColor: theme.border, backgroundColor: theme.backgroundElement },
+                        ]}
+                      >
+                        <MaterialCommunityIcons name="tune" size={15} color={theme.textSecondary} />
+                        <Text style={[styles.roadUtilityBtnText, { color: theme.textSecondary }]}>
+                          Chọn thủ công
                         </Text>
                       </Pressable>
-                    );
-                  })}
-                </ScrollView>
+                    </View>
+                  </>
+                ) : (
+                  <>
+                    {hasRoadAxes ? (
+                      <View style={styles.roadModeUtilityRow}>
+                        <Text style={[styles.fallbackHintText, { color: theme.textSecondary, flex: 1 }]}>
+                          Đang chỉnh hướng thủ công
+                        </Text>
+                        <Pressable
+                          accessibilityLabel="Quay lại chọn theo hướng đường"
+                          onPress={() => {
+                            setManualFallbackDirectionModeMap((prev) => ({
+                              ...prev,
+                              [currentDirectionItemKey]: false,
+                            }));
+                            if (activeSignDirection !== undefined) {
+                              const onAxis = currentRoadAxes.some(
+                                (axis) =>
+                                  smallestAngleDiffDegrees(activeSignDirection, axis.bearingDegrees) <=
+                                    1 ||
+                                  smallestAngleDiffDegrees(
+                                    activeSignDirection,
+                                    axis.oppositeBearingDegrees,
+                                  ) <= 1,
+                              );
+                              if (!onAxis) {
+                                setSignDirection(undefined, { explicit: false });
+                              }
+                            }
+                          }}
+                          style={[
+                            styles.roadUtilityBtn,
+                            { borderColor: '#0284C7', backgroundColor: '#E0F2FE' },
+                          ]}
+                        >
+                          <MaterialCommunityIcons name="road-variant" size={15} color="#0284C7" />
+                          <Text style={[styles.roadUtilityBtnText, { color: '#0284C7' }]}>
+                            Theo hướng đường
+                          </Text>
+                        </Pressable>
+                      </View>
+                    ) : effectiveStartCoord ? (
+                      <Text style={[styles.fallbackHintText, { color: theme.textSecondary }]}>
+                        {startLocationQuery.isFetching
+                          ? 'Đang lấy hướng đường từ bản đồ...'
+                          : 'Chưa có tim đường gần vị trí này, dùng bộ chọn thủ công.'}
+                      </Text>
+                    ) : null}
 
-                {/* Fine-tuning & Reset row */}
-                <View style={styles.fineTuneRow}>
-                  <Pressable
-                    accessibilityLabel="Quay ngược chiều kim đồng hồ 15 độ"
-                    onPress={() => setSignDirection(((activeSignDirection ?? 0) - 15 + 360) % 360)}
-                    style={[
-                      styles.stepBtn,
-                      { borderColor: theme.border, backgroundColor: theme.backgroundElement },
-                    ]}
-                  >
-                    <MaterialCommunityIcons name="rotate-left" size={18} color={theme.text} />
-                    <Text style={[styles.stepBtnText, { color: theme.text }]}>-15°</Text>
-                  </Pressable>
+                    {/* Quick Cardinal Direction Buttons (Fallback) */}
+                    <ScrollView
+                      horizontal
+                      showsHorizontalScrollIndicator={false}
+                      contentContainerStyle={styles.cardinalScrollContent}
+                    >
+                      {[
+                        { label: 'Bắc (0°)', deg: 0 },
+                        { label: 'ĐB (45°)', deg: 45 },
+                        { label: 'Đông (90°)', deg: 90 },
+                        { label: 'ĐN (135°)', deg: 135 },
+                        { label: 'Nam (180°)', deg: 180 },
+                        { label: 'TN (225°)', deg: 225 },
+                        { label: 'Tây (270°)', deg: 270 },
+                        { label: 'TB (315°)', deg: 315 },
+                      ].map(({ label, deg }) => {
+                        const isSelected =
+                          activeSignDirection !== undefined &&
+                          (Math.abs(activeSignDirection - deg) < 10 ||
+                            (deg === 0 && activeSignDirection > 350));
+                        return (
+                          <Pressable
+                            key={deg}
+                            accessibilityLabel={`Chọn hướng ${label}`}
+                            onPress={() => {
+                              if (isSelected) {
+                                setSignDirection(undefined);
+                              } else {
+                                setSignDirection(deg);
+                              }
+                            }}
+                            style={[
+                              styles.cardinalChip,
+                              {
+                                backgroundColor: isSelected ? '#0671EB' : theme.backgroundElement,
+                                borderColor: isSelected ? '#0671EB' : theme.border,
+                              },
+                            ]}
+                          >
+                            <Text
+                              style={[
+                                styles.cardinalChipText,
+                                { color: isSelected ? '#FFFFFF' : theme.text },
+                              ]}
+                            >
+                              {label}
+                            </Text>
+                          </Pressable>
+                        );
+                      })}
+                    </ScrollView>
 
-                  <Pressable
-                    accessibilityLabel="Quay cùng chiều kim đồng hồ 15 độ"
-                    onPress={() => setSignDirection(((activeSignDirection ?? 0) + 15) % 360)}
-                    style={[
-                      styles.stepBtn,
-                      { borderColor: theme.border, backgroundColor: theme.backgroundElement },
-                    ]}
-                  >
-                    <MaterialCommunityIcons name="rotate-right" size={18} color={theme.text} />
-                    <Text style={[styles.stepBtnText, { color: theme.text }]}>+15°</Text>
-                  </Pressable>
+                    {/* Fine-tuning & Reset row */}
+                    <View style={styles.fineTuneRow}>
+                      <Pressable
+                        accessibilityLabel="Quay ngược chiều kim đồng hồ 15 độ"
+                        onPress={() => setSignDirection(((activeSignDirection ?? 0) - 15 + 360) % 360)}
+                        style={[
+                          styles.stepBtn,
+                          { borderColor: theme.border, backgroundColor: theme.backgroundElement },
+                        ]}
+                      >
+                        <MaterialCommunityIcons name="rotate-left" size={18} color={theme.text} />
+                        <Text style={[styles.stepBtnText, { color: theme.text }]}>-15°</Text>
+                      </Pressable>
 
-                  <Pressable
-                    accessibilityLabel="Đặt lại hướng mặc định"
-                    onPress={() => {
-                      const rawHeading = parsedAssets[currentBatchIndex]?.gps?.heading;
-                      const assetDefaultH =
-                        rawHeading != null && Number.isFinite(rawHeading)
-                          ? Math.round(((rawHeading % 360) + 360) % 360)
-                          : undefined;
-                      const defaultH = isBatchMode
-                        ? assetDefaultH
-                        : (assetDefaultH ?? initialDefaultHeading);
-                      setSignDirection(defaultH);
-                    }}
-                    style={[
-                      styles.stepBtn,
-                      { borderColor: theme.border, backgroundColor: theme.backgroundElement },
-                    ]}
-                  >
-                    <MaterialCommunityIcons name="restore" size={18} color={theme.textSecondary} />
-                    <Text style={[styles.stepBtnText, { color: theme.textSecondary }]}>
-                      Mặc định
-                    </Text>
-                  </Pressable>
-                </View>
+                      <Pressable
+                        accessibilityLabel="Quay cùng chiều kim đồng hồ 15 độ"
+                        onPress={() => setSignDirection(((activeSignDirection ?? 0) + 15) % 360)}
+                        style={[
+                          styles.stepBtn,
+                          { borderColor: theme.border, backgroundColor: theme.backgroundElement },
+                        ]}
+                      >
+                        <MaterialCommunityIcons name="rotate-right" size={18} color={theme.text} />
+                        <Text style={[styles.stepBtnText, { color: theme.text }]}>+15°</Text>
+                      </Pressable>
+
+                      <Pressable
+                        accessibilityLabel="Đặt lại hướng mặc định"
+                        onPress={() => {
+                          const rawHeading = parsedAssets[currentBatchIndex]?.gps?.heading;
+                          const assetDefaultH =
+                            rawHeading != null && Number.isFinite(rawHeading)
+                              ? Math.round(((rawHeading % 360) + 360) % 360)
+                              : undefined;
+                          const defaultH = isBatchMode
+                            ? assetDefaultH
+                            : (assetDefaultH ?? initialDefaultHeading);
+                          setSignDirection(defaultH);
+                        }}
+                        style={[
+                          styles.stepBtn,
+                          { borderColor: theme.border, backgroundColor: theme.backgroundElement },
+                        ]}
+                      >
+                        <MaterialCommunityIcons name="restore" size={18} color={theme.textSecondary} />
+                        <Text style={[styles.stepBtnText, { color: theme.textSecondary }]}>
+                          Mặc định
+                        </Text>
+                      </Pressable>
+                    </View>
+                  </>
+                )}
               </View>
             </View>
           ) : null}
@@ -2311,6 +2688,23 @@ export function SurveyRecordDetailsScreen() {
                   : SINGLE_ITEM_MISSING_GPS_WARNING}
               </Text>
             </View>
+          ) : !allDirectionsSatisfied ? (
+            <View
+              style={[
+                styles.gpsWarningCard,
+                {
+                  backgroundColor: '#FEF3C7',
+                  borderColor: '#F59E0B',
+                },
+              ]}
+            >
+              <MaterialCommunityIcons name="compass-outline" size={20} color="#D97706" />
+              <Text style={[styles.gpsWarningText, { color: '#92400E' }]}>
+                {batchIds.length > 1 && missingDirectionBatchIndices.length > 0 && !needsRoadDirectionSelection
+                  ? `Còn ${missingDirectionBatchIndices.length} ảnh (ảnh ${missingDirectionBatchIndices.map((i) => i + 1).join(', ')}) chưa chọn chiều đường.`
+                  : 'Vui lòng chọn 1 trong 2 chiều đường cho biển báo trước khi gửi.'}
+              </Text>
+            </View>
           ) : null}
           <AppButton
             disabled={!canSubmit}
@@ -2320,10 +2714,14 @@ export function SurveyRecordDetailsScreen() {
                 : batchIds.length > 1
                   ? !allMediaSatisfyConditions
                     ? `Chưa đủ toạ độ GPS (${batchIds.length - missingGpsBatchIndices.length}/${batchIds.length})`
-                    : `Gửi tất cả hồ sơ (${batchIds.length} ảnh)`
+                    : !allDirectionsSatisfied
+                      ? 'Chọn chiều đường để gửi'
+                      : `Gửi tất cả hồ sơ (${batchIds.length} ảnh)`
                   : !currentItemHasGps
                     ? 'Chưa có toạ độ GPS'
-                    : 'Gửi hồ sơ'
+                    : !allDirectionsSatisfied
+                      ? 'Chọn chiều đường để gửi'
+                      : 'Gửi hồ sơ'
             }
             onPress={handleSubmit}
             style={[styles.submitButton, !canSubmit ? { opacity: 0.55 } : null]}

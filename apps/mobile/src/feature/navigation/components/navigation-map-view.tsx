@@ -18,13 +18,11 @@ import {
   type MapCoordinate,
   type PreviousLocation,
   type VehicleMode,
-  type InstalledOfflineMapPack,
 } from '@/types/navigationType';
 import type { RouteSign } from '@/api/navigation/navigation';
 import type { FindSignsInBoundsParams } from '@/types/signMapType';
 import { useTheme } from '@/hooks/use-theme';
 import { getMapLibre, type MapLibreModule } from '@/services/maplibre';
-import { offlineMapService } from '@/services/offline-map-service';
 import { MAP_BUILD_REQUIRED_DESCRIPTION, MAP_BUILD_REQUIRED_TITLE } from '@/constants/message';
 import {
   calculateDistanceMeters,
@@ -67,9 +65,10 @@ type NavigationMapViewProps = {
 };
 
 import { env } from '@/config/env';
+import { buildMapStyle } from '@/utils/map-style';
 import { styles } from '@/feature/navigation/styles/navigation-map-view.styles';
 
-const mapTileUrl = env.mapTileUrl;
+const signMapStyle = buildMapStyle(env.mapTileUrl) as unknown as StyleSpecification;
 
 function getRouteBounds(start: MapCoordinate, destination: MapCoordinate) {
   return [
@@ -83,25 +82,6 @@ function getRouteBounds(start: MapCoordinate, destination: MapCoordinate) {
 function loadMapLibre(): MapLibreModule | null {
   return getMapLibre();
 }
-
-const openStreetMapStyle: StyleSpecification = {
-  version: 8,
-  sources: {
-    osm: {
-      type: 'raster',
-      tiles: [mapTileUrl],
-      tileSize: 256,
-      attribution: 'Esri, HERE, Garmin, USGS, OpenStreetMap contributors, GIS user community',
-    },
-  },
-  layers: [
-    {
-      id: 'osm',
-      type: 'raster',
-      source: 'osm',
-    },
-  ],
-};
 
 // ─── Sign callout tooltip & freshness ────────────────────────────────────────
 
@@ -660,20 +640,10 @@ export function NavigationMapView({
   const lastSignPressTimeRef = useRef<number>(0);
   const lastSignPressIdRef = useRef<string | null>(null);
   const [selectedSignId, setSelectedSignId] = useState<string | null>(null);
-  const [activeOfflinePack, setActiveOfflinePack] = useState<InstalledOfflineMapPack | null>(null);
   // Tracks whether the navigation Camera's native view is ready to receive setStop commands.
   // When navigationActive flips on the Camera key changes, causing a remount — calling
   // setStop before the native view is attached causes the 'reactTag null' crash.
   const cameraReadyRef = useRef(false);
-
-  useEffect(() => {
-    void offlineMapService.getActiveOfflinePack().then(setActiveOfflinePack);
-    const unsub = offlineMapService.subscribeToMetadata((meta) => {
-      const active = meta.activePackId ? meta.installedPacks[meta.activePackId] || null : null;
-      setActiveOfflinePack(active);
-    });
-    return unsub;
-  }, []);
 
   // Reset selected callout when route origin or destination changes (e.g. route swap)
   useEffect(() => {
@@ -1062,7 +1032,7 @@ export function NavigationMapView({
         compass
         compassPosition={{ top: 112, right: 16 }}
         logo={false}
-        mapStyle={openStreetMapStyle}
+        mapStyle={signMapStyle}
         style={styles.map}
         touchPitch={navigationActive}
         touchRotate={navigationActive}
@@ -1265,15 +1235,6 @@ export function NavigationMapView({
           }}
           sign={selectedSign}
         />
-      ) : null}
-
-      {activeOfflinePack ? (
-        <View style={styles.offlineIndicatorBadge}>
-          <MaterialCommunityIcons color="#059669" name="map-check" size={14} />
-          <Text style={styles.offlineIndicatorText} numberOfLines={1}>
-            Offline: {activeOfflinePack.name}
-          </Text>
-        </View>
       ) : null}
     </View>
   );

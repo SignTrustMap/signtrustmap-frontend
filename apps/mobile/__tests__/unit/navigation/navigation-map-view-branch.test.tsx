@@ -7,8 +7,6 @@ const mockProject = jest.fn();
 const mockGetBounds = jest.fn();
 
 let mockMapLibreAvailable = true;
-let mockActiveOfflinePack: any = null;
-let mockOfflineSubscriber: ((meta: any) => void) | null = null;
 let mockTaskEvidences: any[] = [];
 let mockSignEvidences: any[] = [];
 
@@ -57,16 +55,6 @@ jest.mock('@/services/maplibre', () => {
   };
 });
 
-jest.mock('@/services/offline-map-service', () => ({
-  offlineMapService: {
-    getActiveOfflinePack: () => Promise.resolve(mockActiveOfflinePack),
-    subscribeToMetadata: (cb: (meta: any) => void) => {
-      mockOfflineSubscriber = cb;
-      return jest.fn();
-    },
-  },
-}));
-
 jest.mock('@/feature/revalidation/hooks/use-revalidation', () => ({
   useGetTaskEvidences: () => ({ data: mockTaskEvidences }),
   useGetSignEvidences: () => ({ data: mockSignEvidences }),
@@ -114,8 +102,6 @@ describe('NavigationMapView branch coverage', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     mockMapLibreAvailable = true;
-    mockActiveOfflinePack = null;
-    mockOfflineSubscriber = null;
     mockTaskEvidences = [];
     mockSignEvidences = [];
     mockGetBounds.mockResolvedValue([106.6, 10.7, 106.8, 10.8]);
@@ -179,15 +165,6 @@ describe('NavigationMapView branch coverage', () => {
     await act(async () => {
       fireEvent(screen.getByTestId('maplibre-map'), 'didFinishLoadingMap');
     });
-
-    // Update offline pack via subscription callback
-    await act(async () => {
-      mockOfflineSubscriber?.({
-        activePackId: 'p2',
-        installedPacks: { p2: { id: 'p2', name: 'Hà Nội' } },
-      });
-    });
-    expect(screen.getByText('Offline: Hà Nội')).toBeTruthy();
   });
 
   it('covers map pixel hit test, fallback geographic distance hit test, sign deduplication, and SignDetailsBottomSheet evidences', async () => {

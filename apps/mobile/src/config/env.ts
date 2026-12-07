@@ -22,16 +22,16 @@ function normalizeUrl(urlOrHost?: string): string {
  */
 function resolveAndroidHost(url: string): string {
   if (Platform.OS === 'android') {
-    return url
-      .replace('//localhost:', '//10.0.2.2:')
-      .replace('//127.0.0.1:', '//10.0.2.2:');
+    return url.replace('//localhost:', '//10.0.2.2:').replace('//127.0.0.1:', '//10.0.2.2:');
   }
   return url;
 }
 
 // 1. Unified Gateway Base URL (Single Entry Point for all services)
 const rawGatewayUrl = process.env.EXPO_PUBLIC_GATEWAY_URL?.trim();
-const normalizedGatewayUrl = rawGatewayUrl ? normalizeUrl(rawGatewayUrl) : 'https://api.signmap.site';
+const normalizedGatewayUrl = rawGatewayUrl
+  ? normalizeUrl(rawGatewayUrl)
+  : 'https://api.signmap.site';
 export const gatewayUrl = resolveAndroidHost(normalizedGatewayUrl);
 
 // 2. Core Backend API Base URL
@@ -39,9 +39,11 @@ export const gatewayUrl = resolveAndroidHost(normalizedGatewayUrl);
 const rawApiUrl = process.env.EXPO_PUBLIC_API_URL?.trim();
 const normalizedApiUrl = rawApiUrl
   ? normalizeUrl(rawApiUrl)
-  : (gatewayUrl.endsWith('/api/v1') ? gatewayUrl : `${gatewayUrl}/api/v1`);
+  : gatewayUrl.endsWith('/api/v1')
+    ? gatewayUrl
+    : `${gatewayUrl}/api/v1`;
 export const apiBaseUrl = resolveAndroidHost(
-  normalizedApiUrl.endsWith('/api/v1') ? normalizedApiUrl : `${normalizedApiUrl}/api/v1`
+  normalizedApiUrl.endsWith('/api/v1') ? normalizedApiUrl : `${normalizedApiUrl}/api/v1`,
 );
 
 // 3. Object Storage & Media Base URL
@@ -57,13 +59,12 @@ const defaultStorageUrl =
     : `${gatewayUrl}/storage`;
 
 export const storageUrl = resolveAndroidHost(
-  rawStorageUrl ? normalizeUrl(rawStorageUrl) : defaultStorageUrl
+  rawStorageUrl ? normalizeUrl(rawStorageUrl) : defaultStorageUrl,
 );
 
-// 4. Map Raster Tile Service URL
+// 4. Map Vector Tile Service Base URL (Martin / Protomaps PMTiles)
 export const mapTileUrl =
-  process.env.EXPO_PUBLIC_MAP_TILE_URL?.trim() ||
-  'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}';
+  process.env.EXPO_PUBLIC_MAP_TILE_URL?.trim() || 'https://tiles.signmap.site';
 
 // 5. Build & Release metadata
 export const appCommitSha = process.env.EXPO_PUBLIC_APP_COMMIT_SHA?.trim() || '';
@@ -78,16 +79,12 @@ const fallbackClientId =
   process.env.EXPO_PUBLIC_GOOGLE_CLIENT_ID?.trim() || DEFAULT_GOOGLE_WEB_CLIENT_ID;
 
 export const googleConfig = {
-  webClientId:
-    process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID?.trim() ||
-    fallbackClientId,
+  webClientId: process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID?.trim() || fallbackClientId,
   androidClientId:
     process.env.EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID?.trim() ||
     process.env.EXPO_PUBLIC_GOOGLE_CLIENT_ID?.trim() ||
     DEFAULT_GOOGLE_ANDROID_CLIENT_ID,
-  iosClientId:
-    process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID?.trim() ||
-    fallbackClientId,
+  iosClientId: process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID?.trim() || fallbackClientId,
 };
 
 export const env = {

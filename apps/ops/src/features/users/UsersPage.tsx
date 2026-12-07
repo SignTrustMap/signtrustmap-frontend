@@ -6,6 +6,9 @@ import PageHeader from '@/components/common/PageHeader'
 import { DataFilterBar } from '@/components/common/DataFilterBar'
 import CustomSelect from '@/components/common/CustomSelect'
 import { Pagination } from '@/components/common/Pagination'
+import { usePersistedPageSize, STANDARD_PAGE_SIZE_OPTIONS } from '@shared/ui'
+import { useUrlPage } from '@/hooks/useUrlPage'
+import { getListCache, setListCache } from '@/utils/listCache'
 import { ModalPortal } from '@/components/common/ModalPortal'
 import {
   ArrowsClockwise,
@@ -142,8 +145,8 @@ export default function UsersPage() {
   const [roleFilter, setRoleFilter] = useState('all')
   const [statusFilter, setStatusFilter] = useState('ACTIVE')
   const [sortOption, setSortOption] = useState<'createdAt_desc' | 'createdAt_asc' | 'fullName_asc' | 'fullName_desc'>('createdAt_desc')
-  const [currentPage, setCurrentPage] = useState(1)
-  const [pageSize, setPageSize] = useState(10)
+  const [currentPage, setCurrentPage] = useUrlPage()
+  const [pageSize, setPageSize] = usePersistedPageSize('ops:users')
 
   // Low Reliability Users State
   const [lowUsers, setLowUsers] = useState<LowReliabilityUserItem[]>([])
@@ -151,7 +154,7 @@ export default function UsersPage() {
   const [isLowLoading, setIsLowLoading] = useState<boolean>(false)
   const [thresholdInput, setThresholdInput] = useState<number>(50)
   const [minReviewsInput, setMinReviewsInput] = useState<number>(1)
-  const [lowCurrentPage, setLowCurrentPage] = useState<number>(1)
+  const [lowCurrentPage, setLowCurrentPage] = useUrlPage('lowPage')
   const [lowPageSize, setLowPageSize] = useState<number>(10)
 
   // Ban Wave Modal State
@@ -168,16 +171,25 @@ export default function UsersPage() {
 
   // Debounce search input by 300ms
   useEffect(() => {
+    if (searchTerm === debouncedSearch) return
     const timer = setTimeout(() => {
       setDebouncedSearch(searchTerm)
       setCurrentPage(1)
     }, 300)
     return () => clearTimeout(timer)
-  }, [searchTerm])
+  }, [searchTerm, debouncedSearch, setCurrentPage])
 
   // Fetch users directly from real NestJS API
-  const fetchUsers = useCallback(async () => {
-    setIsLoading(true)
+  const fetchUsers = useCallback(async (force = false) => {
+    const cacheKey = `users:${currentPage}:${pageSize}:${debouncedSearch.trim()}:${roleFilter}:${statusFilter}:${sortOption}`
+    const cached = !force ? getListCache<{ items: BackendUserItem[]; total: number }>(cacheKey) : null
+    if (cached) {
+      setUsers(cached.items)
+      setTotalCount(cached.total)
+      setIsLoading(false)
+    } else {
+      setIsLoading(true)
+    }
     const [sortBy, sortOrder] = sortOption.split('_') as [
       'createdAt' | 'fullName',
       'asc' | 'desc',
@@ -194,8 +206,10 @@ export default function UsersPage() {
       })
 
       if (response && Array.isArray(response.items)) {
+        const total = response.total ?? response.items.length
         setUsers(response.items)
-        setTotalCount(response.total ?? response.items.length)
+        setTotalCount(total)
+        setListCache(cacheKey, { items: response.items, total })
       } else {
         setUsers([])
         setTotalCount(0)
@@ -342,15 +356,15 @@ export default function UsersPage() {
             disabled={activeTab === 'all' ? isLoading : isLowLoading}
             onClick={() => {
               if (activeTab === 'all') {
-                fetchUsers()
+                fetchUsers(true)
               } else {
                 fetchLowUsers()
               }
             }}
-            className="p-2 border border-neutral-200 dark:border-white/15 bg-white dark:bg-white/5 hover:bg-neutral-50 dark:hover:bg-white/10 text-neutral-700 dark:text-neutral-200 rounded-xl transition-colors cursor-pointer shrink-0 disabled:opacity-50"
-            title="Làm mới danh sách"
+            className="inline-flex items-center gap-2 px-3.5 py-2 text-xs sm:text-sm font-semibold text-gray-700 dark:text-gray-300 bg-white dark:bg-[#071317] border border-[#E8E4E3] dark:border-white/10 hover:bg-gray-50 dark:hover:bg-white/5 rounded-xl transition-all cursor-pointer disabled:opacity-50"
           >
-            <ArrowsClockwise size={16} weight="bold" className={(activeTab === 'all' ? isLoading : isLowLoading) ? 'animate-spin' : ''} />
+            <ArrowsClockwise size={16} className={(activeTab === 'all' ? isLoading : isLowLoading) ? 'animate-spin' : ''} />
+            <span>{t('common.refresh', 'Làm mới')}</span>
           </button>
         }
       />
@@ -451,8 +465,12 @@ export default function UsersPage() {
                     <th className="py-3 px-4 font-semibold text-center">Chi tiết</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-gray-100 dark:divide-white/5">
-                  {isLoading ? (
+                <tbody
+                  className={`divide-y divide-gray-100 dark:divide-white/5 transition-opacity ${
+                    isLoading && users.length > 0 ? 'opacity-60 pointer-events-none' : ''
+                  }`}
+                >
+                  {isLoading && users.length === 0 ? (
                     <tr>
                       <td colSpan={7} className="py-12 text-center text-gray-400 font-medium">
                         <div className="inline-flex items-center gap-2 text-neutral-500">
@@ -573,7 +591,7 @@ export default function UsersPage() {
                   setPageSize(newSize)
                   setCurrentPage(1)
                 }}
-                pageSizeOptions={[5, 10, 20, 50]}
+                pageSizeOptions={STANDARD_PAGE_SIZE_OPTIONS}
               />
             </div>
           </div>
@@ -742,7 +760,7 @@ export default function UsersPage() {
                   setLowPageSize(newSize)
                   setLowCurrentPage(1)
                 }}
-                pageSizeOptions={[5, 10, 20, 50]}
+                pageSizeOptions={STANDARD_PAGE_SIZE_OPTIONS}
               />
             </div>
           </div>

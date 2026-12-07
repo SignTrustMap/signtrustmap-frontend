@@ -84,37 +84,6 @@ jest.mock('expo-media-library', () => ({
   },
 }));
 
-jest.mock('@/hooks/use-offline-maps', () => ({
-  useOfflineMaps: () => ({
-    availablePacks: [],
-    installedPacks: {},
-    activePackId: null,
-    progressMap: {},
-    isLoading: false,
-    error: null,
-    syncMetadata: jest.fn().mockResolvedValue(undefined),
-    fetchPacks: jest.fn().mockResolvedValue(undefined),
-    downloadPack: jest.fn(),
-    deletePack: jest.fn(),
-    setActivePack: jest.fn(),
-    pauseDownload: jest.fn(),
-    resumeDownload: jest.fn(),
-  }),
-}));
-
-jest.mock('@/services/offline-map-service', () => ({
-  offlineMapService: {
-    loadMetadata: jest.fn().mockResolvedValue({ installedPacks: {}, activePackId: null }),
-    fetchAvailablePacks: jest.fn().mockResolvedValue([]),
-    subscribeToProgress: jest.fn(() => () => {}),
-    subscribeToMetadata: jest.fn(() => () => {}),
-    deleteMapPack: jest.fn().mockResolvedValue(undefined),
-    setActivePack: jest.fn().mockResolvedValue(undefined),
-    getActiveOfflinePack: jest.fn().mockResolvedValue(null),
-  },
-  formatBytes: (bytes) => `${bytes} B`,
-}));
-
 jest.mock('@react-native-community/datetimepicker', () => {
   const React = require('react');
   const { View } = require('react-native');

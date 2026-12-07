@@ -7,6 +7,7 @@ import { economyService } from '@/api/services/economy.service'
 import { userService, type BackendUserItem } from '@/api/services/user.service'
 import CustomSelect from '@/components/common/CustomSelect'
 import { Pagination } from '@/components/common/Pagination'
+import { usePersistedPageSize, STANDARD_PAGE_SIZE_OPTIONS } from '@shared/ui'
 import { ModalPortal } from '@/components/common/ModalPortal'
 import { UserProfileDetailModal } from '@/components/common/UserProfileDetailModal'
 
@@ -83,7 +84,7 @@ export function WalletManagementTab() {
   const [roleFilter, setRoleFilter] = useState('all')
   const [statusFilter, setStatusFilter] = useState('ACTIVE')
   const [currentPage, setCurrentPage] = useState(1)
-  const [pageSize, setPageSize] = useState(8)
+  const [pageSize, setPageSize] = usePersistedPageSize('ops:wallet-management')
   const [users, setUsers] = useState<BackendUserItem[]>([])
   const [totalCount, setTotalCount] = useState(0)
   const [isSearching, setIsSearching] = useState(false)
@@ -997,7 +998,7 @@ export function WalletManagementTab() {
                         setPageSize(newSize)
                         setCurrentPage(1)
                       }}
-                      pageSizeOptions={[5, 8, 15]}
+                      pageSizeOptions={STANDARD_PAGE_SIZE_OPTIONS}
                     />
                   </div>
                 </>

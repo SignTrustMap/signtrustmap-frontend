@@ -1,11 +1,12 @@
 import { useState, useEffect, useRef, type FormEvent } from 'react'
-import { useNavigate, Link } from 'react-router-dom'
+import { useNavigate, useLocation, Link } from 'react-router-dom'
 import { useAuth } from './AuthContext'
 import { useTheme } from '@/context/ThemeContext'
 import { useToast } from '@/context/ToastContext'
 import { useTranslation } from 'react-i18next'
 import { LANG_STORAGE_KEY } from '@/i18n'
-import { communityPortalUrl } from '@/config/env'
+import { communityPortalUrl, env } from '@/config/env'
+import { authService } from '@/api/services/auth.service'
 import { mockOpsDemoAccounts, type DemoAccount } from '@/data/mockAccounts'
 import {
   Eye,
@@ -28,12 +29,83 @@ export default function LoginPage() {
   const { t, i18n } = useTranslation('common')
   const toast = useToast()
   const navigate = useNavigate()
+  const location = useLocation()
+  const [isGoogleProcessing, setIsGoogleProcessing] = useState(false)
 
   useEffect(() => {
     if (isAuthenticated) {
       navigate('/', { replace: true })
     }
   }, [isAuthenticated, navigate])
+
+  // Handle Google OAuth callback redirect with ?token=...
+  useEffect(() => {
+    const params = new URLSearchParams(location.search)
+    const token = params.get('token')
+    if (!token) return
+
+    let active = true
+    setIsGoogleProcessing(true)
+    localStorage.setItem('stm_access_token', token)
+
+    authService
+      .getMe()
+      .then((profile) => {
+        if (!active) return
+        const upperRoles = (profile.roles || []).map((r: string) => r.toUpperCase())
+        const primaryRole = upperRoles.includes('ADMIN')
+          ? 'admin'
+          : upperRoles.includes('STAFF')
+            ? 'staff'
+            : null
+
+        if (!primaryRole) {
+          localStorage.removeItem('stm_access_token')
+          localStorage.removeItem('stm_ops_user')
+          toast.error(
+            t('login.forbidden_community_role', {
+              role: upperRoles[0] || 'USER',
+              defaultValue: 'Chỉ tài khoản Admin hoặc Staff mới được phép truy cập.',
+            }),
+          )
+          navigate('/login', { replace: true })
+          setIsGoogleProcessing(false)
+          return
+        }
+
+        const displayName = profile.fullName || profile.email.split('@')[0]
+        const parts = displayName.trim().split(/\s+/)
+        const initials =
+          parts.length >= 2
+            ? `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase()
+            : displayName.slice(0, 2).toUpperCase()
+
+        const userObj = {
+          id: profile.id,
+          name: displayName,
+          email: profile.email,
+          phone: profile.phone || undefined,
+          role: primaryRole,
+          avatar: profile.avatarUrl || undefined,
+          initials,
+        }
+        localStorage.setItem('stm_ops_user', JSON.stringify(userObj))
+        toast.success(t('login.success', { defaultValue: 'Đăng nhập thành công' }))
+        window.location.replace('/')
+      })
+      .catch((err) => {
+        if (!active) return
+        localStorage.removeItem('stm_access_token')
+        localStorage.removeItem('stm_ops_user')
+        toast.error(err?.message || 'Google authentication failed')
+        navigate('/login', { replace: true })
+        setIsGoogleProcessing(false)
+      })
+
+    return () => {
+      active = false
+    }
+  }, [location.search, navigate, t, toast])
 
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -71,6 +143,11 @@ export default function LoginPage() {
     const nextLang = currentLang === 'vi' ? 'en' : 'vi'
     i18n.changeLanguage(nextLang)
     localStorage.setItem(LANG_STORAGE_KEY, nextLang)
+  }
+
+  function handleGoogleLogin() {
+    const baseUrl = (env.apiBaseUrl || '').replace(/\/$/, '')
+    window.location.href = `${baseUrl}/api/v1/auth/google?redirect=${encodeURIComponent(window.location.origin)}`
   }
 
   async function handleSubmit(e: FormEvent) {
@@ -511,11 +588,9 @@ export default function LoginPage() {
 
               <button
                 type="button"
-                onClick={() => {
-                  setEmail('staff@signtrustmap.com')
-                  setPassword('password123')
-                }}
-                className={`w-full flex items-center justify-center gap-3 py-3 px-4 rounded-full border text-sm font-semibold transition-all shadow-xs active:scale-[0.98] cursor-pointer ${
+                disabled={isLoading || isGoogleProcessing}
+                onClick={handleGoogleLogin}
+                className={`w-full flex items-center justify-center gap-3 py-3 px-4 rounded-full border text-sm font-semibold transition-all shadow-xs active:scale-[0.98] cursor-pointer disabled:opacity-50 ${
                   isDark
                     ? 'border-white/15 bg-white/5 hover:bg-white/10 text-white'
                     : 'border-gray-300 bg-white hover:bg-gray-50 text-gray-800 shadow-gray-200/50'

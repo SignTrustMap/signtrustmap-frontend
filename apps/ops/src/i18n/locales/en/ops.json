@@ -90,6 +90,7 @@
     "status_inactive": "Inactive",
     "status_all": "All",
     "filter_status_label": "Status",
+    "filter_category_label": "Category",
     "status_draft": "Draft",
     "status_deprecated": "Deprecated",
     "inspect": "Inspect",

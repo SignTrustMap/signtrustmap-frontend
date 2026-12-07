@@ -1,8 +1,11 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useRef } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useToast } from '@/context/ToastContext'
 import { Pagination } from '@/components/common/Pagination'
+import { usePersistedPageSize, STANDARD_PAGE_SIZE_OPTIONS } from '@shared/ui'
+import { useUrlPage } from '@/hooks/useUrlPage'
+import { getListCache, setListCache } from '@/utils/listCache'
 import { DataFilterBar } from '@/components/common/DataFilterBar'
 import PageHeader from '@/components/common/PageHeader'
 import CustomSelect from '@/components/common/CustomSelect'
@@ -53,8 +56,9 @@ export default function AdminEscalationsPage() {
   const [typeFilter, setTypeFilter] = useState('all')
   const [statusFilter, setStatusFilter] = useState('all')
   const [selectedSort, setSelectedSort] = useState<'newest' | 'oldest' | 'a_z' | 'z_a'>('newest')
-  const [currentPage, setCurrentPage] = useState(1)
-  const [pageSize, setPageSize] = useState(10)
+  const [currentPage, setCurrentPage] = useUrlPage()
+  const [pageSize, setPageSize] = usePersistedPageSize('ops:escalations')
+  const isFirstFilterRun = useRef(true)
 
   // Debounce search query so backend calls remain smooth
   useEffect(() => {
@@ -65,12 +69,24 @@ export default function AdminEscalationsPage() {
   }, [searchTerm])
 
   useEffect(() => {
+    if (isFirstFilterRun.current) {
+      isFirstFilterRun.current = false
+      return
+    }
     setCurrentPage(1)
-  }, [searchTerm, typeFilter, statusFilter, selectedSort])
+  }, [searchTerm, typeFilter, statusFilter, selectedSort, setCurrentPage])
 
   // Fetch Cases from Real Backend API
-  const fetchCases = useCallback(async () => {
-    setIsLoading(true)
+  const fetchCases = useCallback(async (force = false) => {
+    const cacheKey = `escalations:${currentPage}:${pageSize}:${statusFilter}:${typeFilter}:${debouncedSearch}:${selectedSort}`
+    const cached = !force ? getListCache<{ items: ModerationCaseItem[]; total: number }>(cacheKey) : null
+    if (cached) {
+      setCases(cached.items)
+      setTotalCount(cached.total)
+      setIsLoading(false)
+    } else {
+      setIsLoading(true)
+    }
     try {
       let sortByParam = 'newest'
       let sortOrderParam: 'ASC' | 'DESC' = 'DESC'
@@ -98,8 +114,10 @@ export default function AdminEscalationsPage() {
         sortOrder: sortOrderParam,
       })
       if (response && Array.isArray(response.items)) {
+        const total = response.total ?? response.items.length
         setCases(response.items)
-        setTotalCount(response.total ?? response.items.length)
+        setTotalCount(total)
+        setListCache(cacheKey, { items: response.items, total })
 
         // Fallback report title enrichment when backend listCases doesn't include proposedName yet
         const missingReportTitles = response.items.some((item) => {
@@ -241,11 +259,11 @@ export default function AdminEscalationsPage() {
           <button
             type="button"
             disabled={isLoading}
-            onClick={fetchCases}
-            className="p-2 border border-neutral-200 dark:border-white/15 bg-white dark:bg-white/5 hover:bg-neutral-50 dark:hover:bg-white/10 text-neutral-700 dark:text-neutral-200 rounded-xl transition-colors cursor-pointer shrink-0 disabled:opacity-50"
-            title={isEn ? 'Refresh list' : 'Làm mới danh sách'}
+            onClick={() => fetchCases(true)}
+            className="inline-flex items-center gap-2 px-3.5 py-2 text-xs sm:text-sm font-semibold text-gray-700 dark:text-gray-300 bg-white dark:bg-[#071317] border border-[#E8E4E3] dark:border-white/10 hover:bg-gray-50 dark:hover:bg-white/5 rounded-xl transition-all cursor-pointer disabled:opacity-50"
           >
-            <ArrowsClockwise size={16} weight="bold" className={isLoading ? 'animate-spin' : ''} />
+            <ArrowsClockwise size={16} className={isLoading ? 'animate-spin' : ''} />
+            <span>{isEn ? 'Refresh' : 'Làm mới'}</span>
           </button>
         }
       />
@@ -314,8 +332,12 @@ export default function AdminEscalationsPage() {
                 <th className="py-3 px-4 font-semibold text-center">{isEn ? 'Details' : 'Chi tiết'}</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-gray-100 dark:divide-white/5">
-              {isLoading ? (
+            <tbody
+              className={`divide-y divide-gray-100 dark:divide-white/5 transition-opacity ${
+                isLoading && paginatedCases.length > 0 ? 'opacity-60 pointer-events-none' : ''
+              }`}
+            >
+              {isLoading && paginatedCases.length === 0 ? (
                 <tr>
                   <td colSpan={7} className="py-12 text-center text-gray-400 font-medium">
                     <div className="inline-flex items-center gap-2 text-neutral-500">
@@ -429,7 +451,7 @@ export default function AdminEscalationsPage() {
               setPageSize(newSize)
               setCurrentPage(1)
             }}
-            pageSizeOptions={[5, 10, 20]}
+            pageSizeOptions={STANDARD_PAGE_SIZE_OPTIONS}
           />
         </div>
       </div>
