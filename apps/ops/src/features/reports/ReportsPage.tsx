@@ -306,6 +306,19 @@ export default function ReportsPage() {
           onSelectReport={(report) => setSelectedReport(report)}
           onPageChange={setCurrentPage}
           onPageSizeChange={setPageSize}
+          hasFilter={
+            activeTab !== 'All' ||
+            selectedIssueType !== 'all' ||
+            selectedPriority !== 'all' ||
+            Boolean(searchQuery.trim())
+          }
+          onResetFilter={() => {
+            setSearchQuery('')
+            setActiveTab('All')
+            setSelectedIssueType('all')
+            setSelectedPriority('all')
+            setCurrentPage(1)
+          }}
         />
       )}
 

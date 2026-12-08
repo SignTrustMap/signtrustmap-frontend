@@ -157,6 +157,8 @@ export default function TaskDetailPage() {
               : prev?.location || mapped.location,
           latitude: mapped.latitude ?? prev?.latitude,
           longitude: mapped.longitude ?? prev?.longitude,
+          trafficDirection: mapped.trafficDirection ?? prev?.trafficDirection ?? null,
+          cardinalDirection: mapped.cardinalDirection ?? prev?.cardinalDirection ?? null,
           freshnessScore: mapped.freshnessScore ?? prev?.freshnessScore,
           rewardCredits: mapped.rewardCredits || prev?.rewardCredits || 20,
           assignedSurveyor: mapped.assignedSurveyor || prev?.assignedSurveyor,
@@ -616,6 +618,8 @@ export default function TaskDetailPage() {
                     lat={task.latitude!}
                     lng={task.longitude!}
                     title={`${task.signCode} - ${task.signName}`}
+                    direction={task.trafficDirection}
+                    cardinalDirection={task.cardinalDirection}
                     heightClassName="h-[240px] lg:h-full lg:min-h-[240px]"
                   />
                 ) : (

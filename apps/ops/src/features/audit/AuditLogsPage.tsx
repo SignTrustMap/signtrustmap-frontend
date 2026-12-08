@@ -7,6 +7,7 @@ import { usePersistedPageSize, STANDARD_PAGE_SIZE_OPTIONS } from '@shared/ui'
 import { useUrlPage } from '@/hooks/useUrlPage'
 import { getListCache, setListCache } from '@/utils/listCache'
 import { DataFilterBar } from '@/components/common/DataFilterBar'
+import { TableEmptyRow } from '@/components/common/ListEmptyState'
 import PageHeader from '@/components/common/PageHeader'
 import CustomSelect from '@/components/common/CustomSelect'
 import {
@@ -402,20 +403,21 @@ export default function AuditLogsPage() {
                   </td>
                 </tr>
               ) : filteredLogs.length === 0 ? (
-                <tr>
-                  <td colSpan={6} className="py-12 text-center text-gray-500 dark:text-gray-400">
-                    <div className="space-y-1">
-                      <p className="font-semibold text-sm text-gray-700 dark:text-gray-300">
-                        {isEn ? 'No audit logs found' : 'Không có nhật ký nào'}
-                      </p>
-                      <p className="text-xs text-gray-400">
-                        {isEn
-                          ? 'No security or audit activities recorded.'
-                          : 'Chưa ghi nhận hoạt động nào trong hệ thống.'}
-                      </p>
-                    </div>
-                  </td>
-                </tr>
+                <TableEmptyRow
+                  colSpan={6}
+                  isEn={Boolean(isEn)}
+                  hasFilter={
+                    actionFilter !== 'all' ||
+                    resourceFilter !== 'all' ||
+                    Boolean(searchTerm.trim())
+                  }
+                  onReset={() => {
+                    setSearchTerm('')
+                    setActionFilter('all')
+                    setResourceFilter('all')
+                    setCurrentPage(1)
+                  }}
+                />
               ) : (
                 filteredLogs.map((item) => {
                   const actionConfig = getActionConfig(item.action)
@@ -573,11 +575,16 @@ export default function AuditLogsPage() {
                       </td>
                     </tr>
                   ) : filteredTaskItems.length === 0 ? (
-                    <tr>
-                      <td colSpan={8} className="py-12 text-center text-gray-400">
-                        {isEn ? 'No matching activity records found.' : 'Không có dữ liệu lịch sử tác vụ phù hợp.'}
-                      </td>
-                    </tr>
+                    <TableEmptyRow
+                      colSpan={8}
+                      isEn={Boolean(isEn)}
+                      hasFilter={taskTypeFilter !== 'all' || Boolean(taskSearch.trim())}
+                      onReset={() => {
+                        setTaskSearch('')
+                        setTaskTypeFilter('all')
+                        setTaskPage(1)
+                      }}
+                    />
                   ) : (
                     filteredTaskItems.map((item) => {
                       const isRecapture = item.activityType === 'CANDIDATE_RECAPTURE'

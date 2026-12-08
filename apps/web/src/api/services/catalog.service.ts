@@ -57,30 +57,45 @@ export interface ProposeMissingTypeDto {
   candidateId?: string
 }
 
+let guestCatalogToken: string | null = null
+let guestTokenPromise: Promise<string | null> | null = null
+
 /**
- * Ensures an active access token is present before catalog requests.
- * If user is browsing as guest, silently retrieves a demo token so public catalog can be read.
+ * Returns Authorization header config using an in-memory guest token ONLY when
+ * the user is not logged in, without writing anything to localStorage/sessionStorage.
  */
-async function ensureAuthToken(): Promise<void> {
-  const token = localStorage.getItem('stm_access_token') || sessionStorage.getItem('stm_access_token')
-  if (!token) {
-    try {
-      const res = await fetch(`${env.apiBaseUrl}/api/v1/auth/login`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: 'demo@stm.dev', password: 'Demo@123' }),
-      })
-      if (res.ok) {
-        const data = await res.json()
-        const guestToken = data.accessToken || data.token
-        if (guestToken) {
-          localStorage.setItem('stm_access_token', guestToken)
-        }
-      }
-    } catch {
-      // Continue even if login attempt fails
-    }
+async function getCatalogRequestConfig(): Promise<{ headers: { Authorization: string } } | undefined> {
+  const userToken =
+    localStorage.getItem('stm_access_token') || sessionStorage.getItem('stm_access_token')
+  if (userToken) {
+    return undefined
   }
+
+  if (!guestCatalogToken) {
+    if (!guestTokenPromise) {
+      guestTokenPromise = (async () => {
+        try {
+          const res = await fetch(`${env.apiBaseUrl}/api/v1/auth/login`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ email: 'demo@stm.dev', password: 'Demo@123' }),
+          })
+          if (res.ok) {
+            const data = await res.json()
+            guestCatalogToken = data.accessToken || data.token || null
+          }
+        } catch {
+          // Continue even if guest token fetch fails
+        } finally {
+          guestTokenPromise = null
+        }
+        return guestCatalogToken
+      })()
+    }
+    await guestTokenPromise
+  }
+
+  return guestCatalogToken ? { headers: { Authorization: `Bearer ${guestCatalogToken}` } } : undefined
 }
 
 export const catalogService = {
@@ -88,8 +103,11 @@ export const catalogService = {
    * Fetch all official traffic sign categories from NestJS backend
    */
   getCategories: async (): Promise<BackendSignCategory[]> => {
-    await ensureAuthToken()
-    const res = await apiClient.get<any, BackendSignCategory[]>(API_ENDPOINTS.CATALOG.CATEGORIES)
+    const config = await getCatalogRequestConfig()
+    const res = await apiClient.get<any, BackendSignCategory[]>(
+      API_ENDPOINTS.CATALOG.CATEGORIES,
+      config
+    )
     if (Array.isArray(res)) {
       return res.filter((c) => c.code !== 'MOCK_TRAFFIC_SIGNS')
     }
@@ -106,7 +124,7 @@ export const catalogService = {
     size: number
     totalPages: number
   }> => {
-    await ensureAuthToken()
+    const config = await getCatalogRequestConfig()
     const query = new URLSearchParams()
     if (params?.categoryId) query.set('categoryId', String(params.categoryId))
     if (params?.isActive !== undefined) query.set('isActive', String(params.isActive))
@@ -118,7 +136,8 @@ export const catalogService = {
 
     const qs = query.toString() ? `?${query.toString()}` : ''
     const res = await apiClient.get<any, BackendPageResponse<BackendCatalogSignType>>(
-      `${API_ENDPOINTS.CATALOG.SIGN_TYPES}${qs}`
+      `${API_ENDPOINTS.CATALOG.SIGN_TYPES}${qs}`,
+      config
     )
 
     const list = res?.content || res?.items || (Array.isArray(res) ? res : [])
@@ -186,15 +205,17 @@ export const catalogService = {
    * Get single traffic sign type by ID
    */
   getSignTypeById: async (id: number | string): Promise<BackendCatalogSignType> => {
-    await ensureAuthToken()
-    return apiClient.get<any, BackendCatalogSignType>(API_ENDPOINTS.CATALOG.SIGN_TYPE_DETAIL(id))
+    const config = await getCatalogRequestConfig()
+    return apiClient.get<any, BackendCatalogSignType>(
+      API_ENDPOINTS.CATALOG.SIGN_TYPE_DETAIL(id),
+      config
+    )
   },
 
   /**
    * Submit a missing / novel traffic sign report for moderation review
    */
   proposeNewSign: async (dto: ProposeMissingTypeDto): Promise<{ success: boolean; reportId?: string }> => {
-    await ensureAuthToken()
     return apiClient.post(API_ENDPOINTS.CATALOG.PROPOSE_NEW, dto)
   },
 

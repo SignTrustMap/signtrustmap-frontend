@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next'
-import { Sparkle } from '@phosphor-icons/react'
 import { Pagination } from '@/components/common/Pagination'
+import { TableEmptyRow } from '@/components/common/ListEmptyState'
 import { UserIdentityButton } from '@/components/common/UserProfileDetailModal'
 import type { UserProfileSummary } from '@/api/services/user.service'
 import type { MissingSignTypeReport } from '@/data'
@@ -15,6 +15,8 @@ interface MissingSignsTableViewProps {
   onPageSizeChange: (size: number) => void
   onSelectReport: (report: MissingSignTypeReport) => void
   onInspectUser?: (userId: string, summary?: UserProfileSummary | null) => void
+  hasFilter?: boolean
+  onResetFilter?: () => void
 }
 
 function formatDate(val?: string, isEn = false): string {
@@ -111,6 +113,8 @@ export function MissingSignsTableView({
   onPageSizeChange,
   onSelectReport,
   onInspectUser,
+  hasFilter = false,
+  onResetFilter,
 }: MissingSignsTableViewProps) {
   const { i18n } = useTranslation(['ops', 'common'])
   const isEn = i18n.language?.startsWith('en')
@@ -132,19 +136,12 @@ export function MissingSignsTableView({
           </thead>
           <tbody className="divide-y divide-gray-100 dark:divide-white/5">
             {reports.length === 0 ? (
-              <tr>
-                <td colSpan={7} className="py-14 text-center text-gray-400 dark:text-gray-500 space-y-2">
-                  <Sparkle size={36} className="mx-auto opacity-40 text-[#007b8b] dark:text-[#00c4de]" />
-                  <p className="text-sm font-bold text-gray-700 dark:text-gray-300">
-                    {isEn ? 'No new sign proposals found' : 'Không có đề xuất biển mới'}
-                  </p>
-                  <p className="text-xs">
-                    {isEn
-                      ? 'No reports match your current filter criteria.'
-                      : 'Hiện không có báo cáo nào khớp với bộ lọc tìm kiếm.'}
-                  </p>
-                </td>
-              </tr>
+              <TableEmptyRow
+                colSpan={7}
+                isEn={isEn}
+                hasFilter={hasFilter}
+                onReset={onResetFilter}
+              />
             ) : (
               reports.map((report) => {
                 const status = getStatusDisplay(report.status, isEn)

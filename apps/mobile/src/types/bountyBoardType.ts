@@ -1,3 +1,5 @@
+import type { CardinalDirection } from './surveySubmissionType';
+
 export type QuestTargetType = 'CANDIDATE_VALIDATION' | 'REVALIDATION_TASK';
 
 export type QuestClaimStatus = 'CLAIMED' | 'COMPLETED' | 'EXPIRED' | 'ABANDONED';
@@ -29,6 +31,8 @@ export interface BountyQuestItem {
   baseRewardCredits: number;
   escalatedBonusCredits: number;
   totalRewardCredits: number;
+  createdAt?: string | null;
+  capturedAt?: string | null;
 }
 
 export interface ReviewerQuestClaim {
@@ -77,6 +81,11 @@ export interface ReviewerQuestClaim {
   freshnessScore?: number | null;
   signStatus?: string | null;
   lastVerifiedAt?: string | null;
+  createdAt?: string | null;
+  capturedAt?: string | null;
+  bearingAngle?: number | null;
+  trafficDirection?: number | null;
+  cardinalDirection?: CardinalDirection | null;
 }
 
 export interface QueryMyClaimsParams {

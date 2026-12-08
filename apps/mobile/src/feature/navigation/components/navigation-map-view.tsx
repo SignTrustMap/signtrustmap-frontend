@@ -62,6 +62,7 @@ type NavigationMapViewProps = {
   locationPin?: MapCoordinate;
   locationPinColor?: string;
   showFocusPin?: boolean;
+  interactive?: boolean;
 };
 
 import { env } from '@/config/env';
@@ -614,6 +615,7 @@ export function NavigationMapView({
   locationPin,
   locationPinColor,
   showFocusPin = false,
+  interactive = true,
 }: NavigationMapViewProps) {
   const theme = useTheme();
   const effectiveLocationPin = locationPin ?? (showFocusPin ? focusCoordinate : undefined);
@@ -1029,13 +1031,17 @@ export function NavigationMapView({
         }}
         attribution
         attributionPosition={{ bottom: 8, right: 8 }}
-        compass
+        compass={interactive}
         compassPosition={{ top: 112, right: 16 }}
+        doubleTapHoldZoom={interactive}
+        doubleTapZoom={interactive}
+        dragPan={interactive}
         logo={false}
         mapStyle={signMapStyle}
         style={styles.map}
-        touchPitch={navigationActive}
-        touchRotate={navigationActive}
+        touchPitch={interactive && navigationActive}
+        touchRotate={interactive && navigationActive}
+        touchZoom={interactive}
       >
         {navigationActive ? (
           <Camera

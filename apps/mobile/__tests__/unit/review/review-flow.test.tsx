@@ -956,8 +956,8 @@ describe('Review Flow: Comprehensive Unit Test Suite', () => {
       });
     });
 
-    it('toggles sign focus mode between ROI focus and full context in main card and fullscreen zoom', async () => {
-      const { getByText, getByLabelText, getAllByLabelText } = await render(
+    it('opens and closes fullscreen zoom without sign focus toggle button', async () => {
+      const { queryByText, queryByLabelText, getByText, getByLabelText, getAllByLabelText } = await render(
         <ReviewWorkflowProvider>
           <SubmissionReviewScreen />
         </ReviewWorkflowProvider>,
@@ -967,26 +967,14 @@ describe('Review Flow: Comprehensive Unit Test Suite', () => {
         expect(getByText('Speed Limit 50 (P.127)')).toBeTruthy();
       });
 
-      // 1. Toggle focus on the card
-      const focusToggle = getByText('Focus Biển báo');
-      await fireEvent.press(focusToggle);
-      expect(getByText('Toàn cảnh')).toBeTruthy();
+      expect(queryByText('Focus Biển báo')).toBeNull();
+      expect(queryByLabelText('Toggle sign focus')).toBeNull();
 
-      await fireEvent.press(getByText('Toàn cảnh'));
-      expect(getByText('Focus Biển báo')).toBeTruthy();
-
-      // 2. Open zoom modal and toggle focus in fullscreen
+      // Open zoom modal and verify fullscreen focus toggle is removed
       const candidateImage = getByLabelText('Ảnh biển báo. Chạm để phóng to.');
       await fireEvent.press(candidateImage);
 
-      await waitFor(() => {
-        expect(getByLabelText('Toggle sign focus in fullscreen')).toBeTruthy();
-      });
-
-      const fullscreenToggle = getByLabelText('Toggle sign focus in fullscreen');
-      await fireEvent.press(fullscreenToggle);
-
-      expect(getByText('Chế độ: Toàn cảnh')).toBeTruthy();
+      expect(queryByLabelText('Toggle sign focus in fullscreen')).toBeNull();
 
       // Close zoom modal
       const closeBtn = getAllByLabelText('Đóng xem phóng to')[0];

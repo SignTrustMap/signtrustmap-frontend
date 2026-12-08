@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
+import { createTileLayer } from '@shared/map'
 import { useTheme } from '@/context/ThemeContext'
 import type { ExtractedCandidateItem } from '@/data'
 
@@ -41,14 +42,7 @@ export function SurveyRouteMap({
       scrollWheelZoom: false,
     })
 
-    const tileUrl =
-      'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}'
-
-    L.tileLayer(tileUrl, {
-      maxZoom: 19,
-      attribution: 'Tiles &copy; Esri &mdash; Source: Esri, USGS',
-      className: isDark ? 'dark-tiles' : '',
-    }).addTo(map)
+    createTileLayer('esri', { isDark }).addTo(map)
 
     const layerGroup = L.layerGroup().addTo(map)
     layerGroupRef.current = layerGroup

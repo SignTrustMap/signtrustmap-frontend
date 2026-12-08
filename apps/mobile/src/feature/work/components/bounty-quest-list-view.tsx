@@ -15,6 +15,7 @@ export interface BountyQuestListViewProps {
   emptyTitle: string;
   emptySubtitle: string;
   claimingTargetId?: string | null;
+  isClaimLimitReached?: boolean;
   onClaim: (quest: BountyQuestItem) => void;
   onRefresh: () => void;
   onEndReached?: () => void;
@@ -32,6 +33,7 @@ export function BountyQuestListView({
   emptyTitle,
   emptySubtitle,
   claimingTargetId,
+  isClaimLimitReached = false,
   onClaim,
   onRefresh,
   onEndReached,
@@ -82,6 +84,7 @@ export function BountyQuestListView({
       }
       renderItem={({ item }) => (
         <BountyQuestCard
+          claimDisabled={isClaimLimitReached}
           isClaiming={Boolean(claimingTargetId && claimingTargetId === item.targetId)}
           onClaim={onClaim}
           quest={item}

@@ -1,40 +1,76 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useMemo, useRef } from 'react'
 import {
   AiopsService,
   type ClassifierRebuildRequest,
   type ClassifierRebuildResponse,
+  type ModelVersionItem,
 } from '@/api/services/aiops.service'
 import { getParamDisplayLabel } from '../../constants/mlopsLabels'
 
 interface ClassifierRebuildFormProps {
   currentHyperparams?: Record<string, any>
   activeVersionTag?: string | null
+  versions?: ModelVersionItem[]
   isEligible: boolean
   onRebuildSuccess: (result: ClassifierRebuildResponse) => void
+}
+
+const VERSION_TAG_REGEX = /^(.*-v)(\d+)\.(\d+)$/
+
+function getLatestClassifierBaseTag(
+  versions: ModelVersionItem[] | undefined,
+  activeVersionTag?: string | null
+): string | null {
+  if (versions && versions.length > 0) {
+    const matching = versions
+      .map((v) => ({ item: v, match: v.version_tag?.trim().match(VERSION_TAG_REGEX) }))
+      .filter((entry): entry is { item: ModelVersionItem; match: RegExpMatchArray } => Boolean(entry.match))
+
+    if (matching.length > 0) {
+      matching.sort((a, b) => {
+        const timeA = Date.parse(a.item.created_at || '') || 0
+        const timeB = Date.parse(b.item.created_at || '') || 0
+        if (timeB !== timeA) return timeB - timeA
+        const majorDiff = parseInt(b.match[2], 10) - parseInt(a.match[2], 10)
+        if (majorDiff !== 0) return majorDiff
+        return parseInt(b.match[3], 10) - parseInt(a.match[3], 10)
+      })
+      return matching[0].item.version_tag.trim()
+    }
+  }
+  return activeVersionTag ?? null
+}
+
+function generateSuggestedTag(baseTag?: string | null): string {
+  if (!baseTag) {
+    const now = new Date()
+    return `classifier-v${now.getFullYear()}.${now.getMonth() + 1}`
+  }
+  const match = baseTag.match(VERSION_TAG_REGEX)
+  if (match) {
+    const prefix = match[1]
+    const major = match[2]
+    const minor = parseInt(match[3], 10) + 1
+    return `${prefix}${major}.${minor}`
+  }
+  return `${baseTag}-rebuild`
 }
 
 export function ClassifierRebuildForm({
   currentHyperparams,
   activeVersionTag,
+  versions,
   isEligible,
   onRebuildSuccess,
 }: ClassifierRebuildFormProps) {
-  const generateSuggestedTag = (baseTag?: string | null): string => {
-    if (!baseTag) {
-      const now = new Date()
-      return `classifier-v${now.getFullYear()}.${now.getMonth() + 1}`
-    }
-    const match = baseTag.match(/(.*-v)(\d+)\.(\d+)/)
-    if (match) {
-      const prefix = match[1]
-      const major = match[2]
-      const minor = parseInt(match[3], 10) + 1
-      return `${prefix}${major}.${minor}`
-    }
-    return `${baseTag}-rebuild`
-  }
+  const baseVersionTag = useMemo(
+    () => getLatestClassifierBaseTag(versions, activeVersionTag),
+    [versions, activeVersionTag]
+  )
+  const suggestedTag = useMemo(() => generateSuggestedTag(baseVersionTag), [baseVersionTag])
 
   const [versionTag, setVersionTag] = useState('')
+  const hasUserEditedTagRef = useRef(false)
   const [note, setNote] = useState('Cập nhật mẫu xác thực mới')
   const [force, setForce] = useState(false)
   const [params, setParams] = useState<Record<string, any>>({})
@@ -42,9 +78,12 @@ export function ClassifierRebuildForm({
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
 
   useEffect(() => {
-    if (activeVersionTag && !versionTag) {
-      setVersionTag(generateSuggestedTag(activeVersionTag))
+    if (baseVersionTag && !hasUserEditedTagRef.current) {
+      setVersionTag(suggestedTag)
     }
+  }, [baseVersionTag, suggestedTag])
+
+  useEffect(() => {
     if (currentHyperparams && Object.keys(currentHyperparams).length > 0) {
       setParams((prev) => {
         if (Object.keys(prev).length === 0) {
@@ -53,7 +92,7 @@ export function ClassifierRebuildForm({
         return prev
       })
     }
-  }, [currentHyperparams, activeVersionTag, versionTag])
+  }, [currentHyperparams])
 
   const handleParamChange = (key: string, val: string) => {
     const num = Number(val)
@@ -87,6 +126,7 @@ export function ClassifierRebuildForm({
 
     try {
       const result = await AiopsService.rebuildClassifier(payload)
+      hasUserEditedTagRef.current = false
       onRebuildSuccess(result)
     } catch (err: any) {
       const detail = err?.response?.data?.detail || err?.message || 'Không thể thực hiện cập nhật mô hình'
@@ -122,8 +162,11 @@ export function ClassifierRebuildForm({
             <input
               type="text"
               value={versionTag}
-              onChange={(e) => setVersionTag(e.target.value)}
-              placeholder="ví dụ: classifier-v2.3"
+              onChange={(e) => {
+                hasUserEditedTagRef.current = true
+                setVersionTag(e.target.value)
+              }}
+              placeholder={`ví dụ: ${suggestedTag || 'classifier-v2.4'}`}
               disabled={isSubmitting}
               className="w-full px-3 py-2 rounded-lg border border-gray-200 dark:border-white/10 bg-gray-50/50 dark:bg-[#061115] text-gray-900 dark:text-white placeholder:text-gray-400 focus:outline-none focus:border-[#007b8b] font-bold"
             />

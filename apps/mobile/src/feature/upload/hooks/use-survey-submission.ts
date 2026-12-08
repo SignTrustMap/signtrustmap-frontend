@@ -2,7 +2,6 @@ import { skipToken, useMutation, useQuery, useQueryClient } from '@tanstack/reac
 
 import {
   completeSurveyUpload,
-  createMockSubmissionStatus,
   createSurveySubmission,
   updateSurveySubmission,
   submitSurveySubmission,
@@ -422,15 +421,11 @@ export function useGetSurveySubmissionStatus(submissionId: string | undefined, e
   const isValid = Boolean(submissionId && isUuid(submissionId));
   return useQuery<SubmissionStatusResponse>({
     queryKey: surveySubmissionKeys.status(session?.account.id, submissionId),
-    queryFn: session && submissionId
-      ? ({ signal }) => {
-          if (!isValid) {
-            return Promise.resolve(createMockSubmissionStatus(submissionId));
-          }
-          return getSurveySubmissionStatus(submissionId, session.accessToken, signal);
-        }
-      : skipToken,
-    enabled: Boolean(enabled && submissionId),
+    queryFn:
+      session && isValid && submissionId
+        ? ({ signal }) => getSurveySubmissionStatus(submissionId, session.accessToken, signal)
+        : skipToken,
+    enabled: Boolean(enabled && isValid),
   });
 }
 

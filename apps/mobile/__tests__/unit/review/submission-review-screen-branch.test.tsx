@@ -170,6 +170,15 @@ jest.mock('@/feature/review/components/report-new-sign-type-modal', () => ({
   ReportNewSignTypeModal: () => null,
 }));
 
+jest.mock('@/feature/navigation/components/navigation-map-view', () => {
+  const ReactActual = require('react');
+  const { View } = require('react-native');
+  return {
+    NavigationMapView: (props: any) =>
+      ReactActual.createElement(View, { testID: 'mock-direction-mini-map', ...props }),
+  };
+});
+
 jest.mock('@/feature/review/components/review-instruction-modal', () => ({
   ReviewInstructionModal: ({ isHelpModalVisible, setIsHelpModalVisible }: any) => {
     const ReactActual = require('react');
@@ -256,15 +265,20 @@ describe('SubmissionReviewScreen Branch Coverage', () => {
     expect(mockWorkflow.jumpToSubmissionIndex).toHaveBeenCalledWith(1);
     expect(mockWorkflow.jumpToSubmissionById).toHaveBeenCalledWith('sub-1');
 
-    // Toggle focus & open zoom modal + fullscreen focus toggle + close zoom
-    await fireEvent.press(screen.getByLabelText('Toggle sign focus'));
+    // Open & close image zoom modal (without removed focus toggle)
+    expect(screen.queryByLabelText('Toggle sign focus')).toBeNull();
     await fireEvent.press(screen.getByLabelText('Ảnh biển báo. Chạm để phóng to.'));
-    await fireEvent.press(screen.getByLabelText('Toggle sign focus in fullscreen'));
+    expect(screen.queryByLabelText('Toggle sign focus in fullscreen')).toBeNull();
     await fireEvent.press(screen.getAllByLabelText('Đóng xem phóng to')[0]);
 
-    // Location navigation button & back button in recheck mode
+    // Location navigation button, sign direction mini-map modal, & back button in recheck mode
     await fireEvent.press(screen.getByTestId('move-to-sign-location-button'));
     expect(mockNavigateToSign).toHaveBeenCalled();
+
+    await fireEvent.press(screen.getByTestId('view-sign-direction-button'));
+    expect(screen.getByTestId('sign-direction-modal')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('close-sign-direction-modal-button'));
+    expect(screen.queryByTestId('sign-direction-modal')).toBeNull();
 
     // Keep voted result -> routes to reviewer-history
     await fireEvent.press(screen.getByText(/Giữ nguyên|Xác nhận|Tiếp tục/i));
@@ -282,6 +296,12 @@ describe('SubmissionReviewScreen Branch Coverage', () => {
 
     await fireEvent.press(screen.getByLabelText('Undo last review action'));
     expect(mockWorkflow.undoLastReview).toHaveBeenCalled();
+
+    await fireEvent.press(screen.getByTestId('open-catalog-fab-button'));
+    expect(screen.getByText('Danh mục biển báo')).toBeTruthy();
+    await fireEvent.press(screen.getAllByLabelText('Chọn biển báo P.103 - Cấm ô tô')[0]);
+    expect(screen.getByText('Xác nhận chọn')).toBeTruthy();
+    await fireEvent.press(screen.getByLabelText('Đóng'));
 
     await fireEvent.press(screen.getByLabelText('Hướng dẫn thao tác thẩm định'));
     await fireEvent.press(screen.getByTestId('close-help'));
@@ -417,14 +437,15 @@ describe('SubmissionReviewScreen Branch Coverage', () => {
 
     await waitFor(() => {
       expect(screen.getByText('REVIEWING 1 OF 1')).toBeTruthy();
-      expect(screen.getByText('Chưa đủ điều kiện vị trí')).toBeTruthy();
-      expect(screen.getByText('Đồng ý')).toBeTruthy();
+      expect(screen.getByText('Chỉ đường · 120m')).toBeTruthy();
       expect(screen.getByText('Từ chối')).toBeTruthy();
+      expect(screen.getByText('Đồng ý')).toBeTruthy();
     });
 
-    // Blocked when outside 50m
+    // Blocked when outside 50m and shows remaining distance toast
     await fireEvent.press(screen.getByLabelText('Approve submission'));
     expect(mockWorkflow.completeCurrentReview).not.toHaveBeenCalled();
+    expect(screen.getByText('Cần lại gần biển báo thêm 70m (phạm vi ≤ 50m)')).toBeTruthy();
 
     // Move within 50m and refresh GPS check-in
     mockCheckInMutateAsync.mockResolvedValue({
@@ -441,7 +462,7 @@ describe('SubmissionReviewScreen Branch Coverage', () => {
       remainingDistanceMeters: 0,
       message: 'Vị trí hợp lệ',
     });
-    await fireEvent.press(screen.getByLabelText('Lấy lại vị trí'));
+    await fireEvent.press(screen.getByTestId('refresh-gps-checkin-button'));
 
     await waitFor(() => {
       expect(screen.getByText('Vị trí hợp lệ · 18m')).toBeTruthy();

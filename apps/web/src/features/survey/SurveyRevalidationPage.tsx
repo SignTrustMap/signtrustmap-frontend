@@ -2,6 +2,7 @@ import { useState, useRef, useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
+import { createTileLayer } from '@shared/map'
 import {
   MapTrifold,
   ListBullets,
@@ -80,11 +81,7 @@ export default function SurveyRevalidationPage() {
         attributionControl: false,
       })
 
-      L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
-        maxZoom: 19,
-        className: isDark ? 'dark-tiles' : '',
-      }).addTo(map)
+      createTileLayer('osm', { isDark }).addTo(map)
 
       markersGroupRef.current = L.layerGroup().addTo(map)
       mapInstanceRef.current = map

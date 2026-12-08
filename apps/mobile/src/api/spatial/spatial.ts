@@ -28,54 +28,8 @@ export type ResolvedLocation = {
 };
 
 /**
- * Fallback to direct OpenStreetMap Nominatim reverse geocode if backend
- * is unable to resolve administrative boundary or network drops.
- */
-async function reverseGeocodeViaNominatim(
-  latitude: number,
-  longitude: number,
-  signal?: AbortSignal,
-): Promise<ResolvedLocation | null> {
-  try {
-    const data = await apiRequest<any>(
-      `${API_PATHS.SPATIAL_RESOLVE}?lat=${latitude}&lon=${longitude}`,
-      {
-        method: 'GET',
-        headers: {
-          'User-Agent': 'SignTrustMap-Mobile/1.0 (contact@signmap.site)',
-          'Accept-Language': 'vi,en',
-        },
-        signal,
-      },
-    );
-    if (!data) return null;
-    const addr = data.address || {};
-    const roadName = data.roadName ?? (addr.road || addr.street || addr.neighbourhood || addr.suburb || null);
-    const displayAddress = data.displayAddress || data.display_name || `${latitude.toFixed(6)}, ${longitude.toFixed(6)}`;
-    return {
-      latitude: data.latitude ?? latitude,
-      longitude: data.longitude ?? longitude,
-      roadName,
-      displayAddress,
-      communeCode: data.communeCode,
-      communeName: data.communeName,
-      communeType: data.communeType,
-      provinceCode: data.provinceCode,
-      provinceName: data.provinceName,
-      provinceType: data.provinceType,
-      boundaryVersion: data.boundaryVersion,
-      source: data.source || 'FALLBACK_GEOCODER',
-    };
-  } catch (err) {
-    if (signal?.aborted) throw err;
-    console.warn('[Spatial] Nominatim reverse geocode fallback error:', err);
-    return null;
-  }
-}
-
-/**
  * Resolves GPS coordinates to 2-tier administrative address & road name using
- * the backend /spatial/resolve endpoint (with fallback if undefined).
+ * the backend /spatial/resolve endpoint.
  */
 export async function resolveLocation(
   latitude: number,
@@ -88,42 +42,15 @@ export async function resolveLocation(
   }
 
   try {
-    const result = await apiRequest<ResolvedLocation>(
+    return await apiRequest<ResolvedLocation>(
       `${API_PATHS.SPATIAL_RESOLVE}?lat=${latitude}&lon=${longitude}`,
       { method: 'GET', signal },
       accessToken,
     );
-
-    // If backend returns meaningful road or address, return it immediately
-    const hasSpecificAddress =
-      result?.displayAddress &&
-      result.displayAddress !== 'Không xác định, Việt Nam' &&
-      result.displayAddress !== 'Việt Nam';
-
-    if (hasSpecificAddress) {
-      return result;
-    }
-
-    // If backend spatial db didn't have polygons, attempt Nominatim client fallback
-    const fallback = await reverseGeocodeViaNominatim(latitude, longitude, signal);
-    if (fallback?.displayAddress) {
-      return {
-        ...fallback,
-        ...(result ?? {}),
-        roadName: result?.roadName || fallback.roadName,
-        roadBearingDegrees: result?.roadBearingDegrees ?? fallback.roadBearingDegrees ?? null,
-        roadAxisBearings: result?.roadAxisBearings ?? fallback.roadAxisBearings ?? null,
-        nearbyRoadAxes: result?.nearbyRoadAxes ?? fallback.nearbyRoadAxes,
-        displayAddress: fallback.displayAddress,
-        source: fallback.source,
-      };
-    }
-
-    return result;
   } catch (err) {
     if (signal?.aborted) throw err;
-    console.warn('[Spatial] Backend spatial resolve failed, trying client fallback:', err);
-    return reverseGeocodeViaNominatim(latitude, longitude, signal);
+    console.warn('[Spatial] Backend spatial resolve failed:', err);
+    return null;
   }
 }
 

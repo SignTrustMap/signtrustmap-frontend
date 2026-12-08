@@ -247,34 +247,11 @@ export function getMySurveyStats(
   );
 }
 
-export function createMockSubmissionStatus(submissionId: string): SubmissionStatusResponse {
-  return {
-    submission: {
-      id: submissionId,
-      surveyorId: 'mock-surveyor',
-      submissionType: 'SINGLE_IMAGE',
-      status: 'PENDING_CORRECTION',
-      failureReason: null,
-      totalCandidatesExtracted: 0,
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
-    },
-    totalCandidates: 0,
-    mediaFiles: [],
-    sessions: [],
-    history: [],
-    candidates: [],
-  };
-}
-
 export function getSurveySubmissionStatus(
   submissionId: string,
   accessToken: string,
   signal?: AbortSignal,
 ): Promise<SubmissionStatusResponse> {
-  if (!isUuid(submissionId)) {
-    return Promise.resolve(createMockSubmissionStatus(submissionId));
-  }
   return apiRequest<SubmissionStatusResponse>(
     `${API_PATHS.SUBMISSIONS}/status/${encodeURIComponent(submissionId)}`,
     { signal },

@@ -12,6 +12,8 @@ export interface ExtendedRevalidationTask extends RevalidationTask {
   freshnessScore?: number;
   latitude?: number;
   longitude?: number;
+  trafficDirection?: number | null;
+  cardinalDirection?: string | null;
   rawBackendItem?: RevalidationTaskItem;
 }
 
@@ -71,6 +73,8 @@ export function mapBackendTaskToRevalidation(t: RevalidationTaskItem): ExtendedR
     location,
     latitude: lat,
     longitude: lon,
+    trafficDirection: t.trafficDirection ?? (t as any).traffic_direction ?? null,
+    cardinalDirection: t.cardinalDirection ?? (t as any).cardinal_direction ?? null,
     lastVerifiedDate,
     freshnessStatus: freshness,
     status: t.status,

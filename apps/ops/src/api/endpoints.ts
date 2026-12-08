@@ -54,6 +54,12 @@ export const API_ENDPOINTS = {
     LIST: '/api/v1/admin/bounty-board',
   },
 
+  // ── Admin Verified Signs Governance ───────────────────────────────
+  ADMIN_SIGNS: {
+    DELETE: (id: string) => `/api/v1/admin/signs/${encodeURIComponent(id)}`,
+    FRESHNESS: (id: string) => `/api/v1/admin/signs/${encodeURIComponent(id)}/freshness`,
+  },
+
   // ── GIS Spatial Data Export ───────────────────────────────────────
   EXPORTS: {
     SIGNS: (format: string = 'geojson', status?: string) =>

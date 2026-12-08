@@ -415,6 +415,18 @@ export default function MissingSignsPage() {
               })
             }}
             onInspectUser={handleInspectUser}
+            hasFilter={
+              activeTab !== 'all' ||
+              selectedCategory !== 'all' ||
+              Boolean(debouncedSearch.trim())
+            }
+            onResetFilter={() => {
+              setSearchQuery('')
+              setDebouncedSearch('')
+              setActiveTab('all')
+              setSelectedCategory('all')
+              setCurrentPage(1)
+            }}
           />
         </div>
       )}

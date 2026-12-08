@@ -1,3 +1,5 @@
+import type { CardinalDirection } from './surveySubmissionType';
+
 enum Vote {
     Approve = 1,
     Decline = -1,
@@ -107,6 +109,8 @@ export type ReviewCandidate = {
         surveyorId?: string;
         latitude?: number | null;
         longitude?: number | null;
+        cardinalDirection?: CardinalDirection | null;
+        note?: string | null;
     };
     submissionId: string;
     locationContext?: {
@@ -117,6 +121,7 @@ export type ReviewCandidate = {
         displayLocation?: string;
         nearbyRoad?: string | null;
         direction?: number | null;
+        cardinalDirection?: CardinalDirection | null;
     };
     latitude?: number | null;
     longitude?: number | null;

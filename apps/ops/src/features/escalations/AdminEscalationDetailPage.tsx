@@ -752,6 +752,8 @@ export default function AdminEscalationDetailPage() {
                         lat={lat!}
                         lng={lng!}
                         title={signName || (isEn ? 'Field location' : 'Vị trí thực địa')}
+                        direction={selectedCase?.trafficDirection}
+                        cardinalDirection={selectedCase?.cardinalDirection}
                         heightClassName="w-full h-[180px] sm:h-[200px]"
                       />
                     ) : (

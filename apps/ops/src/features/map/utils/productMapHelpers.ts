@@ -185,6 +185,7 @@ interface CreateRouteSignMarkerParams {
   isDark: boolean
   t?: TFunction
   onSelect?: (sign: RouteSign) => void
+  showDemoActions?: boolean
 }
 
 /**
@@ -197,6 +198,7 @@ export function createRouteSignMarker({
   isDark,
   t,
   onSelect,
+  showDemoActions = false,
 }: CreateRouteSignMarkerParams): L.Marker {
   const iconUrl = (sign.imageUrl || '/leaflet/marker-icon.png').replace(/&/g, '&amp;').replace(/"/g, '&quot;')
   const defaultSignTitle = t ? t('map_page.sign_marker.traffic_sign') : ''
@@ -327,6 +329,56 @@ export function createRouteSignMarker({
     `
     : ''
 
+  const demoActionsHtml = showDemoActions
+    ? `
+      <div style="
+        margin-top: 10px;
+        padding-top: 8px;
+        border-top: 1px solid ${borderColor};
+        display: flex;
+        align-items: center;
+        gap: 6px;
+      ">
+        <button
+          type="button"
+          data-demo-freshness="${sign.id}"
+          style="
+            flex: 1;
+            padding: 6px 8px;
+            border-radius: 8px;
+            border: 1px solid ${isDark ? 'rgba(0, 196, 222, 0.45)' : 'rgba(0, 123, 139, 0.35)'};
+            background: ${isDark ? 'rgba(0, 196, 222, 0.14)' : 'rgba(0, 123, 139, 0.1)'};
+            color: ${isDark ? '#00c4de' : '#007b8b'};
+            font-size: 11px;
+            font-weight: 700;
+            cursor: pointer;
+            white-space: nowrap;
+          "
+        >
+          Chỉnh độ mới
+        </button>
+        <button
+          type="button"
+          data-demo-delete="${sign.id}"
+          style="
+            flex: 1;
+            padding: 6px 8px;
+            border-radius: 8px;
+            border: 1px solid ${isDark ? 'rgba(248, 113, 113, 0.45)' : 'rgba(220, 38, 38, 0.3)'};
+            background: ${isDark ? 'rgba(220, 38, 38, 0.18)' : '#fef2f2'};
+            color: ${isDark ? '#f87171' : '#dc2626'};
+            font-size: 11px;
+            font-weight: 700;
+            cursor: pointer;
+            white-space: nowrap;
+          "
+        >
+          Xóa biển báo
+        </button>
+      </div>
+    `
+    : ''
+
   const popupHtml = `
     <div style="
       font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
@@ -382,6 +434,7 @@ export function createRouteSignMarker({
         </div>
         ${actualCropHtml}
       </div>
+      ${demoActionsHtml}
     </div>
   `
 

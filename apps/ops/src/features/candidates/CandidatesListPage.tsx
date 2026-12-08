@@ -7,6 +7,7 @@ import { usePersistedPageSize, STANDARD_PAGE_SIZE_OPTIONS } from '@shared/ui'
 import { useUrlPage } from '@/hooks/useUrlPage'
 import { getListCache, setListCache } from '@/utils/listCache'
 import { DataFilterBar } from '@/components/common/DataFilterBar'
+import { TableEmptyRow } from '@/components/common/ListEmptyState'
 import PageHeader from '@/components/common/PageHeader'
 import {
   UserIdentityButton,
@@ -14,7 +15,11 @@ import {
 } from '@/components/common/UserProfileDetailModal'
 import { CircleNotch, ArrowsClockwise } from '@phosphor-icons/react'
 import { TrafficSignGraphic } from '@/features/catalog/components/TrafficSignGraphic'
-import { candidatesService, type CandidateQueryParams } from '@/api/services'
+import {
+  candidatesService,
+  type CandidateListResponse,
+  type CandidateQueryParams,
+} from '@/api/services'
 import type { UserProfileSummary } from '@/api/services/user.service'
 import { CANDIDATES_RETURN_STORAGE_KEY } from './CandidateDetailPage'
 
@@ -35,7 +40,7 @@ export interface CandidateTableItem {
 
 function getStatusDisplay(
   status: string,
-  statusTagVi?: string,
+  _statusTagVi?: string,
   votesCount?: number,
   requiredGpsVerifications?: number | null,
 ) {
@@ -46,31 +51,6 @@ function getStatusDisplay(
     return {
       label: `Chờ GPS${progressSuffix}`,
       textClass: 'text-violet-700 dark:text-violet-400',
-    }
-  }
-
-  if (statusTagVi) {
-    if (status === 'RESOLVED' || status === 'VERIFIED') {
-      return {
-        label: statusTagVi,
-        textClass: 'text-emerald-700 dark:text-emerald-400',
-      }
-    }
-    if (status === 'IN_CONSENSUS') {
-      return {
-        label: statusTagVi,
-        textClass: 'text-[#007b8b] dark:text-[#00c4de]',
-      }
-    }
-    if (status === 'REJECTED') {
-      return {
-        label: statusTagVi,
-        textClass: 'text-red-700 dark:text-red-400',
-      }
-    }
-    return {
-      label: statusTagVi,
-      textClass: 'text-amber-700 dark:text-amber-400',
     }
   }
 
@@ -112,14 +92,14 @@ export default function CandidatesListPage() {
   const isEn = i18n.language?.startsWith('en')
   const [candidates, setCandidates] = useState<CandidateTableItem[]>([])
   const [totalCount, setTotalCount] = useState<number>(0)
+  const [statusCounts, setStatusCounts] = useState<CandidateListResponse['counts'] | null>(null)
   const [isLoading, setIsLoading] = useState<boolean>(false)
 
   // Filters & Sort
   const [searchQuery, setSearchQuery] = useState('')
   const [debouncedSearch, setDebouncedSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState('all')
-  const [confidenceFilter, setConfidenceFilter] = useState('all')
-  const [selectedSort, setSelectedSort] = useState<'newest' | 'oldest' | 'conf_asc' | 'conf_desc'>('newest')
+  const [selectedSort, setSelectedSort] = useState<'newest' | 'oldest'>('newest')
 
   // Pagination
   const [currentPage, setCurrentPage] = useUrlPage()
@@ -152,177 +132,211 @@ export default function CandidatesListPage() {
   }, [searchQuery, debouncedSearch, setCurrentPage])
 
   const loadCandidates = useCallback(async (force = false) => {
-    const cacheKey = `candidates:${currentPage}:${pageSize}:${statusFilter}:${confidenceFilter}:${selectedSort}:${debouncedSearch.trim()}`
-    const cached = !force ? getListCache<{ items: CandidateTableItem[]; total: number }>(cacheKey) : null
+    const cacheKey = `candidates:${currentPage}:${pageSize}:${statusFilter}:${selectedSort}:${debouncedSearch.trim()}`
+    const cached = !force
+      ? getListCache<{
+          items: CandidateTableItem[]
+          total: number
+          counts?: CandidateListResponse['counts'] | null
+        }>(cacheKey)
+      : null
     if (cached) {
       setCandidates(cached.items)
       setTotalCount(cached.total)
+      if (cached.counts !== undefined) setStatusCounts(cached.counts)
       setIsLoading(false)
     } else {
       setIsLoading(true)
     }
     try {
-      const params: CandidateQueryParams = {
-        page: currentPage,
-        pageSize,
-      }
+      const isLocalStatusFilter = statusFilter === 'WAITING_FOR_GPS'
+      const baseParams: CandidateQueryParams = {}
 
       if (statusFilter !== 'all') {
-        params.status = statusFilter
+        baseParams.status = statusFilter
       }
       if (debouncedSearch.trim()) {
-        params.search = debouncedSearch.trim()
+        baseParams.search = debouncedSearch.trim()
       }
 
       if (selectedSort === 'newest') {
-        params.sortBy = 'createdAt'
-        params.sortOrder = 'DESC'
+        baseParams.sortBy = 'createdAt'
+        baseParams.sortOrder = 'DESC'
       } else if (selectedSort === 'oldest') {
-        params.sortBy = 'createdAt'
-        params.sortOrder = 'ASC'
-      } else if (selectedSort === 'conf_desc') {
-        params.sortBy = 'confidence'
-        params.sortOrder = 'DESC'
-      } else if (selectedSort === 'conf_asc') {
-        params.sortBy = 'confidence'
-        params.sortOrder = 'ASC'
+        baseParams.sortBy = 'createdAt'
+        baseParams.sortOrder = 'ASC'
       }
 
-      const res = await candidatesService.getCandidates(params)
-      const items = res?.items || []
-      const total = res?.total ?? items.length
+      const mapCandidateItem = (item: any): CandidateTableItem => {
+        const resolvedSignType =
+          item.selectedSignType ??
+          item.candidate?.selectedSignType ??
+          item.predictedSignType ??
+          item.candidate?.predictedSignType
+        const signCode = resolvedSignType?.signCode || item.signCode || '—'
+        const signName =
+          resolvedSignType?.nameVi ||
+          resolvedSignType?.nameEn ||
+          item.signName ||
+          (signCode !== '—' ? signCode : '—')
 
-      setTotalCount(total)
+        const rawScore = item.confidenceScore
+        const confidenceScore =
+          typeof rawScore === 'number' && Number.isFinite(rawScore)
+            ? Math.round((rawScore <= 1 ? rawScore * 100 : rawScore) * 10) / 10
+            : null
 
-      if (Array.isArray(items)) {
-        const mapped: CandidateTableItem[] = items.map((item: any) => {
-          const resolvedSignType =
-            item.selectedSignType ??
-            item.candidate?.selectedSignType ??
-            item.predictedSignType ??
-            item.candidate?.predictedSignType
-          const signCode = resolvedSignType?.signCode || item.signCode || '—'
-          const signName =
-            resolvedSignType?.nameVi ||
-            resolvedSignType?.nameEn ||
-            item.signName ||
-            (signCode !== '—' ? signCode : '—')
+        const lat =
+          item.locationContext?.coordinates?.latitude ??
+          item.submission?.latitude ??
+          item.latitude
+        const lng =
+          item.locationContext?.coordinates?.longitude ??
+          item.submission?.longitude ??
+          item.longitude
 
-          const rawScore = item.confidenceScore
-          const confidenceScore =
-            typeof rawScore === 'number' && Number.isFinite(rawScore)
-              ? Math.round((rawScore <= 1 ? rawScore * 100 : rawScore) * 10) / 10
-              : null
+        const location =
+          lat != null && lng != null
+            ? `${Number(lat).toFixed(4)}, ${Number(lng).toFixed(4)}`
+            : item.locationContext?.nearbyRoad ||
+              item.locationContext?.displayLocation ||
+              item.location ||
+              '—'
 
-          const lat =
-            item.locationContext?.coordinates?.latitude ??
-            item.submission?.latitude ??
-            item.latitude
-          const lng =
-            item.locationContext?.coordinates?.longitude ??
-            item.submission?.longitude ??
-            item.longitude
+        const surveyorId =
+          item.surveyor?.id ||
+          item.surveyorId ||
+          item.surveyor_id ||
+          item.submission?.surveyorId ||
+          item.submission?.surveyor_id ||
+          null
+        const surveyorEmail =
+          item.surveyor?.email ||
+          item.surveyorEmail ||
+          item.submission?.surveyorEmail ||
+          item.submission?.surveyor_email ||
+          null
+        const surveyorName =
+          item.surveyorName ||
+          item.surveyor?.fullName ||
+          item.submission?.surveyorName ||
+          item.submission?.surveyor_name ||
+          (surveyorId ? `#${String(surveyorId).slice(0, 8)}` : '—')
 
-          const location =
-            lat != null && lng != null
-              ? `${Number(lat).toFixed(4)}, ${Number(lng).toFixed(4)}`
-              : item.locationContext?.nearbyRoad ||
-                item.locationContext?.displayLocation ||
-                item.location ||
-                '—'
+        const rawLifecycleStatus = item.lifecycleStatus || item.candidate?.status || item.status
+        const resolvedStatus =
+          rawLifecycleStatus === 'WAITING_FOR_GPS'
+            ? 'WAITING_FOR_GPS'
+            : item.statusTag || item.status || 'PENDING_REVIEW'
+        const resolvedVotesCount =
+          typeof item.votesCount === 'number'
+            ? item.votesCount
+            : typeof item.candidate?.votesCount === 'number'
+              ? item.candidate.votesCount
+              : undefined
+        const resolvedRequiredGps =
+          item.requiredGpsVerifications ?? item.candidate?.requiredGpsVerifications ?? null
 
-          const surveyorId =
-            item.surveyor?.id ||
-            item.surveyorId ||
-            item.surveyor_id ||
-            item.submission?.surveyorId ||
-            item.submission?.surveyor_id ||
-            null
-          const surveyorEmail =
-            item.surveyor?.email ||
-            item.surveyorEmail ||
-            item.submission?.surveyorEmail ||
-            item.submission?.surveyor_email ||
-            null
-          const surveyorName =
-            item.surveyorName ||
-            item.surveyor?.fullName ||
-            item.submission?.surveyorName ||
-            item.submission?.surveyor_name ||
-            (surveyorId ? `#${String(surveyorId).slice(0, 8)}` : '—')
+        return {
+          id: String(item.id),
+          signCode,
+          signName,
+          confidenceScore,
+          status: resolvedStatus,
+          statusTagVi: resolvedStatus === 'WAITING_FOR_GPS' ? undefined : item.statusTagVi,
+          votesCount: resolvedVotesCount,
+          requiredGpsVerifications: resolvedRequiredGps,
+          location,
+          surveyorId: surveyorId ? String(surveyorId) : null,
+          surveyorName,
+          surveyorEmail,
+        }
+      }
 
-          const rawLifecycleStatus = item.lifecycleStatus || item.candidate?.status || item.status
-          const resolvedStatus =
-            rawLifecycleStatus === 'WAITING_FOR_GPS'
-              ? 'WAITING_FOR_GPS'
-              : item.statusTag || item.status || 'PENDING_REVIEW'
-          const resolvedVotesCount =
-            typeof item.votesCount === 'number'
-              ? item.votesCount
-              : typeof item.candidate?.votesCount === 'number'
-                ? item.candidate.votesCount
-                : undefined
-          const resolvedRequiredGps =
-            item.requiredGpsVerifications ?? item.candidate?.requiredGpsVerifications ?? null
+      const fetchSize = 100
+      const maxBatches = isLocalStatusFilter ? 1 : 5
+      let fetchPage = isLocalStatusFilter ? 1 : currentPage
+      let total = 0
+      let nextCounts: CandidateListResponse['counts'] | null = null
+      let exhausted = false
+      const seenIds = new Set<string>()
+      const collected: CandidateTableItem[] = []
 
-          return {
-            id: String(item.id),
-            signCode,
-            signName,
-            confidenceScore,
-            status: resolvedStatus,
-            statusTagVi: resolvedStatus === 'WAITING_FOR_GPS' ? undefined : item.statusTagVi,
-            votesCount: resolvedVotesCount,
-            requiredGpsVerifications: resolvedRequiredGps,
-            location,
-            surveyorId: surveyorId ? String(surveyorId) : null,
-            surveyorName,
-            surveyorEmail,
-          }
+      for (let batch = 0; batch < maxBatches; batch++) {
+        const res = await candidatesService.getCandidates({
+          ...baseParams,
+          page: fetchPage,
+          pageSize: fetchSize,
         })
-
-        let filtered = mapped
-        if (confidenceFilter === 'high') {
-          filtered = filtered.filter((c) => c.confidenceScore !== null && c.confidenceScore >= 90)
-        } else if (confidenceFilter === 'med') {
-          filtered = filtered.filter(
-            (c) => c.confidenceScore !== null && c.confidenceScore >= 70 && c.confidenceScore < 90,
-          )
-        } else if (confidenceFilter === 'low') {
-          filtered = filtered.filter((c) => c.confidenceScore !== null && c.confidenceScore < 70)
+        const items = Array.isArray(res?.items) ? res.items : []
+        if (batch === 0) {
+          total = res?.total ?? items.length
+          nextCounts = res?.counts ?? null
         }
 
-        setCandidates(filtered)
-        setListCache(cacheKey, { items: filtered, total })
-      } else {
-        setCandidates([])
-        setListCache(cacheKey, { items: [], total: 0 })
+        for (const rawItem of items) {
+          const id = String(rawItem.id)
+          if (seenIds.has(id)) continue
+          seenIds.add(id)
+
+          const mappedItem = mapCandidateItem(rawItem)
+          if (
+            statusFilter !== 'all' &&
+            (mappedItem.status || '').toUpperCase() !== statusFilter.toUpperCase()
+          ) {
+            continue
+          }
+          collected.push(mappedItem)
+        }
+
+        if (items.length < fetchSize) {
+          exhausted = true
+          break
+        }
+        if (!isLocalStatusFilter && collected.length >= pageSize) {
+          break
+        }
+        fetchPage += 1
       }
+
+      const finalItems = isLocalStatusFilter
+        ? collected.slice((currentPage - 1) * pageSize, currentPage * pageSize)
+        : collected.slice(0, pageSize)
+
+      const effectiveTotal = isLocalStatusFilter
+        ? collected.length
+        : collected.length === 0
+          ? 0
+          : exhausted
+            ? (currentPage - 1) * pageSize + collected.length
+            : total
+
+      setTotalCount(effectiveTotal)
+      setCandidates(finalItems)
+      if (nextCounts) setStatusCounts(nextCounts)
+      setListCache(cacheKey, { items: finalItems, total: effectiveTotal, counts: nextCounts })
     } catch (err) {
       console.warn('[CandidatesListPage] Failed to load candidates:', err)
       setCandidates([])
     } finally {
       setIsLoading(false)
     }
-  }, [currentPage, pageSize, statusFilter, debouncedSearch, selectedSort, confidenceFilter])
+  }, [currentPage, pageSize, statusFilter, debouncedSearch, selectedSort])
 
   useEffect(() => {
     loadCandidates()
   }, [loadCandidates])
 
   const statusOptions: OptionItem[] = [
-    { value: 'all', label: 'Tất cả trạng thái' },
-    { value: 'PENDING_REVIEW', label: 'Chờ duyệt' },
-    { value: 'IN_CONSENSUS', label: 'Đang xem xét' },
-    { value: 'WAITING_FOR_GPS', label: 'Chờ GPS' },
-    { value: 'RESOLVED', label: 'Đã duyệt' },
-  ]
-
-  const confidenceOptions: OptionItem[] = [
-    { value: 'all', label: 'Tất cả độ tin cậy' },
-    { value: 'high', label: 'Từ 90%' },
-    { value: 'med', label: '70% - 90%' },
-    { value: 'low', label: 'Dưới 70%' },
+    { value: 'all', label: 'Tất cả trạng thái', count: statusCounts?.ALL },
+    { value: 'PENDING_REVIEW', label: 'Chờ duyệt', count: statusCounts?.PENDING_REVIEW },
+    { value: 'IN_CONSENSUS', label: 'Đang xem xét', count: statusCounts?.IN_CONSENSUS },
+    {
+      value: 'WAITING_FOR_GPS',
+      label: 'Chờ GPS',
+      count: (statusCounts as { WAITING_FOR_GPS?: number } | null)?.WAITING_FOR_GPS,
+    },
+    { value: 'RESOLVED', label: 'Đã duyệt', count: statusCounts?.RESOLVED },
   ]
 
   return (
@@ -351,12 +365,10 @@ export default function CandidatesListPage() {
         sortOptions={[
           { id: 'newest', label: 'Mới nhất' },
           { id: 'oldest', label: 'Cũ nhất' },
-          { id: 'conf_desc', label: 'Độ tin cậy cao nhất' },
-          { id: 'conf_asc', label: 'Độ tin cậy thấp nhất' },
         ]}
         selectedSort={selectedSort}
         onSelectSort={(val) => {
-          setSelectedSort(val as 'newest' | 'oldest' | 'conf_asc' | 'conf_desc')
+          setSelectedSort(val as 'newest' | 'oldest')
           setCurrentPage(1)
         }}
       >
@@ -368,18 +380,7 @@ export default function CandidatesListPage() {
             setCurrentPage(1)
           }}
           size="sm"
-          className="w-full sm:w-44"
-        />
-
-        <CustomSelect
-          options={confidenceOptions}
-          value={confidenceFilter}
-          onChange={(val) => {
-            setConfidenceFilter(val)
-            setCurrentPage(1)
-          }}
-          size="sm"
-          className="w-full sm:w-44"
+          className="w-full sm:w-48"
         />
       </DataFilterBar>
 
@@ -391,7 +392,6 @@ export default function CandidatesListPage() {
               <tr>
                 <th className="py-3 px-4 font-semibold whitespace-nowrap">Mã</th>
                 <th className="py-3 px-4 font-semibold min-w-[200px]">Biển báo</th>
-                <th className="py-3 px-4 font-semibold whitespace-nowrap">Độ tin cậy</th>
                 <th className="py-3 px-4 font-semibold whitespace-nowrap">Vị trí</th>
                 <th className="py-3 px-4 font-semibold whitespace-nowrap">Người gửi</th>
                 <th className="py-3 px-4 font-semibold whitespace-nowrap">Trạng thái</th>
@@ -405,7 +405,7 @@ export default function CandidatesListPage() {
             >
               {isLoading && candidates.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="py-12 text-center text-gray-400 font-medium">
+                  <td colSpan={6} className="py-12 text-center text-gray-400 font-medium">
                     <div className="inline-flex items-center gap-2 text-neutral-500">
                       <CircleNotch
                         size={18}
@@ -416,13 +416,16 @@ export default function CandidatesListPage() {
                   </td>
                 </tr>
               ) : candidates.length === 0 ? (
-                <tr>
-                  <td colSpan={7} className="py-12 text-center text-gray-500 dark:text-gray-400">
-                    <p className="font-semibold text-sm text-gray-700 dark:text-gray-300">
-                      Không có dữ liệu
-                    </p>
-                  </td>
-                </tr>
+                <TableEmptyRow
+                  colSpan={6}
+                  hasFilter={statusFilter !== 'all' || Boolean(debouncedSearch.trim())}
+                  onReset={() => {
+                    setSearchQuery('')
+                    setDebouncedSearch('')
+                    setStatusFilter('all')
+                    setCurrentPage(1)
+                  }}
+                />
               ) : (
                 candidates.map((c) => {
                   const status = getStatusDisplay(
@@ -432,14 +435,6 @@ export default function CandidatesListPage() {
                     c.requiredGpsVerifications,
                   )
                   const signEntry = c.signCode !== '—' ? { code: c.signCode, nameVi: c.signName } : null
-                  const confColor =
-                    c.confidenceScore === null
-                      ? 'text-gray-400'
-                      : c.confidenceScore >= 90
-                        ? 'text-emerald-700 dark:text-emerald-400'
-                        : c.confidenceScore >= 70
-                          ? 'text-[#007b8b] dark:text-[#00c4de]'
-                          : 'text-amber-700 dark:text-amber-400'
 
                   return (
                     <tr
@@ -476,10 +471,6 @@ export default function CandidatesListPage() {
                             </span>
                           </div>
                         </div>
-                      </td>
-
-                      <td className={`py-3.5 px-4 font-mono font-semibold whitespace-nowrap ${confColor}`}>
-                        {c.confidenceScore !== null ? `${c.confidenceScore}%` : '—'}
                       </td>
 
                       <td className="py-3.5 px-4 text-gray-700 dark:text-gray-300">

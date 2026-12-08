@@ -6,6 +6,7 @@ import { usePersistedPageSize, STANDARD_PAGE_SIZE_OPTIONS } from '@shared/ui';
 import { useUrlPage } from '@/hooks/useUrlPage';
 import { getListCache, setListCache } from '@/utils/listCache';
 import { DataFilterBar } from '@/components/common/DataFilterBar';
+import { TableEmptyRow } from '@/components/common/ListEmptyState';
 import PageHeader from '@/components/common/PageHeader';
 import CustomSelect from '@/components/common/CustomSelect';
 import {
@@ -285,13 +286,16 @@ export default function TasksPage() {
                   </td>
                 </tr>
               ) : filteredTasks.length === 0 ? (
-                <tr>
-                  <td colSpan={7} className="py-12 text-center text-gray-500 dark:text-gray-400">
-                    <p className="font-semibold text-sm text-gray-700 dark:text-gray-300">
-                      {isEn ? 'No revalidation tasks found' : 'Không có nhiệm vụ nào'}
-                    </p>
-                  </td>
-                </tr>
+                <TableEmptyRow
+                  colSpan={7}
+                  isEn={Boolean(isEn)}
+                  hasFilter={activeTab !== 'all' || Boolean(searchQuery.trim())}
+                  onReset={() => {
+                    setSearchQuery('');
+                    setActiveTab('all');
+                    setCurrentPage(1);
+                  }}
+                />
               ) : (
                 filteredTasks.map((task) => {
                   const catalogEntry = { code: task.signCode, nameVi: task.signName };

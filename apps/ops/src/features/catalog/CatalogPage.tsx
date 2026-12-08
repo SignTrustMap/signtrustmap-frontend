@@ -9,6 +9,7 @@ import {
 } from '@phosphor-icons/react'
 import { Pagination } from '@/components/common/Pagination'
 import { DataFilterBar } from '@/components/common/DataFilterBar'
+import { ListEmptyState } from '@/components/common/ListEmptyState'
 import CustomSelect from '@/components/common/CustomSelect'
 import PageHeader from '@/components/common/PageHeader'
 import { useAuth } from '@/features/auth/AuthContext'
@@ -27,7 +28,7 @@ import {
   type CategoryMeta,
 } from './catalogUtils'
 
-const PAGE_SIZE_OPTIONS = [6, 12, 24]
+const PAGE_SIZE_OPTIONS = [9, 18, 45]
 type CatalogStatusFilter = 'active' | 'all' | 'inactive'
 
 function parseStatusFilter(raw: string | null): CatalogStatusFilter {
@@ -42,8 +43,8 @@ function parsePositiveInt(raw: string | null, fallback: number): number {
 }
 
 function parsePageSize(raw: string | null): number {
-  const n = parsePositiveInt(raw, 6)
-  return PAGE_SIZE_OPTIONS.includes(n) ? n : 6
+  const n = parsePositiveInt(raw, 9)
+  return PAGE_SIZE_OPTIONS.includes(n) ? n : 9
 }
 
 /**
@@ -136,7 +137,7 @@ export default function CatalogPage() {
           }
 
           if (updates.size !== undefined) {
-            if (updates.size !== 6 && PAGE_SIZE_OPTIONS.includes(updates.size)) {
+            if (updates.size !== 9 && PAGE_SIZE_OPTIONS.includes(updates.size)) {
               next.set('size', String(updates.size))
             } else {
               next.delete('size')
@@ -586,21 +587,16 @@ export default function CatalogPage() {
           </p>
         </div>
       ) : filteredCatalog.length === 0 ? (
-        <div className="py-12 px-6 text-center rounded-2xl border border-[#E8E4E3] dark:border-white/10 bg-white dark:bg-[#0A171C] shadow-xs">
-          <p className="text-sm font-medium text-gray-700 dark:text-gray-200">
-            {t('catalog.no_results_title', 'Không tìm thấy biển báo phù hợp')}
-          </p>
-          <button
-            type="button"
-            onClick={() => {
+        <div className="rounded-2xl border border-[#E8E4E3] dark:border-white/10 bg-white dark:bg-[#0A171C] shadow-xs">
+          <ListEmptyState
+            isEn={isEnglish}
+            hasFilter={Boolean(searchQuery.trim() || Array.from(searchParams.keys()).length > 0)}
+            onReset={() => {
               setSearchQuery('')
               setIsDebouncing(false)
               setSearchParams({}, { replace: false })
             }}
-            className="mt-3 px-4 py-2 rounded-xl text-xs font-semibold border border-[#E8E4E3] dark:border-white/15 text-[#007b8b] dark:text-[#00c4de] hover:bg-[#007b8b]/5 dark:hover:bg-[#00c4de]/10 transition-colors cursor-pointer"
-          >
-            {t('catalog.reset_search', 'Xóa bộ lọc')}
-          </button>
+          />
         </div>
       ) : (
         <div className="space-y-6">
