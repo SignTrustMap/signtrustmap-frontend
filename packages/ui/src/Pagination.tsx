@@ -1,3 +1,4 @@
+import { useEffect, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { CaretLeft, CaretRight, CaretDoubleLeft, CaretDoubleRight, DotsThree } from '@phosphor-icons/react'
 import { CustomSelect } from './CustomSelect'
@@ -20,19 +21,36 @@ export function Pagination({
   pageSize,
   onPageChange,
   onPageSizeChange,
-  pageSizeOptions = [5, 10, 20],
+  pageSizeOptions = [10, 20, 50],
   itemLabel,
   className = '',
   showPageSizeSelector = true,
 }: PaginationProps) {
   const { t } = useTranslation('common')
+  const [jumpValue, setJumpValue] = useState('')
   const displayItemLabel = itemLabel || t('pagination.default_item', 'mục')
+
+  const totalPages = Math.max(1, Math.ceil(totalItems / pageSize))
+
+  useEffect(() => {
+    const trimmed = jumpValue.trim()
+    if (!trimmed) return
+    const timer = window.setTimeout(() => {
+      const parsed = Number(trimmed)
+      if (!Number.isFinite(parsed) || parsed < 1) return
+      const target = Math.min(totalPages, Math.max(1, Math.floor(parsed)))
+      setJumpValue('')
+      if (target !== currentPage) {
+        onPageChange(target)
+      }
+    }, 500)
+    return () => window.clearTimeout(timer)
+  }, [jumpValue, totalPages, currentPage, onPageChange])
 
   if (totalItems <= 0) {
     return null
   }
 
-  const totalPages = Math.max(1, Math.ceil(totalItems / pageSize))
   const startItem = Math.min((currentPage - 1) * pageSize + 1, totalItems)
   const endItem = Math.min(currentPage * pageSize, totalItems)
 
@@ -99,6 +117,51 @@ export function Pagination({
 
       {/* Right: Page Navigation Buttons */}
       <div className="flex items-center gap-1">
+        {totalPages > 7 && (
+          <form
+            onSubmit={(e: FormEvent) => {
+              e.preventDefault()
+              const parsed = Number(jumpValue.trim())
+              if (!Number.isFinite(parsed) || parsed < 1) return
+              const target = Math.min(totalPages, Math.max(1, Math.floor(parsed)))
+              setJumpValue('')
+              if (target !== currentPage) {
+                onPageChange(target)
+              }
+            }}
+            className="inline-flex items-center gap-1.5 mr-2 pr-2 border-r border-gray-200 dark:border-white/10"
+          >
+            <span className="text-xs text-gray-500 dark:text-gray-400 whitespace-nowrap">
+              {t('pagination.go_to', 'Đến trang')}
+            </span>
+            <input
+              type="number"
+              min={1}
+              max={totalPages}
+              inputMode="numeric"
+              value={jumpValue}
+              onChange={(e) => {
+                const digits = e.target.value.replace(/\D/g, '')
+                if (!digits) {
+                  setJumpValue('')
+                  return
+                }
+                const num = Number(digits)
+                if (num > totalPages) {
+                  setJumpValue(String(totalPages))
+                } else if (num < 1) {
+                  setJumpValue('1')
+                } else {
+                  setJumpValue(String(num))
+                }
+              }}
+              placeholder={String(currentPage)}
+              aria-label={t('pagination.go_to', 'Đến trang')}
+              className="w-12 h-7 px-2 text-center text-xs font-mono font-semibold rounded-lg border border-gray-200 dark:border-white/15 bg-white dark:bg-black/40 text-gray-900 dark:text-white placeholder:text-gray-400 focus:outline-none focus:border-[#007b8b] dark:focus:border-[#00c4de] [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+            />
+          </form>
+        )}
+
         {/* First Page */}
         <button
           type="button"

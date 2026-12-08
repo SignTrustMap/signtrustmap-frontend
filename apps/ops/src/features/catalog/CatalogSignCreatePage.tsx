@@ -58,6 +58,7 @@ export default function CatalogSignCreatePage() {
   const [imagePreview, setImagePreview] = useState('')
   const [showUrlInput, setShowUrlInput] = useState(false)
   const [imageError, setImageError] = useState('')
+  const [isDraggingFile, setIsDraggingFile] = useState(false)
   const [isSubmitting, setIsSubmitting] = useState(false)
 
   const fileInputRef = useRef<HTMLInputElement | null>(null)
@@ -78,23 +79,53 @@ export default function CatalogSignCreatePage() {
     }
   }, [])
 
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0]
-    if (file) {
-      if (file.size > 20 * 1024 * 1024) {
-        setImageError('Dung lượng tệp vượt quá giới hạn tối đa 20MB')
-        return
-      }
-      setImageFile(file)
-      if (objectUrlRef.current) {
-        URL.revokeObjectURL(objectUrlRef.current)
-      }
-      const newUrl = URL.createObjectURL(file)
-      objectUrlRef.current = newUrl
-      setImagePreview(newUrl)
-      setImageUrl('')
-      setImageError('')
+  const processSelectedFile = (file?: File | null) => {
+    if (!file) return
+    const validTypes = ['image/svg+xml', 'image/png', 'image/jpeg', 'image/webp']
+    const ext = file.name.split('.').pop()?.toLowerCase() || ''
+    const validExts = ['svg', 'png', 'jpg', 'jpeg', 'webp']
+    if (!validTypes.includes(file.type) && !validExts.includes(ext)) {
+      setImageError('Chỉ hỗ trợ tệp ảnh SVG, PNG, JPG hoặc WebP')
+      return
     }
+    if (file.size > 20 * 1024 * 1024) {
+      setImageError('Dung lượng tệp vượt quá giới hạn tối đa 20MB')
+      return
+    }
+    setImageFile(file)
+    if (objectUrlRef.current) {
+      URL.revokeObjectURL(objectUrlRef.current)
+    }
+    const newUrl = URL.createObjectURL(file)
+    objectUrlRef.current = newUrl
+    setImagePreview(newUrl)
+    setImageUrl('')
+    setImageError('')
+  }
+
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    processSelectedFile(e.target.files?.[0])
+  }
+
+  const handleDragOver = (e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault()
+    e.stopPropagation()
+    if (!isDraggingFile) setIsDraggingFile(true)
+  }
+
+  const handleDragLeave = (e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault()
+    e.stopPropagation()
+    if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+      setIsDraggingFile(false)
+    }
+  }
+
+  const handleDrop = (e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault()
+    e.stopPropagation()
+    setIsDraggingFile(false)
+    processSelectedFile(e.dataTransfer.files?.[0])
   }
 
   const handleUrlChange = (val: string) => {
@@ -131,11 +162,13 @@ export default function CatalogSignCreatePage() {
 
     const timer = setTimeout(async () => {
       try {
-        const res = await catalogService.getSignTypes({ search: cleanCode, size: 20 })
+        const res = await catalogService.getSignTypes({ search: cleanCode, isActive: true, size: 20 })
         if (isCancelled) return
 
         const isApiDuplicate = Boolean(
-          res?.items?.some((item) => normalizeSignCodeCase(item.signCode) === cleanCode)
+          res?.items?.some(
+            (item) => item.isActive !== false && normalizeSignCodeCase(item.signCode) === cleanCode
+          )
         )
         setIsDuplicateCode(isApiDuplicate)
       } catch (err) {
@@ -223,8 +256,11 @@ export default function CatalogSignCreatePage() {
         prependCatalogCacheEntry(mapBackendSignTypeToEntry(created))
       }
 
-      toast.success(t('catalog.toast_published', 'Đã thêm biển báo mới thành công'))
-      navigate(backUrl)
+      toast.success(t('catalog.toast_published', 'Tạo biển thành công'))
+      const detailPath = created?.id
+        ? `/catalog/${created.id}`
+        : `/catalog/${encodeURIComponent(cleanCode)}`
+      navigate(detailPath, { state: { backTo: backUrl } })
     } catch (err: any) {
       console.error('Failed to publish sign to server:', err)
       const errMsg = err?.response?.data?.message || err?.message || 'Không thể thêm biển báo lên máy chủ'
@@ -286,16 +322,29 @@ export default function CatalogSignCreatePage() {
                 Ảnh đại diện biển báo <span className="text-red-500">*</span>
               </div>
 
-              <div className="relative aspect-square max-h-[240px] w-full rounded-xl border border-gray-200 dark:border-white/10 bg-gray-50/50 dark:bg-black/30 overflow-hidden flex items-center justify-center">
+              <div
+                onClick={() => fileInputRef.current?.click()}
+                onDragEnter={handleDragOver}
+                onDragOver={handleDragOver}
+                onDragLeave={handleDragLeave}
+                onDrop={handleDrop}
+                className={`relative aspect-square max-h-[240px] w-full rounded-xl overflow-hidden flex items-center justify-center transition-all cursor-pointer ${
+                  isDraggingFile
+                    ? 'border-2 border-dashed border-[#007b8b] dark:border-[#00c4de] bg-[#007b8b]/5 dark:bg-[#00c4de]/10'
+                    : 'border border-dashed border-gray-300 dark:border-white/15 bg-gray-50/50 dark:bg-black/30 hover:border-[#007b8b]/60 dark:hover:border-[#00c4de]/60'
+                }`}
+              >
                 {imagePreview ? (
                   <img
                     src={imagePreview}
                     alt="Ảnh đại diện"
-                    className="w-full h-full object-contain p-3"
+                    className="w-full h-full object-contain p-3 pointer-events-none"
                   />
                 ) : (
-                  <span className="text-gray-400 text-[11px] text-center p-2">
-                    Chưa có ảnh
+                  <span className="text-gray-400 dark:text-gray-500 text-[11px] text-center p-4 leading-relaxed pointer-events-none">
+                    {isDraggingFile
+                      ? 'Thả ảnh vào đây'
+                      : 'Kéo thả ảnh từ máy vào đây hoặc bấm để chọn'}
                   </span>
                 )}
 

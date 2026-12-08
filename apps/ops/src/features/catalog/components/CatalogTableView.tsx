@@ -95,7 +95,7 @@ export const CatalogTableView: React.FC<CatalogTableViewProps> = ({
                           : 'bg-gray-200 dark:bg-white/10 text-gray-500 dark:text-gray-400'
                       }`}
                     >
-                      {isActive ? t('catalog.status_active') : t('catalog.status_deprecated')}
+                      {isActive ? t('catalog.status_active') : t('catalog.status_inactive')}
                     </span>
                   </td>
                 </tr>

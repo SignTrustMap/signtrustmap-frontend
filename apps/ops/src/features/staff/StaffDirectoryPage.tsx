@@ -1,9 +1,12 @@
 import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useLocation } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import CustomSelect from '@/components/common/CustomSelect'
 import { Pagination } from '@/components/common/Pagination'
+import { usePersistedPageSize, STANDARD_PAGE_SIZE_OPTIONS } from '@shared/ui'
+import { useUrlPage } from '@/hooks/useUrlPage'
 import { DataFilterBar } from '@/components/common/DataFilterBar'
+import { TableEmptyRow } from '@/components/common/ListEmptyState'
 import PageHeader from '@/components/common/PageHeader'
 import { UserPlus, Funnel, MapPin } from '@phosphor-icons/react'
 import { mockSystemUsers, type SystemUser, type StaffStatus } from '@/data'
@@ -38,14 +41,15 @@ function StatusDot({ status }: { status: StaffStatus }) {
 export default function StaffDirectoryPage() {
   const { t } = useTranslation('ops')
   const navigate = useNavigate()
+  const location = useLocation()
   const [users] = useState<SystemUser[]>(mockSystemUsers)
   const [searchQuery, setSearchQuery] = useState('')
   const [roleFilter, setRoleFilter] = useState('all')
   const [statusFilter, setStatusFilter] = useState('all')
   const [locationFilter, setLocationFilter] = useState('all')
   const [selectedUserIds, setSelectedUserIds] = useState<string[]>([])
-  const [currentPage, setCurrentPage] = useState(1)
-  const [pageSize, setPageSize] = useState(10)
+  const [currentPage, setCurrentPage] = useUrlPage()
+  const [pageSize, setPageSize] = usePersistedPageSize('ops:staff-directory')
 
   function handleClearFilters() {
     setRoleFilter('all')
@@ -182,11 +186,26 @@ export default function StaffDirectoryPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-[#E8E4E3] dark:divide-white/10">
-              {paginatedUsers.map((user) => (
+              {paginatedUsers.length === 0 ? (
+                <TableEmptyRow
+                  colSpan={7}
+                  hasFilter={
+                    roleFilter !== 'all' ||
+                    statusFilter !== 'all' ||
+                    locationFilter !== 'all' ||
+                    Boolean(searchQuery.trim())
+                  }
+                  onReset={() => {
+                    handleClearFilters()
+                    setCurrentPage(1)
+                  }}
+                />
+              ) : (
+                paginatedUsers.map((user) => (
                 <tr
                   key={user.id}
                   className="hover:bg-[#F8F7F7]/50 dark:hover:bg-white/5 transition-colors group cursor-pointer"
-                  onClick={() => navigate(`/staff/${user.id}`)}
+                  onClick={() => navigate(`/staff/${user.id}`, { state: { backTo: `${location.pathname}${location.search}` } })}
                 >
                   <td
                     className="py-4 px-6"
@@ -241,14 +260,15 @@ export default function StaffDirectoryPage() {
                   >
                     <button
                       type="button"
-                      onClick={() => navigate(`/staff/${user.id}`)}
+                      onClick={() => navigate(`/staff/${user.id}`, { state: { backTo: `${location.pathname}${location.search}` } })}
                       className="px-3 py-1.5 rounded-lg bg-[#007b8b]/10 dark:bg-[#00c4de]/15 border border-[#007b8b]/25 dark:border-[#00c4de]/30 text-xs font-semibold text-[#007b8b] dark:text-[#00c4de] hover:bg-[#007b8b] hover:text-white dark:hover:bg-[#00c4de] dark:hover:text-black transition-all cursor-pointer"
                     >
                       {t('staff.btn_details')}
                     </button>
                   </td>
                 </tr>
-              ))}
+              ))
+              )}
             </tbody>
           </table>
         </div>
@@ -264,7 +284,7 @@ export default function StaffDirectoryPage() {
               setPageSize(newSize)
               setCurrentPage(1)
             }}
-            pageSizeOptions={[5, 10, 20]}
+            pageSizeOptions={STANDARD_PAGE_SIZE_OPTIONS}
           />
         </div>
       </div>

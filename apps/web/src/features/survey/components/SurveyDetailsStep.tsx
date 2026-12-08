@@ -12,7 +12,7 @@ import {
 } from '@phosphor-icons/react'
 import { Button } from '@shared/ui'
 import { PhotoLocationPicker } from './PhotoLocationPicker'
-import { reverseGeocodeCoordinates, type ResolvedLocation } from '../utils/reverseGeocode'
+import { type ResolvedLocation } from '../utils/reverseGeocode'
 
 interface SurveyDetailsStepProps {
   mode: 'video_gpx' | 'photo_gps'
@@ -85,41 +85,28 @@ export function SurveyDetailsStep({
   const [isResolvingStart, setIsResolvingStart] = useState(false)
   const [isResolvingEnd, setIsResolvingEnd] = useState(false)
 
-  // Reverse Geocode Start Coordinate
+  // Format Start Coordinate without reverse geocoding API call
   useEffect(() => {
     if (lat == null || lng == null) {
       setStartAddress(null)
+      setIsResolvingStart(false)
       return
     }
-    let active = true
-    setIsResolvingStart(true)
-    reverseGeocodeCoordinates(lat, lng)
-      .then((res) => {
-        if (active) setStartAddress(res)
-      })
-      .finally(() => {
-        if (active) setIsResolvingStart(false)
-      })
-    return () => {
-      active = false
-    }
+    const coordsText = `${lat.toFixed(6)}, ${lng.toFixed(6)}`
+    setStartAddress({ roadName: null, displayAddress: coordsText })
+    setIsResolvingStart(false)
   }, [lat, lng])
 
-  // Reverse Geocode End Coordinate (for Video)
+  // Format End Coordinate (for Video) without reverse geocoding API call
   useEffect(() => {
-    if (!isVideo || endLat == null || endLng == null) return
-    let active = true
-    setIsResolvingEnd(true)
-    reverseGeocodeCoordinates(endLat, endLng)
-      .then((res) => {
-        if (active) setEndAddress(res)
-      })
-      .finally(() => {
-        if (active) setIsResolvingEnd(false)
-      })
-    return () => {
-      active = false
+    if (!isVideo || endLat == null || endLng == null) {
+      setEndAddress(null)
+      setIsResolvingEnd(false)
+      return
     }
+    const coordsText = `${endLat.toFixed(6)}, ${endLng.toFixed(6)}`
+    setEndAddress({ roadName: null, displayAddress: coordsText })
+    setIsResolvingEnd(false)
   }, [isVideo, endLat, endLng])
 
   const estimatedDistance =

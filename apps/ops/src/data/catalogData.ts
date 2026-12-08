@@ -29,7 +29,7 @@ export interface CatalogEntry {
   clipPrompt?: string
   osmMapping: string
   standardRef?: string
-  status: 'Active' | 'Deprecated' | 'Draft'
+  status: 'Active' | 'Inactive' | 'Draft'
   version: string
   imageUrl?: string
   representativeImageKey?: string

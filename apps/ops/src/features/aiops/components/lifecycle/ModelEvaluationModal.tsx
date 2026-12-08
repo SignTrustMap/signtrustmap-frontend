@@ -7,7 +7,6 @@ import {
   type ModelVersionItem,
 } from '@/api/services/aiops.service'
 import { DynamicMetricsRenderer } from './DynamicMetricsRenderer'
-import { RebuildPipelineStepper } from './RebuildPipelineStepper'
 
 interface ModelEvaluationModalProps {
   version: ModelVersionItem | null
@@ -132,11 +131,6 @@ export function ModelEvaluationModal({
             ) : data && data.metrics ? (
               <div className="space-y-4">
                 <DynamicMetricsRenderer metrics={data.metrics} />
-                {modelType === 'CLASSIFIER' && (data.phases || version.phases)?.length ? (
-                  <div className="pt-3 border-t border-gray-100 dark:border-white/5">
-                    <RebuildPipelineStepper phases={data.phases || version.phases} compact />
-                  </div>
-                ) : null}
               </div>
             ) : (
               <div className="p-4 text-center text-xs font-mono text-gray-400 border border-gray-200 dark:border-white/10 rounded-lg">

@@ -23,7 +23,7 @@ function formatUptime(seconds: number): string {
   return `${minutes}m ${Math.floor(seconds % 60)}s`
 }
 
-type AiopsTabId = 'metrics' | 'models' | 'active-learning' | 'versions'
+type AiopsTabId = 'metrics' | 'models' | 'benchmark' | 'versions'
 
 export default function AiopsPage() {
   const { t, i18n } = useTranslation('ops')
@@ -32,11 +32,14 @@ export default function AiopsPage() {
   // Search Params for direct URL linking (?tab=versions hoặc ?tab=lifecycle)
   const [searchParams, setSearchParams] = useSearchParams()
   const tabFromUrl = searchParams.get('tab')
-  const validTabs = ['metrics', 'models', 'active-learning', 'evaluation', 'lifecycle', 'versions']
+  const validTabs = ['metrics', 'models', 'benchmark', 'active-learning', 'evaluation', 'lifecycle', 'versions']
 
-  // 4 Active Tabs: Metrics, Models, Active Learning (Benchmark), and Model Versions
+  // 4 Active Tabs: Metrics, Models, Benchmark, and Model Versions
   const [activeTab, setActiveTabState] = useState<AiopsTabId>(() => {
     if (tabFromUrl && validTabs.includes(tabFromUrl)) {
+      if (tabFromUrl === 'active-learning') {
+        return 'benchmark'
+      }
       if (tabFromUrl === 'evaluation' || tabFromUrl === 'lifecycle' || tabFromUrl === 'versions') {
         return 'versions'
       }
@@ -176,12 +179,12 @@ export default function AiopsPage() {
           )}
         </button>
 
-        {/* Tab 3: Active Learning Benchmark */}
+        {/* Tab 3: Benchmark */}
         <button
           type="button"
-          onClick={() => setActiveTab('active-learning')}
+          onClick={() => setActiveTab('benchmark')}
           className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all whitespace-nowrap flex items-center gap-1.5 cursor-pointer shrink-0 ${
-            activeTab === 'active-learning'
+            activeTab === 'benchmark'
               ? 'bg-white dark:bg-[#0A171C] text-neutral-900 dark:text-white shadow-xs border border-neutral-200/60 dark:border-white/10 font-bold'
               : 'text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-white hover:bg-white/40 dark:hover:bg-white/5 border border-transparent'
           }`}
@@ -234,8 +237,8 @@ export default function AiopsPage() {
         />
       )}
 
-      {/* Tab 3: Active Learning Benchmark */}
-      {activeTab === 'active-learning' && <ActiveLearningTab />}
+      {/* Tab 3: Benchmark */}
+      {activeTab === 'benchmark' && <ActiveLearningTab />}
 
       {/* Tab 4: Model Rebuild & Version Management */}
       {activeTab === 'versions' && (

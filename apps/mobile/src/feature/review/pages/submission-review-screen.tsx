@@ -709,8 +709,8 @@ export function SubmissionReviewScreen({ state = 'ready' }: SubmissionReviewScre
       }
 
       const toastMessages: Record<ReviewActionType, string> = {
-        approved: isGpsOnly ? 'Đã xác thực GPS tại hiện trường' : 'Đã phê duyệt biển báo',
-        declined: isGpsOnly ? 'Đã báo không thấy biển tại vị trí GPS' : 'Đã từ chối biển báo',
+        approved: 'Đã phê duyệt biển báo',
+        declined: 'Đã từ chối biển báo',
         reported: 'Đã báo cáo biển báo',
         skipped: 'Đã bỏ qua biển báo',
         reported_new_sign: 'Đã gửi báo cáo biển mới thành công!',
@@ -731,7 +731,6 @@ export function SubmissionReviewScreen({ state = 'ready' }: SubmissionReviewScre
       checkedInCoords,
       completeCurrentReview,
       isGpsBlocked,
-      isGpsOnly,
       isRecheckMode,
       isSubmittingReview,
       lastSubmitError,
@@ -818,15 +817,8 @@ export function SubmissionReviewScreen({ state = 'ready' }: SubmissionReviewScre
       showGpsBlockedToast();
       return;
     }
-    if (isGpsOnly) {
-      void completeReview('declined', {
-        declineReason: 'Sign Not Found',
-        declineNote: 'Không tìm thấy biển tại vị trí GPS',
-      });
-      return;
-    }
     setActiveSheet('decline');
-  }, [completeReview, isGpsBlocked, isGpsOnly, showGpsBlockedToast]);
+  }, [isGpsBlocked, showGpsBlockedToast]);
 
   const handleApproveTrigger = useCallback(() => {
     if (isGpsBlocked) {
@@ -1130,7 +1122,7 @@ export function SubmissionReviewScreen({ state = 'ready' }: SubmissionReviewScre
                         ]}
                       >
                         <Text style={[styles.swipeBadgeText, { color: '#FFFFFF' }]}>
-                          {isGpsOnly ? 'XÁC NHẬN GPS' : 'PHÊ DUYỆT'}
+                          PHÊ DUYỆT
                         </Text>
                       </Animated.View>
 
@@ -1142,7 +1134,7 @@ export function SubmissionReviewScreen({ state = 'ready' }: SubmissionReviewScre
                         ]}
                       >
                         <Text style={[styles.swipeBadgeText, { color: '#FFFFFF' }]}>
-                          {isGpsOnly ? 'KHÔNG THẤY BIỂN' : 'TỪ CHỐI'}
+                          TỪ CHỐI
                         </Text>
                       </Animated.View>
 
@@ -1222,14 +1214,6 @@ export function SubmissionReviewScreen({ state = 'ready' }: SubmissionReviewScre
               >
                 {[submission.captured, displayLocation].filter(Boolean).join(', ')}
               </Text>
-              {isGpsOnly ? (
-                <Text
-                  numberOfLines={1}
-                  style={[styles.infoBoxSubtitle, { color: theme.primary, fontWeight: '600' }]}
-                >
-                  {`Loại biển đã duyệt · Cần xác thực GPS trong ${Math.round(checkInResult?.maxGeofenceRadius ?? 50)} mét`}
-                </Text>
-              ) : null}
             </View>
 
             {/* Action buttons right below the name: unified location/GPS status & sign direction */}
@@ -1441,7 +1425,7 @@ export function SubmissionReviewScreen({ state = 'ready' }: SubmissionReviewScre
                           { color: theme.text },
                         ]}
                       >
-                        {isGpsOnly ? 'Không thấy' : 'Từ chối'}
+                        Từ chối
                       </Text>
                     </View>
 
@@ -1468,7 +1452,7 @@ export function SubmissionReviewScreen({ state = 'ready' }: SubmissionReviewScre
                       >
                         <MaterialCommunityIcons
                           color="#FFFFFF"
-                          name={isGpsOnly ? 'map-marker-check' : 'heart'}
+                          name="heart"
                           size={isSmallDevice ? 22 : 28}
                         />
                       </Pressable>
@@ -1479,7 +1463,7 @@ export function SubmissionReviewScreen({ state = 'ready' }: SubmissionReviewScre
                           { color: theme.text },
                         ]}
                       >
-                        {isGpsOnly ? 'Xác nhận GPS' : 'Đồng ý'}
+                        Đồng ý
                       </Text>
                     </View>
 

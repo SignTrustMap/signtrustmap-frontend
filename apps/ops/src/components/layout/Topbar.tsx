@@ -1,4 +1,4 @@
-import { Bell, Sun, Moon, Globe, ArrowSquareOut, SidebarSimple } from '@phosphor-icons/react'
+import { Sun, Moon, Globe, ArrowSquareOut, SidebarSimple } from '@phosphor-icons/react'
 import { useTheme } from '@/context/ThemeContext'
 import { useSidebar } from '@/context/SidebarContext'
 import { useTranslation } from 'react-i18next'
@@ -49,19 +49,6 @@ export function Topbar() {
 
         {/* Divider */}
         <div className="hidden sm:block w-[1px] h-4 bg-gray-200 dark:bg-white/10" />
-
-        {/* Notification Bell */}
-        <button
-          className="relative w-9 h-9 flex items-center justify-center rounded-lg text-gray-500 dark:text-gray-400 hover:bg-[#F8F7F7] dark:hover:bg-white/10 hover:text-gray-900 dark:hover:text-white transition-colors cursor-pointer"
-          aria-label={t('common.aria_notifications')}
-          title={t('common.aria_notifications')}
-        >
-          <Bell size={18} weight="bold" />
-          <span className="absolute top-2 right-2 w-2 h-2 rounded-full bg-red-500" />
-        </button>
-
-        {/* Divider */}
-        <div className="w-[1px] h-4 bg-gray-200 dark:bg-white/10" />
 
         {/* Theme Toggle Button (Circular Ripple effect on click) */}
         <button

@@ -1,18 +1,20 @@
 import { useState, useEffect, useCallback } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { useSearchParams, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useToast } from '@/context/ToastContext'
 import PageHeader from '@/components/common/PageHeader'
 import { DataFilterBar } from '@/components/common/DataFilterBar'
+import { TableEmptyRow } from '@/components/common/ListEmptyState'
 import CustomSelect from '@/components/common/CustomSelect'
 import { Pagination } from '@/components/common/Pagination'
+import { usePersistedPageSize, STANDARD_PAGE_SIZE_OPTIONS } from '@shared/ui'
+import { useUrlPage } from '@/hooks/useUrlPage'
+import { getListCache, setListCache } from '@/utils/listCache'
 import { ModalPortal } from '@/components/common/ModalPortal'
 import {
   ArrowsClockwise,
   CircleNotch,
   X,
-  Copy,
-  Check,
 } from '@phosphor-icons/react'
 import {
   userService,
@@ -20,14 +22,6 @@ import {
   type LowReliabilityUserItem,
   type BanWaveResponse,
 } from '@/api/services/user.service'
-
-const SYSTEM_ROLES = [
-  { code: 'ADMIN', label: 'Admin' },
-  { code: 'STAFF', label: 'Staff' },
-  { code: 'REVIEWER', label: 'Reviewer' },
-  { code: 'SURVEYOR', label: 'Surveyor' },
-  { code: 'DRIVER', label: 'Driver' },
-] as const
 
 const ROLE_LABELS: Record<string, string> = {
   ADMIN: 'Admin',
@@ -53,19 +47,6 @@ function formatShortDate(dateStr?: string | null): string {
   })
 }
 
-function formatFullDateTime(dateStr?: string | null): string {
-  if (!dateStr) return '—'
-  const d = new Date(dateStr)
-  if (isNaN(d.getTime())) return dateStr
-  return d.toLocaleString('vi-VN', {
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  })
-}
-
 function getStatusMeta(status: string) {
   switch (status?.toUpperCase()) {
     case 'ACTIVE':
@@ -80,7 +61,7 @@ function getStatusMeta(status: string) {
       }
     case 'BANNED':
       return {
-        label: 'Đã cấm',
+        label: 'Đã khóa',
         textColor: 'text-red-700 dark:text-red-400 font-medium',
       }
     default:
@@ -140,6 +121,7 @@ export default function UsersPage() {
   const { t } = useTranslation(['ops', 'common'])
   const toast = useToast()
   const [searchParams, setSearchParams] = useSearchParams()
+  const navigate = useNavigate()
 
   const activeTab = searchParams.get('tab') === 'low_reliability' ? 'low_reliability' : 'all'
 
@@ -162,9 +144,10 @@ export default function UsersPage() {
   const [searchTerm, setSearchTerm] = useState('')
   const [debouncedSearch, setDebouncedSearch] = useState('')
   const [roleFilter, setRoleFilter] = useState('all')
-  const [statusFilter, setStatusFilter] = useState('all')
-  const [currentPage, setCurrentPage] = useState(1)
-  const [pageSize, setPageSize] = useState(10)
+  const [statusFilter, setStatusFilter] = useState('ACTIVE')
+  const [sortOption, setSortOption] = useState<'createdAt_desc' | 'createdAt_asc' | 'fullName_asc' | 'fullName_desc'>('createdAt_desc')
+  const [currentPage, setCurrentPage] = useUrlPage()
+  const [pageSize, setPageSize] = usePersistedPageSize('ops:users')
 
   // Low Reliability Users State
   const [lowUsers, setLowUsers] = useState<LowReliabilityUserItem[]>([])
@@ -172,7 +155,7 @@ export default function UsersPage() {
   const [isLowLoading, setIsLowLoading] = useState<boolean>(false)
   const [thresholdInput, setThresholdInput] = useState<number>(50)
   const [minReviewsInput, setMinReviewsInput] = useState<number>(1)
-  const [lowCurrentPage, setLowCurrentPage] = useState<number>(1)
+  const [lowCurrentPage, setLowCurrentPage] = useUrlPage('lowPage')
   const [lowPageSize, setLowPageSize] = useState<number>(10)
 
   // Ban Wave Modal State
@@ -187,26 +170,31 @@ export default function UsersPage() {
   const [singleBanReason, setSingleBanReason] = useState('Điểm uy tín dưới ngưỡng cho phép')
   const [isSingleBanning, setIsSingleBanning] = useState(false)
 
-  // Modal State
-  const [selectedUser, setSelectedUser] = useState<BackendUserItem | null>(null)
-  const [selectedRoles, setSelectedRoles] = useState<string[]>([])
-  const [selectedStatus, setSelectedStatus] = useState<'ACTIVE' | 'SUSPENDED' | 'BANNED'>('ACTIVE')
-  const [statusReason, setStatusReason] = useState('')
-  const [isSubmitting, setIsSubmitting] = useState(false)
-  const [copiedId, setCopiedId] = useState(false)
-
   // Debounce search input by 300ms
   useEffect(() => {
+    if (searchTerm === debouncedSearch) return
     const timer = setTimeout(() => {
       setDebouncedSearch(searchTerm)
       setCurrentPage(1)
     }, 300)
     return () => clearTimeout(timer)
-  }, [searchTerm])
+  }, [searchTerm, debouncedSearch, setCurrentPage])
 
   // Fetch users directly from real NestJS API
-  const fetchUsers = useCallback(async () => {
-    setIsLoading(true)
+  const fetchUsers = useCallback(async (force = false) => {
+    const cacheKey = `users:${currentPage}:${pageSize}:${debouncedSearch.trim()}:${roleFilter}:${statusFilter}:${sortOption}`
+    const cached = !force ? getListCache<{ items: BackendUserItem[]; total: number }>(cacheKey) : null
+    if (cached) {
+      setUsers(cached.items)
+      setTotalCount(cached.total)
+      setIsLoading(false)
+    } else {
+      setIsLoading(true)
+    }
+    const [sortBy, sortOrder] = sortOption.split('_') as [
+      'createdAt' | 'fullName',
+      'asc' | 'desc',
+    ]
     try {
       const response = await userService.getUsers({
         page: currentPage,
@@ -214,11 +202,15 @@ export default function UsersPage() {
         search: debouncedSearch.trim() || undefined,
         role: roleFilter !== 'all' ? roleFilter : undefined,
         status: statusFilter !== 'all' ? statusFilter : undefined,
+        sortBy,
+        sortOrder,
       })
 
       if (response && Array.isArray(response.items)) {
+        const total = response.total ?? response.items.length
         setUsers(response.items)
-        setTotalCount(response.total ?? response.items.length)
+        setTotalCount(total)
+        setListCache(cacheKey, { items: response.items, total })
       } else {
         setUsers([])
         setTotalCount(0)
@@ -233,6 +225,8 @@ export default function UsersPage() {
             pageSize: 100,
             search: debouncedSearch.trim() || undefined,
             status: statusFilter !== 'all' ? statusFilter : undefined,
+            sortBy,
+            sortOrder,
           })
           if (fallbackRes && Array.isArray(fallbackRes.items)) {
             const matched = fallbackRes.items.filter((u) =>
@@ -255,89 +249,11 @@ export default function UsersPage() {
     } finally {
       setIsLoading(false)
     }
-  }, [currentPage, pageSize, debouncedSearch, roleFilter, statusFilter, toast])
+  }, [currentPage, pageSize, debouncedSearch, roleFilter, statusFilter, sortOption, toast])
 
   useEffect(() => {
     fetchUsers()
   }, [fetchUsers])
-
-  // Open Edit Modal
-  const handleOpenModal = (user: BackendUserItem) => {
-    setSelectedUser(user)
-    setSelectedRoles(Array.isArray(user.roles) ? user.roles.map((r) => r.toUpperCase()) : [])
-    setSelectedStatus(user.status || 'ACTIVE')
-    setStatusReason('')
-    setCopiedId(false)
-  }
-
-  const handleCloseModal = () => {
-    setSelectedUser(null)
-    setIsSubmitting(false)
-    setCopiedId(false)
-  }
-
-  // Close modal on Escape key
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && selectedUser) {
-        handleCloseModal()
-      }
-    }
-    window.addEventListener('keydown', handleKeyDown)
-    return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [selectedUser])
-
-  // Toggle role in modal
-  const handleToggleRole = (roleCode: string) => {
-    const code = roleCode.toUpperCase()
-    setSelectedRoles((prev) =>
-      prev.includes(code) ? prev.filter((r) => r !== code) : [...prev, code]
-    )
-  }
-
-  // Handle Save User Changes
-  const handleSaveUser = async () => {
-    if (!selectedUser) return
-    if (selectedRoles.length === 0) {
-      toast.warning('Người dùng phải có ít nhất 1 vai trò')
-      return
-    }
-
-    setIsSubmitting(true)
-    try {
-      const originalRoles = (selectedUser.roles || []).map((r) => r.toUpperCase())
-      const newRoles = selectedRoles.map((r) => r.toUpperCase())
-
-      // 1. Assign added roles
-      const rolesToAdd = newRoles.filter((r) => !originalRoles.includes(r))
-      for (const r of rolesToAdd) {
-        await userService.assignRole(selectedUser.id, { roleCode: r, isActive: true })
-      }
-
-      // 2. Revoke removed roles
-      const rolesToRemove = originalRoles.filter((r) => !newRoles.includes(r))
-      for (const r of rolesToRemove) {
-        await userService.assignRole(selectedUser.id, { roleCode: r, isActive: false })
-      }
-
-      // 3. Update status if changed
-      if (selectedStatus !== selectedUser.status) {
-        await userService.updateStatus(selectedUser.id, {
-          status: selectedStatus,
-          reason: statusReason.trim() || 'Admin cập nhật trạng thái từ Ops Portal',
-        })
-      }
-
-      toast.success(`Cập nhật tài khoản ${selectedUser.full_name || selectedUser.email} thành công`)
-      handleCloseModal()
-      fetchUsers()
-    } catch (err: any) {
-      console.error('Failed to update user:', err)
-      toast.error(err?.message || 'Không thể cập nhật người dùng trên máy chủ')
-    } finally {
-      setIsSubmitting(false)
-    }
-  }
 
   // Fetch low-reliability users
   const fetchLowUsers = useCallback(async () => {
@@ -384,7 +300,7 @@ export default function UsersPage() {
       })
       setBanWavePreview(res)
     } catch (err: any) {
-      toast.error(err?.message || 'Không thể kiểm tra trước danh sách cấm hàng loạt')
+      toast.error(err?.message || 'Không thể kiểm tra trước danh sách khóa hàng loạt')
     } finally {
       setIsBanWavePreviewing(false)
     }
@@ -400,12 +316,12 @@ export default function UsersPage() {
         reason: banWaveReason.trim() || 'Điểm uy tín dưới ngưỡng cho phép',
         dryRun: false,
       })
-      toast.success(`Đã cấm ${res.bannedCount} tài khoản thành công`)
+      toast.success(`Đã khóa ${res.bannedCount} tài khoản thành công`)
       setIsBanWaveModalOpen(false)
       fetchLowUsers()
       fetchUsers()
     } catch (err: any) {
-      toast.error(err?.message || 'Không thể thực hiện cấm hàng loạt')
+      toast.error(err?.message || 'Không thể thực hiện khóa hàng loạt')
     } finally {
       setIsBanWaveExecuting(false)
     }
@@ -419,12 +335,12 @@ export default function UsersPage() {
         status: 'BANNED',
         reason: singleBanReason.trim() || 'Điểm uy tín dưới ngưỡng cho phép',
       })
-      toast.success(`Đã cấm tài khoản ${banTargetUser.fullName || banTargetUser.email}`)
+      toast.success(`Đã khóa tài khoản ${banTargetUser.fullName || banTargetUser.email}`)
       setBanTargetUser(null)
       fetchLowUsers()
       fetchUsers()
     } catch (err: any) {
-      toast.error(err?.message || 'Không thể cấm tài khoản này')
+      toast.error(err?.message || 'Không thể khóa tài khoản này')
     } finally {
       setIsSingleBanning(false)
     }
@@ -441,15 +357,15 @@ export default function UsersPage() {
             disabled={activeTab === 'all' ? isLoading : isLowLoading}
             onClick={() => {
               if (activeTab === 'all') {
-                fetchUsers()
+                fetchUsers(true)
               } else {
                 fetchLowUsers()
               }
             }}
-            className="p-2 border border-neutral-200 dark:border-white/15 bg-white dark:bg-white/5 hover:bg-neutral-50 dark:hover:bg-white/10 text-neutral-700 dark:text-neutral-200 rounded-xl transition-colors cursor-pointer shrink-0 disabled:opacity-50"
-            title="Làm mới danh sách"
+            className="inline-flex items-center gap-2 px-3.5 py-2 text-xs sm:text-sm font-semibold text-gray-700 dark:text-gray-300 bg-white dark:bg-[#071317] border border-[#E8E4E3] dark:border-white/10 hover:bg-gray-50 dark:hover:bg-white/5 rounded-xl transition-all cursor-pointer disabled:opacity-50"
           >
-            <ArrowsClockwise size={16} weight="bold" className={(activeTab === 'all' ? isLoading : isLowLoading) ? 'animate-spin' : ''} />
+            <ArrowsClockwise size={16} className={(activeTab === 'all' ? isLoading : isLowLoading) ? 'animate-spin' : ''} />
+            <span>{t('common.refresh', 'Làm mới')}</span>
           </button>
         }
       />
@@ -485,7 +401,18 @@ export default function UsersPage() {
           <DataFilterBar
             searchQuery={searchTerm}
             onSearchChange={setSearchTerm}
-            searchPlaceholder="Tìm theo tên, email, SĐT..."
+            searchPlaceholder="Tìm theo tên hoặc email..."
+            sortOptions={[
+              { id: 'createdAt_desc', label: 'Mới nhất' },
+              { id: 'createdAt_asc', label: 'Cũ nhất' },
+              { id: 'fullName_asc', label: 'Tên A–Z' },
+              { id: 'fullName_desc', label: 'Tên Z–A' },
+            ]}
+            selectedSort={sortOption}
+            onSelectSort={(val) => {
+              setSortOption(val as 'createdAt_desc' | 'createdAt_asc' | 'fullName_asc' | 'fullName_desc')
+              setCurrentPage(1)
+            }}
           >
             {/* Role Filter */}
             <CustomSelect
@@ -515,10 +442,10 @@ export default function UsersPage() {
               }}
               size="sm"
               options={[
-                { value: 'all', label: 'Tất cả trạng thái' },
                 { value: 'ACTIVE', label: 'Hoạt động' },
                 { value: 'SUSPENDED', label: 'Tạm khóa' },
-                { value: 'BANNED', label: 'Đã cấm' },
+                { value: 'BANNED', label: 'Đã khóa' },
+                { value: 'all', label: 'Tất cả trạng thái' },
               ]}
               className="w-full sm:w-44"
             />
@@ -533,17 +460,20 @@ export default function UsersPage() {
                     <th className="py-3 px-3 font-semibold w-14 text-center">Hình ảnh</th>
                     <th className="py-3 px-4 font-semibold">Người dùng</th>
                     <th className="py-3 px-4 font-semibold">Mã ID</th>
-                    <th className="py-3 px-4 font-semibold">Số điện thoại</th>
                     <th className="py-3 px-4 font-semibold">Vai trò</th>
                     <th className="py-3 px-4 font-semibold">Trạng thái</th>
                     <th className="py-3 px-4 font-semibold">Ngày tham gia</th>
                     <th className="py-3 px-4 font-semibold text-center">Chi tiết</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-gray-100 dark:divide-white/5">
-                  {isLoading ? (
+                <tbody
+                  className={`divide-y divide-gray-100 dark:divide-white/5 transition-opacity ${
+                    isLoading && users.length > 0 ? 'opacity-60 pointer-events-none' : ''
+                  }`}
+                >
+                  {isLoading && users.length === 0 ? (
                     <tr>
-                      <td colSpan={8} className="py-12 text-center text-gray-400 font-medium">
+                      <td colSpan={7} className="py-12 text-center text-gray-400 font-medium">
                         <div className="inline-flex items-center gap-2 text-neutral-500">
                           <CircleNotch size={18} className="animate-spin text-[#007b8b] dark:text-[#00c4de]" />
                           <span>Đang tải danh sách người dùng từ hệ thống...</span>
@@ -551,18 +481,21 @@ export default function UsersPage() {
                       </td>
                     </tr>
                   ) : users.length === 0 ? (
-                    <tr>
-                      <td colSpan={8} className="py-12 text-center text-gray-500 dark:text-gray-400">
-                        <div className="space-y-1">
-                          <p className="font-semibold text-sm text-gray-700 dark:text-gray-300">
-                            Không tìm thấy người dùng nào
-                          </p>
-                          <p className="text-xs text-gray-400">
-                            Thử điều chỉnh từ khóa tìm kiếm hoặc bộ lọc vai trò/trạng thái.
-                          </p>
-                        </div>
-                      </td>
-                    </tr>
+                    <TableEmptyRow
+                      colSpan={7}
+                      hasFilter={
+                        roleFilter !== 'all' ||
+                        statusFilter !== 'ACTIVE' ||
+                        Boolean(debouncedSearch.trim())
+                      }
+                      onReset={() => {
+                        setSearchTerm('')
+                        setDebouncedSearch('')
+                        setRoleFilter('all')
+                        setStatusFilter('ACTIVE')
+                        setCurrentPage(1)
+                      }}
+                    />
                   ) : (
                     users.map((u) => {
                       const statusMeta = getStatusMeta(u.status)
@@ -570,7 +503,7 @@ export default function UsersPage() {
                       return (
                         <tr
                           key={u.id}
-                          onClick={() => handleOpenModal(u)}
+                          onClick={() => navigate(`/users/${u.id}`, { state: { user: u, backTo: '/users' } })}
                           className="hover:bg-neutral-50/80 dark:hover:bg-white/[0.03] transition-colors cursor-pointer group"
                         >
                           {/* Cột hình ảnh kế bên cột Người dùng */}
@@ -595,12 +528,7 @@ export default function UsersPage() {
                             <span className="group-hover:underline">#{u.id.slice(0, 8)}</span>
                           </td>
 
-                          {/* 3. Số điện thoại */}
-                          <td className="py-3.5 px-4 font-mono text-gray-700 dark:text-gray-300">
-                            {u.phone || '—'}
-                          </td>
-
-                          {/* 4. Vai trò: Chuỗi văn bản thuần ngăn cách bằng dấu phẩy */}
+                          {/* 3. Vai trò: Chuỗi văn bản thuần ngăn cách bằng dấu phẩy */}
                           <td className="py-3.5 px-4 text-xs">
                             {u.roles && u.roles.length > 0 ? (
                               u.roles.map((r, i) => {
@@ -641,7 +569,7 @@ export default function UsersPage() {
                               type="button"
                               onClick={(e) => {
                                 e.stopPropagation()
-                                handleOpenModal(u)
+                                navigate(`/users/${u.id}`, { state: { user: u, backTo: '/users' } })
                               }}
                               className="px-3 py-1 rounded-lg text-xs font-semibold bg-gray-100 hover:bg-[#007b8b] hover:text-white dark:bg-white/10 dark:hover:bg-[#00c4de] dark:hover:text-black transition-all cursor-pointer"
                             >
@@ -667,7 +595,7 @@ export default function UsersPage() {
                   setPageSize(newSize)
                   setCurrentPage(1)
                 }}
-                pageSizeOptions={[5, 10, 20, 50]}
+                pageSizeOptions={STANDARD_PAGE_SIZE_OPTIONS}
               />
             </div>
           </div>
@@ -723,7 +651,7 @@ export default function UsersPage() {
               onClick={handleOpenBanWave}
               className="px-4 py-2 text-xs font-bold bg-red-600 hover:bg-red-700 text-white rounded-xl shadow-xs transition-colors cursor-pointer"
             >
-              Cấm hàng loạt
+              Khóa hàng loạt
             </button>
           </div>
 
@@ -753,16 +681,26 @@ export default function UsersPage() {
                       </td>
                     </tr>
                   ) : lowUsers.length === 0 ? (
-                    <tr>
-                      <td colSpan={7} className="py-12 text-center text-gray-500 dark:text-gray-400">
-                        <p className="font-semibold text-sm text-gray-700 dark:text-gray-300">
-                          Không có tài khoản nào có điểm uy tín dưới ngưỡng này
-                        </p>
-                      </td>
-                    </tr>
+                    <TableEmptyRow
+                      colSpan={7}
+                      hasFilter={thresholdInput !== 50 || minReviewsInput !== 1}
+                      onReset={() => {
+                        setThresholdInput(50)
+                        setMinReviewsInput(1)
+                        setLowCurrentPage(1)
+                      }}
+                    />
                   ) : (
                     lowUsers.map((u) => (
-                      <tr key={u.id} className="hover:bg-neutral-50/80 dark:hover:bg-white/[0.03] transition-colors">
+                      <tr
+                        key={u.id}
+                        onClick={() =>
+                          navigate(`/users/${u.id}`, {
+                            state: { backTo: '/users?tab=low_reliability' },
+                          })
+                        }
+                        className="hover:bg-neutral-50/80 dark:hover:bg-white/[0.03] transition-colors cursor-pointer group"
+                      >
                         <td className="py-3.5 px-4">
                           <div className="space-y-0.5">
                             <p className="font-semibold text-gray-900 dark:text-gray-100">
@@ -774,7 +712,7 @@ export default function UsersPage() {
                           </div>
                         </td>
                         <td className="py-3.5 px-4 font-mono font-semibold text-[#007b8b] dark:text-[#00c4de]">
-                          #{u.id.slice(0, 8)}
+                          <span className="group-hover:underline">#{u.id.slice(0, 8)}</span>
                         </td>
                         <td className="py-3.5 px-4 font-mono font-bold text-red-600 dark:text-red-400">
                           {u.reliabilityScore}%
@@ -801,13 +739,14 @@ export default function UsersPage() {
                         <td className="py-3.5 px-4 text-center">
                           <button
                             type="button"
-                            onClick={() => {
+                            onClick={(e) => {
+                              e.stopPropagation()
                               setBanTargetUser(u)
                               setSingleBanReason('Điểm uy tín dưới ngưỡng cho phép')
                             }}
                             className="px-3 py-1 rounded-lg text-xs font-semibold text-red-600 hover:text-white hover:bg-red-600 dark:text-red-400 dark:hover:bg-red-600 dark:hover:text-white border border-red-200 dark:border-red-900/40 transition-colors cursor-pointer"
                           >
-                            Cấm
+                            Khóa tài khoản
                           </button>
                         </td>
                       </tr>
@@ -827,7 +766,7 @@ export default function UsersPage() {
                   setLowPageSize(newSize)
                   setLowCurrentPage(1)
                 }}
-                pageSizeOptions={[5, 10, 20, 50]}
+                pageSizeOptions={STANDARD_PAGE_SIZE_OPTIONS}
               />
             </div>
           </div>
@@ -847,7 +786,7 @@ export default function UsersPage() {
             >
               <div className="flex items-center justify-between px-5 py-3.5 border-b border-gray-200 dark:border-white/10 bg-gray-50/60 dark:bg-white/[0.02] shrink-0">
                 <span className="font-bold text-sm text-gray-900 dark:text-white">
-                  Cấm tài khoản hàng loạt
+                  Khóa tài khoản hàng loạt
                 </span>
                 <button
                   type="button"
@@ -863,16 +802,16 @@ export default function UsersPage() {
                 {isBanWavePreviewing ? (
                   <div className="py-8 text-center text-gray-500">
                     <CircleNotch size={24} className="animate-spin mx-auto mb-2 text-[#007b8b] dark:text-[#00c4de]" />
-                    <p>Đang kiểm tra danh sách tài khoản cần cấm...</p>
+                    <p>Đang kiểm tra danh sách tài khoản cần khóa...</p>
                   </div>
                 ) : (
                   <>
                     <div className="p-3.5 rounded-xl border border-amber-200/80 dark:border-amber-500/20 bg-amber-50/50 dark:bg-amber-500/5 space-y-1">
                       <p className="font-semibold text-amber-900 dark:text-amber-200 text-xs">
-                        Có {banWavePreview?.matchedCount || 0} tài khoản có điểm uy tín dưới {thresholdInput}% sẽ bị cấm.
+                        Có {banWavePreview?.matchedCount || 0} tài khoản có điểm uy tín dưới {thresholdInput}% sẽ bị khóa.
                       </p>
                       <p className="text-[11px] text-amber-700/80 dark:text-amber-300/70">
-                        Thao tác này sẽ chuyển trạng thái của toàn bộ tài khoản đủ điều kiện sang Đã cấm và thu hồi quyền đánh giá.
+                        Thao tác này sẽ chuyển trạng thái của toàn bộ tài khoản đủ điều kiện sang Đã khóa và thu hồi quyền đánh giá.
                       </p>
                     </div>
 
@@ -903,13 +842,13 @@ export default function UsersPage() {
 
                     <div className="space-y-1.5">
                       <label className="block font-bold text-gray-900 dark:text-white">
-                        Lý do cấm
+                        Lý do khóa tài khoản
                       </label>
                       <input
                         type="text"
                         value={banWaveReason}
                         onChange={(e) => setBanWaveReason(e.target.value)}
-                        placeholder="Nhập lý do cấm..."
+                        placeholder="Nhập lý do khóa tài khoản..."
                         className="w-full px-3 py-2 rounded-lg border border-gray-200 dark:border-white/15 bg-white dark:bg-white/5 text-xs text-gray-900 dark:text-white placeholder-gray-400 focus:outline-hidden focus:ring-1 focus:ring-[#007b8b]"
                       />
                     </div>
@@ -932,7 +871,7 @@ export default function UsersPage() {
                   onClick={handleConfirmBanWave}
                   className="px-5 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white font-semibold shadow-xs transition-colors cursor-pointer disabled:opacity-50"
                 >
-                  {isBanWaveExecuting ? 'Đang thực hiện...' : 'Xác nhận cấm'}
+                  {isBanWaveExecuting ? 'Đang thực hiện...' : 'Xác nhận khóa'}
                 </button>
               </div>
             </div>
@@ -953,7 +892,7 @@ export default function UsersPage() {
             >
               <div className="flex items-center justify-between px-5 py-3.5 border-b border-gray-200 dark:border-white/10 bg-gray-50/60 dark:bg-white/[0.02] shrink-0">
                 <span className="font-bold text-sm text-gray-900 dark:text-white">
-                  Cấm tài khoản
+                  Khóa tài khoản
                 </span>
                 <button
                   type="button"
@@ -967,12 +906,12 @@ export default function UsersPage() {
 
               <div className="p-5 space-y-4 text-xs">
                 <p>
-                  Bạn có chắc muốn cấm tài khoản <span className="font-bold text-gray-900 dark:text-white">{banTargetUser.fullName || banTargetUser.email}</span> không?
+                  Bạn có chắc muốn khóa tài khoản <span className="font-bold text-gray-900 dark:text-white">{banTargetUser.fullName || banTargetUser.email}</span> không?
                 </p>
 
                 <div className="space-y-1.5">
                   <label className="block font-bold text-gray-900 dark:text-white">
-                    Lý do cấm
+                    Lý do khóa tài khoản
                   </label>
                   <input
                     type="text"
@@ -998,205 +937,7 @@ export default function UsersPage() {
                   onClick={handleConfirmSingleBan}
                   className="px-5 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white font-semibold shadow-xs transition-colors cursor-pointer disabled:opacity-50"
                 >
-                  {isSingleBanning ? 'Đang thực hiện...' : 'Xác nhận cấm'}
-                </button>
-              </div>
-            </div>
-          </div>
-        </ModalPortal>
-      )}
-
-      {/* ─── SIMPLE & CLEAN USER DETAIL & EDIT MODAL (Identical style to /escalations & catalog) ───────────────────── */}
-      {selectedUser && (
-        <ModalPortal>
-          <div
-            className="fixed inset-0 z-[100] bg-black/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5 overflow-y-auto animate-in fade-in duration-200"
-            onClick={handleCloseModal}
-          >
-            <div
-              className="bg-white dark:bg-[#0A171C] border border-gray-200 dark:border-white/15 rounded-2xl max-w-[560px] w-full shadow-2xl animate-in zoom-in-95 my-auto max-h-[92vh] flex flex-col overflow-hidden text-xs text-gray-800 dark:text-gray-200"
-              onClick={(e) => e.stopPropagation()}
-            >
-              {/* Modal Header */}
-              <div className="flex items-center justify-between px-5 py-3.5 border-b border-gray-200 dark:border-white/10 bg-gray-50/60 dark:bg-white/[0.02] shrink-0">
-                <div className="flex items-center gap-2 min-w-0">
-                  <span className="font-bold text-sm text-gray-900 dark:text-white truncate">
-                    {selectedUser.full_name || selectedUser.email}
-                  </span>
-                  <span className="text-gray-300 dark:text-gray-600">•</span>
-                  <span className={`font-medium text-xs whitespace-nowrap ${getStatusMeta(selectedUser.status).textColor}`}>
-                    {getStatusMeta(selectedUser.status).label}
-                  </span>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={handleCloseModal}
-                  className="w-8 h-8 rounded-lg flex items-center justify-center text-gray-400 hover:text-gray-700 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-white/10 transition-colors cursor-pointer shrink-0 ml-2"
-                  title="Đóng (Esc)"
-                >
-                  <X size={18} weight="bold" />
-                </button>
-              </div>
-
-              {/* Modal Body */}
-              <div className="p-5 space-y-4 overflow-y-auto text-xs">
-                {/* 1. Profile Card */}
-                <div className="flex items-center gap-3.5 p-3.5 rounded-xl border border-gray-200/80 dark:border-white/10 bg-gray-50/50 dark:bg-white/[0.02]">
-                  <UserAvatar url={selectedUser.avatar_url} name={selectedUser.full_name} size="md" />
-                  <div className="min-w-0 flex-1">
-                    <h4 className="text-sm font-bold text-gray-900 dark:text-white truncate">
-                      {selectedUser.full_name || 'Chưa đặt tên'}
-                    </h4>
-                    <p className="text-xs text-gray-500 dark:text-gray-400 font-mono truncate">
-                      {selectedUser.email}
-                    </p>
-                  </div>
-                </div>
-
-                {/* 2. Key-Value Info Card (Full ID shown cleanly) */}
-                <div className="rounded-xl border border-gray-200/80 dark:border-white/10 bg-gray-50/50 dark:bg-white/[0.02] divide-y divide-gray-200/60 dark:divide-white/5">
-                  <div className="flex items-center justify-between py-2 px-3.5">
-                    <span className="text-gray-500 dark:text-gray-400">Mã người dùng</span>
-                    <div className="flex items-center gap-1.5 font-mono text-gray-800 dark:text-gray-200">
-                      <span className="select-all break-all">{selectedUser.id}</span>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          navigator.clipboard.writeText(selectedUser.id)
-                          setCopiedId(true)
-                          setTimeout(() => setCopiedId(false), 2000)
-                        }}
-                        className="text-gray-400 hover:text-gray-700 dark:hover:text-white cursor-pointer"
-                        title="Sao chép UUID"
-                      >
-                        {copiedId ? <Check size={12} className="text-emerald-500" /> : <Copy size={12} />}
-                      </button>
-                    </div>
-                  </div>
-
-                  <div className="flex items-center justify-between py-2 px-3.5">
-                    <span className="text-gray-500 dark:text-gray-400">Số điện thoại</span>
-                    <span className="font-mono text-gray-800 dark:text-gray-200">{selectedUser.phone || '—'}</span>
-                  </div>
-
-                  <div className="flex items-center justify-between py-2 px-3.5">
-                    <span className="text-gray-500 dark:text-gray-400">Ngày tạo</span>
-                    <span className="font-mono text-gray-800 dark:text-gray-200">{formatFullDateTime(selectedUser.created_at)}</span>
-                  </div>
-
-                  {selectedUser.updated_at && (
-                    <div className="flex items-center justify-between py-2 px-3.5">
-                      <span className="text-gray-500 dark:text-gray-400">Cập nhật lần cuối</span>
-                      <span className="font-mono text-gray-800 dark:text-gray-200">{formatFullDateTime(selectedUser.updated_at)}</span>
-                    </div>
-                  )}
-                </div>
-
-                {/* 3. Vai trò */}
-                <div className="space-y-1.5">
-                  <label className="block text-xs font-bold text-gray-900 dark:text-white">
-                    Vai trò
-                  </label>
-                  <div className="grid grid-cols-2 sm:grid-cols-5 gap-1.5">
-                    {SYSTEM_ROLES.map((r) => {
-                      const isSelected = selectedRoles.includes(r.code)
-                      return (
-                        <button
-                          key={r.code}
-                          type="button"
-                          onClick={() => handleToggleRole(r.code)}
-                          className={`py-2 px-2 rounded-lg border text-xs font-semibold transition-all cursor-pointer text-center ${isSelected
-                            ? 'bg-[#007b8b] text-white border-[#007b8b] dark:bg-[#00c4de] dark:text-black dark:border-[#00c4de] shadow-xs'
-                            : 'bg-white dark:bg-black/30 border-gray-200 dark:border-white/10 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-white/5'
-                            }`}
-                        >
-                          {r.label}
-                        </button>
-                      )
-                    })}
-                  </div>
-                </div>
-
-                {/* 4. Trạng thái */}
-                <div className="space-y-1.5">
-                  <label className="block text-xs font-bold text-gray-900 dark:text-white">
-                    Trạng thái
-                  </label>
-                  <div className="grid grid-cols-3 gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => setSelectedStatus('ACTIVE')}
-                      className={`py-2 px-2 rounded-lg border text-xs font-semibold transition-all cursor-pointer text-center ${selectedStatus === 'ACTIVE'
-                        ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs'
-                        : 'bg-white dark:bg-black/30 border-gray-200 dark:border-white/10 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-white/5'
-                        }`}
-                    >
-                      Hoạt động
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setSelectedStatus('SUSPENDED')}
-                      className={`py-2 px-2 rounded-lg border text-xs font-semibold transition-all cursor-pointer text-center ${selectedStatus === 'SUSPENDED'
-                        ? 'bg-amber-600 text-white border-amber-600 shadow-xs'
-                        : 'bg-white dark:bg-black/30 border-gray-200 dark:border-white/10 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-white/5'
-                        }`}
-                    >
-                      Tạm khóa
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setSelectedStatus('BANNED')}
-                      className={`py-2 px-2 rounded-lg border text-xs font-semibold transition-all cursor-pointer text-center ${selectedStatus === 'BANNED'
-                        ? 'bg-red-600 text-white border-red-600 shadow-xs'
-                        : 'bg-white dark:bg-black/30 border-gray-200 dark:border-white/10 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-white/5'
-                        }`}
-                    >
-                      Đã cấm
-                    </button>
-                  </div>
-
-                  {selectedStatus !== selectedUser.status && (selectedStatus === 'SUSPENDED' || selectedStatus === 'BANNED') && (
-                    <div className="space-y-1 pt-1 animate-in fade-in duration-150">
-                      <label className="text-[11px] text-gray-500">
-                        Lý do thay đổi trạng thái
-                      </label>
-                      <input
-                        type="text"
-                        value={statusReason}
-                        onChange={(e) => setStatusReason(e.target.value)}
-                        placeholder="Nhập lý do..."
-                        className="w-full px-3 py-1.5 rounded-lg border border-gray-200 dark:border-white/15 bg-white dark:bg-white/5 text-xs text-gray-900 dark:text-white placeholder-gray-400 focus:outline-hidden focus:ring-1 focus:ring-[#007b8b]"
-                      />
-                    </div>
-                  )}
-                </div>
-              </div>
-
-              {/* Modal Footer */}
-              <div className="flex items-center justify-end gap-2.5 px-5 py-3 border-t border-gray-200 dark:border-white/10 bg-gray-50/60 dark:bg-white/[0.02] shrink-0">
-                <button
-                  type="button"
-                  disabled={isSubmitting}
-                  onClick={handleCloseModal}
-                  className="px-4 py-2 rounded-xl border border-gray-200 dark:border-white/15 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-white/5 font-semibold transition-colors cursor-pointer disabled:opacity-50"
-                >
-                  Hủy
-                </button>
-                <button
-                  type="button"
-                  disabled={isSubmitting}
-                  onClick={handleSaveUser}
-                  className="inline-flex items-center gap-2 px-5 py-2 rounded-xl bg-[#007b8b] hover:bg-[#00606d] text-white font-semibold shadow-xs transition-colors cursor-pointer disabled:opacity-50"
-                >
-                  {isSubmitting ? (
-                    <>
-                      <CircleNotch size={14} className="animate-spin" />
-                      <span>Đang lưu...</span>
-                    </>
-                  ) : (
-                    <span>Lưu thay đổi</span>
-                  )}
+                  {isSingleBanning ? 'Đang thực hiện...' : 'Xác nhận khóa'}
                 </button>
               </div>
             </div>

@@ -27,6 +27,9 @@ import {
   CircleNotch,
   X,
 } from '@phosphor-icons/react'
+import { HardDeleteSignTypeSection } from './components/HardDeleteSignTypeSection'
+import { HardDeleteModelVersionSection } from './components/HardDeleteModelVersionSection'
+import { DemoSignsMapSection } from './components/DemoSignsMapSection'
 
 interface SwitchDisplayMeta {
   titleVi: string
@@ -1297,25 +1300,17 @@ export default function SystemSettingsPage() {
               </div>
             </div>
           ) : !consensusLoaded && consensusError ? (
-            <div className="p-8 text-center space-y-3 max-w-md mx-auto my-12 bg-red-50/50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/20 rounded-2xl">
-              <div className="w-10 h-10 mx-auto rounded-full bg-red-100 dark:bg-red-500/20 flex items-center justify-center text-red-600 dark:text-red-400 font-bold text-base">
-                !
-              </div>
-              <h3 className="text-sm font-bold text-gray-900 dark:text-white">
-                {isEn ? 'Failed to load consensus configuration' : 'Không thể tải cấu hình độ đồng thuận'}
-              </h3>
-              <p className="text-xs text-gray-500 dark:text-gray-400">
-                {consensusError}
+            <div className="py-14 px-6 flex flex-col items-center justify-center text-center gap-4">
+              <p className="text-sm font-medium text-gray-700 dark:text-gray-300">
+                {isEn ? 'Unable to load consensus configuration' : 'Không thể tải cấu hình độ đồng thuận'}
               </p>
-              <div className="pt-2 flex items-center justify-center">
-                <button
-                  type="button"
-                  onClick={reloadConsensus}
-                  className="px-4 py-2 rounded-xl text-xs font-bold bg-[#007b8b] hover:bg-[#00606d] text-white transition-colors cursor-pointer"
-                >
-                  {isEn ? 'Retry' : 'Thử lại'}
-                </button>
-              </div>
+              <button
+                type="button"
+                onClick={reloadConsensus}
+                className="px-4 py-2 rounded-xl text-xs font-semibold bg-[#007b8b] hover:bg-[#00606d] text-white shadow-2xs transition-colors cursor-pointer"
+              >
+                {isEn ? 'Retry' : 'Thử lại'}
+              </button>
             </div>
           ) : (
             <form onSubmit={handleSaveConsensus} className="space-y-6">
@@ -2177,6 +2172,14 @@ export default function SystemSettingsPage() {
           </div>
         )}
       </div>
+
+      {activeTab === 'demo_mode' && (
+        <div className="space-y-6">
+          <HardDeleteSignTypeSection isEn={isEn} />
+          <HardDeleteModelVersionSection isEn={isEn} />
+          <DemoSignsMapSection isEn={isEn} />
+        </div>
+      )}
 
       {/* ─── Modal: Cập nhật tham số ─── */}
       {isParamModalOpen && editingParam && (

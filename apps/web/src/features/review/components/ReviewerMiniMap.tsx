@@ -1,16 +1,12 @@
 import { useEffect, useRef, useState, useCallback } from 'react'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
-import { Crosshair, Minus, Plus, Stack } from '@phosphor-icons/react'
+import { Crosshair, Minus, Plus } from '@phosphor-icons/react'
 import { useTheme } from '@/context/ThemeContext'
-import { setupLeafletDefaultIcons } from '@shared/map'
+import { createTileLayer, setupLeafletDefaultIcons, updateVectorTileStyle } from '@shared/map'
 
 // Initialize default Leaflet marker assets safely (no external CDN dependency)
 setupLeafletDefaultIcons()
-
-const ESRI_TILE_URL =
-  'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}'
-const OSM_TILE_URL = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'
 
 export interface ReviewerMiniMapProps {
   lat: number
@@ -70,10 +66,11 @@ export function ReviewerMiniMap({
   const { isDark } = useTheme()
   const mapContainerRef = useRef<HTMLDivElement>(null)
   const mapInstanceRef = useRef<L.Map | null>(null)
-  const tileLayerRef = useRef<L.TileLayer | null>(null)
+  const tileLayerRef = useRef<L.MaplibreGL | null>(null)
+  const prevTileStyleRef = useRef<{ tileMode: 'esri' | 'osm'; isDark: boolean } | null>(null)
   const pinMarkerRef = useRef<L.Marker | null>(null)
 
-  const [tileMode, setTileMode] = useState<'esri' | 'osm'>('esri')
+  const [tileMode] = useState<'esri' | 'osm'>('esri')
 
   // Initialize Map
   useEffect(() => {
@@ -91,11 +88,7 @@ export function ReviewerMiniMap({
       doubleClickZoom: true,
     })
 
-    const initialTile = L.tileLayer(ESRI_TILE_URL, {
-      maxZoom: 19,
-      attribution: 'Tiles &copy; Esri &mdash; Source: Esri, USGS',
-      className: isDark ? 'dark-tiles' : '',
-    }).addTo(map)
+    const initialTile = createTileLayer(tileMode, { isDark }).addTo(map)
     tileLayerRef.current = initialTile
 
     // Add Map Pin
@@ -124,39 +117,18 @@ export function ReviewerMiniMap({
     }
   }, [])
 
-  // Switch Tile Layer (Esri vs OSM)
+  // Switch Tile Layer & Dark Mode (Vector Style)
   useEffect(() => {
-    if (!mapInstanceRef.current || !tileLayerRef.current) return
-
-    mapInstanceRef.current.removeLayer(tileLayerRef.current)
-
-    const newUrl = tileMode === 'osm' ? OSM_TILE_URL : ESRI_TILE_URL
-    const newAttribution =
-      tileMode === 'osm'
-        ? '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
-        : 'Tiles &copy; Esri &mdash; Source: Esri, USGS'
-
-    const newLayer = L.tileLayer(newUrl, {
-      attribution: newAttribution,
-      maxZoom: 19,
-      className: isDark ? 'dark-tiles' : '',
-    }).addTo(mapInstanceRef.current)
-
-    tileLayerRef.current = newLayer
-  }, [tileMode])
-
-  // Synchronize Dark Mode filter on map tiles
-  useEffect(() => {
-    if (!tileLayerRef.current) return
-    const container = tileLayerRef.current.getContainer()
-    if (container) {
-      if (isDark) {
-        container.classList.add('dark-tiles')
-      } else {
-        container.classList.remove('dark-tiles')
-      }
+    if (
+      prevTileStyleRef.current === null ||
+      (prevTileStyleRef.current.tileMode === tileMode && prevTileStyleRef.current.isDark === isDark)
+    ) {
+      prevTileStyleRef.current = { tileMode, isDark }
+      return
     }
-  }, [isDark])
+    prevTileStyleRef.current = { tileMode, isDark }
+    updateVectorTileStyle(tileLayerRef.current, tileMode, isDark)
+  }, [tileMode, isDark])
 
   const isInitialMount = useRef(true)
   const prevCoordsRef = useRef<{ lat: number; lng: number } | null>(null)
@@ -232,10 +204,6 @@ export function ReviewerMiniMap({
     return () => clearTimeout(timer)
   }, [lat, lng, signCode, signName])
 
-  const handleToggleTileMode = useCallback(() => {
-    setTileMode((prev) => (prev === 'esri' ? 'osm' : 'esri'))
-  }, [])
-
   const handleZoomIn = useCallback(() => {
     mapInstanceRef.current?.zoomIn()
   }, [])
@@ -261,27 +229,6 @@ export function ReviewerMiniMap({
     >
       {/* Leaflet Canvas (isolate z-0 according to RULE.md) */}
       <div ref={mapContainerRef} className="w-full h-full z-0" />
-
-      {/* Top-Right: Map Layer Switcher (Pill Style, matching /product/map) */}
-      <div className="absolute top-3 right-3 z-[1000]">
-        <button
-          type="button"
-          onClick={handleToggleTileMode}
-          className={`flex items-center gap-2 px-3 py-1.5 rounded-xl border text-xs font-bold shadow-md hover:shadow-lg backdrop-blur-md transition-all cursor-pointer active:scale-95 ${
-            isDark
-              ? 'bg-[#071317]/90 hover:bg-[#0c1e24] text-gray-100 border-white/10'
-              : 'bg-white hover:bg-gray-50 text-gray-800 border-gray-200'
-          }`}
-          title={tileMode === 'esri' ? 'Chuyển sang OpenStreetMap' : 'Chuyển sang Esri Streets'}
-        >
-          <Stack
-            size={15}
-            weight="bold"
-            className="text-[#007b8b] dark:text-[#00c4de]"
-          />
-          <span>{tileMode === 'esri' ? 'Esri Streets' : 'OpenStreetMap'}</span>
-        </button>
-      </div>
 
       {/* Bottom-Right: Google Maps Control Stack (matching /product/map) */}
       <div className="absolute bottom-4 right-4 z-[1000] flex flex-col items-center gap-2 pointer-events-auto">

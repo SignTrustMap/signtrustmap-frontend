@@ -36,6 +36,7 @@ export interface CandidateLocationContextDto {
   displayLocation?: string
   nearbyRoad?: string | null
   direction?: number | null
+  cardinalDirection?: string | null
 }
 
 export interface ReviewCandidateDto {

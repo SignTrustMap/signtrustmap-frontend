@@ -1,10 +1,9 @@
 import { useState, useMemo, useCallback, useEffect } from 'react'
+import { useLocation, useSearchParams } from 'react-router-dom'
 import {
-  TrafficSignal,
   WarningCircle,
   ArrowClockwise,
   CircleNotch,
-  Plus,
 } from '@phosphor-icons/react'
 import { useTheme } from '@/context/ThemeContext'
 import { useTranslation } from 'react-i18next'
@@ -16,118 +15,148 @@ import {
 import { DataFilterBar } from '@/components/common/DataFilterBar'
 import { Pagination } from '@/components/common/Pagination'
 import { PageHeader } from '@/components/common/PageHeader'
-import { CatalogDetailModal, type CategoryMeta } from './components/CatalogDetailModal'
-import { ProposeSignModal } from './components/ProposeSignModal'
 import { CatalogGridView } from './components/CatalogGridView'
 import { resolveImageUrl } from '@/features/product/utils/signUrlHelpers'
+
+const PAGE_SIZE_OPTIONS = [6, 12, 24]
+const CATALOG_RETURN_STORAGE_KEY = 'stm_web_catalog_return'
+
+function parsePositiveInt(raw: string | null, fallback: number): number {
+  if (!raw) return fallback
+  const n = Number(raw)
+  return Number.isInteger(n) && n >= 1 ? n : fallback
+}
+
+function parsePageSize(raw: string | null): number {
+  const n = parsePositiveInt(raw, 6)
+  return PAGE_SIZE_OPTIONS.includes(n) ? n : 6
+}
 
 /**
  * Resolves visual badge styling for standard category codes.
  */
-function getCategoryBadgeMeta(code?: string): CategoryMeta {
-  const upper = (code || '').toUpperCase().trim()
+import { getCategoryBadgeMeta } from './categoryMeta'
 
-  switch (upper) {
-    case 'PROHIBITORY':
-      return {
-        label: 'Biển báo cấm',
-        badgeClass:
-          'bg-red-100 text-red-950 border-red-300 dark:bg-red-500/20 dark:text-red-300 dark:border-red-500/30',
-        dot: 'bg-red-500',
-      }
-    case 'WARNING':
-      return {
-        label: 'Biển báo nguy hiểm',
-        badgeClass:
-          'bg-amber-100 text-amber-950 border-amber-300 dark:bg-amber-500/20 dark:text-amber-300 dark:border-amber-500/30',
-        dot: 'bg-amber-500',
-      }
-    case 'MANDATORY':
-      return {
-        label: 'Biển báo hiệu lệnh',
-        badgeClass:
-          'bg-teal-100 text-teal-950 border-teal-300 dark:bg-teal-500/20 dark:text-teal-300 dark:border-teal-500/30',
-        dot: 'bg-teal-500',
-      }
-    case 'SPEED_LIMIT':
-      return {
-        label: 'Biển giới hạn tốc độ',
-        badgeClass:
-          'bg-purple-100 text-purple-950 border-purple-300 dark:bg-purple-500/20 dark:text-purple-300 dark:border-purple-500/30',
-        dot: 'bg-purple-500',
-      }
-    case 'INFORMATION':
-      return {
-        label: 'Biển chỉ dẫn',
-        badgeClass:
-          'bg-cyan-100 text-cyan-950 border-cyan-300 dark:bg-cyan-500/20 dark:text-cyan-300 dark:border-cyan-500/30',
-        dot: 'bg-cyan-500',
-      }
-    case 'TEMPORARY':
-      return {
-        label: 'Biển tạm thời',
-        badgeClass:
-          'bg-orange-100 text-orange-950 border-orange-300 dark:bg-orange-500/20 dark:text-orange-300 dark:border-orange-500/30',
-        dot: 'bg-orange-500',
-      }
-    default:
-      return {
-        label: code || 'Biển báo',
-        badgeClass:
-          'bg-gray-200 text-gray-900 border-gray-300 dark:bg-white/10 dark:text-white dark:border-white/20',
-        dot: 'bg-gray-400',
-      }
-  }
+function getSignDetailPath(sign: BackendCatalogSignType): string {
+  if (sign.id) return `/catalog/${sign.id}`
+  return `/catalog/${encodeURIComponent(sign.signCode)}`
 }
-
 
 /**
  * Public Traffic Sign Reference Catalog Page (Web Portal).
- * Renders ONLY the exact data structure returned by the NestJS Catalog API without synthetic fields.
+ * Syncs search, category, sort, and pagination state to URL query parameters.
  */
 export default function CatalogPage() {
   const { isDark } = useTheme()
   const { t, i18n } = useTranslation('common')
+  const isEnglish = i18n.language.startsWith('en')
+
+  const [searchParams, setSearchParams] = useSearchParams()
+  const location = useLocation()
+
+  const selectedCategory = searchParams.get('category') || 'all'
+  const debouncedSearch = (searchParams.get('q') || '').trim()
+  const sortBy: 'code' | 'name' = searchParams.get('sort') === 'name' ? 'name' : 'code'
+  const currentPage = parsePositiveInt(searchParams.get('page'), 1)
+  const pageSize = parsePageSize(searchParams.get('size'))
 
   const [signs, setSigns] = useState<BackendCatalogSignType[]>([])
   const [categories, setCategories] = useState<BackendSignCategory[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
 
-  const [selectedCategory, setSelectedCategory] = useState<string>('all')
-  const [searchQuery, setSearchQuery] = useState('')
-  const [debouncedSearch, setDebouncedSearch] = useState('')
+  const [searchQuery, setSearchQuery] = useState(() => searchParams.get('q') || '')
   const [isDebouncing, setIsDebouncing] = useState(false)
-  const [sortBy, setSortBy] = useState<'code' | 'name'>('code')
-  const [selectedSign, setSelectedSign] = useState<BackendCatalogSignType | null>(null)
 
-  const [currentPage, setCurrentPage] = useState(1)
-  const [pageSize, setPageSize] = useState(6)
+  useEffect(() => {
+    const urlQuery = searchParams.get('q') || ''
+    setSearchQuery((prev) => (prev.trim() === urlQuery.trim() ? prev : urlQuery))
+    setIsDebouncing(false)
+  }, [searchParams])
 
-  const [showProposalModal, setShowProposalModal] = useState(false)
+  const currentListUrl = `${location.pathname}${location.search}`
+  useEffect(() => {
+    try {
+      sessionStorage.setItem(CATALOG_RETURN_STORAGE_KEY, currentListUrl)
+    } catch {
+      // Ignore storage errors
+    }
+  }, [currentListUrl])
 
-  // Debounce search query to prevent jarring empty-state flicker during typing (especially with Vietnamese IME)
+  const updateQueryParams = useCallback(
+    (
+      updates: {
+        q?: string
+        category?: string
+        sort?: 'code' | 'name'
+        page?: number
+        size?: number
+      },
+      options?: { replace?: boolean }
+    ) => {
+      setSearchParams(
+        (prev) => {
+          const next = new URLSearchParams(prev)
+
+          if (updates.q !== undefined) {
+            const trimmed = updates.q.trim()
+            if (trimmed) next.set('q', trimmed)
+            else next.delete('q')
+          }
+
+          if (updates.category !== undefined) {
+            if (updates.category && updates.category !== 'all') next.set('category', updates.category)
+            else next.delete('category')
+          }
+
+          if (updates.sort !== undefined) {
+            if (updates.sort !== 'code') next.set('sort', updates.sort)
+            else next.delete('sort')
+          }
+
+          if (updates.page !== undefined) {
+            if (updates.page > 1) next.set('page', String(updates.page))
+            else next.delete('page')
+          }
+
+          if (updates.size !== undefined) {
+            if (updates.size !== 6 && PAGE_SIZE_OPTIONS.includes(updates.size)) {
+              next.set('size', String(updates.size))
+            } else {
+              next.delete('size')
+            }
+          }
+
+          return next
+        },
+        { replace: options?.replace ?? false }
+      )
+    },
+    [setSearchParams]
+  )
+
   useEffect(() => {
     const trimmed = searchQuery.trim()
-    if (!trimmed) {
-      setDebouncedSearch('')
+    if (trimmed === debouncedSearch) {
       setIsDebouncing(false)
       return
     }
+
+    if (!trimmed) {
+      setIsDebouncing(false)
+      updateQueryParams({ q: '', page: 1 }, { replace: true })
+      return
+    }
+
     setIsDebouncing(true)
     const timer = setTimeout(() => {
-      setDebouncedSearch(trimmed)
       setIsDebouncing(false)
-      setCurrentPage(1)
+      updateQueryParams({ q: trimmed, page: 1 }, { replace: true })
     }, 300)
+
     return () => clearTimeout(timer)
-  }, [searchQuery])
+  }, [searchQuery, debouncedSearch, updateQueryParams])
 
-  const isEnglish = i18n.language.startsWith('en')
-
-  /**
-   * Fetch official categories and all signs concurrently from backend API.
-   */
   const fetchCatalogData = useCallback(() => {
     setIsLoading(true)
     setErrorMsg(null)
@@ -176,7 +205,6 @@ export default function CatalogPage() {
     [isEnglish]
   )
 
-  // Filter Bar Category options constructed directly from backend categories
   const filterCategories = useMemo(() => {
     const list = [
       {
@@ -198,12 +226,11 @@ export default function CatalogPage() {
   }, [categories, signs, isEnglish, t])
 
   const filteredSigns = useMemo(() => {
+    const q = debouncedSearch.toLowerCase().trim()
     const list = signs.filter((sign) => {
-      // Filter by real backend categoryId
       const matchesCategory =
         selectedCategory === 'all' || sign.categoryId === Number(selectedCategory)
 
-      const q = debouncedSearch.toLowerCase().trim()
       const matchesQuery =
         !q ||
         sign.signCode.toLowerCase().includes(q) ||
@@ -218,14 +245,19 @@ export default function CatalogPage() {
       if (sortBy === 'name') {
         return getSignPrimaryName(a).localeCompare(getSignPrimaryName(b))
       }
-      return a.signCode.localeCompare(b.signCode)
+      return a.signCode.localeCompare(b.signCode, undefined, { numeric: true, sensitivity: 'base' })
     })
   }, [signs, selectedCategory, debouncedSearch, sortBy, getSignPrimaryName])
 
+  const effectivePage = useMemo(() => {
+    const totalPages = Math.max(1, Math.ceil(filteredSigns.length / pageSize))
+    return Math.min(currentPage, totalPages)
+  }, [currentPage, filteredSigns.length, pageSize])
+
   const paginatedSigns = useMemo(() => {
-    const start = (currentPage - 1) * pageSize
+    const start = (effectivePage - 1) * pageSize
     return filteredSigns.slice(start, start + pageSize)
-  }, [filteredSigns, currentPage, pageSize])
+  }, [filteredSigns, effectivePage, pageSize])
 
   return (
     <div
@@ -236,23 +268,22 @@ export default function CatalogPage() {
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 space-y-6">
         <PageHeader
           title={t('catalog.title')}
-          subtitle={t('catalog.subtitle')}
-          bordered
           actions={
             <div className="flex items-center gap-2.5">
               <button
                 type="button"
-                onClick={() => setShowProposalModal(true)}
-                className="h-10 inline-flex items-center gap-2 px-4 rounded-xl text-xs sm:text-sm font-bold bg-[#007b8b] hover:bg-[#00606d] text-white shadow-xs transition-all cursor-pointer shrink-0"
+                disabled={isLoading}
+                onClick={fetchCatalogData}
+                className="h-10 w-10 flex items-center justify-center border border-neutral-200 dark:border-white/15 bg-white dark:bg-white/5 hover:bg-neutral-50 dark:hover:bg-white/10 text-neutral-700 dark:text-neutral-200 rounded-xl transition-colors cursor-pointer shrink-0 disabled:opacity-50"
+                title={isEnglish ? 'Refresh catalog' : 'Làm mới danh mục'}
               >
-                <Plus size={16} weight="bold" />
-                <span>{t('catalog.btn_propose')}</span>
+                <ArrowClockwise size={16} weight="bold" className={isLoading ? 'animate-spin' : ''} />
               </button>
 
               <div
                 className={`h-10 flex items-center gap-2 px-3.5 rounded-xl border text-xs shadow-xs transition-colors ${
                   isDark
-                    ? 'bg-[#071317] border-white/10 text-gray-200'
+                    ? 'bg-[#0A171C] border-white/10 text-gray-200'
                     : 'bg-white border-[#E8E4E3] text-gray-700'
                 }`}
               >
@@ -270,12 +301,9 @@ export default function CatalogPage() {
           }
         />
 
-        {/* Real Dynamic Categories Filter Bar (Pro Single-Row Layout) */}
         <DataFilterBar
           searchQuery={searchQuery}
-          onSearchChange={(q) => {
-            setSearchQuery(q)
-          }}
+          onSearchChange={(q) => setSearchQuery(q)}
           searchPlaceholder={t('catalog.search_placeholder')}
           categoryFilterMode="select"
           categorySelectLabel={t('catalog.filter_category_label', 'Phân loại')}
@@ -286,8 +314,7 @@ export default function CatalogPage() {
           }))}
           selectedCategory={selectedCategory}
           onSelectCategory={(catId) => {
-            setSelectedCategory(catId)
-            setCurrentPage(1)
+            updateQueryParams({ category: catId, page: 1 })
           }}
           sortOptions={[
             { id: 'code', label: t('catalog.sort_code') },
@@ -295,39 +322,18 @@ export default function CatalogPage() {
           ]}
           selectedSort={sortBy}
           onSelectSort={(val) => {
-            setSortBy(val as 'code' | 'name')
-            setCurrentPage(1)
+            updateQueryParams({ sort: val as 'code' | 'name', page: 1 })
           }}
         />
 
-        {/* Loading State: Skeleton Cards Grid */}
         {isLoading ? (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-            {Array.from({ length: 6 }).map((_, idx) => (
-              <div
-                key={idx}
-                className={`p-5 rounded-2xl border animate-pulse space-y-4 ${
-                  isDark ? 'bg-[#071317] border-white/10' : 'bg-white border-[#E8E4E3]'
-                }`}
-              >
-                <div className="flex items-start justify-between gap-3">
-                  <div className="space-y-2">
-                    <div className="w-16 h-5 rounded-md bg-gray-200 dark:bg-white/10" />
-                    <div className="w-24 h-4 rounded-md bg-gray-200 dark:bg-white/10" />
-                  </div>
-                  <div className="w-14 h-14 rounded-xl bg-gray-200 dark:bg-white/10 shrink-0" />
-                </div>
-                <div className="w-3/4 h-5 rounded-md bg-gray-200 dark:bg-white/10" />
-                <div className="w-1/2 h-4 rounded-md bg-gray-200 dark:bg-white/10" />
-                <div className="space-y-1.5 pt-2 border-t border-gray-100 dark:border-white/10">
-                  <div className="w-full h-3 rounded bg-gray-200 dark:bg-white/10" />
-                  <div className="w-5/6 h-3 rounded bg-gray-200 dark:bg-white/10" />
-                </div>
-              </div>
-            ))}
+          <div className="py-16 px-6 text-center space-y-3 rounded-2xl border border-gray-200 dark:border-white/10 bg-white dark:bg-[#0A171C] shadow-xs">
+            <CircleNotch size={28} className="animate-spin text-[#007b8b] dark:text-[#00c4de] mx-auto" />
+            <p className="text-xs text-neutral-500 font-medium">
+              {isEnglish ? 'Loading traffic sign catalog...' : 'Đang tải danh mục biển báo QCVN 41:2019...'}
+            </p>
           </div>
         ) : errorMsg ? (
-          /* Error State: Server Connection Issue */
           <div
             className={`py-12 px-6 text-center space-y-3 rounded-2xl border ${
               isDark
@@ -352,90 +358,52 @@ export default function CatalogPage() {
             </button>
           </div>
         ) : isDebouncing && filteredSigns.length === 0 ? (
-          <div
-            className={`py-16 px-6 text-center space-y-3 rounded-2xl border ${
-              isDark ? 'bg-[#071317] border-white/10' : 'bg-white border-[#E8E4E3]'
-            }`}
-          >
+          <div className="py-16 px-6 text-center space-y-3 rounded-2xl border border-gray-200 dark:border-white/10 bg-white dark:bg-[#0A171C] shadow-xs">
             <CircleNotch size={28} className="animate-spin text-[#007b8b] dark:text-[#00c4de] mx-auto" />
             <p className="text-xs text-gray-500 font-medium">{t('common.searching', 'Đang tìm kiếm biển báo...')}</p>
           </div>
         ) : filteredSigns.length === 0 ? (
-          /* Empty State: No search results */
-          <div
-            className={`py-16 px-6 text-center space-y-3 rounded-2xl border ${
-              isDark ? 'bg-[#071317] border-white/10' : 'bg-white border-[#E8E4E3]'
-            }`}
-          >
-            <div className="w-14 h-14 rounded-full bg-gray-100 dark:bg-white/5 flex items-center justify-center mx-auto text-gray-400">
-              <TrafficSignal size={28} />
-            </div>
-            <h3 className="text-base font-extrabold text-gray-900 dark:text-white">
+          <div className="py-12 px-6 text-center rounded-2xl border border-[#E8E4E3] dark:border-white/10 bg-white dark:bg-[#0A171C] shadow-xs">
+            <p className="text-sm font-medium text-gray-700 dark:text-gray-200">
               {t('catalog.no_results_title')}
-            </h3>
-            <p className="text-xs text-gray-600 dark:text-gray-400 max-w-sm mx-auto">
-              {t('catalog.no_results_desc')}
             </p>
             <button
               type="button"
               onClick={() => {
-                setSelectedCategory('all')
                 setSearchQuery('')
-                setDebouncedSearch('')
-                setCurrentPage(1)
+                setIsDebouncing(false)
+                setSearchParams({}, { replace: false })
               }}
-              className="px-4 py-2 rounded-xl text-xs font-bold bg-[#007b8b] text-white dark:bg-[#00c4de] dark:text-black hover:opacity-90 transition-opacity cursor-pointer inline-block mt-2"
+              className="mt-3 px-4 py-2 rounded-xl text-xs font-semibold border border-[#E8E4E3] dark:border-white/15 text-[#007b8b] dark:text-[#00c4de] hover:bg-[#007b8b]/5 dark:hover:bg-[#00c4de]/10 transition-colors cursor-pointer"
             >
               {t('catalog.reset_search')}
             </button>
           </div>
         ) : (
-          /* Success: Real Traffic Signs Grid View */
           <div className="space-y-6">
             <CatalogGridView
               signs={paginatedSigns}
-              onSelectSign={setSelectedSign}
+              getSignHref={getSignDetailPath}
+              linkState={{ backTo: currentListUrl }}
               isDark={isDark}
               getCategoryMeta={getCategoryBadgeMeta}
               getSignPrimaryName={getSignPrimaryName}
               getSignSecondaryName={getSignSecondaryName}
             />
 
-            <div
-              className={`p-4 sm:px-6 rounded-2xl border ${
-                isDark
-                  ? 'bg-[#071317] border-white/10 shadow-lg shadow-black/40'
-                  : 'bg-white border-[#E8E4E3] shadow-xs'
-              }`}
-            >
+            <div className="bg-white dark:bg-[#0A171C] border border-[#E8E4E3] dark:border-white/10 rounded-2xl p-4 sm:px-6 shadow-xs">
               <Pagination
-                currentPage={currentPage}
+                currentPage={effectivePage}
                 totalItems={filteredSigns.length}
                 pageSize={pageSize}
-                onPageChange={setCurrentPage}
-                onPageSizeChange={(sz) => {
-                  setPageSize(sz)
-                  setCurrentPage(1)
-                }}
-                pageSizeOptions={[6, 12, 24]}
+                onPageChange={(page) => updateQueryParams({ page })}
+                onPageSizeChange={(sz) => updateQueryParams({ size: sz, page: 1 })}
+                pageSizeOptions={PAGE_SIZE_OPTIONS}
                 itemLabel={t('catalog.unit_signs')}
               />
             </div>
           </div>
         )}
-
-        <CatalogDetailModal
-          sign={selectedSign}
-          onClose={() => setSelectedSign(null)}
-          isDark={isDark}
-          getCategoryMeta={getCategoryBadgeMeta}
-        />
-
-        <ProposeSignModal
-          isOpen={showProposalModal}
-          onClose={() => setShowProposalModal(false)}
-          isDark={isDark}
-        />
       </div>
     </div>
   )

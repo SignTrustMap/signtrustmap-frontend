@@ -14,6 +14,7 @@ export { default as CustomSelect } from './CustomSelect'
 
 export * from './Pagination'
 export { default as Pagination } from './Pagination'
+export * from './usePersistedPageSize'
 
 export * from './PageHeader'
 export { default as PageHeader } from './PageHeader'

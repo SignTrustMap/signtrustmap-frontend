@@ -1,6 +1,6 @@
 import { http, type ApiResponse } from '../client'
-import { API_ENDPOINTS, AIOPS_BASE_URL } from '../endpoints'
-import { edgeFetch } from '../edgeClient'
+import { API_ENDPOINTS, AIOPS_BASE_URL, AIOPS_FALLBACK_URL } from '../endpoints'
+import { edgeFetch, getActiveAiopsBaseUrl, isFailoverStatus, markPrimaryDown } from '../edgeClient'
 import type { ModelRetrainingRun } from '@shared/types'
 
 export interface SystemHardwareMetrics {
@@ -361,6 +361,44 @@ export interface ModelVersionItem {
   note: string | null
   created_at: string
   phases?: RebuildPhaseItem[]
+}
+
+export interface ModelDeleteResponse {
+  status: string
+  message: string
+  deleted_version_id: number
+  deleted_version_tag: string
+  relinked_records: number
+  deleted_artifacts: string[]
+}
+
+export interface BackboneVersionItem {
+  id: number
+  backbone_tag: string
+  embedding_dim: number
+  input_size: number
+  artifact_path: string | null
+  is_active: boolean
+  note: string | null
+  evaluation_samples_count: number
+  candidate_embeddings_count: number
+  created_at: string
+}
+
+export interface BackboneCreateRequest {
+  backbone_tag: string
+  embedding_dim: number
+  input_size: number
+  artifact_path?: string | null
+  is_active?: boolean
+  note?: string | null
+}
+
+export interface BackboneDeleteResponse {
+  status: string
+  message: string
+  deleted_backbone_id: number
+  deleted_backbone_tag: string
 }
 
 export interface MetricItem {
@@ -779,14 +817,39 @@ export const aiopsService = {
 
     const startStream = async () => {
       try {
-        const response = await fetch(API_ENDPOINTS.AIOPS.STREAM, {
-          method: 'GET',
-          headers: {
-            'ngrok-skip-browser-warning': '69420',
-            Accept: 'text/event-stream',
-          },
-          signal: controller.signal,
-        })
+        const streamPath = '/api/v1/system/stream'
+        const activeBase = getActiveAiopsBaseUrl()
+        const streamHeaders = {
+          'ngrok-skip-browser-warning': '69420',
+          Accept: 'text/event-stream',
+        }
+        let response: Response
+        try {
+          response = await fetch(`${activeBase}${streamPath}`, {
+            method: 'GET',
+            headers: streamHeaders,
+            signal: controller.signal,
+          })
+          if (AIOPS_FALLBACK_URL && activeBase !== AIOPS_FALLBACK_URL && isFailoverStatus(response.status)) {
+            markPrimaryDown()
+            response = await fetch(`${AIOPS_FALLBACK_URL}${streamPath}`, {
+              method: 'GET',
+              headers: streamHeaders,
+              signal: controller.signal,
+            })
+          }
+        } catch (err) {
+          if (AIOPS_FALLBACK_URL && activeBase !== AIOPS_FALLBACK_URL && !controller.signal.aborted) {
+            markPrimaryDown()
+            response = await fetch(`${AIOPS_FALLBACK_URL}${streamPath}`, {
+              method: 'GET',
+              headers: streamHeaders,
+              signal: controller.signal,
+            })
+          } else {
+            throw err
+          }
+        }
 
         if (!response.ok || !response.body) {
           throw new Error(`Stream HTTP error: ${response.status} ${response.statusText}`)
@@ -1093,6 +1156,66 @@ export const aiopsService = {
   switchDetector: async (versionId: number | string): Promise<ModelSwitchResponse> => {
     return edgeFetch<ModelSwitchResponse>(API_ENDPOINTS.AIOPS.DETECTOR_SWITCH(versionId), {
       method: 'POST',
+    })
+  },
+
+  /**
+   * Delete a classifier version
+   */
+  deleteClassifierVersion: async (versionId: number | string): Promise<ModelDeleteResponse> => {
+    return edgeFetch<ModelDeleteResponse>(API_ENDPOINTS.AIOPS.CLASSIFIER_VERSION_BY_ID(versionId), {
+      method: 'DELETE',
+    })
+  },
+
+  /**
+   * Delete a detector version
+   */
+  deleteDetectorVersion: async (versionId: number | string): Promise<ModelDeleteResponse> => {
+    return edgeFetch<ModelDeleteResponse>(API_ENDPOINTS.AIOPS.DETECTOR_VERSION_BY_ID(versionId), {
+      method: 'DELETE',
+    })
+  },
+
+  /**
+   * List all backbone versions
+   */
+  listBackbones: async (): Promise<BackboneVersionItem[]> => {
+    return edgeFetch<BackboneVersionItem[]>(API_ENDPOINTS.AIOPS.BACKBONES)
+  },
+
+  /**
+   * Get the currently active backbone
+   */
+  getActiveBackbone: async (): Promise<BackboneVersionItem> => {
+    return edgeFetch<BackboneVersionItem>(API_ENDPOINTS.AIOPS.BACKBONES_ACTIVE)
+  },
+
+  /**
+   * Register a new backbone version
+   */
+  createBackbone: async (payload: BackboneCreateRequest): Promise<BackboneVersionItem> => {
+    return edgeFetch<BackboneVersionItem>(API_ENDPOINTS.AIOPS.BACKBONES, {
+      method: 'POST',
+      data: payload,
+    })
+  },
+
+  /**
+   * Activate a backbone version
+   */
+  activateBackbone: async (backboneId: number | string): Promise<BackboneVersionItem> => {
+    return edgeFetch<BackboneVersionItem>(API_ENDPOINTS.AIOPS.BACKBONE_ACTIVATE(backboneId), {
+      method: 'POST',
+    })
+  },
+
+  /**
+   * Delete a backbone version
+   */
+  deleteBackbone: async (backboneId: number | string): Promise<BackboneDeleteResponse> => {
+    return edgeFetch<BackboneDeleteResponse>(API_ENDPOINTS.AIOPS.BACKBONE_BY_ID(backboneId), {
+      method: 'DELETE',
     })
   },
 

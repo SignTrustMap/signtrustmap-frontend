@@ -185,6 +185,7 @@ interface CreateRouteSignMarkerParams {
   isDark: boolean
   t?: TFunction
   onSelect?: (sign: RouteSign) => void
+  showDemoActions?: boolean
 }
 
 /**
@@ -197,6 +198,7 @@ export function createRouteSignMarker({
   isDark,
   t,
   onSelect,
+  showDemoActions = false,
 }: CreateRouteSignMarkerParams): L.Marker {
   const iconUrl = (sign.imageUrl || '/leaflet/marker-icon.png').replace(/&/g, '&amp;').replace(/"/g, '&quot;')
   const defaultSignTitle = t ? t('map_page.sign_marker.traffic_sign') : ''
@@ -230,6 +232,15 @@ export function createRouteSignMarker({
     fallbackBorder = '2px solid #ffffff'
   }
 
+  const fallbackFontSize =
+    signCode.length >= 7
+      ? '6px'
+      : signCode.length === 6
+        ? '7px'
+        : signCode.length === 5
+          ? '8px'
+          : '9.5px'
+
   const customIcon = L.divIcon({
     className: 'custom-mobile-sign-marker',
     html: `
@@ -254,13 +265,18 @@ export function createRouteSignMarker({
         />
         <div style="
           display: none;
-          width: 32px;
-          height: 32px;
-          border-radius: 50%;
+          width: 36px;
+          height: 36px;
+          padding: 0 3px;
+          box-sizing: border-box;
+          border-radius: 9999px;
           background: ${fallbackBg};
           color: ${fallbackColor};
           font-weight: 800;
-          font-size: 10.5px;
+          font-size: ${fallbackFontSize};
+          letter-spacing: -0.03em;
+          line-height: 1;
+          white-space: nowrap;
           font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
           align-items: center;
           justify-content: center;
@@ -309,6 +325,56 @@ export function createRouteSignMarker({
           "
         />
         <span style="font-size: 9px; color: ${subColor}; margin-top: 2px; font-weight: 600;">${cropBadge}</span>
+      </div>
+    `
+    : ''
+
+  const demoActionsHtml = showDemoActions
+    ? `
+      <div style="
+        margin-top: 10px;
+        padding-top: 8px;
+        border-top: 1px solid ${borderColor};
+        display: flex;
+        align-items: center;
+        gap: 6px;
+      ">
+        <button
+          type="button"
+          data-demo-freshness="${sign.id}"
+          style="
+            flex: 1;
+            padding: 6px 8px;
+            border-radius: 8px;
+            border: 1px solid ${isDark ? 'rgba(0, 196, 222, 0.45)' : 'rgba(0, 123, 139, 0.35)'};
+            background: ${isDark ? 'rgba(0, 196, 222, 0.14)' : 'rgba(0, 123, 139, 0.1)'};
+            color: ${isDark ? '#00c4de' : '#007b8b'};
+            font-size: 11px;
+            font-weight: 700;
+            cursor: pointer;
+            white-space: nowrap;
+          "
+        >
+          Chỉnh độ mới
+        </button>
+        <button
+          type="button"
+          data-demo-delete="${sign.id}"
+          style="
+            flex: 1;
+            padding: 6px 8px;
+            border-radius: 8px;
+            border: 1px solid ${isDark ? 'rgba(248, 113, 113, 0.45)' : 'rgba(220, 38, 38, 0.3)'};
+            background: ${isDark ? 'rgba(220, 38, 38, 0.18)' : '#fef2f2'};
+            color: ${isDark ? '#f87171' : '#dc2626'};
+            font-size: 11px;
+            font-weight: 700;
+            cursor: pointer;
+            white-space: nowrap;
+          "
+        >
+          Xóa biển báo
+        </button>
       </div>
     `
     : ''
@@ -368,6 +434,7 @@ export function createRouteSignMarker({
         </div>
         ${actualCropHtml}
       </div>
+      ${demoActionsHtml}
     </div>
   `
 

@@ -225,6 +225,15 @@ export function createRouteSignMarker({
     fallbackBorder = '2px solid #ffffff'
   }
 
+  const fallbackFontSize =
+    signCode.length >= 7
+      ? '6px'
+      : signCode.length === 6
+        ? '7px'
+        : signCode.length === 5
+          ? '8px'
+          : '9.5px'
+
   const customIcon = L.divIcon({
     className: 'custom-mobile-sign-marker',
     html: `
@@ -249,13 +258,18 @@ export function createRouteSignMarker({
         />
         <div style="
           display: none;
-          width: 32px;
-          height: 32px;
-          border-radius: 50%;
+          width: 36px;
+          height: 36px;
+          padding: 0 3px;
+          box-sizing: border-box;
+          border-radius: 9999px;
           background: ${fallbackBg};
           color: ${fallbackColor};
           font-weight: 800;
-          font-size: 10.5px;
+          font-size: ${fallbackFontSize};
+          letter-spacing: -0.03em;
+          line-height: 1;
+          white-space: nowrap;
           font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
           align-items: center;
           justify-content: center;

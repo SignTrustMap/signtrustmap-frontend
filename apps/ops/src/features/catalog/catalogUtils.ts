@@ -187,7 +187,7 @@ export function mapBackendSignTypeToEntry(s: CatalogSignTypeItem): CatalogEntry 
     clipPrompt: s.aiLabelPrompt || `${(s.shape || 'circle').toLowerCase()} road traffic sign for ${s.signCode}`,
     osmMapping: s.osmMapping || `traffic_sign=VN:${s.signCode}`,
     standardRef: 'QCVN 41:2019/BGTVT',
-    status: s.isActive ? 'Active' : 'Deprecated',
+    status: s.isActive ? 'Active' : 'Inactive',
     version: 'v2.5',
     imageUrl: resolveImageUrl(s.representativeImageKey, s.signCode) || undefined,
     representativeImageKey: resolveImageUrl(s.representativeImageKey, s.signCode) || undefined,

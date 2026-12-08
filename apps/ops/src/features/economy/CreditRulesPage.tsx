@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { ArrowsClockwise, CircleNotch, Plus } from '@phosphor-icons/react'
 import PageHeader from '@/components/common/PageHeader'
+import { ListEmptyState } from '@/components/common/ListEmptyState'
 import { useToast } from '@/context/ToastContext'
 import { extractApiErrorMessage } from '@/api/client'
 import {
@@ -246,10 +247,10 @@ export default function CreditRulesPage({ defaultTab = 'rules' }: { defaultTab?:
             type="button"
             onClick={() => void fetchAll(true)}
             disabled={isLoading || isRefreshing}
-            title={t('economy.btn_refresh')}
-            className="p-2 border border-neutral-200 dark:border-white/15 bg-white dark:bg-white/5 hover:bg-neutral-50 dark:hover:bg-white/10 text-neutral-700 dark:text-neutral-200 rounded-xl transition-colors cursor-pointer shrink-0 disabled:opacity-50"
+            className="inline-flex items-center gap-2 px-3.5 py-2 text-xs sm:text-sm font-semibold text-gray-700 dark:text-gray-300 bg-white dark:bg-[#071317] border border-[#E8E4E3] dark:border-white/10 hover:bg-gray-50 dark:hover:bg-white/5 rounded-xl transition-all cursor-pointer disabled:opacity-50"
           >
-            <ArrowsClockwise size={16} weight="bold" className={isRefreshing ? 'animate-spin' : ''} />
+            <ArrowsClockwise size={16} className={isRefreshing ? 'animate-spin' : ''} />
+            <span>{isEn ? 'Refresh' : 'Làm mới'}</span>
           </button>
         }
       />
@@ -347,9 +348,7 @@ export default function CreditRulesPage({ defaultTab = 'rules' }: { defaultTab?:
               {rulesError}
             </div>
           ) : sortedRules.length === 0 ? (
-            <div className="py-12 text-center text-xs font-medium text-gray-500 dark:text-gray-400">
-              {t('economy.empty_rules')}
-            </div>
+            <ListEmptyState isEn={i18n.language?.startsWith('en')} />
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
@@ -430,9 +429,7 @@ export default function CreditRulesPage({ defaultTab = 'rules' }: { defaultTab?:
               {packagesError}
             </div>
           ) : packages.length === 0 ? (
-            <div className="py-12 text-center text-xs font-medium text-gray-500 dark:text-gray-400">
-              {t('economy.empty_packages')}
-            </div>
+            <ListEmptyState isEn={i18n.language?.startsWith('en')} />
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">

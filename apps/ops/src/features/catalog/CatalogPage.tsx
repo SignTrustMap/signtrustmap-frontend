@@ -9,6 +9,8 @@ import {
 } from '@phosphor-icons/react'
 import { Pagination } from '@/components/common/Pagination'
 import { DataFilterBar } from '@/components/common/DataFilterBar'
+import { ListEmptyState } from '@/components/common/ListEmptyState'
+import CustomSelect from '@/components/common/CustomSelect'
 import PageHeader from '@/components/common/PageHeader'
 import { useAuth } from '@/features/auth/AuthContext'
 import type { CatalogEntry } from '@/data/catalogData'
@@ -26,7 +28,13 @@ import {
   type CategoryMeta,
 } from './catalogUtils'
 
-const PAGE_SIZE_OPTIONS = [6, 12, 24]
+const PAGE_SIZE_OPTIONS = [9, 18, 45]
+type CatalogStatusFilter = 'active' | 'all' | 'inactive'
+
+function parseStatusFilter(raw: string | null): CatalogStatusFilter {
+  if (raw === 'all' || raw === 'inactive') return raw
+  return 'active'
+}
 
 function parsePositiveInt(raw: string | null, fallback: number): number {
   if (!raw) return fallback
@@ -35,8 +43,8 @@ function parsePositiveInt(raw: string | null, fallback: number): number {
 }
 
 function parsePageSize(raw: string | null): number {
-  const n = parsePositiveInt(raw, 6)
-  return PAGE_SIZE_OPTIONS.includes(n) ? n : 6
+  const n = parsePositiveInt(raw, 9)
+  return PAGE_SIZE_OPTIONS.includes(n) ? n : 9
 }
 
 /**
@@ -54,6 +62,7 @@ export default function CatalogPage() {
 
   // URL-derived filter and pagination state so reloads and shared links stay consistent
   const selectedCategory = searchParams.get('category') || 'all'
+  const statusFilter: CatalogStatusFilter = parseStatusFilter(searchParams.get('status'))
   const debouncedSearch = (searchParams.get('q') || '').trim()
   const sortBy: 'code' | 'name' = searchParams.get('sort') === 'name' ? 'name' : 'code'
   const currentPage = parsePositiveInt(searchParams.get('page'), 1)
@@ -62,7 +71,6 @@ export default function CatalogPage() {
   const initialCache = getCatalogMemoryCache()
   const [catalog, setCatalog] = useState<CatalogEntry[]>(() => initialCache?.items || [])
   const [categories, setCategories] = useState<SignCategoryItem[]>(() => initialCache?.categories || [])
-  const [totalCount, setTotalCount] = useState<number>(() => initialCache?.totalCount || 0)
   const [isLoading, setIsLoading] = useState<boolean>(() => !initialCache)
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
 
@@ -91,6 +99,7 @@ export default function CatalogPage() {
       updates: {
         q?: string
         category?: string
+        status?: CatalogStatusFilter
         sort?: 'code' | 'name'
         page?: number
         size?: number
@@ -112,6 +121,11 @@ export default function CatalogPage() {
             else next.delete('category')
           }
 
+          if (updates.status !== undefined) {
+            if (updates.status !== 'active') next.set('status', updates.status)
+            else next.delete('status')
+          }
+
           if (updates.sort !== undefined) {
             if (updates.sort !== 'code') next.set('sort', updates.sort)
             else next.delete('sort')
@@ -123,7 +137,7 @@ export default function CatalogPage() {
           }
 
           if (updates.size !== undefined) {
-            if (updates.size !== 6 && PAGE_SIZE_OPTIONS.includes(updates.size)) {
+            if (updates.size !== 9 && PAGE_SIZE_OPTIONS.includes(updates.size)) {
               next.set('size', String(updates.size))
             } else {
               next.delete('size')
@@ -166,17 +180,14 @@ export default function CatalogPage() {
     if (!force && cached) {
       setCategories(cached.categories)
       setCatalog(cached.items)
-      setTotalCount(cached.totalCount)
       setIsLoading(false)
-      setErrorMsg(null)
-      return
+    } else {
+      setIsLoading(true)
     }
-
-    setIsLoading(true)
     setErrorMsg(null)
     try {
       const [catsRes, signsRes] = await Promise.all([
-        catalogService.getCategories(force),
+        catalogService.getCategories(true),
         catalogService.getAllSignTypes(),
       ])
 
@@ -187,7 +198,6 @@ export default function CatalogPage() {
 
       setCategories(nextCategories)
       setCatalog(mapped)
-      setTotalCount(nextTotal)
       setCatalogMemoryCache({
         items: mapped,
         categories: nextCategories,
@@ -195,10 +205,14 @@ export default function CatalogPage() {
       })
     } catch (err: any) {
       console.error('[CatalogPage] Failed to fetch catalog data:', err)
-      setErrorMsg(err?.message || 'Không thể tải danh mục biển báo từ máy chủ')
+      setErrorMsg(
+        err?.message ||
+          (isEnglish
+            ? 'Unable to load traffic sign catalog from server'
+            : 'Không thể tải danh mục biển báo từ máy chủ')
+      )
       setCatalog([])
       setCategories([])
-      setTotalCount(0)
     } finally {
       setIsLoading(false)
     }
@@ -265,28 +279,28 @@ export default function CatalogPage() {
         case 'PROHIBITORY':
         case 'PROHIBITION':
           return {
-            label: 'Biển báo cấm',
+            label: isEnglish ? foundCat?.nameEn || 'Prohibitory sign' : 'Biển báo cấm',
             badgeClass:
               'bg-red-100 text-red-950 border-red-300 dark:bg-red-500/20 dark:text-red-300 dark:border-red-500/30',
             dot: 'bg-red-500',
           }
         case 'WARNING':
           return {
-            label: 'Biển báo nguy hiểm',
+            label: isEnglish ? foundCat?.nameEn || 'Warning sign' : 'Biển báo nguy hiểm',
             badgeClass:
               'bg-amber-100 text-amber-950 border-amber-300 dark:bg-amber-500/20 dark:text-amber-300 dark:border-amber-500/30',
             dot: 'bg-amber-500',
           }
         case 'MANDATORY':
           return {
-            label: 'Biển báo hiệu lệnh',
+            label: isEnglish ? foundCat?.nameEn || 'Mandatory sign' : 'Biển báo hiệu lệnh',
             badgeClass:
               'bg-teal-100 text-teal-950 border-teal-300 dark:bg-teal-500/20 dark:text-teal-300 dark:border-teal-500/30',
             dot: 'bg-teal-500',
           }
         case 'SPEED_LIMIT':
           return {
-            label: 'Biển giới hạn tốc độ',
+            label: isEnglish ? foundCat?.nameEn || 'Speed limit sign' : 'Biển giới hạn tốc độ',
             badgeClass:
               'bg-purple-100 text-purple-950 border-purple-300 dark:bg-purple-500/20 dark:text-purple-300 dark:border-purple-500/30',
             dot: 'bg-purple-500',
@@ -294,28 +308,32 @@ export default function CatalogPage() {
         case 'INFORMATION':
         case 'GUIDE':
           return {
-            label: 'Biển chỉ dẫn',
+            label: isEnglish ? foundCat?.nameEn || 'Information sign' : 'Biển chỉ dẫn',
             badgeClass:
               'bg-cyan-100 text-cyan-950 border-cyan-300 dark:bg-cyan-500/20 dark:text-cyan-300 dark:border-cyan-500/30',
             dot: 'bg-cyan-500',
           }
         case 'TEMPORARY':
           return {
-            label: 'Biển tạm thời',
+            label: isEnglish ? foundCat?.nameEn || 'Temporary/roadwork sign' : 'Biển tạm thời',
             badgeClass:
               'bg-orange-100 text-orange-950 border-orange-300 dark:bg-orange-500/20 dark:text-orange-300 dark:border-orange-500/30',
             dot: 'bg-orange-500',
           }
         case 'ADDITIONAL':
           return {
-            label: 'Biển phụ',
+            label: isEnglish ? foundCat?.nameEn || 'Supplementary sign' : 'Biển phụ',
             badgeClass:
               'bg-slate-100 text-slate-800 border-slate-200 dark:bg-slate-500/15 dark:text-slate-300 dark:border-slate-500/30',
             dot: 'bg-slate-400',
           }
         default:
           return {
-            label: foundCat ? (isEnglish ? foundCat.nameEn : foundCat.nameVi) : raw || 'Biển báo',
+            label: foundCat
+              ? isEnglish
+                ? foundCat.nameEn
+                : foundCat.nameVi
+              : raw || (isEnglish ? 'Traffic sign' : 'Biển báo'),
             badgeClass:
               'bg-gray-200 text-gray-900 border-gray-300 dark:bg-white/10 dark:text-white dark:border-white/20',
             dot: 'bg-gray-400',
@@ -325,29 +343,51 @@ export default function CatalogPage() {
     [categories, isEnglish]
   )
 
+  const statusCounts = useMemo(() => {
+    let active = 0
+    let inactive = 0
+    for (const item of catalog) {
+      if (item.status === 'Active') active += 1
+      else inactive += 1
+    }
+    return { active, inactive, all: catalog.length }
+  }, [catalog])
+
   const filterCategories = useMemo(() => {
+    const statusScoped = catalog.filter((item) => {
+      if (statusFilter === 'all') return true
+      return statusFilter === 'active' ? item.status === 'Active' : item.status !== 'Active'
+    })
+
     const list = [
       {
         id: 'all',
         label: t('catalog.cat_all', 'Tất cả'),
-        count: catalog.length,
+        count: statusScoped.length,
       },
     ]
 
     for (const cat of categories) {
-      list.push({
-        id: String(cat.id),
-        label: isEnglish ? cat.nameEn : cat.nameVi,
-        count: catalog.filter((s) => s.categoryId === cat.id).length,
-      })
+      const count = statusScoped.filter((s) => s.categoryId === cat.id).length
+      if (count > 0 || selectedCategory === String(cat.id)) {
+        list.push({
+          id: String(cat.id),
+          label: isEnglish ? cat.nameEn : cat.nameVi,
+          count,
+        })
+      }
     }
 
     return list
-  }, [categories, catalog, isEnglish, t])
+  }, [categories, catalog, statusFilter, selectedCategory, isEnglish, t])
 
   const filteredCatalog = useMemo(() => {
     const q = debouncedSearch.toLowerCase().trim()
     const list = catalog.filter((item) => {
+      const matchesStatus =
+        statusFilter === 'all' ||
+        (statusFilter === 'active' ? item.status === 'Active' : item.status !== 'Active')
+
       const matchesCategory =
         selectedCategory === 'all' ||
         (item.categoryId !== undefined
@@ -366,7 +406,7 @@ export default function CatalogPage() {
         item.aiPrompt?.toLowerCase().includes(q) ||
         item.osmMapping?.toLowerCase().includes(q)
 
-      return matchesCategory && matchesQuery
+      return matchesStatus && matchesCategory && matchesQuery
     })
 
     return list.sort((a, b) => {
@@ -375,7 +415,7 @@ export default function CatalogPage() {
       }
       return a.code.localeCompare(b.code, undefined, { numeric: true, sensitivity: 'base' })
     })
-  }, [catalog, selectedCategory, debouncedSearch, sortBy, getSignPrimaryName])
+  }, [catalog, statusFilter, selectedCategory, debouncedSearch, sortBy, getSignPrimaryName])
 
   const effectivePage = useMemo(() => {
     const totalPages = Math.max(1, Math.ceil(filteredCatalog.length / pageSize))
@@ -444,23 +484,11 @@ export default function CatalogPage() {
               type="button"
               disabled={isLoading}
               onClick={() => fetchCatalogData(true)}
-              className="h-10 w-10 flex items-center justify-center border border-neutral-200 dark:border-white/15 bg-white dark:bg-white/5 hover:bg-neutral-50 dark:hover:bg-white/10 text-neutral-700 dark:text-neutral-200 rounded-xl transition-colors cursor-pointer shrink-0 disabled:opacity-50"
-              title="Làm mới danh mục"
+              className="inline-flex items-center gap-2 px-3.5 py-2 text-xs sm:text-sm font-semibold text-gray-700 dark:text-gray-300 bg-white dark:bg-[#071317] border border-[#E8E4E3] dark:border-white/10 hover:bg-gray-50 dark:hover:bg-white/5 rounded-xl transition-all cursor-pointer disabled:opacity-50"
             >
-              <ArrowsClockwise size={16} weight="bold" className={isLoading ? 'animate-spin' : ''} />
+              <ArrowsClockwise size={16} className={isLoading ? 'animate-spin' : ''} />
+              <span>{t('common.refresh', 'Làm mới')}</span>
             </button>
-
-            <div className="h-10 flex items-center gap-2 px-3.5 rounded-xl border border-[#E8E4E3] dark:border-white/10 bg-white dark:bg-[#0A171C] text-xs shadow-xs">
-              <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" />
-              <span className="font-bold text-gray-900 dark:text-white font-mono">
-                {filteredCatalog.length === (totalCount || catalog.length)
-                  ? (totalCount || catalog.length)
-                  : `${filteredCatalog.length} / ${totalCount || catalog.length}`}
-              </span>
-              <span className="text-gray-500 dark:text-gray-400 font-medium">
-                {t('catalog.sign_types_unit', 'loại biển')}
-              </span>
-            </div>
 
             {isAdmin && (
               <Link
@@ -481,7 +509,7 @@ export default function CatalogPage() {
         onSearchChange={(val) => {
           setSearchQuery(val)
         }}
-        searchPlaceholder={t('catalog.search_placeholder', 'Tìm theo mã hiệu, tên biển hoặc mô tả...')}
+        searchPlaceholder={t('catalog.search_placeholder', 'Tìm theo mã hiệu hoặc tên biển...')}
         categoryFilterMode="select"
         categorySelectLabel={t('catalog.filter_category_label', 'Phân loại')}
         categories={filterCategories.map((cat) => ({
@@ -501,12 +529,37 @@ export default function CatalogPage() {
         onSelectSort={(val) => {
           updateQueryParams({ sort: val as 'code' | 'name', page: 1 })
         }}
-      />
+      >
+        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <span className="text-xs text-gray-500 dark:text-gray-400 shrink-0 whitespace-nowrap">
+            {t('catalog.filter_status_label', 'Trạng thái')}:
+          </span>
+          <CustomSelect
+            size="sm"
+            value={statusFilter}
+            onChange={(val) => {
+              updateQueryParams({ status: val as CatalogStatusFilter, page: 1 })
+            }}
+            options={[
+              ...(statusCounts.active > 0 || statusFilter === 'active'
+                ? [{ value: 'active', label: t('catalog.status_active', 'Hoạt động'), count: statusCounts.active }]
+                : []),
+              ...(statusCounts.inactive > 0 || statusFilter === 'inactive'
+                ? [{ value: 'inactive', label: t('catalog.status_inactive', 'Không hoạt động'), count: statusCounts.inactive }]
+                : []),
+              { value: 'all', label: t('catalog.status_all', 'Tất cả'), count: statusCounts.all },
+            ]}
+            className="w-40 sm:w-44 min-w-0"
+          />
+        </div>
+      </DataFilterBar>
 
       {isLoading ? (
         <div className="py-16 px-6 text-center space-y-3 rounded-2xl border border-gray-200 dark:border-white/10 bg-white dark:bg-[#0A171C] shadow-xs">
           <CircleNotch size={28} className="animate-spin text-[#007b8b] dark:text-[#00c4de] mx-auto" />
-          <p className="text-xs text-neutral-500 font-medium">Đang tải danh mục biển báo QCVN 41:2019...</p>
+          <p className="text-xs text-neutral-500 font-medium">
+            {isEnglish ? 'Loading QCVN 41:2019 traffic sign catalog...' : 'Đang tải danh mục biển báo QCVN 41:2019...'}
+          </p>
         </div>
       ) : errorMsg ? (
         <div className="py-12 px-6 text-center space-y-3 rounded-2xl border bg-red-50 dark:bg-red-500/10 border-red-200 dark:border-red-500/30 text-gray-900 dark:text-white">
@@ -529,24 +582,21 @@ export default function CatalogPage() {
       ) : isDebouncing && filteredCatalog.length === 0 ? (
         <div className="py-16 px-6 text-center space-y-3 rounded-2xl border border-gray-200 dark:border-white/10 bg-white dark:bg-[#0A171C] shadow-xs">
           <CircleNotch size={28} className="animate-spin text-[#007b8b] dark:text-[#00c4de] mx-auto" />
-          <p className="text-xs text-neutral-500 font-medium">Đang tìm kiếm biển báo...</p>
+          <p className="text-xs text-neutral-500 font-medium">
+            {isEnglish ? 'Searching traffic signs...' : 'Đang tìm kiếm biển báo...'}
+          </p>
         </div>
       ) : filteredCatalog.length === 0 ? (
-        <div className="py-12 px-6 text-center rounded-2xl border border-[#E8E4E3] dark:border-white/10 bg-white dark:bg-[#0A171C] shadow-xs">
-          <p className="text-sm font-medium text-gray-700 dark:text-gray-200">
-            {t('catalog.no_results_title', 'Không tìm thấy biển báo phù hợp')}
-          </p>
-          <button
-            type="button"
-            onClick={() => {
+        <div className="rounded-2xl border border-[#E8E4E3] dark:border-white/10 bg-white dark:bg-[#0A171C] shadow-xs">
+          <ListEmptyState
+            isEn={isEnglish}
+            hasFilter={Boolean(searchQuery.trim() || Array.from(searchParams.keys()).length > 0)}
+            onReset={() => {
               setSearchQuery('')
               setIsDebouncing(false)
               setSearchParams({}, { replace: false })
             }}
-            className="mt-3 px-4 py-2 rounded-xl text-xs font-semibold border border-[#E8E4E3] dark:border-white/15 text-[#007b8b] dark:text-[#00c4de] hover:bg-[#007b8b]/5 dark:hover:bg-[#00c4de]/10 transition-colors cursor-pointer"
-          >
-            {t('catalog.reset_search', 'Xóa bộ lọc')}
-          </button>
+          />
         </div>
       ) : (
         <div className="space-y-6">

@@ -59,7 +59,7 @@ export default function CatalogSignDetailPage() {
   const [newNameEn, setNewNameEn] = useState('')
   const [newCategory, setNewCategory] = useState<CatalogCategory>('prohibitory')
   const [allowedVehicles, setAllowedVehicles] = useState<VehicleType[]>([])
-  const [editStatus, setEditStatus] = useState<'Active' | 'Deprecated'>('Active')
+  const [editStatus, setEditStatus] = useState<'Active' | 'Inactive'>('Active')
 
   const [imageFile, setImageFile] = useState<File | null>(null)
   const [imageUrl, setImageUrl] = useState('')
@@ -142,7 +142,7 @@ export default function CatalogSignDetailPage() {
       setNewNameEn(targetSign.nameEn || '')
       setNewCategory((targetSign.category as CatalogCategory) || 'prohibitory')
       setAllowedVehicles(initialAllowedVehicles)
-      setEditStatus(targetSign.status === 'Active' ? 'Active' : 'Deprecated')
+      setEditStatus(targetSign.status === 'Active' ? 'Active' : 'Inactive')
 
       if (objectUrlRef.current) {
         URL.revokeObjectURL(objectUrlRef.current)
@@ -222,7 +222,7 @@ export default function CatalogSignDetailPage() {
     const initialCat = (sign.category as CatalogCategory) || 'prohibitory'
     if (newCategory !== initialCat) return true
 
-    const initialStatus = sign.status === 'Active' ? 'Active' : 'Deprecated'
+    const initialStatus = sign.status === 'Active' ? 'Active' : 'Inactive'
     if (editStatus !== initialStatus) return true
 
     if (imageFile !== null) return true
@@ -380,7 +380,7 @@ export default function CatalogSignDetailPage() {
                 }`}
               >
                 <span className={`w-1.5 h-1.5 rounded-full ${isSignActive ? 'bg-emerald-500' : 'bg-gray-400'}`} />
-                {isSignActive ? 'Đang hoạt động' : 'Ngừng áp dụng'}
+                {isSignActive ? 'Đang hoạt động' : 'Không hoạt động'}
               </span>
             )}
           </div>
@@ -722,14 +722,14 @@ export default function CatalogSignDetailPage() {
                         </button>
                         <button
                           type="button"
-                          onClick={() => setEditStatus('Deprecated')}
+                          onClick={() => setEditStatus('Inactive')}
                           className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
-                            editStatus === 'Deprecated'
+                            editStatus === 'Inactive'
                               ? 'bg-white dark:bg-amber-600 text-amber-800 dark:text-white shadow-2xs'
                               : 'text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white'
                           }`}
                         >
-                          Ngừng áp dụng
+                          Không hoạt động
                         </button>
                       </div>
                     ) : (
@@ -740,7 +740,7 @@ export default function CatalogSignDetailPage() {
                             : 'bg-gray-500/10 text-gray-600 dark:text-gray-400 border-gray-500/30'
                         }`}
                       >
-                        {editStatus === 'Active' ? 'Đang hoạt động' : 'Ngừng áp dụng'}
+                        {editStatus === 'Active' ? 'Đang hoạt động' : 'Không hoạt động'}
                       </span>
                     )}
                   </div>
