@@ -297,6 +297,12 @@ describe('SubmissionReviewScreen Branch Coverage', () => {
     await fireEvent.press(screen.getByLabelText('Undo last review action'));
     expect(mockWorkflow.undoLastReview).toHaveBeenCalled();
 
+    await fireEvent.press(screen.getByTestId('open-catalog-fab-button'));
+    expect(screen.getByText('Danh mục biển báo')).toBeTruthy();
+    await fireEvent.press(screen.getAllByLabelText('Chọn biển báo P.103 - Cấm ô tô')[0]);
+    expect(screen.getByText('Xác nhận chọn')).toBeTruthy();
+    await fireEvent.press(screen.getByLabelText('Đóng'));
+
     await fireEvent.press(screen.getByLabelText('Hướng dẫn thao tác thẩm định'));
     await fireEvent.press(screen.getByTestId('close-help'));
 
@@ -431,14 +437,15 @@ describe('SubmissionReviewScreen Branch Coverage', () => {
 
     await waitFor(() => {
       expect(screen.getByText('REVIEWING 1 OF 1')).toBeTruthy();
-      expect(screen.getByText('Chưa đủ điều kiện vị trí')).toBeTruthy();
+      expect(screen.getByText('Chỉ đường · 120m')).toBeTruthy();
       expect(screen.getByText('Xác nhận GPS')).toBeTruthy();
       expect(screen.getByText('Không thấy')).toBeTruthy();
     });
 
-    // Blocked when outside 50m
+    // Blocked when outside 50m and shows remaining distance toast
     await fireEvent.press(screen.getByLabelText('Approve submission'));
     expect(mockWorkflow.completeCurrentReview).not.toHaveBeenCalled();
+    expect(screen.getByText('Cần lại gần biển báo thêm 70m (phạm vi ≤ 50m)')).toBeTruthy();
 
     // Move within 50m and refresh GPS check-in
     mockCheckInMutateAsync.mockResolvedValue({
@@ -455,7 +462,7 @@ describe('SubmissionReviewScreen Branch Coverage', () => {
       remainingDistanceMeters: 0,
       message: 'Vị trí hợp lệ',
     });
-    await fireEvent.press(screen.getByLabelText('Lấy lại vị trí'));
+    await fireEvent.press(screen.getByTestId('refresh-gps-checkin-button'));
 
     await waitFor(() => {
       expect(screen.getByText('Vị trí hợp lệ · 18m')).toBeTruthy();

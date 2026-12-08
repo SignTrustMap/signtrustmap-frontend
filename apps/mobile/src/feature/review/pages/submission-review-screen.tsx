@@ -3,6 +3,7 @@ import { Image } from 'expo-image';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  ActivityIndicator,
   Animated,
   KeyboardAvoidingView,
   Modal,
@@ -37,7 +38,7 @@ import { resolveLocation, formatResolvedLocationTitle } from '@/api/spatial/spat
 import { useOptionalSession } from '@/context/session-provider';
 import { useCheckInCandidate, useMyBountyClaims } from '@/feature/work/hooks/use-bounty-board';
 import { isActiveQuestClaim } from '@/feature/work/utils/quest-display';
-import { ReviewGpsCheckInBar } from '@/feature/review/components/review-gps-checkin-bar';
+import { useClaimCountdown } from '@/feature/review/components/review-gps-checkin-bar';
 import { fetchFreshGpsLocation } from '@/feature/navigation/utils/gps';
 import type { CandidateCheckInResponse } from '@/types/bountyBoardType';
 import { ReviewInstructionModal } from '@/feature/review/components/review-instruction-modal';
@@ -643,9 +644,12 @@ export function SubmissionReviewScreen({ state = 'ready' }: SubmissionReviewScre
     void runGpsCheckIn(submission.id, isGpsOnlyBaseRef.current);
   }, [submission?.id, isRecheckMode, runGpsCheckIn]);
 
+  const claimCountdown = useClaimCountdown(!isRecheckMode ? matchedActiveClaim?.expiresAt : undefined);
+
   const isClaimExpired = Boolean(
-    matchedActiveClaim &&
-      (matchedActiveClaim.status === 'EXPIRED' || matchedActiveClaim.isExpired),
+    claimCountdown.isExpired ||
+      (matchedActiveClaim &&
+        (matchedActiveClaim.status === 'EXPIRED' || matchedActiveClaim.isExpired)),
   );
   const isGpsBlocked =
     !isRecheckMode &&
@@ -655,11 +659,14 @@ export function SubmissionReviewScreen({ state = 'ready' }: SubmissionReviewScre
 
   const showGpsBlockedToast = useCallback(() => {
     const radius = Math.round(checkInResult?.maxGeofenceRadius ?? 50);
+    const remaining = checkInResult?.remainingDistanceMeters;
     const msg = isClaimExpired
       ? 'Nhiệm vụ đã hết hạn, vui lòng nhận nhiệm vụ mới'
       : isCheckingGps && !checkInResult
         ? 'Đang kiểm tra vị trí GPS hiện tại'
-        : `Vui lòng di chuyển vào phạm vi ${radius} mét để xác thực`;
+        : remaining != null
+          ? `Cần lại gần biển báo thêm ${Math.round(remaining)}m (phạm vi ≤ ${radius}m)`
+          : `Vui lòng di chuyển vào phạm vi ${radius} mét để xác thực`;
     setToast((current) => ({
       id: (current?.id ?? 0) + 1,
       message: msg,
@@ -1019,7 +1026,31 @@ export function SubmissionReviewScreen({ state = 'ready' }: SubmissionReviewScre
               </View>
             </View>
 
-            <View style={styles.topBarSpacer} />
+            {!isRecheckMode && claimCountdown.text ? (
+              <View
+                style={[
+                  styles.headerTimerBadge,
+                  isClaimExpired ? styles.headerTimerBadgeExpired : null,
+                ]}
+                testID="review-claim-timer-badge"
+              >
+                <MaterialCommunityIcons
+                  color={isClaimExpired ? '#DC2626' : '#B45309'}
+                  name={isClaimExpired ? 'alert-circle-outline' : 'clock-outline'}
+                  size={13}
+                />
+                <Text
+                  style={[
+                    styles.headerTimerText,
+                    isClaimExpired ? styles.headerTimerTextExpired : null,
+                  ]}
+                >
+                  {claimCountdown.text}
+                </Text>
+              </View>
+            ) : (
+              <View style={styles.topBarSpacer} />
+            )}
           </View>
           <View style={styles.progressCounterRow}>
             <Text style={[styles.progressCounterText, { color: theme.textSecondary }]}>
@@ -1201,33 +1232,97 @@ export function SubmissionReviewScreen({ state = 'ready' }: SubmissionReviewScre
               ) : null}
             </View>
 
-            {/* Action buttons right below the name: sign location & sign direction */}
+            {/* Action buttons right below the name: unified location/GPS status & sign direction */}
             <View style={styles.skipToSummaryRow}>
-              <AppButton
-                accessibilityHint="Di chuyển đến vị trí biển báo trên bản đồ"
-                accessibilityLabel="Di chuyển đến vị trí biển báo"
-                disabled={isNavigatingToSign}
-                onPress={handleNavigateToSignLocation}
-                style={[
-                  styles.summaryShortcutButton,
-                  {
-                    borderColor: theme.border,
-                  },
-                ]}
-                testID="move-to-sign-location-button"
-                variant="surface"
-              >
-                <View style={styles.locationButtonContent}>
-                  <MaterialCommunityIcons
-                    color={theme.primary}
-                    name="map-marker-outline"
-                    size={15}
-                  />
-                  <Text numberOfLines={1} style={[styles.summaryShortcutButtonText, { color: theme.text }]}>
-                    {isNavigatingToSign ? 'Đang định vị...' : 'Vị trí biển báo'}
-                  </Text>
+              {!isRecheckMode && isClaimExpired ? (
+                <View
+                  accessibilityRole="alert"
+                  style={[
+                    styles.summaryShortcutButton,
+                    styles.locationExpiredPill,
+                    { borderWidth: 1 },
+                  ]}
+                  testID="gps-status-pill"
+                >
+                  <View style={styles.locationButtonContent}>
+                    <MaterialCommunityIcons color="#DC2626" name="alert-circle" size={14} />
+                    <Text numberOfLines={1} style={[styles.summaryShortcutButtonText, { color: '#DC2626' }]}>
+                      Nhiệm vụ đã hết hạn
+                    </Text>
+                  </View>
                 </View>
-              </AppButton>
+              ) : (
+                <AppButton
+                  accessibilityHint="Di chuyển đến vị trí biển báo trên bản đồ"
+                  accessibilityLabel="Di chuyển đến vị trí biển báo"
+                  disabled={isNavigatingToSign}
+                  onPress={handleNavigateToSignLocation}
+                  style={[
+                    styles.summaryShortcutButton,
+                    !isRecheckMode && checkInResult?.eligible === false
+                      ? styles.locationWarningPill
+                      : !isRecheckMode && checkInResult?.eligible === true
+                        ? styles.locationSuccessPill
+                        : { borderColor: theme.border },
+                  ]}
+                  testID="move-to-sign-location-button"
+                  variant="surface"
+                >
+                  <View style={styles.locationButtonContent}>
+                    {!isRecheckMode && isCheckingGps && !checkInResult ? (
+                      <ActivityIndicator color={theme.primary} size="small" />
+                    ) : (
+                      <MaterialCommunityIcons
+                        color={
+                          !isRecheckMode && checkInResult?.eligible === false
+                            ? '#B45309'
+                            : !isRecheckMode && checkInResult?.eligible === true
+                              ? '#059669'
+                              : theme.primary
+                        }
+                        name={
+                          !isRecheckMode && checkInResult?.eligible === true
+                            ? 'check-circle-outline'
+                            : !isRecheckMode && checkInResult?.eligible === false
+                              ? 'navigation-variant-outline'
+                              : 'map-marker-outline'
+                        }
+                        size={15}
+                      />
+                    )}
+                    <Text
+                      numberOfLines={1}
+                      style={[
+                        styles.summaryShortcutButtonText,
+                        {
+                          color:
+                            !isRecheckMode && checkInResult?.eligible === false
+                              ? '#B45309'
+                              : !isRecheckMode && checkInResult?.eligible === true
+                                ? '#047857'
+                                : theme.text,
+                        },
+                      ]}
+                    >
+                      {isNavigatingToSign
+                        ? 'Đang định vị...'
+                        : !isRecheckMode && isCheckingGps && !checkInResult
+                          ? 'Đang kiểm tra GPS...'
+                          : !isRecheckMode && checkInResult?.eligible === false
+                            ? checkInResult.distanceMeters != null
+                              ? checkInResult.distanceMeters >= 1000
+                                ? `Chỉ đường · ${(checkInResult.distanceMeters / 1000).toFixed(1)} km`
+                                : `Chỉ đường · ${Math.round(checkInResult.distanceMeters)}m`
+                              : `Chỉ đường (≤${Math.round(checkInResult.maxGeofenceRadius ?? 50)}m)`
+                            : !isRecheckMode && checkInResult?.eligible === true
+                              ? checkInResult.distanceMeters != null
+                                ? `Vị trí hợp lệ · ${Math.round(checkInResult.distanceMeters)}m`
+                                : 'Vị trí hợp lệ'
+                              : 'Vị trí biển báo'}
+                    </Text>
+                  </View>
+                </AppButton>
+              )}
 
               <AppButton
                 accessibilityHint="Mở bản đồ nhỏ hiển thị hướng biển báo mà surveyor đã chọn"
@@ -1254,20 +1349,6 @@ export function SubmissionReviewScreen({ state = 'ready' }: SubmissionReviewScre
                 </View>
               </AppButton>
             </View>
-
-            {!isRecheckMode && (isCheckingGps || Boolean(checkInResult)) ? (
-              <ReviewGpsCheckInBar
-                checkIn={checkInResult}
-                claim={matchedActiveClaim}
-                loading={isCheckingGps}
-                onNavigateToSign={handleNavigateToSignLocation}
-                onRefreshLocation={() => {
-                  if (submission?.id) {
-                    void runGpsCheckIn(submission.id, isGpsOnly);
-                  }
-                }}
-              />
-            ) : null}
 
             {/* Bottom Section: Approve (Heart) & Reject (X) Buttons */}
             <View style={styles.actionsFooter}>
@@ -1458,20 +1539,89 @@ export function SubmissionReviewScreen({ state = 'ready' }: SubmissionReviewScre
                 <View style={styles.undoSpacer} />
               )}
 
-              {/* Floating Action Button: Question Mark Help Guide */}
-              <Pressable
-                accessibilityLabel="Hướng dẫn thao tác thẩm định"
-                accessibilityRole="button"
-                hitSlop={8}
-                onPress={() => setIsHelpModalVisible(true)}
-                style={({ pressed }) => [
-                  styles.helpFab,
-                  { backgroundColor: theme.primary },
-                  pressed && styles.helpFabPressed,
-                ]}
-              >
-                <MaterialCommunityIcons color="#FFFFFF" name="help" size={24} />
-              </Pressable>
+              {/* Right Corner Floating Action Stack: Reload GPS -> Catalog -> Help Guide */}
+              <View style={styles.rightCornerFabStack}>
+                {!isRecheckMode &&
+                !isClaimExpired &&
+                (Boolean(checkInResult) || isCheckingGps) ? (
+                  <Pressable
+                    accessibilityHint="Kiểm tra lại khoảng cách GPS hiện tại"
+                    accessibilityLabel="Lấy lại vị trí"
+                    accessibilityRole="button"
+                    disabled={isCheckingGps}
+                    hitSlop={8}
+                    onPress={() => {
+                      if (submission?.id) {
+                        void runGpsCheckIn(submission.id, isGpsOnly);
+                      }
+                    }}
+                    style={({ pressed }) => [
+                      styles.secondaryFab,
+                      {
+                        backgroundColor:
+                          checkInResult?.eligible === false
+                            ? '#FEF3C7'
+                            : checkInResult?.eligible === true
+                              ? '#ECFDF5'
+                              : theme.surface,
+                        borderColor:
+                          checkInResult?.eligible === false
+                            ? '#F59E0B'
+                            : checkInResult?.eligible === true
+                              ? '#10B981'
+                              : theme.border,
+                      },
+                      pressed && styles.helpFabPressed,
+                    ]}
+                    testID="refresh-gps-checkin-button"
+                  >
+                    <MaterialCommunityIcons
+                      color={
+                        checkInResult?.eligible === false
+                          ? '#B45309'
+                          : checkInResult?.eligible === true
+                            ? '#047857'
+                            : theme.textSecondary
+                      }
+                      name="refresh"
+                      size={20}
+                    />
+                  </Pressable>
+                ) : null}
+
+                <Pressable
+                  accessibilityHint="Mở danh mục biển báo"
+                  accessibilityLabel="Mở danh mục biển báo"
+                  accessibilityRole="button"
+                  hitSlop={8}
+                  onPress={() => setIsCatalogPickerVisible(true)}
+                  style={({ pressed }) => [
+                    styles.secondaryFab,
+                    {
+                      backgroundColor: theme.surface,
+                      borderColor: theme.border,
+                    },
+                    pressed && styles.helpFabPressed,
+                  ]}
+                  testID="open-catalog-fab-button"
+                >
+                  <MaterialCommunityIcons color={theme.primary} name="book-open-variant" size={20} />
+                </Pressable>
+
+                <Pressable
+                  accessibilityLabel="Hướng dẫn thao tác thẩm định"
+                  accessibilityRole="button"
+                  hitSlop={8}
+                  onPress={() => setIsHelpModalVisible(true)}
+                  style={({ pressed }) => [
+                    styles.helpFab,
+                    { backgroundColor: theme.primary },
+                    pressed && styles.helpFabPressed,
+                  ]}
+                >
+                  <MaterialCommunityIcons color="#FFFFFF" name="help" size={24} />
+                </Pressable>
+              </View>
             </View>
           </View>
         ) : (
@@ -1617,19 +1767,40 @@ export function SubmissionReviewScreen({ state = 'ready' }: SubmissionReviewScre
       <RevalidationSignPickerModal
         onClose={() => setIsCatalogPickerVisible(false)}
         onSelectSign={(sign) => {
-          setSelectedRemedySign({
-            id: sign.id,
-            signCode: sign.signCode,
-            nameVi: sign.nameVi,
-            nameEn: sign.nameEn,
-            imageUrl: sign.representativeImageKey,
-          });
-          setDeclineReason(undefined);
-          setDeclineReasonDetail('');
+          if (activeSheet === 'decline') {
+            setSelectedRemedySign({
+              id: sign.id,
+              signCode: sign.signCode,
+              nameVi: sign.nameVi,
+              nameEn: sign.nameEn,
+              imageUrl: sign.representativeImageKey,
+            });
+            setDeclineReason(undefined);
+            setDeclineReasonDetail('');
+            setIsCatalogPickerVisible(false);
+            return;
+          }
+
           setIsCatalogPickerVisible(false);
+          if (!isRecheckMode && !isGpsOnly && !isGpsBlocked) {
+            setSelectedRemedySign({
+              id: sign.id,
+              signCode: sign.signCode,
+              nameVi: sign.nameVi,
+              nameEn: sign.nameEn,
+              imageUrl: sign.representativeImageKey,
+            });
+            setDeclineReason(undefined);
+            setDeclineReasonDetail('');
+            setActiveSheet('decline');
+          }
         }}
         selectedSignId={selectedRemedySign?.id}
-        title="Chọn biển báo thay thế từ danh mục"
+        title={
+          activeSheet === 'decline'
+            ? 'Chọn biển báo thay thế từ danh mục'
+            : 'Danh mục biển báo'
+        }
         visible={isCatalogPickerVisible}
       />
 

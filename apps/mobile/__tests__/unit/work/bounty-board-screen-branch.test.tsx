@@ -118,7 +118,16 @@ jest.mock('@/feature/work/components/bounty-quest-card', () => {
   const { Pressable, Text } = require('react-native');
   return {
     BountyQuestCard: (p: any) => (
-      <Pressable testID={`quest-card-${p.quest.targetId}`} onPress={() => p.onClaim(p.quest)}>
+      <Pressable
+        accessibilityState={{ disabled: Boolean(p.claimDisabled) }}
+        disabled={Boolean(p.claimDisabled)}
+        testID={`quest-card-${p.quest.targetId}`}
+        onPress={() => {
+          if (!p.claimDisabled) {
+            p.onClaim(p.quest);
+          }
+        }}
+      >
         <Text>{p.quest.signName || p.quest.targetId}</Text>
         {p.quest.signCropUrl ? (
           <Text testID={`quest-img-${p.quest.targetId}`}>{p.quest.signCropUrl}</Text>
@@ -578,5 +587,33 @@ describe('BountyBoardScreen branch coverage', () => {
     // Task with submitted evidence appears before OPEN task without evidence
     const order = screen.getAllByTestId(/^quest-card-/).map((n) => n.props.testID);
     expect(order[0]).toBe('quest-card-task-just-uploaded');
+  });
+
+  it('shows warning below search box and disables claim buttons when user already has 3 active claims', async () => {
+    mockClaimsData = [
+      { id: 'cl1', targetType: 'CANDIDATE_VALIDATION', targetId: 'c1', status: 'CLAIMED' },
+      { id: 'cl2', targetType: 'CANDIDATE_VALIDATION', targetId: 'c2', status: 'CLAIMED' },
+      { id: 'cl3', targetType: 'REVALIDATION_TASK', targetId: 't3', status: 'CLAIMED' },
+    ];
+    mockAvailableData = [
+      { targetType: 'CANDIDATE_VALIDATION', targetId: 'q1', signName: 'Biển 1' },
+      { targetType: 'CANDIDATE_VALIDATION', targetId: 'q2', signName: 'Biển 2' },
+    ];
+
+    const screen = await render(<BountyBoardScreen />);
+
+    await waitFor(() => {
+      expect(screen.getByTestId('quest-card-q1')).toBeTruthy();
+    });
+
+    const warning = screen.getByTestId('claim-limit-warning');
+    expect(warning).toBeTruthy();
+    expect(screen.getByText('Chỉ có thể nhận tối đa 3 nhiệm vụ cùng 1 lúc')).toBeTruthy();
+
+    expect(screen.getByTestId('quest-card-q1').props.accessibilityState?.disabled).toBe(true);
+    expect(screen.getByTestId('quest-card-q2').props.accessibilityState?.disabled).toBe(true);
+
+    await fireEvent.press(screen.getByTestId('quest-card-q1'));
+    expect(screen.queryByTestId('claim-confirm-modal')).toBeNull();
   });
 });

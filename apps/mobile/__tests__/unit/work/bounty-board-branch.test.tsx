@@ -292,7 +292,16 @@ describe('Bounty Board API, hooks, cards, banner, and modal branch coverage', ()
     );
     expect(s1.getByText('Chưa rõ khoảng cách')).toBeTruthy();
     await fireEvent.press(s1.getByLabelText('Nhận nhiệm vụ'));
-    expect(onClaim).toHaveBeenCalled();
+    expect(onClaim).toHaveBeenCalledTimes(1);
+
+    onClaim.mockClear();
+    await s1.rerender(
+      <BountyQuestCard claimDisabled onClaim={onClaim} quest={fullQuest} />,
+    );
+    const disabledBtn = s1.getByLabelText('Nhận nhiệm vụ');
+    expect(disabledBtn.props.accessibilityState?.disabled ?? disabledBtn.props.disabled).toBe(true);
+    await fireEvent.press(disabledBtn);
+    expect(onClaim).not.toHaveBeenCalled();
   });
 
   it('covers ActiveQuestItemCard and ActiveQuestBanner normal, urgent (<15m), expired, and navigation branches', async () => {

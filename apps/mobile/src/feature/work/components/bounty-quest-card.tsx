@@ -17,9 +17,15 @@ export interface BountyQuestCardProps {
   quest: BountyQuestItem;
   onClaim: (quest: BountyQuestItem) => void;
   isClaiming?: boolean;
+  claimDisabled?: boolean;
 }
 
-export function BountyQuestCard({ quest, onClaim, isClaiming = false }: BountyQuestCardProps) {
+export function BountyQuestCard({
+  quest,
+  onClaim,
+  isClaiming = false,
+  claimDisabled = false,
+}: BountyQuestCardProps) {
   const theme = useTheme();
 
   const imageUrl = resolveS3Url(quest.signCropUrl || quest.bestFrameUrl);
@@ -135,9 +141,13 @@ export function BountyQuestCard({ quest, onClaim, isClaiming = false }: BountyQu
 
         <AppButton
           accessibilityLabel="Nhận nhiệm vụ"
-          disabled={isClaiming}
+          disabled={Boolean(isClaiming || claimDisabled)}
           label={isClaiming ? 'Đang nhận...' : 'Nhận nhiệm vụ'}
-          onPress={() => onClaim(quest)}
+          onPress={() => {
+            if (!claimDisabled) {
+              onClaim(quest);
+            }
+          }}
           style={styles.claimButton}
         />
       </View>

@@ -14,7 +14,10 @@ export interface ReviewGpsCheckInBarProps {
   onNavigateToSign?: () => void;
 }
 
-function formatCountdown(expiresAtStr?: string, now: number = Date.now()): { text: string; isExpired: boolean } {
+export function formatClaimCountdown(
+  expiresAtStr?: string,
+  now: number = Date.now(),
+): { text: string; isExpired: boolean } {
   if (!expiresAtStr) return { text: '', isExpired: false };
   const diff = new Date(expiresAtStr).getTime() - now;
   if (diff <= 0) return { text: 'Đã hết giờ', isExpired: true };
@@ -30,6 +33,24 @@ function formatCountdown(expiresAtStr?: string, now: number = Date.now()): { tex
   };
 }
 
+/**
+ * Tracks a live 1-second countdown string for a claimed quest expiration timestamp.
+ */
+export function useClaimCountdown(expiresAt?: string): { text: string; isExpired: boolean } {
+  const [now, setNow] = useState(() => Date.now());
+
+  useEffect(() => {
+    if (!expiresAt) return;
+    setNow(Date.now());
+    const timer = setInterval(() => {
+      setNow(Date.now());
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [expiresAt]);
+
+  return useMemo(() => formatClaimCountdown(expiresAt, now), [expiresAt, now]);
+}
+
 export function ReviewGpsCheckInBar({
   checkIn,
   loading,
@@ -38,17 +59,7 @@ export function ReviewGpsCheckInBar({
   onNavigateToSign,
 }: ReviewGpsCheckInBarProps) {
   const theme = useTheme();
-  const [now, setNow] = useState(() => Date.now());
-
-  useEffect(() => {
-    if (!claim?.expiresAt) return;
-    const timer = setInterval(() => {
-      setNow(Date.now());
-    }, 1000);
-    return () => clearInterval(timer);
-  }, [claim?.expiresAt]);
-
-  const countdown = useMemo(() => formatCountdown(claim?.expiresAt, now), [claim?.expiresAt, now]);
+  const countdown = useClaimCountdown(claim?.expiresAt);
 
   if (loading && !checkIn) {
     return (

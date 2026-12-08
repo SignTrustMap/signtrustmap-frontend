@@ -24,6 +24,7 @@ export interface RevalidationQuestsListProps {
   searchQuery?: string;
   refreshSignal: number;
   claimingTargetId?: string | null;
+  isClaimLimitReached?: boolean;
   onClaim: (quest: BountyQuestItem) => void;
   onRefreshLocation: () => void;
 }
@@ -61,6 +62,7 @@ export function RevalidationQuestsList({
   searchQuery,
   refreshSignal,
   claimingTargetId,
+  isClaimLimitReached = false,
   onClaim,
   onRefreshLocation,
 }: RevalidationQuestsListProps) {
@@ -193,6 +195,7 @@ export function RevalidationQuestsList({
   return (
     <BountyQuestListView
       claimingTargetId={claimingTargetId}
+      isClaimLimitReached={isClaimLimitReached}
       emptySubtitle={
         hasSearchQuery
           ? `Không có biển cần kiểm tra lại nào khớp với "${trimmedSearch}". Hãy thử tên đường hoặc khu vực khác.`

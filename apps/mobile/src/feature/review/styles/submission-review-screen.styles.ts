@@ -4,6 +4,7 @@ import { Colors, Fonts, Rounded, Spacing } from '@/constants/theme';
 export const styles = StyleSheet.create({
   screen: {
     flex: 1,
+    paddingHorizontal: 0,
   },
   safeArea: {
     flex: 1,
@@ -28,6 +29,30 @@ export const styles = StyleSheet.create({
   topBarSpacer: {
     width: 36,
     height: 36,
+  },
+  headerTimerBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 8,
+    height: 26,
+    borderRadius: 13,
+    borderWidth: 1,
+    backgroundColor: '#FFFBEB',
+    borderColor: '#FDE68A',
+  },
+  headerTimerBadgeExpired: {
+    backgroundColor: '#FEF2F2',
+    borderColor: '#FECACA',
+  },
+  headerTimerText: {
+    fontFamily: Fonts.body,
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#B45309',
+  },
+  headerTimerTextExpired: {
+    color: '#DC2626',
   },
   skipToSummaryRow: {
     width: '88%',
@@ -54,6 +79,18 @@ export const styles = StyleSheet.create({
     borderRadius: Rounded.round,
     justifyContent: 'center',
     alignItems: 'center',
+  },
+  locationWarningPill: {
+    backgroundColor: 'rgba(245, 158, 11, 0.14)',
+    borderColor: '#F59E0B',
+  },
+  locationSuccessPill: {
+    backgroundColor: 'rgba(16, 185, 129, 0.11)',
+    borderColor: 'rgba(16, 185, 129, 0.4)',
+  },
+  locationExpiredPill: {
+    backgroundColor: 'rgba(239, 68, 68, 0.1)',
+    borderColor: '#FCA5A5',
   },
   summaryShortcutButtonText: {
     fontFamily: Fonts.body,
@@ -257,10 +294,28 @@ export const styles = StyleSheet.create({
     position: 'relative',
     width: '100%',
   },
-  helpFab: {
+  rightCornerFabStack: {
     position: 'absolute',
     right: 16,
     bottom: 8,
+    alignItems: 'center',
+    gap: 8,
+    zIndex: 20,
+  },
+  secondaryFab: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.14,
+    shadowRadius: 4,
+    elevation: 4,
+  },
+  helpFab: {
     width: 44,
     height: 44,
     borderRadius: 22,
@@ -271,7 +326,6 @@ export const styles = StyleSheet.create({
     shadowOpacity: 0.22,
     shadowRadius: 6,
     elevation: 6,
-    zIndex: 20,
   },
   helpFabPressed: {
     transform: [{ scale: 0.92 }],
@@ -283,7 +337,7 @@ export const styles = StyleSheet.create({
     position: 'relative',
     alignItems: 'center',
     justifyContent: 'center',
-    marginVertical: 2,
+    marginTop: 2,
   },
   diamondItem: {
     position: 'absolute',
