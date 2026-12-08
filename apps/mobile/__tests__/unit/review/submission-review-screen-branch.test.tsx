@@ -438,7 +438,8 @@ describe('SubmissionReviewScreen Branch Coverage', () => {
     await waitFor(() => {
       expect(screen.getByText('REVIEWING 1 OF 1')).toBeTruthy();
       expect(screen.getByText('Chỉ đường · 120m')).toBeTruthy();
-      expect(screen.getByText('Không thấy')).toBeTruthy();
+      expect(screen.getByText('Từ chối')).toBeTruthy();
+      expect(screen.getByText('Đồng ý')).toBeTruthy();
     });
 
     // Blocked when outside 50m and shows remaining distance toast

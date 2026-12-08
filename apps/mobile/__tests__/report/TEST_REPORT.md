@@ -1,8 +1,8 @@
 # Automated Test & Coverage Report
 
-> **Generated:** 2026-12-08 13:16:26 UTC  
+> **Generated:** 2026-12-08 14:18:58 UTC  
 > **Overall Status:** ✅ PASSED  
-> **Execution Duration:** 102.83s  
+> **Execution Duration:** 4.27s  
 > **Target Package:** `apps/mobile`  
 
 ---
@@ -11,17 +11,17 @@
 
 | Category | Total | Passed | Failed | Skipped | Pass Rate |
 | :--- | :---: | :---: | :---: | :---: | :---: |
-| **Test Suites** | 167 | 167 | 0 | 0 | 100.0% |
-| **Tests** | 1379 | 1379 | 0 | 0 | 100.0% |
+| **Test Suites** | 1 | 1 | 0 | 0 | 100.0% |
+| **Tests** | 3 | 3 | 0 | 0 | 100.0% |
 
 ## 2. Code Coverage Overview
 
 | Metric | Covered / Total | Percentage | Target Benchmark | Status |
 | :--- | :---: | :---: | :---: | :---: |
-| **Branches** | 11967 / 15218 | **78.63%** | 80.00% | 🟡 Moderate |
-| **Functions** | 2542 / 2934 | **86.63%** | 80.00% | 🟢 Pass |
-| **Lines** | 11473 / 12822 | **89.47%** | 80.00% | 🟢 Pass |
-| **Statements** | 12139 / 13855 | **87.61%** | 80.00% | 🟢 Pass |
+| **Branches** | 11936 / 15211 | **78.46%** | 80.00% | 🟡 Moderate |
+| **Functions** | 2544 / 2937 | **86.61%** | 80.00% | 🟢 Pass |
+| **Lines** | 11473 / 12830 | **89.42%** | 80.00% | 🟢 Pass |
+| **Statements** | 12138 / 13863 | **87.55%** | 80.00% | 🟢 Pass |
 
 ### File-by-File Coverage
 
@@ -62,15 +62,15 @@
 | `apps/mobile/src/feature/upload/pages/survey-submission-details-screen.tsx` | 79.54% | 79.10% | 75.55% | 81.87% | - |
 | `apps/mobile/src/api/saved-routes/saved-routes.ts` | 76.19% | 61.90% | 100.00% | 83.33% | - |
 | `apps/mobile/src/feature/navigation/components/navigation-upcoming-signs.tsx` | 75.00% | 72.09% | 71.42% | 83.33% | - |
+| `apps/mobile/src/feature/review/pages/submission-review-screen.tsx` | 81.59% | 73.81% | 81.44% | 83.78% | - |
 | `apps/mobile/src/feature/revalidation/hooks/use-revalidation.ts` | 84.88% | 71.13% | 76.92% | 84.52% | - |
 | `apps/mobile/src/feature/work/components/candidate-quests-list.tsx` | 84.61% | 84.61% | 80.00% | 84.61% | - |
 | `apps/mobile/src/feature/revalidation/pages/revalidation-map-screen.tsx` | 84.35% | 74.32% | 83.87% | 84.66% | - |
 | `apps/mobile/src/feature/upload/utils/survey-image.ts` | 82.02% | 70.09% | 100.00% | 85.18% | - |
 | `apps/mobile/src/feature/work/components/reviewer-work.tsx` | 82.00% | 78.94% | 80.00% | 85.41% | - |
-| `apps/mobile/src/feature/review/pages/submission-review-screen.tsx` | 83.33% | 77.96% | 81.91% | 85.46% | - |
 | `apps/mobile/src/services/media-library-permission.ts` | 85.71% | 100.00% | 100.00% | 85.71% | - |
 | `apps/mobile/src/feature/work/hooks/use-bounty-board.ts` | 81.63% | 54.05% | 94.73% | 86.04% | - |
-| `apps/mobile/src/feature/upload/utils/video-file-gps.ts` | 86.48% | 77.70% | 83.33% | 86.17% | - |
+| `apps/mobile/src/feature/upload/utils/video-file-gps.ts` | 86.48% | 77.37% | 83.33% | 86.17% | - |
 | `apps/mobile/src/feature/profile/hooks/use-sign-filter-modals.ts` | 83.21% | 63.63% | 87.50% | 86.23% | - |
 | `apps/mobile/src/feature/review/context/review-workflow-provider.tsx` | 83.71% | 68.69% | 78.57% | 86.49% | - |
 | `apps/mobile/src/feature/revalidation/pages/inspect-revalidate-screen.tsx` | 85.01% | 83.57% | 82.85% | 86.64% | - |
@@ -269,171 +269,5 @@
 
 | Test Suite | Tests | Duration | Status |
 | :--- | :---: | :---: | :---: |
-| `apps/mobile/__tests__/unit/review/review-flow.test.tsx` | 24 / 24 | 7.46s | ✅ Pass |
-| `apps/mobile/__tests__/unit/upload/chunk-upload-manager.test.ts` | 10 / 10 | 5.05s | ✅ Pass |
-| `apps/mobile/__tests__/unit/upload/upload-flow.test.tsx` | 31 / 31 | 3.73s | ✅ Pass |
-| `apps/mobile/__tests__/unit/revalidation/revalidation-flow.test.tsx` | 23 / 23 | 2.49s | ✅ Pass |
-| `apps/mobile/__tests__/unit/upload/survey-details-route-navigation.test.tsx` | 13 / 13 | 2.40s | ✅ Pass |
-| `apps/mobile/__tests__/unit/work/bounty-board-screen-branch.test.tsx` | 8 / 8 | 2.09s | ✅ Pass |
-| `apps/mobile/__tests__/unit/auth/auth-flow.test.tsx` | 16 / 16 | 1.99s | ✅ Pass |
-| `apps/mobile/__tests__/unit/profile/edit-profile-address-map.test.tsx` | 8 / 8 | 1.93s | ✅ Pass |
-| `apps/mobile/__tests__/unit/navigation/navigation-utils-and-services.test.ts` | 15 / 15 | 1.72s | ✅ Pass |
-| `apps/mobile/__tests__/unit/upload/survey-record-details-branch.test.tsx` | 5 / 5 | 1.86s | ✅ Pass |
-| `apps/mobile/__tests__/unit/revalidation/revalidation-map-screen.test.tsx` | 12 / 12 | 1.44s | ✅ Pass |
-| `apps/mobile/__tests__/unit/revalidation/inspect-revalidate-screen.test.tsx` | 15 / 15 | 1.60s | ✅ Pass |
-| `apps/mobile/__tests__/unit/navigation/navigation-flow.test.tsx` | 10 / 10 | 1.33s | ✅ Pass |
-| `apps/mobile/__tests__/unit/review/submission-review-screen-branch.test.tsx` | 3 / 3 | 1.33s | ✅ Pass |
-| `apps/mobile/__tests__/unit/work/returned-submission-item-screen.test.tsx` | 20 / 20 | 1.24s | ✅ Pass |
-| `apps/mobile/__tests__/unit/profile/edit-profile-avatar.test.tsx` | 7 / 7 | 1.25s | ✅ Pass |
-| `apps/mobile/__tests__/unit/revalidation/revalidation-review-screen.test.tsx` | 22 / 22 | 1.11s | ✅ Pass |
-| `apps/mobile/__tests__/unit/upload/survey-sign-direction.test.ts` | 15 / 15 | 1.03s | ✅ Pass |
-| `apps/mobile/__tests__/unit/revalidation/revalidation-review-screen-branch.test.tsx` | 3 / 3 | 1.09s | ✅ Pass |
-| `apps/mobile/__tests__/unit/revalidation/inspect-revalidate-screen-branch.test.tsx` | 4 / 4 | 1.03s | ✅ Pass |
-| `apps/mobile/__tests__/unit/review/review-skip-summary-flow.test.tsx` | 7 / 7 | 1.01s | ✅ Pass |
-| `apps/mobile/__tests__/unit/profile/sign-filters-screen.test.tsx` | 16 / 16 | 0.98s | ✅ Pass |
-| `apps/mobile/__tests__/unit/navigation/navigation-map-view.test.tsx` | 12 / 12 | 0.94s | ✅ Pass |
-| `apps/mobile/__tests__/unit/ui/date-filter-sort-list.test.tsx` | 8 / 8 | 0.90s | ✅ Pass |
-| `apps/mobile/__tests__/unit/review/sign-catalog-and-notifications-branch.test.tsx` | 3 / 3 | 0.88s | ✅ Pass |
-| `apps/mobile/__tests__/unit/auth/forgot-password-flow.test.tsx` | 5 / 5 | 0.94s | ✅ Pass |
-| `apps/mobile/__tests__/unit/review/review-submission-address.test.tsx` | 3 / 3 | 0.83s | ✅ Pass |
-| `apps/mobile/__tests__/unit/revalidation/use-revalidation-hooks.test.ts` | 5 / 5 | 0.80s | ✅ Pass |
-| `apps/mobile/__tests__/unit/revalidation/revalidation-map-screen-branch.test.tsx` | 1 / 1 | 0.80s | ✅ Pass |
-| `apps/mobile/__tests__/unit/ui/top-up-screen.test.tsx` | 6 / 6 | 0.82s | ✅ Pass |
-| `apps/mobile/__tests__/unit/work/returned-submission-item-branch.test.tsx` | 2 / 2 | 0.75s | ✅ Pass |
-| `apps/mobile/__tests__/unit/profile/sign-filter-manager.test.tsx` | 13 / 13 | 0.89s | ✅ Pass |
-| `apps/mobile/__tests__/unit/navigation/navigation-bottom-sheet-and-gestures.test.tsx` | 9 / 9 | 0.81s | ✅ Pass |
-| `apps/mobile/__tests__/unit/upload/android-gallery-modal.test.tsx` | 12 / 12 | 0.73s | ✅ Pass |
-| `apps/mobile/__tests__/unit/upload/survey-submission-details-screen.test.tsx` | 9 / 9 | 0.82s | ✅ Pass |
-| `apps/mobile/__tests__/unit/upload/survey-submission-details-branch.test.tsx` | 4 / 4 | 0.93s | ✅ Pass |
-| `apps/mobile/__tests__/unit/auth/forgot-password-branch.test.tsx` | 2 / 2 | 0.81s | ✅ Pass |
-| `apps/mobile/__tests__/unit/review/use-review-hooks.test.ts` | 5 / 5 | 0.60s | ✅ Pass |
-| `apps/mobile/__tests__/unit/review/reviewer-stats-screen.test.tsx` | 8 / 8 | 0.69s | ✅ Pass |
-| `apps/mobile/__tests__/unit/upload/upload-hooks-and-utils.test.ts` | 13 / 13 | 0.65s | ✅ Pass |
-| `apps/mobile/__tests__/unit/ui/app-layouts.test.tsx` | 13 / 13 | 0.65s | ✅ Pass |
-| `apps/mobile/__tests__/unit/navigation/navigation-history-and-bookmark-branch.test.tsx` | 4 / 4 | 0.75s | ✅ Pass |
-| `apps/mobile/__tests__/unit/work/returned-submissions-list-screen.test.tsx` | 7 / 7 | 0.59s | ✅ Pass |
-| `apps/mobile/__tests__/unit/work/work-features.test.tsx` | 8 / 8 | 0.59s | ✅ Pass |
-| `apps/mobile/__tests__/unit/credits/wallet-flow.test.tsx` | 12 / 12 | 0.59s | ✅ Pass |
-| `apps/mobile/__tests__/unit/work/work-roles.test.tsx` | 26 / 26 | 0.59s | ✅ Pass |
-| `apps/mobile/__tests__/unit/upload/android-gallery-modal-branch.test.tsx` | 2 / 2 | 0.53s | ✅ Pass |
-| `apps/mobile/__tests__/unit/upload/survey-video-player.test.tsx` | 4 / 4 | 0.56s | ✅ Pass |
-| `apps/mobile/__tests__/unit/navigation/navigation-map-screen-branch.test.tsx` | 6 / 6 | 0.56s | ✅ Pass |
-| `apps/mobile/__tests__/unit/profile/profile-flow.test.tsx` | 12 / 12 | 0.52s | ✅ Pass |
-| `apps/mobile/__tests__/unit/ui/error-boundary.test.tsx` | 11 / 11 | 0.48s | ✅ Pass |
-| `apps/mobile/__tests__/unit/credits/credit-history-screen.test.tsx` | 4 / 4 | 0.61s | ✅ Pass |
-| `apps/mobile/__tests__/unit/revalidation/revalidation-hooks-and-sheets-branch.test.tsx` | 3 / 3 | 0.51s | ✅ Pass |
-| `apps/mobile/__tests__/unit/profile/profile-screen-branch.test.tsx` | 1 / 1 | 0.50s | ✅ Pass |
-| `apps/mobile/__tests__/unit/navigation/route-search-and-gps-branch.test.tsx` | 2 / 2 | 0.59s | ✅ Pass |
-| `apps/mobile/__tests__/unit/revalidation/revalidation-sign-details-card.test.tsx` | 18 / 18 | 0.60s | ✅ Pass |
-| `apps/mobile/__tests__/unit/credits/use-wallet.test.tsx` | 12 / 12 | 0.41s | ✅ Pass |
-| `apps/mobile/__tests__/unit/work/recapture-camera-screen.test.tsx` | 4 / 4 | 0.48s | ✅ Pass |
-| `apps/mobile/__tests__/unit/revalidation/revalidation-sign-picker-modal-branch.test.tsx` | 2 / 2 | 0.54s | ✅ Pass |
-| `apps/mobile/__tests__/unit/work/recapture-camera-screen-branch.test.tsx` | 3 / 3 | 0.54s | ✅ Pass |
-| `apps/mobile/__tests__/unit/navigation/bookmark-route-modal.test.tsx` | 8 / 8 | 0.54s | ✅ Pass |
-| `apps/mobile/__tests__/unit/work/missions-screen.test.tsx` | 9 / 9 | 0.52s | ✅ Pass |
-| `apps/mobile/__tests__/unit/navigation/navigation-bottom-sheet-branch.test.tsx` | 3 / 3 | 0.52s | ✅ Pass |
-| `apps/mobile/__tests__/unit/profile/edit-profile-branch.test.tsx` | 1 / 1 | 0.47s | ✅ Pass |
-| `apps/mobile/__tests__/unit/review/reviewer-history-screen.test.tsx` | 3 / 3 | 0.48s | ✅ Pass |
-| `apps/mobile/__tests__/unit/ui/component.test.tsx` | 8 / 8 | 0.44s | ✅ Pass |
-| `apps/mobile/__tests__/unit/navigation/notification-flow.test.tsx` | 8 / 8 | 0.42s | ✅ Pass |
-| `apps/mobile/__tests__/unit/revalidation/revalidation-provider-gating.test.tsx` | 9 / 9 | 0.40s | ✅ Pass |
-| `apps/mobile/__tests__/unit/upload/survey-history-screen.test.tsx` | 9 / 9 | 0.42s | ✅ Pass |
-| `apps/mobile/__tests__/unit/navigation/navigation-screens-and-views.test.tsx` | 10 / 10 | 0.37s | ✅ Pass |
-| `apps/mobile/__tests__/unit/review/use-recapture-and-instruction.test.tsx` | 5 / 5 | 0.44s | ✅ Pass |
-| `apps/mobile/__tests__/unit/work/daily-tasks-and-mission-card.test.tsx` | 6 / 6 | 0.41s | ✅ Pass |
-| `apps/mobile/__tests__/unit/upload/location-picker-modal.test.tsx` | 10 / 10 | 0.39s | ✅ Pass |
-| `apps/mobile/__tests__/unit/revalidation/revalidation-workflow-provider-branch.test.tsx` | 3 / 3 | 0.37s | ✅ Pass |
-| `apps/mobile/__tests__/unit/review/catalog-storage-and-components-branch.test.tsx` | 3 / 3 | 0.40s | ✅ Pass |
-| `apps/mobile/__tests__/unit/revalidation/revalidation-map-views.test.tsx` | 3 / 3 | 0.38s | ✅ Pass |
-| `apps/mobile/__tests__/unit/work/mission-card-item-and-daily-tasks-branch.test.tsx` | 2 / 2 | 0.36s | ✅ Pass |
-| `apps/mobile/__tests__/unit/work/submission-complete-screen.test.tsx` | 5 / 5 | 0.33s | ✅ Pass |
-| `apps/mobile/__tests__/unit/navigation/navigation-map-view-web.test.tsx` | 6 / 6 | 0.34s | ✅ Pass |
-| `apps/mobile/__tests__/unit/navigation/navigation-map-view-branch.test.tsx` | 8 / 8 | 0.36s | ✅ Pass |
-| `apps/mobile/__tests__/unit/work/bounty-board-branch.test.tsx` | 7 / 7 | 0.37s | ✅ Pass |
-| `apps/mobile/__tests__/unit/work/small-utils-and-cards-branch.test.tsx` | 8 / 8 | 0.34s | ✅ Pass |
-| `apps/mobile/__tests__/unit/navigation/navigation-start-and-filter-branch.test.tsx` | 6 / 6 | 0.35s | ✅ Pass |
-| `apps/mobile/__tests__/unit/navigation/navigation-upcoming-signs.test.tsx` | 3 / 3 | 0.32s | ✅ Pass |
-| `apps/mobile/__tests__/unit/review/review-workflow-provider.test.tsx` | 16 / 16 | 0.35s | ✅ Pass |
-| `apps/mobile/__tests__/unit/review/review-history-item-card.test.tsx` | 8 / 8 | 0.56s | ✅ Pass |
-| `apps/mobile/__tests__/unit/revalidation/revalidation-api.test.ts` | 40 / 40 | 0.39s | ✅ Pass |
-| `apps/mobile/__tests__/unit/navigation/map-location-pin.test.tsx` | 3 / 3 | 0.35s | ✅ Pass |
-| `apps/mobile/__tests__/unit/navigation/navigation-map-view-web-branch.test.tsx` | 1 / 1 | 0.38s | ✅ Pass |
-| `apps/mobile/__tests__/unit/ui/virtual-list.test.tsx` | 8 / 8 | 0.36s | ✅ Pass |
-| `apps/mobile/__tests__/unit/work/work-routes.test.tsx` | 30 / 30 | 0.36s | ✅ Pass |
-| `apps/mobile/__tests__/unit/upload/survey-route-map.test.tsx` | 5 / 5 | 0.32s | ✅ Pass |
-| `apps/mobile/__tests__/unit/work/recaptures-screen.test.tsx` | 1 / 1 | 0.32s | ✅ Pass |
-| `apps/mobile/__tests__/unit/ui/input.test.tsx` | 7 / 7 | 0.35s | ✅ Pass |
-| `apps/mobile/__tests__/unit/review/review-workflow-provider-branch.test.tsx` | 5 / 5 | 0.31s | ✅ Pass |
-| `apps/mobile/__tests__/unit/upload/survey-scan-modal.test.tsx` | 2 / 2 | 0.27s | ✅ Pass |
-| `apps/mobile/__tests__/unit/ui/update-service-and-storage.test.tsx` | 10 / 10 | 0.28s | ✅ Pass |
-| `apps/mobile/__tests__/unit/navigation/navigation-complete-modal.test.tsx` | 7 / 7 | 0.26s | ✅ Pass |
-| `apps/mobile/__tests__/unit/navigation/navigation-sign-verify-card.test.tsx` | 7 / 7 | 0.27s | ✅ Pass |
-| `apps/mobile/__tests__/unit/revalidation/revalidation-decision-badge.test.tsx` | 8 / 8 | 0.24s | ✅ Pass |
-| `apps/mobile/__tests__/unit/review/sign-direction-preview-modal.test.tsx` | 7 / 7 | 0.31s | ✅ Pass |
-| `apps/mobile/__tests__/unit/navigation/home-sign-filter-card.test.tsx` | 4 / 4 | 0.25s | ✅ Pass |
-| `apps/mobile/__tests__/unit/navigation/image-inspection-modal.test.tsx` | 2 / 2 | 0.26s | ✅ Pass |
-| `apps/mobile/__tests__/unit/ui/skeleton.test.tsx` | 7 / 7 | 0.24s | ✅ Pass |
-| `apps/mobile/__tests__/unit/splash/splash-screen.test.tsx` | 9 / 9 | 0.25s | ✅ Pass |
-| `apps/mobile/__tests__/unit/upload/survey-draft-and-hooks-branch.test.tsx` | 2 / 2 | 0.22s | ✅ Pass |
-| `apps/mobile/__tests__/unit/ui/screen-container.test.tsx` | 3 / 3 | 0.24s | ✅ Pass |
-| `apps/mobile/__tests__/unit/upload/image-gps-and-asset-branch.test.ts` | 4 / 4 | 0.24s | ✅ Pass |
-| `apps/mobile/__tests__/unit/review/use-reviewer-sign-navigation.test.ts` | 14 / 14 | 0.23s | ✅ Pass |
-| `apps/mobile/__tests__/unit/navigation/sign-proximity-alert.test.tsx` | 20 / 20 | 0.23s | ✅ Pass |
-| `apps/mobile/__tests__/unit/navigation/location-permission-and-update-branch.test.ts` | 6 / 6 | 0.23s | ✅ Pass |
-| `apps/mobile/__tests__/unit/navigation/saved-routes-wishlist-sync.test.tsx` | 3 / 3 | 0.19s | ✅ Pass |
-| `apps/mobile/__tests__/unit/credits/credits-routes-and-flow-state.test.tsx` | 7 / 7 | 0.21s | ✅ Pass |
-| `apps/mobile/__tests__/unit/navigation/home-routes-and-active-provider.test.tsx` | 6 / 6 | 0.21s | ✅ Pass |
-| `apps/mobile/__tests__/unit/review/review-gps-checkin-bar-branch.test.tsx` | 1 / 1 | 0.21s | ✅ Pass |
-| `apps/mobile/__tests__/unit/work/bounty-quest-navigation.test.tsx` | 5 / 5 | 0.20s | ✅ Pass |
-| `apps/mobile/__tests__/unit/upload/surveyor-work-panel.test.tsx` | 3 / 3 | 0.18s | ✅ Pass |
-| `apps/mobile/__tests__/unit/navigation/sign-filter-provider.test.tsx` | 4 / 4 | 0.19s | ✅ Pass |
-| `apps/mobile/__tests__/unit/ui/responsive.test.ts` | 6 / 6 | 0.17s | ✅ Pass |
-| `apps/mobile/__tests__/unit/auth/use-google-login-branch.test.tsx` | 2 / 2 | 0.19s | ✅ Pass |
-| `apps/mobile/__tests__/unit/upload/high-res-cropper.test.ts` | 13 / 13 | 0.18s | ✅ Pass |
-| `apps/mobile/__tests__/unit/auth/session-provider-and-nav-api-branch.test.tsx` | 3 / 3 | 0.21s | ✅ Pass |
-| `apps/mobile/__tests__/unit/work/work-action-badge.test.tsx` | 7 / 7 | 0.22s | ✅ Pass |
-| `apps/mobile/__tests__/unit/work/work-daily-tip-card.test.tsx` | 3 / 3 | 0.19s | ✅ Pass |
-| `apps/mobile/__tests__/unit/ui/use-date-filter-sort.test.ts` | 13 / 13 | 0.19s | ✅ Pass |
-| `apps/mobile/__tests__/unit/profile/profile-routes.test.tsx` | 2 / 2 | 0.22s | ✅ Pass |
-| `apps/mobile/__tests__/unit/upload/survey-media-picker-branch.test.tsx` | 2 / 2 | 0.17s | ✅ Pass |
-| `apps/mobile/__tests__/unit/navigation/auto-reroute.test.ts` | 13 / 13 | 0.18s | ✅ Pass |
-| `apps/mobile/__tests__/unit/revalidation/revalidation-api-branch.test.ts` | 5 / 5 | 0.17s | ✅ Pass |
-| `apps/mobile/__tests__/unit/auth/use-authentication.test.ts` | 3 / 3 | 0.16s | ✅ Pass |
-| `apps/mobile/__tests__/unit/upload/image-file-gps.test.ts` | 11 / 11 | 0.16s | ✅ Pass |
-| `apps/mobile/__tests__/unit/navigation/places-env-and-video-branch.test.ts` | 4 / 4 | 0.17s | ✅ Pass |
-| `apps/mobile/__tests__/unit/upload/binary-gps-parsers-branch.test.ts` | 6 / 6 | 0.15s | ✅ Pass |
-| `apps/mobile/__tests__/unit/navigation/speech-service.test.ts` | 20 / 20 | 0.15s | ✅ Pass |
-| `apps/mobile/__tests__/unit/upload/video-file-gps.test.ts` | 22 / 22 | 0.15s | ✅ Pass |
-| `apps/mobile/__tests__/unit/upload/survey-submission-api.test.ts` | 19 / 19 | 0.14s | ✅ Pass |
-| `apps/mobile/__tests__/unit/auth/api-client.test.ts` | 12 / 12 | 0.14s | ✅ Pass |
-| `apps/mobile/__tests__/unit/review/catalog-api.test.ts` | 12 / 12 | 0.13s | ✅ Pass |
-| `apps/mobile/__tests__/unit/upload/survey-image.test.ts` | 7 / 7 | 0.14s | ✅ Pass |
-| `apps/mobile/__tests__/unit/upload/selected-asset-gps.test.ts` | 14 / 14 | 0.13s | ✅ Pass |
-| `apps/mobile/__tests__/unit/navigation/navigation-api.test.ts` | 11 / 11 | 0.13s | ✅ Pass |
-| `apps/mobile/__tests__/unit/upload/upload-gps-and-gpx-branch.test.ts` | 5 / 5 | 0.13s | ✅ Pass |
-| `apps/mobile/__tests__/unit/navigation/signs-and-formatters-branch.test.ts` | 6 / 6 | 0.13s | ✅ Pass |
-| `apps/mobile/__tests__/unit/credits/wallet-api.test.ts` | 10 / 10 | 0.12s | ✅ Pass |
-| `apps/mobile/__tests__/unit/upload/crop-sync-manager.test.ts` | 15 / 15 | 0.14s | ✅ Pass |
-| `apps/mobile/__tests__/unit/upload/survey-record-schema.test.ts` | 9 / 9 | 0.13s | ✅ Pass |
-| `apps/mobile/__tests__/unit/navigation/places-api.test.ts` | 6 / 6 | 0.12s | ✅ Pass |
-| `apps/mobile/__tests__/unit/navigation/saved-routes-standalone-api.test.ts` | 7 / 7 | 0.12s | ✅ Pass |
-| `apps/mobile/__tests__/unit/navigation/map-style.test.ts` | 5 / 5 | 0.12s | ✅ Pass |
-| `apps/mobile/__tests__/unit/services/camera-permission.test.ts` | 3 / 3 | 0.13s | ✅ Pass |
-| `apps/mobile/__tests__/unit/upload/video-processor.test.ts` | 9 / 9 | 0.12s | ✅ Pass |
-| `apps/mobile/__tests__/unit/upload/video-gps.test.ts` | 7 / 7 | 0.12s | ✅ Pass |
-| `apps/mobile/__tests__/unit/review/review-api.test.ts` | 14 / 14 | 0.11s | ✅ Pass |
-| `apps/mobile/__tests__/unit/navigation/saved-routes-api.test.ts` | 6 / 6 | 0.13s | ✅ Pass |
-| `apps/mobile/__tests__/unit/auth/auth-api.test.ts` | 13 / 13 | 0.13s | ✅ Pass |
-| `apps/mobile/__tests__/unit/navigation/saved-routes-match.test.ts` | 4 / 4 | 0.15s | ✅ Pass |
-| `apps/mobile/__tests__/unit/upload/image-gps.test.ts` | 15 / 15 | 0.12s | ✅ Pass |
-| `apps/mobile/__tests__/unit/review/review-workflow-api.test.ts` | 11 / 11 | 0.12s | ✅ Pass |
-| `apps/mobile/__tests__/unit/navigation/signs-api.test.ts` | 1 / 1 | 0.12s | ✅ Pass |
-| `apps/mobile/__tests__/unit/navigation/saved-routes.test.tsx` | 11 / 11 | 0.12s | ✅ Pass |
-| `apps/mobile/__tests__/unit/navigation/notifications-api.test.ts` | 5 / 5 | 0.13s | ✅ Pass |
-| `apps/mobile/__tests__/unit/navigation/spatial.test.ts` | 9 / 9 | 0.13s | ✅ Pass |
-| `apps/mobile/__tests__/unit/work/daily-tasks-api.test.ts` | 4 / 4 | 0.13s | ✅ Pass |
-| `apps/mobile/__tests__/unit/navigation/sign-map-api.test.ts` | 6 / 6 | 0.13s | ✅ Pass |
-| `apps/mobile/__tests__/unit/ui/freshness.test.ts` | 4 / 4 | 0.12s | ✅ Pass |
-| `apps/mobile/__tests__/unit/navigation/hazards-api.test.ts` | 5 / 5 | 0.14s | ✅ Pass |
-| `apps/mobile/__tests__/unit/upload/video-gpx-detection.test.ts` | 10 / 10 | 0.12s | ✅ Pass |
+| `apps/mobile/__tests__/unit/review/submission-review-screen-branch.test.tsx` | 3 / 3 | 4.01s | ✅ Pass |
 
