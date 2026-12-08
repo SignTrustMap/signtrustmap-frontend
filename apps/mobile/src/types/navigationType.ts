@@ -169,6 +169,7 @@ export type SignReportType = 'MISSING' | 'OUTDATED' | 'WRONG_INFO';
 export type ConfirmSignDto = {
   isPresent: boolean;
   reportType?: SignReportType;
+  navigationSessionId?: string;
   latitude?: number;
   longitude?: number;
   photoEvidenceUrl?: string;
@@ -183,6 +184,9 @@ export type ConfirmSignResponse = {
   creditsAwarded?: number;
   cooldownActive?: boolean;
   revalidationTaskId?: string;
+  discrepancyCount?: number;
+  discrepancyThreshold?: number;
+  thresholdReached?: boolean;
   message?: string;
 };
 
