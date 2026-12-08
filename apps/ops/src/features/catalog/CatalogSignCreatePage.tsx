@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { CircleNotch } from '@phosphor-icons/react'
 import { useToast } from '@/context/ToastContext'
 import CustomSelect from '@/components/common/CustomSelect'
+import { FullScreenDropzone } from '@/components/common/FullScreenDropzone'
 import type { CatalogCategory } from '@/data/catalogData'
 import {
   catalogService,
@@ -272,6 +273,13 @@ export default function CatalogSignCreatePage() {
 
   return (
     <div className="p-4 sm:p-6 max-w-7xl mx-auto w-full text-left">
+      <FullScreenDropzone
+        enabled={!isSubmitting}
+        onDropFiles={(files) => {
+          setShowUrlInput(false)
+          processSelectedFile(files?.[0])
+        }}
+      />
       <div className="bg-white dark:bg-[#0A171C] border border-[#E8E4E3] dark:border-white/10 rounded-2xl shadow-xs overflow-hidden text-xs text-gray-800 dark:text-gray-200 text-left">
         <div className="px-4 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-3 border-b border-gray-100 dark:border-white/10">
           <div className="flex flex-wrap items-center gap-2.5 min-w-0">

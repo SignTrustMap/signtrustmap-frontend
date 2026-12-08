@@ -1,16 +1,13 @@
 import { useEffect, useState } from 'react'
 import { ModalPortal } from '@/components/common/ModalPortal'
 import { auditService, type TaskHistoryDetailResponse } from '@/api/services/audit.service'
-import { resolveImageUrl } from '@/features/map/utils/signUrlHelpers'
 import {
   X,
   CircleNotch,
-  User,
   Clock,
   Camera,
   CheckCircle,
   XCircle,
-  ArrowSquareOut,
   ChatText,
 } from '@phosphor-icons/react'
 
@@ -100,7 +97,7 @@ export function TaskHistoryTimelineModal({
         if (!isMounted) return
         setErrorMsg(
           err?.message ||
-            (isEn ? 'Could not load task history.' : 'Không thể tải lịch sử tác vụ.')
+          (isEn ? 'Could not load task history.' : 'Không thể tải lịch sử tác vụ.')
         )
       })
       .finally(() => {
@@ -185,38 +182,6 @@ export function TaskHistoryTimelineModal({
                       </span>
                     )}
                   </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-gray-200/70 dark:border-white/10">
-                    <div className="p-2.5 rounded-lg bg-white dark:bg-black/25 border border-gray-200/70 dark:border-white/5 space-y-0.5">
-                      <span className="text-[10px] text-gray-400 font-semibold flex items-center gap-1">
-                        <User size={12} />
-                        <span>{isEn ? 'Primary surveyor' : 'Người khảo sát chính'}</span>
-                      </span>
-                      <p className="font-bold text-gray-900 dark:text-white text-xs truncate">
-                        {detail.surveyor?.fullName || detail.surveyorName || (isEn ? 'Not assigned' : 'Chưa có')}
-                      </p>
-                      {(detail.surveyor?.email || detail.surveyorId) && (
-                        <p className="text-[11px] font-mono text-gray-500 dark:text-gray-400 truncate">
-                          {detail.surveyor?.email || detail.surveyorId}
-                        </p>
-                      )}
-                    </div>
-
-                    <div className="p-2.5 rounded-lg bg-white dark:bg-black/25 border border-gray-200/70 dark:border-white/5 space-y-0.5">
-                      <span className="text-[10px] text-gray-400 font-semibold flex items-center gap-1">
-                        <User size={12} />
-                        <span>{isEn ? 'Primary reviewer' : 'Người đánh giá chính'}</span>
-                      </span>
-                      <p className="font-bold text-gray-900 dark:text-white text-xs truncate">
-                        {detail.reviewer?.fullName || detail.reviewerName || (isEn ? 'Not reviewed yet' : 'Chưa có')}
-                      </p>
-                      {(detail.reviewer?.email || detail.reviewerId) && (
-                        <p className="text-[11px] font-mono text-gray-500 dark:text-gray-400 truncate">
-                          {detail.reviewer?.email || detail.reviewerId}
-                        </p>
-                      )}
-                    </div>
-                  </div>
                 </div>
 
                 {/* Unified Timeline */}
@@ -290,14 +255,12 @@ export function TaskHistoryTimelineModal({
                     <h4 className="text-xs font-bold text-gray-900 dark:text-white uppercase tracking-wide flex items-center gap-1.5">
                       <Camera size={14} className="text-amber-600 dark:text-amber-400" />
                       <span>
-                        {isEn ? 'Field photo requests and uploads' : 'Yêu cầu chụp lại và ảnh hiện trường'}
+                        {isEn ? 'Field surveyors' : 'Danh sách Người khảo sát'}
                       </span>
                     </h4>
 
                     <div className="space-y-2">
-                      {detail.surveyorRequests.map((req) => {
-                        const imgUrl = req.mediaUrl ? resolveImageUrl(req.mediaUrl) : null
-                        return (
+                      {detail.surveyorRequests.map((req) => (
                           <div
                             key={req.id}
                             className="p-3 rounded-xl border border-gray-200/80 dark:border-white/10 bg-gray-50/50 dark:bg-white/[0.02] space-y-1.5"
@@ -312,17 +275,12 @@ export function TaskHistoryTimelineModal({
                                     ? 'Evidence submission'
                                     : 'Ảnh bằng chứng đã nộp'}
                               </span>
-                              {req.status && (
-                                <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-white dark:bg-white/10 border border-gray-200 dark:border-white/15">
-                                  {req.status}
-                                </span>
-                              )}
                             </div>
 
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px] text-gray-600 dark:text-gray-300">
                               <div>
                                 <span className="text-gray-400">
-                                  {isEn ? 'Surveyor: ' : 'Người chụp: '}
+                                  {isEn ? 'Surveyor: ' : 'Người khảo sát: '}
                                 </span>
                                 <span className="font-semibold text-gray-800 dark:text-gray-100">
                                   {req.surveyor?.fullName || req.surveyorName || '—'}
@@ -349,25 +307,13 @@ export function TaskHistoryTimelineModal({
                               </p>
                             )}
 
-                            <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-[11px] text-gray-400">
+                            <div className="pt-1 text-[11px] text-gray-400">
                               <span>
                                 {formatDateTime(req.submittedAt || req.requestedAt || req.completedAt)}
                               </span>
-                              {imgUrl && (
-                                <a
-                                  href={imgUrl}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  className="inline-flex items-center gap-1 text-[#007b8b] dark:text-[#00c4de] font-semibold hover:underline"
-                                >
-                                  <span>{isEn ? 'Open photo' : 'Xem ảnh'}</span>
-                                  <ArrowSquareOut size={12} />
-                                </a>
-                              )}
                             </div>
                           </div>
-                        )
-                      })}
+                      ))}
                     </div>
                   </div>
                 )}
@@ -377,7 +323,7 @@ export function TaskHistoryTimelineModal({
                   <div className="space-y-2.5">
                     <h4 className="text-xs font-bold text-gray-900 dark:text-white uppercase tracking-wide flex items-center gap-1.5">
                       <CheckCircle size={14} className="text-emerald-600 dark:text-emerald-400" />
-                      <span>{isEn ? 'Reviewer decisions' : 'Danh sách phiếu đánh giá'}</span>
+                      <span>{isEn ? 'Evaluated reviewers' : 'Danh sách Reviewer đã đánh giá'}</span>
                     </h4>
 
                     <div className="space-y-2">
@@ -401,13 +347,12 @@ export function TaskHistoryTimelineModal({
                                 )}
                               </div>
                               <span
-                                className={`inline-flex items-center gap-1 text-[11px] font-bold ${
-                                  isPositive
-                                    ? 'text-emerald-600 dark:text-emerald-400'
-                                    : isNegative
-                                      ? 'text-red-600 dark:text-red-400'
-                                      : 'text-gray-600 dark:text-gray-300'
-                                }`}
+                                className={`inline-flex items-center gap-1 text-[11px] font-bold ${isPositive
+                                  ? 'text-emerald-600 dark:text-emerald-400'
+                                  : isNegative
+                                    ? 'text-red-600 dark:text-red-400'
+                                    : 'text-gray-600 dark:text-gray-300'
+                                  }`}
                               >
                                 {isNegative ? <XCircle size={13} /> : <CheckCircle size={13} />}
                                 <span>{getVoteText(rev.vote, rev.decision, isEn)}</span>

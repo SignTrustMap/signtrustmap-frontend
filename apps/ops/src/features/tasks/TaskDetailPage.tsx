@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
+  ArrowsClockwise,
   ArrowSquareOut,
   CalendarBlank,
   Check,
@@ -82,6 +83,7 @@ export default function TaskDetailPage() {
     stateObj?.task?.rawBackendItem ?? null,
   );
   const [isLoading, setIsLoading] = useState<boolean>(!stateObj?.task);
+  const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
   const [loadError, setLoadError] = useState<string | null>(null);
 
   const [catalogSigns, setCatalogSigns] = useState<CatalogSignTypeItem[]>([]);
@@ -222,6 +224,16 @@ export default function TaskDetailPage() {
   useEffect(() => {
     fetchTaskDetail();
   }, [fetchTaskDetail]);
+
+  const handleReload = async () => {
+    if (isRefreshing) return;
+    setIsRefreshing(true);
+    try {
+      await fetchTaskDetail();
+    } finally {
+      setIsRefreshing(false);
+    }
+  };
 
   useEffect(() => {
     if (!isSignModalOpen && !isHistoryModalOpen && !lightboxUrl) return;
@@ -446,14 +458,25 @@ export default function TaskDetailPage() {
             </span>
           </div>
 
-          <button
-            type="button"
-            onClick={() => setIsHistoryModalOpen(true)}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-gray-200 dark:border-white/10 bg-white dark:bg-white/5 hover:bg-gray-50 dark:hover:bg-white/10 text-[#007b8b] dark:text-[#00c4de] text-xs font-semibold transition-colors cursor-pointer shrink-0"
-          >
-            <Clock size={14} weight="bold" />
-            <span>{isEn ? 'View history' : 'Xem lịch sử'}</span>
-          </button>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={handleReload}
+              disabled={isRefreshing}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-gray-200 dark:border-white/10 bg-white dark:bg-white/5 hover:bg-gray-50 dark:hover:bg-white/10 text-gray-700 dark:text-gray-200 text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50"
+            >
+              <ArrowsClockwise size={14} weight="bold" className={isRefreshing ? 'animate-spin' : ''} />
+              <span>{isEn ? 'Reload' : 'Tải lại'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setIsHistoryModalOpen(true)}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-gray-200 dark:border-white/10 bg-white dark:bg-white/5 hover:bg-gray-50 dark:hover:bg-white/10 text-[#007b8b] dark:text-[#00c4de] text-xs font-semibold transition-colors cursor-pointer"
+            >
+              <Clock size={14} weight="bold" />
+              <span>{isEn ? 'View history' : 'Xem lịch sử'}</span>
+            </button>
+          </div>
         </div>
 
         <div className="p-5 sm:p-6 space-y-6">

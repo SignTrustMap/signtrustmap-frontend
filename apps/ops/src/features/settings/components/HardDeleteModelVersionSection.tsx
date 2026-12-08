@@ -21,13 +21,14 @@ export function HardDeleteModelVersionSection({ isEn }: HardDeleteModelVersionSe
   const [modelKind, setModelKind] = useState<ModelKind>('CLASSIFIER')
   const [versions, setVersions] = useState<ModelVersionItem[]>([])
   const [loading, setLoading] = useState(false)
-  const [selectedVersion, setSelectedVersion] = useState<ModelVersionItem | null>(null)
-  const [draftVersion, setDraftVersion] = useState<ModelVersionItem | null>(null)
+  const [selectedVersions, setSelectedVersions] = useState<ModelVersionItem[]>([])
+  const [draftVersions, setDraftVersions] = useState<ModelVersionItem[]>([])
   const [isPickerOpen, setIsPickerOpen] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all')
   const [isConfirmOpen, setIsConfirmOpen] = useState(false)
   const [isDeleting, setIsDeleting] = useState(false)
+  const [deleteProgress, setDeleteProgress] = useState<{ completed: number; total: number } | null>(null)
 
   const fetchVersions = useCallback(async (kind: ModelKind) => {
     setLoading(true)
@@ -45,7 +46,7 @@ export function HardDeleteModelVersionSection({ isEn }: HardDeleteModelVersionSe
   }, [])
 
   useEffect(() => {
-    setSelectedVersion(null)
+    setSelectedVersions([])
     fetchVersions(modelKind)
   }, [modelKind, fetchVersions])
 
@@ -53,7 +54,7 @@ export function HardDeleteModelVersionSection({ isEn }: HardDeleteModelVersionSe
     if (!isPickerOpen) return
     setSearchQuery('')
     setStatusFilter('all')
-    setDraftVersion(selectedVersion)
+    setDraftVersions(selectedVersions)
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         setIsPickerOpen(false)
@@ -61,7 +62,7 @@ export function HardDeleteModelVersionSection({ isEn }: HardDeleteModelVersionSe
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [isPickerOpen, selectedVersion])
+  }, [isPickerOpen, selectedVersions])
 
   useEffect(() => {
     if (!isConfirmOpen) return
@@ -88,43 +89,107 @@ export function HardDeleteModelVersionSection({ isEn }: HardDeleteModelVersionSe
     })
   }, [versions, searchQuery, statusFilter])
 
+  const selectableFilteredVersions = useMemo(
+    () => filteredVersions.filter((v) => !v.is_active),
+    [filteredVersions]
+  )
+
+  const allFilteredSelected = useMemo(
+    () =>
+      selectableFilteredVersions.length > 0 &&
+      selectableFilteredVersions.every((v) => draftVersions.some((d) => d.id === v.id)),
+    [selectableFilteredVersions, draftVersions]
+  )
+
+  const toggleDraftVersion = (ver: ModelVersionItem) => {
+    setDraftVersions((prev) =>
+      prev.some((item) => item.id === ver.id)
+        ? prev.filter((item) => item.id !== ver.id)
+        : [...prev, ver]
+    )
+  }
+
+  const handleToggleSelectAllFiltered = () => {
+    if (selectableFilteredVersions.length === 0) return
+    if (allFilteredSelected) {
+      const filteredIds = new Set(selectableFilteredVersions.map((v) => v.id))
+      setDraftVersions((prev) => prev.filter((v) => !filteredIds.has(v.id)))
+    } else {
+      setDraftVersions((prev) => {
+        const existingIds = new Set(prev.map((v) => v.id))
+        const toAdd = selectableFilteredVersions.filter((v) => !existingIds.has(v.id))
+        return [...prev, ...toAdd]
+      })
+    }
+  }
+
   const blockReason = useMemo(() => {
-    if (!selectedVersion) return null
-    if (selectedVersion.is_active) {
+    if (selectedVersions.length === 0) return null
+    if (selectedVersions.some((v) => v.is_active)) {
       return isEn ? 'Cannot delete an Active version' : 'Không thể xóa phiên bản đang Active'
     }
-    if (versions.length <= 1) {
+    if (versions.length <= 1 || versions.length - selectedVersions.length < 1) {
       return isEn
-        ? 'Cannot delete the only remaining version'
-        : 'Không thể xóa phiên bản duy nhất còn lại'
+        ? 'Cannot delete all remaining versions'
+        : 'Không thể xóa toàn bộ phiên bản còn lại'
     }
     return null
-  }, [selectedVersion, versions.length, isEn])
+  }, [selectedVersions, versions.length, isEn])
 
   const handleDelete = async () => {
-    if (!selectedVersion || blockReason) return
+    if (selectedVersions.length === 0 || blockReason) return
+    const targets = [...selectedVersions]
     setIsDeleting(true)
-    try {
-      const res =
-        modelKind === 'CLASSIFIER'
-          ? await AiopsService.deleteClassifierVersion(selectedVersion.id)
-          : await AiopsService.deleteDetectorVersion(selectedVersion.id)
+    setDeleteProgress({ completed: 0, total: targets.length })
 
+    const failedItems: ModelVersionItem[] = []
+    let successCount = 0
+    let totalRelinked = 0
+    let lastErrorMsg = ''
+
+    for (let i = 0; i < targets.length; i++) {
+      const ver = targets[i]
+      try {
+        const res =
+          modelKind === 'CLASSIFIER'
+            ? await AiopsService.deleteClassifierVersion(ver.id)
+            : await AiopsService.deleteDetectorVersion(ver.id)
+        successCount += 1
+        totalRelinked += res.relinked_records || 0
+      } catch (err: any) {
+        failedItems.push(ver)
+        lastErrorMsg = extractApiErrorMessage(err) || ''
+      }
+      setDeleteProgress({ completed: i + 1, total: targets.length })
+    }
+
+    setIsDeleting(false)
+    setDeleteProgress(null)
+    setIsConfirmOpen(false)
+    setSelectedVersions(failedItems)
+    await fetchVersions(modelKind)
+
+    if (failedItems.length === 0) {
       toast.success(
-        isEn
-          ? `Deleted ${res.deleted_version_tag}, relinked ${res.relinked_records} records`
-          : `Đã xóa phiên bản ${res.deleted_version_tag}, chuyển liên kết ${res.relinked_records} bản ghi`
+        targets.length === 1
+          ? isEn
+            ? `Deleted ${targets[0].version_tag}, relinked ${totalRelinked} records`
+            : `Đã xóa phiên bản ${targets[0].version_tag}, chuyển liên kết ${totalRelinked} bản ghi`
+          : isEn
+            ? `Deleted ${successCount} model versions, relinked ${totalRelinked} records`
+            : `Đã xóa ${successCount} phiên bản model, chuyển liên kết ${totalRelinked} bản ghi`
       )
-      setSelectedVersion(null)
-      setIsConfirmOpen(false)
-      await fetchVersions(modelKind)
-    } catch (err: any) {
+    } else if (successCount > 0) {
       toast.error(
-        extractApiErrorMessage(err) ||
+        isEn
+          ? `Deleted ${successCount}, failed ${failedItems.length}`
+          : `Đã xóa ${successCount} phiên bản, thất bại ${failedItems.length} phiên bản`
+      )
+    } else {
+      toast.error(
+        lastErrorMsg ||
           (isEn ? 'Could not delete model version' : 'Không thể xóa phiên bản model')
       )
-    } finally {
-      setIsDeleting(false)
     }
   }
 
@@ -162,69 +227,64 @@ export function HardDeleteModelVersionSection({ isEn }: HardDeleteModelVersionSe
           </div>
         </div>
 
-        <div
-          className={`w-full flex items-center justify-between gap-3 px-4 py-2.5 rounded-xl text-xs transition-colors ${
-            selectedVersion
-              ? 'border border-gray-200 dark:border-white/15 bg-white dark:bg-black/40'
-              : 'border border-dashed border-gray-300 dark:border-white/20 bg-white/70 dark:bg-black/20 hover:border-[#007b8b]/60 dark:hover:border-[#00c4de]/60'
-          }`}
-        >
-          <button
-            type="button"
-            onClick={() => setIsPickerOpen(true)}
-            className="flex-1 flex items-center gap-3 min-w-0 text-left cursor-pointer"
-          >
-            {selectedVersion ? (
-              <div className="flex items-center gap-2.5 min-w-0">
-                <span className="font-mono font-bold text-[#007b8b] dark:text-[#00c4de] truncate">
-                  {selectedVersion.version_tag}
-                </span>
-                <span
-                  className={`inline-flex px-2 py-0.5 rounded-full text-[11px] font-semibold shrink-0 ${
-                    selectedVersion.is_active
-                      ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300'
-                      : 'bg-gray-100 text-gray-600 dark:bg-white/10 dark:text-gray-400'
-                  }`}
-                >
-                  {selectedVersion.is_active ? 'Active' : 'Inactive'}
-                </span>
-              </div>
-            ) : (
-              <>
-                <MagnifyingGlass size={15} className="text-gray-400 shrink-0" />
-                <span className="text-gray-500 dark:text-gray-400">
-                  {isEn ? 'No version selected' : 'Chưa chọn phiên bản'}
-                </span>
-              </>
-            )}
-          </button>
-
-          <div className="flex items-center gap-2 shrink-0">
-            {selectedVersion && (
-              <button
-                type="button"
-                onClick={() => setSelectedVersion(null)}
-                title={isEn ? 'Clear selection' : 'Bỏ chọn'}
-                className="p-1.5 rounded-lg text-gray-400 hover:text-gray-700 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-white/10 transition-colors cursor-pointer"
-              >
-                <X size={14} />
-              </button>
-            )}
+        {selectedVersions.length === 0 ? (
+          <div className="w-full flex items-center justify-between gap-3 px-4 py-2.5 rounded-xl text-xs border border-dashed border-gray-300 dark:border-white/20 bg-white/70 dark:bg-black/20 hover:border-[#007b8b]/60 dark:hover:border-[#00c4de]/60 transition-colors">
             <button
               type="button"
               onClick={() => setIsPickerOpen(true)}
-              className="px-3 py-1.5 rounded-lg bg-gray-100 hover:bg-[#007b8b]/10 dark:bg-white/10 dark:hover:bg-[#00c4de]/15 text-gray-700 hover:text-[#007b8b] dark:text-gray-200 dark:hover:text-[#00c4de] font-semibold transition-colors cursor-pointer"
+              className="flex-1 flex items-center gap-3 min-w-0 text-left cursor-pointer"
             >
-              {selectedVersion
-                ? isEn
-                  ? 'Change version'
-                  : 'Đổi phiên bản'
-                : isEn
-                  ? 'Select version'
-                  : 'Chọn từ danh sách'}
+              <MagnifyingGlass size={15} className="text-gray-400 shrink-0" />
+              <span className="text-gray-500 dark:text-gray-400">
+                {isEn ? 'No version selected' : 'Chưa chọn phiên bản'}
+              </span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setIsPickerOpen(true)}
+              className="px-3 py-1.5 rounded-lg bg-gray-100 hover:bg-[#007b8b]/10 dark:bg-white/10 dark:hover:bg-[#00c4de]/15 text-gray-700 hover:text-[#007b8b] dark:text-gray-200 dark:hover:text-[#00c4de] font-semibold transition-colors cursor-pointer shrink-0"
+            >
+              {isEn ? 'Select version' : 'Chọn từ danh sách'}
             </button>
           </div>
-        </div>
+        ) : (
+          <div className="max-h-56 overflow-y-auto divide-y divide-gray-100 dark:divide-white/10 rounded-xl border border-gray-200 dark:border-white/15 bg-white dark:bg-black/40">
+            {selectedVersions.map((ver) => (
+              <div
+                key={ver.id}
+                className="flex items-center justify-between gap-3 px-3.5 py-2.5 text-xs"
+              >
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <span className="font-mono font-bold px-2 py-0.5 rounded-md bg-gray-100 dark:bg-white/10 text-gray-700 dark:text-gray-300 shrink-0">
+                    #{ver.id}
+                  </span>
+                  <span className="font-mono font-bold text-[#007b8b] dark:text-[#00c4de] truncate">
+                    {ver.version_tag}
+                  </span>
+                  <span
+                    className={`inline-flex px-2 py-0.5 rounded-full text-[11px] font-semibold shrink-0 ${
+                      ver.is_active
+                        ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300'
+                        : 'bg-gray-100 text-gray-600 dark:bg-white/10 dark:text-gray-400'
+                    }`}
+                  >
+                    {ver.is_active ? 'Active' : 'Inactive'}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setSelectedVersions((prev) => prev.filter((item) => item.id !== ver.id))
+                  }
+                  title={isEn ? 'Remove' : 'Bỏ chọn'}
+                  className="p-1.5 rounded-lg text-gray-400 hover:text-gray-700 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-white/10 transition-colors cursor-pointer shrink-0"
+                >
+                  <X size={14} />
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
 
         {blockReason && (
           <div className="text-xs text-amber-600 dark:text-amber-400 font-medium">
@@ -232,15 +292,44 @@ export function HardDeleteModelVersionSection({ isEn }: HardDeleteModelVersionSe
           </div>
         )}
 
-        <div className="flex justify-end pt-1">
-          <button
-            type="button"
-            disabled={!selectedVersion || Boolean(blockReason) || isDeleting}
-            onClick={() => setIsConfirmOpen(true)}
-            className="px-4 py-2 rounded-xl text-xs font-semibold bg-red-600 hover:bg-red-700 text-white transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
-          >
-            {isEn ? 'Delete version' : 'Xóa phiên bản'}
-          </button>
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+          <div>
+            {selectedVersions.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setIsPickerOpen(true)}
+                className="px-3 py-2 rounded-xl bg-gray-100 hover:bg-[#007b8b]/10 dark:bg-white/10 dark:hover:bg-[#00c4de]/15 text-xs text-gray-700 hover:text-[#007b8b] dark:text-gray-200 dark:hover:text-[#00c4de] font-semibold transition-colors cursor-pointer"
+              >
+                {isEn ? 'Add or change versions' : 'Thêm hoặc đổi phiên bản'}
+              </button>
+            )}
+          </div>
+
+          <div className="flex items-center gap-2 ml-auto">
+            {selectedVersions.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setSelectedVersions([])}
+                className="px-3.5 py-2 rounded-xl border border-gray-200 dark:border-white/15 bg-white dark:bg-white/5 hover:bg-gray-50 dark:hover:bg-white/10 text-xs font-semibold text-gray-700 dark:text-gray-300 transition-colors cursor-pointer"
+              >
+                {isEn ? 'Clear all' : 'Bỏ chọn tất cả'}
+              </button>
+            )}
+            <button
+              type="button"
+              disabled={selectedVersions.length === 0 || Boolean(blockReason) || isDeleting}
+              onClick={() => setIsConfirmOpen(true)}
+              className="px-4 py-2 rounded-xl text-xs font-semibold bg-red-600 hover:bg-red-700 text-white transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+            >
+              {selectedVersions.length > 1
+                ? isEn
+                  ? `Delete ${selectedVersions.length} versions`
+                  : `Xóa ${selectedVersions.length} phiên bản`
+                : isEn
+                  ? 'Delete version'
+                  : 'Xóa phiên bản'}
+            </button>
+          </div>
         </div>
       </div>
 
@@ -351,11 +440,11 @@ export function HardDeleteModelVersionSection({ isEn }: HardDeleteModelVersionSe
                   </div>
                 ) : (
                   filteredVersions.map((ver) => {
-                    const isSelected = draftVersion?.id === ver.id
+                    const isSelected = draftVersions.some((item) => item.id === ver.id)
                     return (
                       <div
                         key={ver.id}
-                        onClick={() => setDraftVersion(isSelected ? null : ver)}
+                        onClick={() => toggleDraftVersion(ver)}
                         className={`py-2.5 px-3.5 sm:px-4 rounded-xl border transition-all cursor-pointer group flex items-center justify-between gap-3 shadow-2xs ${
                           isSelected
                             ? 'bg-[#007b8b]/5 dark:bg-[#00c4de]/10 border-[#007b8b] dark:border-[#00c4de] ring-1 ring-[#007b8b]/25 dark:ring-[#00c4de]/25'
@@ -413,22 +502,43 @@ export function HardDeleteModelVersionSection({ isEn }: HardDeleteModelVersionSe
                 )}
               </div>
 
-              <div className="p-3 sm:p-4 border-t border-gray-200 dark:border-white/10 flex items-center justify-end gap-3 text-xs bg-gray-50/70 dark:bg-white/[0.01] shrink-0">
+              <div className="p-3 sm:p-4 border-t border-gray-200 dark:border-white/10 flex items-center justify-between gap-3 text-xs bg-gray-50/70 dark:bg-white/[0.01] shrink-0">
                 <button
                   type="button"
-                  disabled={!draftVersion}
+                  disabled={selectableFilteredVersions.length === 0}
+                  onClick={handleToggleSelectAllFiltered}
+                  className="px-3.5 py-2 rounded-xl border border-gray-200 dark:border-white/15 bg-white dark:bg-white/5 hover:bg-gray-50 dark:hover:bg-white/10 text-xs font-semibold text-gray-700 dark:text-gray-200 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                >
+                  {allFilteredSelected
+                    ? isEn
+                      ? 'Deselect all'
+                      : 'Bỏ chọn tất cả'
+                    : isEn
+                      ? 'Select all'
+                      : 'Chọn tất cả'}
+                </button>
+
+                <button
+                  type="button"
+                  disabled={draftVersions.length === 0}
                   onClick={() => {
-                    if (!draftVersion) return
-                    setSelectedVersion(draftVersion)
+                    if (draftVersions.length === 0) return
+                    setSelectedVersions(draftVersions)
                     setIsPickerOpen(false)
                   }}
                   className={`inline-flex items-center justify-center px-5 py-2 rounded-xl text-xs font-bold transition-all shrink-0 shadow-xs ${
-                    draftVersion
+                    draftVersions.length > 0
                       ? 'bg-[#007b8b] hover:bg-[#006471] dark:bg-[#00c4de] dark:hover:bg-[#00b2c9] text-white dark:text-black shadow-[#007b8b]/20 cursor-pointer'
                       : 'bg-gray-200 dark:bg-white/10 text-gray-400 cursor-not-allowed'
                   }`}
                 >
-                  {isEn ? 'Select this version' : 'Chọn phiên bản này'}
+                  {draftVersions.length > 0
+                    ? isEn
+                      ? `Select ${draftVersions.length} version${draftVersions.length > 1 ? 's' : ''}`
+                      : `Chọn ${draftVersions.length} phiên bản`
+                    : isEn
+                      ? 'Select versions'
+                      : 'Chọn phiên bản'}
                 </button>
               </div>
             </div>
@@ -436,7 +546,7 @@ export function HardDeleteModelVersionSection({ isEn }: HardDeleteModelVersionSe
         </ModalPortal>
       )}
 
-      {isConfirmOpen && selectedVersion && (
+      {isConfirmOpen && selectedVersions.length > 0 && (
         <ModalPortal>
           <div
             role="dialog"
@@ -463,23 +573,54 @@ export function HardDeleteModelVersionSection({ isEn }: HardDeleteModelVersionSe
                 </button>
               </div>
 
-              <div className="px-5 py-4 text-xs sm:text-sm text-gray-700 dark:text-gray-300">
-                {isEn ? (
-                  <>
-                    Are you sure you want to delete{' '}
-                    <span className="font-mono font-bold text-gray-900 dark:text-white">
-                      {selectedVersion.version_tag}
-                    </span>
-                    ?
-                  </>
-                ) : (
-                  <>
-                    Bạn có chắc chắn muốn xóa phiên bản{' '}
-                    <span className="font-mono font-bold text-gray-900 dark:text-white">
-                      {selectedVersion.version_tag}
-                    </span>{' '}
-                    không?
-                  </>
+              <div className="px-5 py-4 space-y-3 text-xs sm:text-sm text-gray-700 dark:text-gray-300">
+                <div>
+                  {selectedVersions.length === 1 ? (
+                    isEn ? (
+                      <>
+                        Are you sure you want to delete{' '}
+                        <span className="font-mono font-bold text-gray-900 dark:text-white">
+                          {selectedVersions[0].version_tag}
+                        </span>
+                        ?
+                      </>
+                    ) : (
+                      <>
+                        Bạn có chắc chắn muốn xóa phiên bản{' '}
+                        <span className="font-mono font-bold text-gray-900 dark:text-white">
+                          {selectedVersions[0].version_tag}
+                        </span>{' '}
+                        không?
+                      </>
+                    )
+                  ) : isEn ? (
+                    `Are you sure you want to delete ${selectedVersions.length} selected model versions?`
+                  ) : (
+                    `Bạn có chắc chắn muốn xóa ${selectedVersions.length} phiên bản đã chọn không?`
+                  )}
+                </div>
+
+                {deleteProgress && (
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between text-[11px] font-semibold text-gray-700 dark:text-gray-300">
+                      <span>
+                        {isEn
+                          ? `Deleting ${deleteProgress.completed} of ${deleteProgress.total}`
+                          : `Đang xóa ${deleteProgress.completed} trên ${deleteProgress.total} phiên bản`}
+                      </span>
+                      <span>
+                        {Math.round((deleteProgress.completed / deleteProgress.total) * 100)}%
+                      </span>
+                    </div>
+                    <div className="h-2 w-full rounded-full bg-gray-200 dark:bg-white/10 overflow-hidden">
+                      <div
+                        className="h-full rounded-full bg-red-600 transition-all duration-200"
+                        style={{
+                          width: `${Math.round((deleteProgress.completed / deleteProgress.total) * 100)}%`,
+                        }}
+                      />
+                    </div>
+                  </div>
                 )}
               </div>
 

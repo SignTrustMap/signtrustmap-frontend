@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import { useToast } from '@/context/ToastContext'
 import { Image as ImageIcon } from '@phosphor-icons/react'
 import CustomSelect, { type OptionItem } from '@/components/common/CustomSelect'
+import { FullScreenDropzone } from '@/components/common/FullScreenDropzone'
 import {
   AiopsService,
   type ModelVersionItem,
@@ -236,6 +237,10 @@ export function InferenceSandboxPanel({
           </div>
 
           {/* Image Upload with Drag & Drop + Paste */}
+          <FullScreenDropzone
+            enabled={!isRunning}
+            onDropFiles={(files) => handleFileSelect(files?.[0] || null)}
+          />
           <div className="space-y-1.5">
             <label className="text-xs font-mono font-bold text-gray-700 dark:text-gray-300 block">
               Ảnh kiểm thử

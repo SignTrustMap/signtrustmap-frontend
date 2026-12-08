@@ -84,6 +84,7 @@ export function AvatarImage({
 
     // Check if the image has already finished loading (cached)
     const img = new Image()
+    img.referrerPolicy = 'no-referrer'
     img.src = src
     if (img.complete && img.naturalWidth > 0) {
       context?.setStatus('loaded')
@@ -103,6 +104,7 @@ export function AvatarImage({
     <img
       src={src}
       alt={alt}
+      referrerPolicy="no-referrer"
       onError={(e) => {
         context?.setStatus('error')
         onStatusChange?.('error')

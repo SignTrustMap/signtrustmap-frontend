@@ -26,6 +26,7 @@ import { useTheme } from '@/context/ThemeContext'
 import { useToast } from '@/context/ToastContext'
 import { useTranslation } from 'react-i18next'
 import { opsPortalUrl } from '@/config/env'
+import { authService } from '@/api/services/auth.service'
 import { Avatar, AvatarImage, AvatarFallback, getInitials, PageHeader } from '@shared/ui'
 
 /**
@@ -55,6 +56,7 @@ export default function ProfilePage() {
   const [copiedEmail, setCopiedEmail] = useState(false)
   const fileInputRef = useRef<HTMLInputElement>(null)
   const [avatarPreview, setAvatarPreview] = useState<string | null>(null)
+  const [avatarFile, setAvatarFile] = useState<File | null>(null)
   const [isAvatarDirty, setIsAvatarDirty] = useState(false)
 
   useEffect(() => {
@@ -63,6 +65,7 @@ export default function ProfilePage() {
       setPhone(user.phone || '')
     }
     setAvatarPreview(null)
+    setAvatarFile(null)
     setIsAvatarDirty(false)
     setNameError(null)
     setPhoneError(null)
@@ -72,8 +75,11 @@ export default function ProfilePage() {
     const file = e.target.files?.[0]
     if (!file) return
 
-    if (!file.type.startsWith('image/')) {
-      toast.error(t('profile.avatar_type_error', { defaultValue: 'Vui lòng chọn file hình ảnh hợp lệ (PNG, JPG, WebP...)' }))
+    const isImage =
+      file.type.startsWith('image/') ||
+      /\.(jpe?g|png|webp|gif|heic|heif)$/i.test(file.name)
+    if (!isImage) {
+      toast.error(t('profile.avatar_type_error', { defaultValue: 'Vui lòng chọn file hình ảnh hợp lệ (PNG, JPG, WebP, GIF...)' }))
       return
     }
 
@@ -86,6 +92,7 @@ export default function ProfilePage() {
     reader.onload = () => {
       const dataUrl = reader.result as string
       setAvatarPreview(dataUrl)
+      setAvatarFile(file)
       setIsAvatarDirty(true)
     }
     reader.readAsDataURL(file)
@@ -157,14 +164,30 @@ export default function ProfilePage() {
     setIsSaving(true)
     try {
       const normalizedPhone = trimmedPhone ? normalizeVietnamPhone(trimmedPhone) : undefined
+      let uploadedAvatarUrl: string | undefined
+      if (isAvatarDirty && avatarFile) {
+        try {
+          const uploadedProfile = await authService.uploadAvatar(avatarFile)
+          uploadedAvatarUrl = uploadedProfile.avatarUrl || undefined
+        } catch (uploadErr: any) {
+          const status = uploadErr?.status ?? uploadErr?.response?.status
+          // Fallback to localStorage cache if backend /auth/me/avatar is not deployed yet
+          if (status !== 404 && status !== 405 && status !== 501) {
+            throw uploadErr
+          }
+        }
+      }
       const payload: Parameters<typeof updateProfile>[0] = {
         name: cleanName,
         phone: normalizedPhone,
       }
-      if (isAvatarDirty && avatarPreview) {
+      if (uploadedAvatarUrl) {
+        payload.avatar = uploadedAvatarUrl
+      } else if (isAvatarDirty && avatarPreview) {
         payload.avatar = avatarPreview
       }
       await updateProfile(payload)
+      setAvatarFile(null)
       setIsAvatarDirty(false)
       setPhoneError(null)
       toast.success(t('profile.save_success'))
@@ -182,6 +205,7 @@ export default function ProfilePage() {
     }
     setPhoneError(null)
     setAvatarPreview(null)
+    setAvatarFile(null)
     setIsAvatarDirty(false)
     if (fileInputRef.current) fileInputRef.current.value = ''
   }

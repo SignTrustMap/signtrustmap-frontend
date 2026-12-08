@@ -11,7 +11,7 @@ import {
   type VehicleType,
 } from '@/api/services/catalog.service'
 import { escalationService } from '@/api/services/escalation.service'
-import { resolveImageUrl, normalizeSignCodeCase } from '@/features/map/utils/signUrlHelpers'
+import { normalizeSignCodeCase } from '@/features/map/utils/signUrlHelpers'
 
 export interface CatalogProposalStepViewProps {
   caseId: string
@@ -220,7 +220,6 @@ export function CatalogProposalStepView({
   reportId,
   targetData,
   initialNotes = '',
-  candidateCropUrl,
   isEn = false,
   onBack,
   onSuccess,
@@ -244,6 +243,7 @@ export function CatalogProposalStepView({
   // Image Upload State
   const [selectedFile, setSelectedFile] = useState<File | null>(null)
   const [previewUrl, setPreviewUrl] = useState<string | null>(null)
+  const [isDraggingFile, setIsDraggingFile] = useState(false)
   const fileInputRef = useRef<HTMLInputElement | null>(null)
 
   // Submitting State
@@ -257,8 +257,6 @@ export function CatalogProposalStepView({
   // Extract raw report data for pre-fill
   const raw = targetData?.data || targetData || {}
   const rawCandidate = raw.candidate || raw
-  const effectiveCropUrl =
-    candidateCropUrl || resolveImageUrl(rawCandidate.signCropUrl || raw.sampleImageUrl)
 
   // Load categories and pre-fill form on mount
   useEffect(() => {
@@ -363,9 +361,8 @@ export function CatalogProposalStepView({
   }, [caseId, initialNotes])
 
 
-  // Handle file selection (SVG or PNG, max 20MB)
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0]
+  // Handle file selection (SVG, PNG, JPG, WebP, HEIF, max 20MB)
+  const processSelectedFile = (file?: File | null) => {
     if (!file) return
 
     // Validate size (20MB)
@@ -378,15 +375,16 @@ export function CatalogProposalStepView({
       return
     }
 
-    // Validate type (JPEG, PNG, WebP, HEIF)
-    const validMimes = ['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/heif']
-    const validExts = ['.jpg', '.jpeg', '.png', '.webp', '.heic', '.heif']
+    // Validate type (SVG, JPEG, PNG, WebP, HEIF)
+    const validMimes = ['image/svg+xml', 'image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/heif']
+    const validExts = ['.svg', '.jpg', '.jpeg', '.png', '.webp', '.heic', '.heif']
     const hasValidExt = validExts.some((ext) => file.name.toLowerCase().endsWith(ext))
-    if (!validMimes.includes(file.type) && !hasValidExt) {
+    const normalizedMime = file.type.split(';')[0].trim().toLowerCase()
+    if (!validMimes.includes(normalizedMime) && !hasValidExt) {
       warning(
         isEn
-          ? 'Representative image must be JPEG, PNG, WebP, or HEIF!'
-          : 'Chỉ chấp nhận file ảnh định dạng PNG, JPG, WebP hoặc HEIF!'
+          ? 'Representative image must be SVG, JPEG, PNG, WebP, or HEIF!'
+          : 'Chỉ chấp nhận file ảnh định dạng SVG, PNG, JPG, WebP hoặc HEIF!'
       )
       return
     }
@@ -394,6 +392,31 @@ export function CatalogProposalStepView({
     setSelectedFile(file)
     if (previewUrl) URL.revokeObjectURL(previewUrl)
     setPreviewUrl(URL.createObjectURL(file))
+  }
+
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    processSelectedFile(e.target.files?.[0])
+  }
+
+  const handleDragOver = (e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault()
+    e.stopPropagation()
+    if (!isDraggingFile) setIsDraggingFile(true)
+  }
+
+  const handleDragLeave = (e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault()
+    e.stopPropagation()
+    if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+      setIsDraggingFile(false)
+    }
+  }
+
+  const handleDrop = (e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault()
+    e.stopPropagation()
+    setIsDraggingFile(false)
+    processSelectedFile(e.dataTransfer.files?.[0])
   }
 
   // Remove chosen file (fallback to candidate crop)
@@ -452,8 +475,8 @@ export function CatalogProposalStepView({
     if (!selectedFile) {
       warning(
         isEn
-          ? 'Representative image file (PNG, JPG, WebP) is required to approve and create a new sign!'
-          : 'Bắt buộc phải tải lên file ảnh đại diện quy chuẩn (PNG, JPG, WebP) để tạo biển mới!'
+          ? 'Representative image file (SVG, PNG, JPG, WebP) is required to approve and create a new sign!'
+          : 'Bắt buộc phải tải lên file ảnh đại diện quy chuẩn (SVG, PNG, JPG, WebP) để tạo biển mới!'
       )
       return
     }
@@ -602,37 +625,45 @@ export function CatalogProposalStepView({
               </div>
 
               {/* Khung ảnh: flex-1 tự co giãn đồng bộ chiều cao với cột phải */}
-              <div className="relative flex-1 min-h-[220px] rounded-xl border border-gray-200 dark:border-white/10 bg-white dark:bg-black/40 overflow-hidden flex items-center justify-center shadow-xs">
+              <div
+                onClick={() => fileInputRef.current?.click()}
+                onDragEnter={handleDragOver}
+                onDragOver={handleDragOver}
+                onDragLeave={handleDragLeave}
+                onDrop={handleDrop}
+                className={`relative flex-1 min-h-[220px] rounded-xl overflow-hidden flex items-center justify-center shadow-xs transition-all cursor-pointer ${
+                  isDraggingFile
+                    ? 'border-2 border-dashed border-[#007b8b] dark:border-[#00c4de] bg-[#007b8b]/5 dark:bg-[#00c4de]/10'
+                    : previewUrl
+                      ? 'border border-gray-200 dark:border-white/10 bg-white dark:bg-black/40'
+                      : 'border border-dashed border-gray-300 dark:border-white/15 bg-white dark:bg-black/40 hover:border-[#007b8b]/60 dark:hover:border-[#00c4de]/60'
+                }`}
+              >
                 {previewUrl ? (
                   <img
                     src={previewUrl}
                     alt="Uploaded sign preview"
-                    className="w-full h-full object-contain p-2"
-                  />
-                ) : effectiveCropUrl ? (
-                  <img
-                    src={effectiveCropUrl}
-                    alt="Candidate crop"
-                    className="w-full h-full object-contain sm:object-cover"
+                    className="w-full h-full object-contain p-2 pointer-events-none"
                   />
                 ) : (
-                  <span className="text-gray-400 text-[11px] text-center p-2">
-                    {isEn ? 'No photo' : 'Chưa có ảnh'}
+                  <span className="text-gray-400 dark:text-gray-500 text-[11px] text-center p-4 leading-relaxed pointer-events-none">
+                    {isDraggingFile
+                      ? isEn
+                        ? 'Drop image here'
+                        : 'Thả ảnh vào đây'
+                      : isEn
+                        ? 'Drag and drop an image here or click to select'
+                        : 'Kéo thả ảnh từ máy vào đây hoặc bấm để chọn'}
                   </span>
                 )}
 
-                {/* Badge text góc trên */}
-                <div className="absolute top-2 left-2">
-                  {previewUrl ? (
+                {previewUrl && (
+                  <div className="absolute top-2 left-2 pointer-events-none">
                     <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-600 text-white shadow-xs">
-                      PNG / JPG
+                      {isEn ? 'Uploaded image' : 'Ảnh mới tải lên'}
                     </span>
-                  ) : (
-                    <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-gray-800/80 text-white backdrop-blur-xs">
-                      {isEn ? 'Field crop' : 'Ảnh hiện trường'}
-                    </span>
-                  )}
-                </div>
+                  </div>
+                )}
               </div>
 
               {/* Hidden file input */}
@@ -640,7 +671,7 @@ export function CatalogProposalStepView({
                 type="file"
                 ref={fileInputRef}
                 onChange={handleFileChange}
-                accept="image/png,image/jpeg,image/webp,image/heic,image/heif,.png,.jpg,.jpeg,.webp"
+                accept=".svg,image/svg+xml,image/png,image/jpeg,image/webp,image/heic,image/heif,.png,.jpg,.jpeg,.webp,.heic,.heif"
                 className="hidden"
               />
 
@@ -657,8 +688,8 @@ export function CatalogProposalStepView({
                         ? 'Change image'
                         : 'Đổi ảnh khác'
                       : isEn
-                      ? 'Upload image (PNG/JPG) *'
-                      : 'Tải ảnh PNG / JPG *'}
+                        ? 'Upload image *'
+                        : 'Tải ảnh từ máy *'}
                   </button>
 
                   {previewUrl && (
@@ -674,8 +705,8 @@ export function CatalogProposalStepView({
 
                 <p className="text-[11px] text-gray-500 dark:text-gray-400 leading-normal">
                   {isEn
-                    ? 'Supports PNG, JPEG, WebP, max 20MB. File upload is required for catalog creation.'
-                    : 'Hỗ trợ định dạng PNG, JPG, WebP, tối đa 20MB. Bắt buộc phải tải file ảnh chuẩn để tạo biển mới.'}
+                    ? 'Supports SVG, PNG, JPEG, WebP, max 20MB. File upload is required for catalog creation.'
+                    : 'Hỗ trợ định dạng SVG, PNG, JPG, WebP, tối đa 20MB. Bắt buộc phải tải file ảnh chuẩn để tạo biển mới.'}
                 </p>
               </div>
             </div>

@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ModalPortal } from '@/components/common/ModalPortal'
+import { FullScreenDropzone } from '@/components/common/FullScreenDropzone'
 import CustomSelect from '@/components/common/CustomSelect'
 import {
   X,
@@ -219,6 +220,13 @@ export function MissingSignApproveCreateModal({
 
   return (
     <ModalPortal>
+      <FullScreenDropzone
+        enabled={isOpen && !isSubmitting}
+        onDropFiles={(files) => {
+          setImageMode('upload')
+          processSelectedFile(files?.[0])
+        }}
+      />
       <div
         role="dialog"
         aria-modal="true"
@@ -425,7 +433,7 @@ export function MissingSignApproveCreateModal({
                     </span>
                     <input
                       type="file"
-                      accept="image/png,image/jpeg,image/webp"
+                      accept=".svg,image/svg+xml,image/png,image/jpeg,image/webp"
                       onChange={handleFileChange}
                       className="hidden"
                     />

@@ -20,11 +20,14 @@ export interface MissingSignMergeModalProps {
   isOpen: boolean
   selectedReport: MissingSignTypeReport | null
   pickerMode?: boolean
+  multiSelect?: boolean
+  initialSelectedIds?: number[]
   confirmLabel?: string
   selectedCatalogCode?: string
   initialNote?: string
   onClose: () => void
   onSelectCatalogCode?: (code: string, signTypeId?: number) => void
+  onConfirmMultiple?: (items: CatalogSignTypeItem[]) => void
   onSubmit?: (overrideCode?: string, overrideSignTypeId?: number, note?: string) => Promise<void> | void
   // Optional backward compatibility props
   catalogSearch?: string
@@ -36,10 +39,13 @@ export function MissingSignMergeModal({
   isOpen,
   selectedReport,
   pickerMode = false,
+  multiSelect = false,
+  initialSelectedIds,
   confirmLabel,
   initialNote = '',
   onClose,
   onSelectCatalogCode,
+  onConfirmMultiple,
   onSubmit,
 }: MissingSignMergeModalProps) {
   const { t, i18n } = useTranslation('ops')
@@ -53,7 +59,14 @@ export function MissingSignMergeModal({
   const [sortBy, setSortBy] = useState<'code' | 'name'>('code')
   const [note, setNote] = useState(initialNote)
   const [selectedSign, setSelectedSign] = useState<CatalogSignTypeItem | null>(null)
+  const [selectedIds, setSelectedIds] = useState<number[]>(initialSelectedIds || [])
   const [isSubmitting, setIsSubmitting] = useState(false)
+
+  useEffect(() => {
+    if (isOpen && multiSelect) {
+      setSelectedIds(initialSelectedIds || [])
+    }
+  }, [isOpen, multiSelect, initialSelectedIds])
 
   useEffect(() => {
     const trimmed = search.trim()
@@ -203,6 +216,12 @@ export function MissingSignMergeModal({
   }, [signTypes, statusFilter, selectedCatId, debouncedSearch, sortBy, isEn])
 
   const handleSelectSign = (sign: CatalogSignTypeItem) => {
+    if (multiSelect) {
+      setSelectedIds((prev) =>
+        prev.includes(sign.id) ? prev.filter((id) => id !== sign.id) : [...prev, sign.id]
+      )
+      return
+    }
     const next = selectedSign?.id === sign.id ? null : sign
     setSelectedSign(next)
     if (next) {
@@ -211,7 +230,15 @@ export function MissingSignMergeModal({
   }
 
   const handleConfirmMerge = async () => {
-    if (!selectedSign || isSubmitting) return
+    if (isSubmitting) return
+    if (multiSelect) {
+      if (selectedIds.length === 0) return
+      const chosen = signTypes.filter((s) => selectedIds.includes(s.id))
+      onConfirmMultiple?.(chosen)
+      onClose()
+      return
+    }
+    if (!selectedSign) return
     if (pickerMode) {
       onSelectCatalogCode?.(selectedSign.signCode, selectedSign.id)
       onClose()
@@ -350,7 +377,9 @@ export function MissingSignMergeModal({
                     ? sign.category?.nameEn || sign.category?.nameVi || ''
                     : sign.category?.nameVi || ''
                   const displayName = isEn ? sign.nameEn || sign.nameVi : sign.nameVi
-                  const isSelected = selectedSign?.id === sign.id
+                  const isSelected = multiSelect
+                    ? selectedIds.includes(sign.id)
+                    : selectedSign?.id === sign.id
 
                   return (
                     <div
@@ -451,7 +480,36 @@ export function MissingSignMergeModal({
 
           {/* ─── MODAL FOOTER (Y hệt trang /review web) ────────────────── */}
           <div className="p-3 sm:p-4 border-t border-gray-200 dark:border-white/10 flex items-center justify-between flex-wrap gap-3 text-xs bg-gray-50/70 dark:bg-white/[0.01] shrink-0">
-            {!pickerMode && (
+            {multiSelect ? (
+              <div className="flex items-center gap-2.5">
+                <span className="text-xs font-semibold text-gray-700 dark:text-gray-300">
+                  {isEn ? `Selected ${selectedIds.length} signs` : `Đã chọn ${selectedIds.length} biển`}
+                </span>
+                {filteredSigns.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const visibleIds = filteredSigns.map((s) => s.id)
+                      const allVisibleSelected = visibleIds.every((id) => selectedIds.includes(id))
+                      if (allVisibleSelected) {
+                        setSelectedIds((prev) => prev.filter((id) => !visibleIds.includes(id)))
+                      } else {
+                        setSelectedIds((prev) => Array.from(new Set([...prev, ...visibleIds])))
+                      }
+                    }}
+                    className="px-2.5 py-1 rounded-lg border border-gray-200 dark:border-white/15 bg-white dark:bg-white/5 hover:bg-gray-100 dark:hover:bg-white/10 text-[11px] font-semibold text-gray-700 dark:text-gray-300 transition-colors cursor-pointer"
+                  >
+                    {filteredSigns.every((s) => selectedIds.includes(s.id))
+                      ? isEn
+                        ? 'Deselect all'
+                        : 'Bỏ chọn tất cả'
+                      : isEn
+                        ? 'Select all'
+                        : 'Chọn tất cả'}
+                  </button>
+                )}
+              </div>
+            ) : !pickerMode ? (
               <div className="flex items-center gap-2 flex-1 min-w-[240px] max-w-md">
                 <span className="text-[11px] font-bold text-gray-700 dark:text-gray-300 shrink-0">
                   Ghi chú:
@@ -464,14 +522,14 @@ export function MissingSignMergeModal({
                   className="w-full px-3 py-1.5 text-xs rounded-xl border bg-white dark:bg-black/50 border-gray-300 dark:border-white/15 text-gray-900 dark:text-white placeholder:text-gray-400 outline-none focus:border-[#007b8b] dark:focus:border-[#00c4de] transition-colors"
                 />
               </div>
-            )}
+            ) : null}
 
             <button
               type="button"
-              disabled={!selectedSign || isSubmitting}
+              disabled={(multiSelect ? selectedIds.length === 0 : !selectedSign) || isSubmitting}
               onClick={handleConfirmMerge}
               className={`inline-flex items-center justify-center px-5 py-2 rounded-xl text-xs font-bold transition-all shrink-0 ml-auto shadow-xs ${
-                selectedSign && !isSubmitting
+                (multiSelect ? selectedIds.length > 0 : Boolean(selectedSign)) && !isSubmitting
                   ? 'bg-[#007b8b] hover:bg-[#006471] dark:bg-[#00c4de] dark:hover:bg-[#00b2c9] text-white dark:text-black shadow-[#007b8b]/20 cursor-pointer'
                   : 'bg-gray-200 dark:bg-white/10 text-gray-400 cursor-not-allowed'
               }`}
@@ -484,11 +542,15 @@ export function MissingSignMergeModal({
               ) : (
                 <span>
                   {confirmLabel ||
-                    (pickerMode
+                    (multiSelect
                       ? isEn
-                        ? 'Select sign'
-                        : 'Chọn biển này'
-                      : 'Gộp Catalog')}
+                        ? `Select ${selectedIds.length} signs`
+                        : `Chọn ${selectedIds.length} biển`
+                      : pickerMode
+                        ? isEn
+                          ? 'Select sign'
+                          : 'Chọn biển này'
+                        : 'Gộp Catalog')}
                 </span>
               )}
             </button>

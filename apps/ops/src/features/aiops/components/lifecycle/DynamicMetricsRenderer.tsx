@@ -28,7 +28,7 @@ export function DynamicMetricsRenderer({
         </div>
       )}
 
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+      <div className={`grid grid-cols-2 ${metrics.length === 3 ? 'sm:grid-cols-3' : 'sm:grid-cols-4'} gap-2.5`}>
         {metrics.map((item, idx) => {
           const label = getMetricDisplayLabel(item.metric_name)
           const formattedVal = formatMetricValue(item.metric_name, item.metric_value)

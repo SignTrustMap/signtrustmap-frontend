@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { X } from '@phosphor-icons/react'
 import { ModalPortal } from '@/components/common/ModalPortal'
 import {
   AiopsService,
@@ -81,9 +82,10 @@ export function ModelEvaluationModal({
           <button
             type="button"
             onClick={onClose}
-            className="px-3 py-1 text-xs font-mono font-bold text-gray-500 hover:text-gray-900 dark:hover:text-white border border-gray-200 dark:border-white/10 rounded-lg hover:bg-gray-100 dark:hover:bg-white/5 transition-colors cursor-pointer"
+            aria-label="Đóng"
+            className="w-8 h-8 rounded-lg border border-gray-200 dark:border-white/10 flex items-center justify-center text-gray-400 hover:text-gray-700 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-white/5 transition-colors cursor-pointer shrink-0"
           >
-            Đóng
+            <X size={16} weight="bold" />
           </button>
         </div>
 
@@ -130,7 +132,11 @@ export function ModelEvaluationModal({
               </div>
             ) : data && data.metrics ? (
               <div className="space-y-4">
-                <DynamicMetricsRenderer metrics={data.metrics} />
+                <DynamicMetricsRenderer
+                  metrics={data.metrics.filter(
+                    (m) => m.metric_name?.toLowerCase() !== 'macro_f1'
+                  )}
+                />
               </div>
             ) : (
               <div className="p-4 text-center text-xs font-mono text-gray-400 border border-gray-200 dark:border-white/10 rounded-lg">
@@ -141,8 +147,8 @@ export function ModelEvaluationModal({
         </div>
 
         {/* Footer */}
-        <div className="px-5 py-3 bg-gray-50/50 dark:bg-white/[0.02] border-t border-gray-200 dark:border-white/10 flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-2">
+        {(modelType === 'CLASSIFIER' || (!version.is_active && onSwitch)) && (
+          <div className="px-5 py-3 bg-gray-50/50 dark:bg-white/[0.02] border-t border-gray-200 dark:border-white/10 flex flex-wrap items-center justify-end gap-2">
             {modelType === 'CLASSIFIER' && (
               <button
                 type="button"
@@ -165,14 +171,7 @@ export function ModelEvaluationModal({
               </button>
             )}
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="px-4 py-1.5 text-xs font-bold font-mono border border-gray-200 dark:border-white/10 hover:bg-gray-100 dark:hover:bg-white/5 text-gray-700 dark:text-gray-300 rounded-lg transition-colors cursor-pointer"
-          >
-            Đóng
-          </button>
-        </div>
+        )}
       </div>
     </div>
   </ModalPortal>

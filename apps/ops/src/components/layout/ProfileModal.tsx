@@ -16,6 +16,7 @@ import {
 import { isValidVietnamPhone, normalizeVietnamPhone, isValidPersonName } from '@shared/types'
 import { Avatar, AvatarImage, AvatarFallback, getInitials } from '@shared/ui'
 import { useAuth } from '@/features/auth/AuthContext'
+import { authService } from '@/api/services/auth.service'
 import { useTheme } from '@/context/ThemeContext'
 import { useToast } from '@/context/ToastContext'
 import { useTranslation } from 'react-i18next'
@@ -52,6 +53,7 @@ export function ProfileModal({ isOpen, onClose }: ProfileModalProps) {
   const [copiedEmail, setCopiedEmail] = useState(false)
   const fileInputRef = useRef<HTMLInputElement>(null)
   const [avatarPreview, setAvatarPreview] = useState<string | null>(null)
+  const [avatarFile, setAvatarFile] = useState<File | null>(null)
   const [isAvatarDirty, setIsAvatarDirty] = useState(false)
 
   useEffect(() => {
@@ -60,6 +62,7 @@ export function ProfileModal({ isOpen, onClose }: ProfileModalProps) {
       setPhone(user.phone || '')
     }
     setAvatarPreview(null)
+    setAvatarFile(null)
     setIsAvatarDirty(false)
     setNameError(null)
     setPhoneError(null)
@@ -69,8 +72,19 @@ export function ProfileModal({ isOpen, onClose }: ProfileModalProps) {
     const file = e.target.files?.[0]
     if (!file) return
 
-    if (!file.type.startsWith('image/')) {
-      toast.error(t('profile.avatar_type_error', { defaultValue: 'Vui lòng chọn file hình ảnh hợp lệ (PNG, JPG, WebP...)' }))
+    const validTypes = [
+      'image/jpeg',
+      'image/png',
+      'image/webp',
+      'image/gif',
+      'image/heic',
+      'image/heif',
+    ]
+    const isImage =
+      validTypes.includes(file.type.toLowerCase()) ||
+      /\.(jpe?g|png|webp|gif|heic|heif)$/i.test(file.name)
+    if (!isImage) {
+      toast.error(t('profile.avatar_type_error', { defaultValue: 'Vui lòng chọn file ảnh JPEG, PNG, WebP, GIF, HEIC hoặc HEIF' }))
       return
     }
 
@@ -83,6 +97,7 @@ export function ProfileModal({ isOpen, onClose }: ProfileModalProps) {
     reader.onload = () => {
       const dataUrl = reader.result as string
       setAvatarPreview(dataUrl)
+      setAvatarFile(file)
       setIsAvatarDirty(true)
     }
     reader.readAsDataURL(file)
@@ -163,14 +178,30 @@ export function ProfileModal({ isOpen, onClose }: ProfileModalProps) {
 
     setIsSaving(true)
     try {
+      let uploadedAvatarUrl: string | undefined
+      if (isAvatarDirty && avatarFile) {
+        try {
+          const uploadedProfile = await authService.uploadAvatar(avatarFile)
+          uploadedAvatarUrl = uploadedProfile.avatarUrl || undefined
+        } catch (uploadErr: any) {
+          const status = uploadErr?.status ?? uploadErr?.response?.status
+          // Fallback to localStorage cache if backend /auth/me/avatar is not deployed yet
+          if (status !== 404 && status !== 405 && status !== 501) {
+            throw uploadErr
+          }
+        }
+      }
       const payload: Parameters<typeof updateProfile>[0] = {
         fullName: trimmedName,
         phone: trimmedPhone ? normalizeVietnamPhone(trimmedPhone) : undefined,
       }
-      if (isAvatarDirty && avatarPreview) {
+      if (uploadedAvatarUrl) {
+        payload.avatarUrl = uploadedAvatarUrl
+      } else if (isAvatarDirty && avatarPreview) {
         payload.avatarUrl = avatarPreview
       }
       await updateProfile(payload)
+      setAvatarFile(null)
       setIsAvatarDirty(false)
       toast.success(t('profile.save_success', { defaultValue: 'Đã lưu thông tin tài khoản thành công!' }))
     } catch (err) {
@@ -295,7 +326,7 @@ export function ProfileModal({ isOpen, onClose }: ProfileModalProps) {
               <input
                 ref={fileInputRef}
                 type="file"
-                accept="image/*"
+                accept="image/jpeg,image/png,image/webp,image/gif,image/heic,image/heif,.jpg,.jpeg,.png,.webp,.gif,.heic,.heif"
                 className="hidden"
                 onChange={handleAvatarFileChange}
               />
