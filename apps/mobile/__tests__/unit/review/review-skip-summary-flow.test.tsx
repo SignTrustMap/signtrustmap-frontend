@@ -234,10 +234,12 @@ describe('Reviewer Screen: Skip to Summary & Re-vote Only Voted Submissions', ()
       // Skip to summary button is removed
       expect(queryByTestId('skip-to-summary-button')).toBeNull();
 
-      // Location button is present
+      // Location & Direction buttons are present on the same row
       const locationButton = getByTestId('move-to-sign-location-button');
       expect(locationButton).toBeTruthy();
       expect(getByText('Vị trí biển báo')).toBeTruthy();
+      expect(getByTestId('view-sign-direction-button')).toBeTruthy();
+      expect(getByText('Hướng biển báo')).toBeTruthy();
 
       // Back button navigates to /work with currentRole: 'reviewer'
       const backButton = getByTestId('submission-review-back-button');

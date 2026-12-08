@@ -250,8 +250,18 @@ describe('Upload Hooks and Utilities', () => {
       const { result: statsRes } = await renderHook(() => useGetMySurveyStats(), { wrapper });
       await waitFor(() => expect(statsRes.current.isSuccess).toBe(true));
 
-      const { result: statusRes } = await renderHook(() => useGetSurveySubmissionStatus('sub-1'), { wrapper });
+      const { result: statusRes } = await renderHook(
+        () => useGetSurveySubmissionStatus('123e4567-e89b-12d3-a456-426614174000'),
+        { wrapper },
+      );
       await waitFor(() => expect(statusRes.current.isSuccess).toBe(true));
+
+      const { result: localStatusRes } = await renderHook(
+        () => useGetSurveySubmissionStatus('local-0'),
+        { wrapper },
+      );
+      expect(localStatusRes.current.fetchStatus).toBe('idle');
+      expect(localStatusRes.current.data).toBeUndefined();
 
       const { result: sessionRes } = await renderHook(() => useGetSurveyUploadSession('sess-1'), { wrapper });
       await waitFor(() => expect(sessionRes.current.isSuccess).toBe(true));

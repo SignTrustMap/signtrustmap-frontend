@@ -11,6 +11,7 @@ import type { MapCoordinate } from '@/types/navigationType';
 import {
   cardinalDirectionToDegrees,
   degreesToCardinalDirection,
+  extractDirectionFromNote,
   findSuggestedRoadBearing,
   flipBearing180,
   getCardinalDirectionLabel,
@@ -24,6 +25,7 @@ import { formatDate } from '@/utils/format-date';
 export {
   cardinalDirectionToDegrees,
   degreesToCardinalDirection,
+  extractDirectionFromNote,
   findSuggestedRoadBearing,
   flipBearing180,
   getCardinalDirectionLabel,
@@ -53,15 +55,6 @@ const LEGACY_DIRECTION_TAG_STRIP_REGEX = /\n?\[(?:TrafficDirection|Heading|Beari
 export function stripDirectionTagFromNote(baseNote?: string | null): string {
   if (!baseNote) return '';
   return baseNote.trim().replace(LEGACY_DIRECTION_TAG_STRIP_REGEX, '').trim();
-}
-
-export function extractDirectionFromNote(baseNote?: string | null): number | undefined {
-  if (!baseNote) return undefined;
-  const match = baseNote.match(LEGACY_DIRECTION_TAG_REGEX);
-  if (!match) return undefined;
-  const parsed = Number(match[1]);
-  if (!Number.isFinite(parsed)) return undefined;
-  return Math.round(((parsed % 360) + 360) % 360);
 }
 
 export function formatNoteWithDirection(baseNote: string, dir?: number): string {

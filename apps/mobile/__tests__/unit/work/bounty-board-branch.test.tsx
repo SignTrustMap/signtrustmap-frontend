@@ -246,10 +246,13 @@ describe('Bounty Board API, hooks, cards, banner, and modal branch coverage', ()
       baseRewardCredits: 5,
       escalatedBonusCredits: 3,
       totalRewardCredits: 8,
+      createdAt: '2026-12-08T08:30:00.000Z',
     };
 
     const s1 = await render(<BountyQuestCard quest={fullQuest} onClaim={onClaim} />);
     expect(s1.getByText('Cách 1.4 km')).toBeTruthy();
+    expect(s1.getByText('•')).toBeTruthy();
+    expect(s1.getByText(/\d{2}\/\d{2}\/2026 \d{2}:\d{2}/)).toBeTruthy();
     expect(s1.getByText('Thưởng thêm')).toBeTruthy();
     expect(s1.getByText('Biển báo mới')).toBeTruthy();
     expect(s1.getByText('Thời gian làm 45 phút')).toBeTruthy();
@@ -261,18 +264,25 @@ describe('Bounty Board API, hooks, cards, banner, and modal branch coverage', ()
         quest={{
           ...fullQuest,
           targetType: 'REVALIDATION_TASK',
+          verificationMode: 'GPS_ONLY',
+          targetStatus: 'WAITING_FOR_GPS',
+          requiresClassVote: false,
+          votesCount: 0,
+          requiredGpsVerifications: 3,
           signCropUrl: null,
           bestFrameUrl: null,
           signName: null,
           signCode: null,
           distanceMeters: 350,
           isPromoted: false,
+          createdAt: null,
         }}
       />,
     );
     expect(s1.getByText('Cách 350 m')).toBeTruthy();
+    expect(s1.queryByText(/lượt/)).toBeNull();
     expect(s1.getByText('Đang nhận...')).toBeTruthy();
-    expect(s1.getByText('Biển cần kiểm tra lại')).toBeTruthy();
+    expect(s1.getByText('Xác thực GPS')).toBeTruthy();
 
     await s1.rerender(
       <BountyQuestCard
@@ -282,7 +292,16 @@ describe('Bounty Board API, hooks, cards, banner, and modal branch coverage', ()
     );
     expect(s1.getByText('Chưa rõ khoảng cách')).toBeTruthy();
     await fireEvent.press(s1.getByLabelText('Nhận nhiệm vụ'));
-    expect(onClaim).toHaveBeenCalled();
+    expect(onClaim).toHaveBeenCalledTimes(1);
+
+    onClaim.mockClear();
+    await s1.rerender(
+      <BountyQuestCard claimDisabled onClaim={onClaim} quest={fullQuest} />,
+    );
+    const disabledBtn = s1.getByLabelText('Nhận nhiệm vụ');
+    expect(disabledBtn.props.accessibilityState?.disabled ?? disabledBtn.props.disabled).toBe(true);
+    await fireEvent.press(disabledBtn);
+    expect(onClaim).not.toHaveBeenCalled();
   });
 
   it('covers ActiveQuestItemCard and ActiveQuestBanner normal, urgent (<15m), expired, and navigation branches', async () => {

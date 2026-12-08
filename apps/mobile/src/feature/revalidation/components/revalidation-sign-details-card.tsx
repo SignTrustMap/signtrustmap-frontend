@@ -573,7 +573,7 @@ export function RevalidationSignDetailsCard({
             </View>
           </View>
 
-          <Pressable
+          {/* <Pressable
             accessibilityLabel="Sao chép tọa độ vào bộ nhớ tạm"
             hitSlop={4}
             onPress={handleCopyCoordinates}
@@ -606,7 +606,7 @@ export function RevalidationSignDetailsCard({
             <Text style={[styles.devCopyCoordsText, copiedTaskId && { color: '#16A34A' }]}>
               {copiedTaskId ? 'Đã sao chép vào bộ nhớ tạm!' : `Sao chép Mã nhiệm vụ`}
             </Text>
-          </Pressable>
+          </Pressable> */}
 
           {/* =============================================================== */}
           {/* FRESHNESS INFORMATION & AUDIT DATE                              */}

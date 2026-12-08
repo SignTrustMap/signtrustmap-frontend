@@ -129,6 +129,7 @@ export function BountyBoardScreen() {
     if (!myClaims) return [];
     return myClaims.filter((c) => c.status === 'CLAIMED');
   }, [myClaims]);
+  const hasReachedClaimLimit = activeClaims.length >= 3;
 
   // Mutations
   const claimMutation = useClaimBountyQuest();
@@ -340,6 +341,17 @@ export function BountyBoardScreen() {
               value={locationSearch}
             />
           </View>
+          {hasReachedClaimLimit ? (
+            <View
+              accessibilityRole="alert"
+              style={styles.claimLimitWarning}
+              testID="claim-limit-warning"
+            >
+              <Text style={styles.claimLimitWarningText}>
+                Chỉ có thể nhận tối đa 3 nhiệm vụ cùng 1 lúc
+              </Text>
+            </View>
+          ) : null}
         </View>
       )}
 
@@ -349,8 +361,13 @@ export function BountyBoardScreen() {
           <CandidateQuestsList
             claimingTargetId={claimMutation.isPending ? selectedQuestToClaim?.targetId : null}
             coords={coords}
+            isClaimLimitReached={hasReachedClaimLimit}
             isCoordsReady={isCoordsReady}
-            onClaim={(q) => setSelectedQuestToClaim(q)}
+            onClaim={(q) => {
+              if (!hasReachedClaimLimit) {
+                setSelectedQuestToClaim(q);
+              }
+            }}
             onRefreshLocation={refreshLocation}
             refreshSignal={availableRefreshSignal}
             searchQuery={debouncedLocationSearch}
@@ -359,8 +376,13 @@ export function BountyBoardScreen() {
           <RevalidationQuestsList
             claimingTargetId={claimMutation.isPending ? selectedQuestToClaim?.targetId : null}
             coords={coords}
+            isClaimLimitReached={hasReachedClaimLimit}
             isCoordsReady={isCoordsReady}
-            onClaim={(q) => setSelectedQuestToClaim(q)}
+            onClaim={(q) => {
+              if (!hasReachedClaimLimit) {
+                setSelectedQuestToClaim(q);
+              }
+            }}
             onRefreshLocation={refreshLocation}
             refreshSignal={availableRefreshSignal}
             searchQuery={debouncedLocationSearch}
@@ -505,6 +527,22 @@ const styles = StyleSheet.create({
   searchContainer: {
     paddingHorizontal: Spacing.three,
     paddingBottom: moderateVerticalScale(Spacing.two),
+  },
+  claimLimitWarning: {
+    marginHorizontal: Spacing.three,
+    marginBottom: moderateVerticalScale(Spacing.two),
+    paddingHorizontal: Spacing.three,
+    paddingVertical: moderateVerticalScale(Spacing.two),
+    borderRadius: 10,
+    backgroundColor: '#FEF3C7',
+    borderWidth: 1,
+    borderColor: '#FDE68A',
+  },
+  claimLimitWarningText: {
+    fontFamily: Fonts.body,
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#B45309',
   },
   searchInputShell: {
     minHeight: moderateVerticalScale(42),

@@ -184,6 +184,7 @@ export function revalidationTaskToBountyQuest(
     baseRewardCredits: safeReward,
     escalatedBonusCredits: 0,
     totalRewardCredits: safeReward,
+    createdAt: raw.createdAt ?? raw.created_at ?? null,
   };
 }
 
@@ -261,6 +262,7 @@ export function revalidationEvidenceToBountyQuest(
     baseRewardCredits: safeReward,
     escalatedBonusCredits: 0,
     totalRewardCredits: safeReward,
+    createdAt: evidenceAny.submittedAt ?? evidenceAny.submitted_at ?? evidenceAny.capturedAt ?? null,
   };
 }
 

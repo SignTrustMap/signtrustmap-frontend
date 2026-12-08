@@ -14,6 +14,7 @@ export interface CandidateQuestsListProps {
   searchQuery?: string;
   refreshSignal: number;
   claimingTargetId?: string | null;
+  isClaimLimitReached?: boolean;
   onClaim: (quest: BountyQuestItem) => void;
   onRefreshLocation: () => void;
 }
@@ -27,6 +28,7 @@ export function CandidateQuestsList({
   searchQuery,
   refreshSignal,
   claimingTargetId,
+  isClaimLimitReached = false,
   onClaim,
   onRefreshLocation,
 }: CandidateQuestsListProps) {
@@ -64,6 +66,7 @@ export function CandidateQuestsList({
   return (
     <BountyQuestListView
       claimingTargetId={claimingTargetId}
+      isClaimLimitReached={isClaimLimitReached}
       emptySubtitle={
         hasSearchQuery
           ? `Không có biển báo nào tại "${trimmedSearch}". Hãy thử từ khóa địa điểm khác.`

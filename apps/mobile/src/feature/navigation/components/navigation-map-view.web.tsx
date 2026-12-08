@@ -32,6 +32,7 @@ type NavigationMapViewProps = {
   locationPin?: MapCoordinate;
   locationPinColor?: string;
   showFocusPin?: boolean;
+  interactive?: boolean;
 };
 
 import { env } from '@/config/env';
@@ -191,6 +192,7 @@ export function NavigationMapView({
   locationPin,
   locationPinColor,
   showFocusPin = false,
+  interactive = true,
 }: NavigationMapViewProps) {
   const theme = useTheme();
   const effectiveLocationPin = locationPin ?? (showFocusPin ? focusCoordinate : undefined);
@@ -203,9 +205,11 @@ export function NavigationMapView({
   const stopSignMarkersRef = useRef<Marker[]>([]);
 
   const initialCenterRef = useRef(destination?.coordinate ?? focusCoordinate ?? effectiveLocationPin ?? routeStart);
+  const initialInteractiveRef = useRef(interactive);
 
   useEffect(() => {
     if (!mapContainerRef.current) return;
+    const isInteractive = initialInteractiveRef.current;
 
     const map = new Map({
       attributionControl: {
@@ -213,7 +217,8 @@ export function NavigationMapView({
       },
       center: initialCenterRef.current,
       container: mapContainerRef.current,
-      doubleClickZoom: true,
+      doubleClickZoom: isInteractive,
+      interactive: isInteractive,
       maxZoom: 17.5,
       minZoom: 11,
       pitchWithRotate: false,
@@ -222,7 +227,9 @@ export function NavigationMapView({
     });
     mapRef.current = map;
 
-    map.addControl(new NavigationControl({ showCompass: true }), 'top-right');
+    if (isInteractive) {
+      map.addControl(new NavigationControl({ showCompass: true }), 'top-right');
+    }
 
     return () => {
       destinationMarkerRef.current?.remove();
