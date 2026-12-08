@@ -159,7 +159,7 @@ describe('SignDirectionPreviewModal', () => {
 
     await waitFor(() => {
       expect(screen.getByTestId('sign-direction-summary-text').props.children).toBe(
-        'Surveyor chưa chọn hướng biển báo',
+        'Chưa chọn hướng biển báo',
       );
     });
     expect(screen.queryByTestId('review-direction-arrow-cone')).toBeNull();
