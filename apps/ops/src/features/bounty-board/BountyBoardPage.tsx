@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { ArrowsClockwise, CircleNotch } from '@phosphor-icons/react'
 import PageHeader from '@/components/common/PageHeader'
 import { DataFilterBar } from '@/components/common/DataFilterBar'
+import { TableEmptyRow } from '@/components/common/ListEmptyState'
 import CustomSelect, { type OptionItem } from '@/components/common/CustomSelect'
 import { Pagination } from '@/components/common/Pagination'
 import { usePersistedPageSize, STANDARD_PAGE_SIZE_OPTIONS } from '@shared/ui'
@@ -376,13 +377,26 @@ export default function BountyBoardPage() {
                   </td>
                 </tr>
               ) : items.length === 0 ? (
-                <tr>
-                  <td colSpan={8} className="py-12 text-center text-gray-500 dark:text-gray-400">
-                    <p className="font-semibold text-sm text-gray-700 dark:text-gray-300">
-                      {isEn ? 'No data' : 'Không có dữ liệu'}
-                    </p>
-                  </td>
-                </tr>
+                <TableEmptyRow
+                  colSpan={8}
+                  isEn={Boolean(isEn)}
+                  hasFilter={
+                    targetTypeFilter !== 'all' ||
+                    statusFilter !== 'all' ||
+                    claimsFilter !== 'all' ||
+                    promotedFilter !== 'all' ||
+                    Boolean(debouncedSearch.trim())
+                  }
+                  onReset={() => {
+                    setSearchQuery('')
+                    setDebouncedSearch('')
+                    setTargetTypeFilter('all')
+                    setStatusFilter('all')
+                    setClaimsFilter('all')
+                    setPromotedFilter('all')
+                    setCurrentPage(1)
+                  }}
+                />
               ) : (
                 items.map((item) => {
                   const signCode = item.signType?.signCode || '—'

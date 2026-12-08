@@ -1,6 +1,5 @@
 import { useTranslation } from 'react-i18next'
 import {
-  WarningCircle,
   MapPin,
   Calendar,
   User,
@@ -8,6 +7,7 @@ import {
 } from '@phosphor-icons/react'
 import type { SignReportItem } from '@/data'
 import { Pagination } from '@/components/common/Pagination'
+import { TableEmptyRow } from '@/components/common/ListEmptyState'
 import { TrafficSignGraphic } from '@/features/catalog/components/TrafficSignGraphic'
 import { IssueTypeBadge, PriorityBadge, ReportStatusBadge } from './ReportsBadges'
 
@@ -19,6 +19,8 @@ interface ReportsTableViewProps {
   onPageChange: (page: number) => void
   onPageSizeChange: (size: number) => void
   onSelectReport: (report: SignReportItem) => void
+  hasFilter?: boolean
+  onResetFilter?: () => void
 }
 
 export function ReportsTableView({
@@ -29,8 +31,11 @@ export function ReportsTableView({
   onPageChange,
   onPageSizeChange,
   onSelectReport,
+  hasFilter = false,
+  onResetFilter,
 }: ReportsTableViewProps) {
-  const { t } = useTranslation('ops')
+  const { t, i18n } = useTranslation('ops')
+  const isEn = i18n.language?.startsWith('en')
 
   const paginatedReports = reports.slice((currentPage - 1) * pageSize, currentPage * pageSize)
 
@@ -61,13 +66,12 @@ export function ReportsTableView({
           </thead>
           <tbody className="divide-y divide-gray-100 dark:divide-white/5">
             {paginatedReports.length === 0 ? (
-              <tr>
-                <td colSpan={isCollapsed ? 9 : 7} className="py-12 text-center text-gray-400 dark:text-gray-500 space-y-2">
-                  <WarningCircle size={32} className="mx-auto opacity-40" />
-                  <p className="text-sm font-bold text-gray-700 dark:text-gray-300">{t('reports.empty_title')}</p>
-                  <p className="text-xs">{t('reports.empty_desc')}</p>
-                </td>
-              </tr>
+              <TableEmptyRow
+                colSpan={isCollapsed ? 9 : 7}
+                isEn={Boolean(isEn)}
+                hasFilter={hasFilter}
+                onReset={onResetFilter}
+              />
             ) : (
               paginatedReports.map((report) => {
                 const catalogEntry = {

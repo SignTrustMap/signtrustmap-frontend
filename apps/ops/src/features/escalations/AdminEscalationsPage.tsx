@@ -7,6 +7,7 @@ import { usePersistedPageSize, STANDARD_PAGE_SIZE_OPTIONS } from '@shared/ui'
 import { useUrlPage } from '@/hooks/useUrlPage'
 import { getListCache, setListCache } from '@/utils/listCache'
 import { DataFilterBar } from '@/components/common/DataFilterBar'
+import { TableEmptyRow } from '@/components/common/ListEmptyState'
 import PageHeader from '@/components/common/PageHeader'
 import CustomSelect from '@/components/common/CustomSelect'
 import { catalogService } from '@/api/services/catalog.service'
@@ -351,18 +352,22 @@ export default function AdminEscalationsPage() {
                   </td>
                 </tr>
               ) : paginatedCases.length === 0 ? (
-                <tr>
-                  <td colSpan={7} className="py-12 text-center text-gray-500 dark:text-gray-400">
-                    <div className="space-y-1">
-                      <p className="font-semibold text-sm text-gray-700 dark:text-gray-300">
-                        {isEn ? 'No escalation cases found' : 'Không có vụ việc nào'}
-                      </p>
-                      <p className="text-xs text-gray-400">
-                        {isEn ? 'All moderation cases have been processed.' : 'Tất cả các ca chuyển tiếp đã được xử lý xong.'}
-                      </p>
-                    </div>
-                  </td>
-                </tr>
+                <TableEmptyRow
+                  colSpan={7}
+                  isEn={Boolean(isEn)}
+                  hasFilter={
+                    typeFilter !== 'all' ||
+                    statusFilter !== 'all' ||
+                    Boolean(searchTerm.trim())
+                  }
+                  onReset={() => {
+                    setSearchTerm('')
+                    setDebouncedSearch('')
+                    setTypeFilter('all')
+                    setStatusFilter('all')
+                    setCurrentPage(1)
+                  }}
+                />
               ) : (
                 paginatedCases.map((item) => {
                   const caseType = getCaseType(item.caseType || item.case_type)

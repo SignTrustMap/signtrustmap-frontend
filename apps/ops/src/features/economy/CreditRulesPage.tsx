@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { ArrowsClockwise, CircleNotch, Plus } from '@phosphor-icons/react'
 import PageHeader from '@/components/common/PageHeader'
+import { ListEmptyState } from '@/components/common/ListEmptyState'
 import { useToast } from '@/context/ToastContext'
 import { extractApiErrorMessage } from '@/api/client'
 import {
@@ -347,9 +348,7 @@ export default function CreditRulesPage({ defaultTab = 'rules' }: { defaultTab?:
               {rulesError}
             </div>
           ) : sortedRules.length === 0 ? (
-            <div className="py-12 text-center text-xs font-medium text-gray-500 dark:text-gray-400">
-              {t('economy.empty_rules')}
-            </div>
+            <ListEmptyState isEn={i18n.language?.startsWith('en')} />
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
@@ -430,9 +429,7 @@ export default function CreditRulesPage({ defaultTab = 'rules' }: { defaultTab?:
               {packagesError}
             </div>
           ) : packages.length === 0 ? (
-            <div className="py-12 text-center text-xs font-medium text-gray-500 dark:text-gray-400">
-              {t('economy.empty_packages')}
-            </div>
+            <ListEmptyState isEn={i18n.language?.startsWith('en')} />
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">

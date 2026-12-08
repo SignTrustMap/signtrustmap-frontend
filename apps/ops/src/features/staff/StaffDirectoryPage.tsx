@@ -6,6 +6,7 @@ import { Pagination } from '@/components/common/Pagination'
 import { usePersistedPageSize, STANDARD_PAGE_SIZE_OPTIONS } from '@shared/ui'
 import { useUrlPage } from '@/hooks/useUrlPage'
 import { DataFilterBar } from '@/components/common/DataFilterBar'
+import { TableEmptyRow } from '@/components/common/ListEmptyState'
 import PageHeader from '@/components/common/PageHeader'
 import { UserPlus, Funnel, MapPin } from '@phosphor-icons/react'
 import { mockSystemUsers, type SystemUser, type StaffStatus } from '@/data'
@@ -185,7 +186,22 @@ export default function StaffDirectoryPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-[#E8E4E3] dark:divide-white/10">
-              {paginatedUsers.map((user) => (
+              {paginatedUsers.length === 0 ? (
+                <TableEmptyRow
+                  colSpan={7}
+                  hasFilter={
+                    roleFilter !== 'all' ||
+                    statusFilter !== 'all' ||
+                    locationFilter !== 'all' ||
+                    Boolean(searchQuery.trim())
+                  }
+                  onReset={() => {
+                    handleClearFilters()
+                    setCurrentPage(1)
+                  }}
+                />
+              ) : (
+                paginatedUsers.map((user) => (
                 <tr
                   key={user.id}
                   className="hover:bg-[#F8F7F7]/50 dark:hover:bg-white/5 transition-colors group cursor-pointer"
@@ -251,7 +267,8 @@ export default function StaffDirectoryPage() {
                     </button>
                   </td>
                 </tr>
-              ))}
+              ))
+              )}
             </tbody>
           </table>
         </div>

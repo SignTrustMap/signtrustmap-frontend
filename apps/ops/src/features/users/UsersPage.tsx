@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { useToast } from '@/context/ToastContext'
 import PageHeader from '@/components/common/PageHeader'
 import { DataFilterBar } from '@/components/common/DataFilterBar'
+import { TableEmptyRow } from '@/components/common/ListEmptyState'
 import CustomSelect from '@/components/common/CustomSelect'
 import { Pagination } from '@/components/common/Pagination'
 import { usePersistedPageSize, STANDARD_PAGE_SIZE_OPTIONS } from '@shared/ui'
@@ -480,18 +481,21 @@ export default function UsersPage() {
                       </td>
                     </tr>
                   ) : users.length === 0 ? (
-                    <tr>
-                      <td colSpan={7} className="py-12 text-center text-gray-500 dark:text-gray-400">
-                        <div className="space-y-1">
-                          <p className="font-semibold text-sm text-gray-700 dark:text-gray-300">
-                            Không tìm thấy người dùng nào
-                          </p>
-                          <p className="text-xs text-gray-400">
-                            Thử điều chỉnh từ khóa tìm kiếm hoặc bộ lọc vai trò/trạng thái.
-                          </p>
-                        </div>
-                      </td>
-                    </tr>
+                    <TableEmptyRow
+                      colSpan={7}
+                      hasFilter={
+                        roleFilter !== 'all' ||
+                        statusFilter !== 'ACTIVE' ||
+                        Boolean(debouncedSearch.trim())
+                      }
+                      onReset={() => {
+                        setSearchTerm('')
+                        setDebouncedSearch('')
+                        setRoleFilter('all')
+                        setStatusFilter('ACTIVE')
+                        setCurrentPage(1)
+                      }}
+                    />
                   ) : (
                     users.map((u) => {
                       const statusMeta = getStatusMeta(u.status)
@@ -677,13 +681,15 @@ export default function UsersPage() {
                       </td>
                     </tr>
                   ) : lowUsers.length === 0 ? (
-                    <tr>
-                      <td colSpan={7} className="py-12 text-center text-gray-500 dark:text-gray-400">
-                        <p className="font-semibold text-sm text-gray-700 dark:text-gray-300">
-                          Không có tài khoản nào có điểm uy tín dưới ngưỡng này
-                        </p>
-                      </td>
-                    </tr>
+                    <TableEmptyRow
+                      colSpan={7}
+                      hasFilter={thresholdInput !== 50 || minReviewsInput !== 1}
+                      onReset={() => {
+                        setThresholdInput(50)
+                        setMinReviewsInput(1)
+                        setLowCurrentPage(1)
+                      }}
+                    />
                   ) : (
                     lowUsers.map((u) => (
                       <tr
