@@ -99,7 +99,7 @@ describe('Spatial API & Location Resolution Helper', () => {
       expect(result).toEqual(mockResult);
     });
 
-    it('preserves road bearing fields when displayAddress triggers client fallback', async () => {
+    it('returns backend response in a single request even when displayAddress is generic', async () => {
       const backendGenericResult = {
         latitude: 10.7731,
         longitude: 106.7005,
@@ -119,23 +119,26 @@ describe('Spatial API & Location Resolution Helper', () => {
         source: 'INTERNAL_SPATIAL' as const,
       };
 
-      (apiClient.apiRequest as jest.Mock)
-        .mockResolvedValueOnce(backendGenericResult)
-        .mockResolvedValueOnce({
-          roadName: 'Đường D1',
-          displayAddress: 'Đường D1, Thủ Đức',
-        });
+      (apiClient.apiRequest as jest.Mock).mockResolvedValueOnce(backendGenericResult);
 
       const result = await resolveLocation(10.7731, 106.7005, 'token-xyz');
 
-      expect(result).toMatchObject({
-        roadName: 'Đường D1',
-        roadBearingDegrees: 90,
-        roadAxisBearings: [90, 270],
-        displayAddress: 'Đường D1, Thủ Đức',
-        source: 'FALLBACK_GEOCODER',
-      });
+      expect(apiClient.apiRequest).toHaveBeenCalledTimes(1);
+      expect(result).toEqual(backendGenericResult);
       expect(result?.nearbyRoadAxes).toHaveLength(1);
+    });
+
+    it('returns null when backend fails and rethrows when aborted', async () => {
+      (apiClient.apiRequest as jest.Mock).mockRejectedValueOnce(new Error('Network down'));
+      expect(await resolveLocation(10.7731, 106.7005, 'token-xyz')).toBeNull();
+      expect(apiClient.apiRequest).toHaveBeenCalledTimes(1);
+
+      const controller = new AbortController();
+      controller.abort();
+      (apiClient.apiRequest as jest.Mock).mockRejectedValueOnce(new Error('Aborted'));
+      await expect(
+        resolveLocation(10.7731, 106.7005, 'token-xyz', controller.signal),
+      ).rejects.toThrow('Aborted');
     });
   });
 });

@@ -277,11 +277,15 @@ describe('Survey Submission API Module', () => {
       expect((res as any).status).toBe('APPROVED');
     });
 
-    it('returns mock response without calling apiRequest for non-UUID', async () => {
-      const res = await getSurveySubmissionStatus('mock-sub-99', mockToken);
-      expect(apiClient.apiRequest).not.toHaveBeenCalled();
-      expect(res.submission.id).toBe('mock-sub-99');
-      expect(res.submission.status).toBe('PENDING_CORRECTION');
+    it('forwards non-UUID IDs directly to apiRequest without mock status', async () => {
+      (apiClient.apiRequest as jest.Mock).mockResolvedValueOnce({ submission: { id: 'sub-99' } });
+      const res = await getSurveySubmissionStatus('sub-99', mockToken);
+      expect(apiClient.apiRequest).toHaveBeenCalledWith(
+        '/submissions/status/sub-99',
+        { signal: undefined },
+        mockToken,
+      );
+      expect(res.submission.id).toBe('sub-99');
     });
 
     it('fetches upload session info', async () => {

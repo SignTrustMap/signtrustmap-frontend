@@ -6,7 +6,7 @@ import { AppButton } from '@/components/button';
 import { Fonts, Rounded, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import {
-  formatGpsQuestProgress,
+  formatQuestDateTime,
   formatQuestDistance,
   formatQuestLocation,
   getQuestTypeLabel,
@@ -23,17 +23,11 @@ export function BountyQuestCard({ quest, onClaim, isClaiming = false }: BountyQu
   const theme = useTheme();
 
   const imageUrl = resolveS3Url(quest.signCropUrl || quest.bestFrameUrl);
-  const isGpsOnly =
-    quest.verificationMode === 'GPS_ONLY' ||
-    quest.targetStatus === 'WAITING_FOR_GPS' ||
-    quest.requiresClassVote === false;
   const typeLabel = getQuestTypeLabel(quest.targetType, quest.verificationMode, quest.targetStatus);
   const signTitle = quest.signName?.trim() || quest.signCode?.trim() || 'Biển báo giao thông';
   const locationText = formatQuestLocation(quest);
   const distanceText = formatQuestDistance(quest.distanceMeters) ?? 'Chưa rõ khoảng cách';
-  const gpsProgressText = isGpsOnly
-    ? formatGpsQuestProgress(quest.votesCount, quest.requiredGpsVerifications)
-    : null;
+  const dateTimeText = formatQuestDateTime(quest.createdAt ?? quest.capturedAt);
   const totalReward =
     quest.totalRewardCredits ?? quest.baseRewardCredits + (quest.escalatedBonusCredits || 0);
   const timeLimitMinutes =
@@ -112,9 +106,19 @@ export function BountyQuestCard({ quest, onClaim, isClaiming = false }: BountyQu
             {locationText}
           </Text>
 
-          <Text style={[styles.distanceText, { color: theme.placeholder }]}>
-            {gpsProgressText ? `${distanceText} • ${gpsProgressText}` : distanceText}
-          </Text>
+          <View style={styles.metaRow}>
+            <Text style={[styles.distanceText, { color: theme.placeholder }]}>
+              {distanceText}
+            </Text>
+            {dateTimeText ? (
+              <>
+                <Text style={[styles.dotSeparator, { color: theme.placeholder }]}>•</Text>
+                <Text style={[styles.distanceText, { color: theme.placeholder }]}>
+                  {dateTimeText}
+                </Text>
+              </>
+            ) : null}
+          </View>
         </View>
       </View>
 
@@ -237,11 +241,21 @@ const styles = StyleSheet.create({
     fontSize: 13,
     lineHeight: 18,
   },
+  metaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 6,
+    marginTop: 2,
+  },
   distanceText: {
     fontFamily: Fonts.sans,
     fontSize: 13,
     fontWeight: '500',
-    marginTop: 2,
+  },
+  dotSeparator: {
+    fontFamily: Fonts.sans,
+    fontSize: 13,
   },
   divider: {
     height: 1,

@@ -170,6 +170,15 @@ jest.mock('@/feature/review/components/report-new-sign-type-modal', () => ({
   ReportNewSignTypeModal: () => null,
 }));
 
+jest.mock('@/feature/navigation/components/navigation-map-view', () => {
+  const ReactActual = require('react');
+  const { View } = require('react-native');
+  return {
+    NavigationMapView: (props: any) =>
+      ReactActual.createElement(View, { testID: 'mock-direction-mini-map', ...props }),
+  };
+});
+
 jest.mock('@/feature/review/components/review-instruction-modal', () => ({
   ReviewInstructionModal: ({ isHelpModalVisible, setIsHelpModalVisible }: any) => {
     const ReactActual = require('react');
@@ -256,15 +265,20 @@ describe('SubmissionReviewScreen Branch Coverage', () => {
     expect(mockWorkflow.jumpToSubmissionIndex).toHaveBeenCalledWith(1);
     expect(mockWorkflow.jumpToSubmissionById).toHaveBeenCalledWith('sub-1');
 
-    // Toggle focus & open zoom modal + fullscreen focus toggle + close zoom
-    await fireEvent.press(screen.getByLabelText('Toggle sign focus'));
+    // Open & close image zoom modal (without removed focus toggle)
+    expect(screen.queryByLabelText('Toggle sign focus')).toBeNull();
     await fireEvent.press(screen.getByLabelText('Ảnh biển báo. Chạm để phóng to.'));
-    await fireEvent.press(screen.getByLabelText('Toggle sign focus in fullscreen'));
+    expect(screen.queryByLabelText('Toggle sign focus in fullscreen')).toBeNull();
     await fireEvent.press(screen.getAllByLabelText('Đóng xem phóng to')[0]);
 
-    // Location navigation button & back button in recheck mode
+    // Location navigation button, sign direction mini-map modal, & back button in recheck mode
     await fireEvent.press(screen.getByTestId('move-to-sign-location-button'));
     expect(mockNavigateToSign).toHaveBeenCalled();
+
+    await fireEvent.press(screen.getByTestId('view-sign-direction-button'));
+    expect(screen.getByTestId('sign-direction-modal')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('close-sign-direction-modal-button'));
+    expect(screen.queryByTestId('sign-direction-modal')).toBeNull();
 
     // Keep voted result -> routes to reviewer-history
     await fireEvent.press(screen.getByText(/Giữ nguyên|Xác nhận|Tiếp tục/i));

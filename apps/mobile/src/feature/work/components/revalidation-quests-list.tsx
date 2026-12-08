@@ -42,6 +42,8 @@ function mergeQuestEntry(existing: BountyQuestItem | undefined, incoming: Bounty
     nearestLocation: existing.nearestLocation || incoming.nearestLocation,
     distanceMeters: existing.distanceMeters ?? incoming.distanceMeters,
     timeLimitMinutes: existing.timeLimitMinutes ?? incoming.timeLimitMinutes,
+    createdAt: existing.createdAt ?? incoming.createdAt ?? null,
+    capturedAt: existing.capturedAt ?? incoming.capturedAt ?? null,
     isPromoted: existing.isPromoted || incoming.isPromoted,
     totalRewardCredits: Math.max(existing.totalRewardCredits, incoming.totalRewardCredits),
   };

@@ -41,6 +41,10 @@ import { ReviewGpsCheckInBar } from '@/feature/review/components/review-gps-chec
 import { fetchFreshGpsLocation } from '@/feature/navigation/utils/gps';
 import type { CandidateCheckInResponse } from '@/types/bountyBoardType';
 import { ReviewInstructionModal } from '@/feature/review/components/review-instruction-modal';
+import {
+  resolveReviewSignDirection,
+  SignDirectionPreviewModal,
+} from '@/feature/review/components/sign-direction-preview-modal';
 import { checkAndRequireLocationPermission } from '@/services/location-permission';
 import {
   SubmissionVotedResultCard,
@@ -224,8 +228,8 @@ export function SubmissionReviewScreen({ state = 'ready' }: SubmissionReviewScre
   const [isNewSignTypeModalOpen, setIsNewSignTypeModalOpen] = useState(false);
   const [isCatalogPickerVisible, setIsCatalogPickerVisible] = useState(false);
   const [isImageZoomed, setIsImageZoomed] = useState(false);
-  const [isSignFocused, setIsSignFocused] = useState(true);
   const [isHelpModalVisible, setIsHelpModalVisible] = useState(false);
+  const [isDirectionModalVisible, setIsDirectionModalVisible] = useState(false);
 
   const { data: catalog } = useGetCatalog();
   const catalogSigns = useMemo(() => catalog?.signs ?? [], [catalog]);
@@ -279,6 +283,7 @@ export function SubmissionReviewScreen({ state = 'ready' }: SubmissionReviewScre
 
   useEffect(() => {
     setIsEditingVote(false);
+    setIsDirectionModalVisible(false);
   }, [submission?.id, recheckingSubmission]);
 
   useEffect(() => {
@@ -523,6 +528,16 @@ export function SubmissionReviewScreen({ state = 'ready' }: SubmissionReviewScre
         isActiveQuestClaim(c),
     );
   }, [myClaimsData, submission]);
+
+  const surveyorDirection = useMemo(
+    () =>
+      resolveReviewSignDirection({
+        candidateDetails,
+        claim: matchedActiveClaim,
+        rawCandidate: submission?.rawCandidate,
+      }),
+    [candidateDetails, matchedActiveClaim, submission?.rawCandidate],
+  );
 
   const activeQuestClaimId =
     (questClaimId &&
@@ -1067,32 +1082,11 @@ export function SubmissionReviewScreen({ state = 'ready' }: SubmissionReviewScre
                 >
                   <Image
                     accessibilityLabel={submission.title}
-                    contentFit={isSignFocused ? 'contain' : 'cover'}
+                    contentFit="contain"
                     source={submission.image}
-                    style={[styles.cardImage, isSignFocused && { transform: [{ scale: 1.15 }] }]}
+                    style={styles.cardImage}
                     transition={180}
                   />
-
-                  {/* Focus Toggle Pill */}
-                  <Pressable
-                    accessibilityLabel="Toggle sign focus"
-                    accessibilityRole="button"
-                    hitSlop={8}
-                    onPress={(e) => {
-                      e.stopPropagation();
-                      setIsSignFocused((prev) => !prev);
-                    }}
-                    style={styles.focusToggleBadge}
-                  >
-                    <MaterialCommunityIcons
-                      color="#FFFFFF"
-                      name={isSignFocused ? 'target' : 'image-filter-center-focus'}
-                      size={13}
-                    />
-                    <Text style={styles.focusToggleText}>
-                      {isSignFocused ? 'Focus Biển báo' : 'Toàn cảnh'}
-                    </Text>
-                  </Pressable>
 
                   {/* Directional Swipe Badges */}
                   {!isRecheckMode || isEditingVote ? (
@@ -1207,7 +1201,7 @@ export function SubmissionReviewScreen({ state = 'ready' }: SubmissionReviewScre
               ) : null}
             </View>
 
-            {/* Action button right below the name: location button */}
+            {/* Action buttons right below the name: sign location & sign direction */}
             <View style={styles.skipToSummaryRow}>
               <AppButton
                 accessibilityHint="Di chuyển đến vị trí biển báo trên bản đồ"
@@ -1229,8 +1223,33 @@ export function SubmissionReviewScreen({ state = 'ready' }: SubmissionReviewScre
                     name="map-marker-outline"
                     size={15}
                   />
-                  <Text style={[styles.summaryShortcutButtonText, { color: theme.text }]}>
+                  <Text numberOfLines={1} style={[styles.summaryShortcutButtonText, { color: theme.text }]}>
                     {isNavigatingToSign ? 'Đang định vị...' : 'Vị trí biển báo'}
+                  </Text>
+                </View>
+              </AppButton>
+
+              <AppButton
+                accessibilityHint="Mở bản đồ nhỏ hiển thị hướng biển báo mà surveyor đã chọn"
+                accessibilityLabel="Xem hướng biển báo"
+                onPress={() => setIsDirectionModalVisible(true)}
+                style={[
+                  styles.summaryShortcutButton,
+                  {
+                    borderColor: theme.border,
+                  },
+                ]}
+                testID="view-sign-direction-button"
+                variant="surface"
+              >
+                <View style={styles.locationButtonContent}>
+                  <MaterialCommunityIcons
+                    color={theme.primary}
+                    name="compass-outline"
+                    size={15}
+                  />
+                  <Text numberOfLines={1} style={[styles.summaryShortcutButtonText, { color: theme.text }]}>
+                    Hướng biển báo
                   </Text>
                 </View>
               </AppButton>
@@ -1537,30 +1556,11 @@ export function SubmissionReviewScreen({ state = 'ready' }: SubmissionReviewScre
             </Pressable>
             {submission ? (
               <Image
-                contentFit={isSignFocused ? 'contain' : 'cover'}
+                contentFit="contain"
                 source={submission.image}
-                style={[styles.zoomedImage, isSignFocused && { transform: [{ scale: 1.25 }] }]}
+                style={styles.zoomedImage}
               />
             ) : null}
-            <Pressable
-              accessibilityLabel="Toggle sign focus in fullscreen"
-              accessibilityRole="button"
-              hitSlop={12}
-              onPress={(e) => {
-                e.stopPropagation();
-                setIsSignFocused((prev) => !prev);
-              }}
-              style={styles.zoomFocusToggle}
-            >
-              <MaterialCommunityIcons
-                color="#FFFFFF"
-                name={isSignFocused ? 'target' : 'image-filter-center-focus'}
-                size={16}
-              />
-              <Text style={styles.zoomFocusToggleText}>
-                {isSignFocused ? 'Chế độ: Focus Biển báo' : 'Chế độ: Toàn cảnh'}
-              </Text>
-            </Pressable>
           </SafeAreaView>
         </Pressable>
       </Modal>
@@ -1637,6 +1637,18 @@ export function SubmissionReviewScreen({ state = 'ready' }: SubmissionReviewScre
       <ReviewInstructionModal
         isHelpModalVisible={isHelpModalVisible}
         setIsHelpModalVisible={setIsHelpModalVisible}
+      />
+
+      {/* Sign Direction Mini-Map Modal */}
+      <SignDirectionPreviewModal
+        cardinalDirection={surveyorDirection.cardinalDirection}
+        directionDegrees={surveyorDirection.directionDegrees}
+        latitude={currentCoordinate.latitude}
+        locationLabel={displayLocation}
+        longitude={currentCoordinate.longitude}
+        onClose={() => setIsDirectionModalVisible(false)}
+        signTitle={submission?.title}
+        visible={isDirectionModalVisible}
       />
     </View>
   );

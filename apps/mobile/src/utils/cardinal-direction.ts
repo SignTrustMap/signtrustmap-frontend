@@ -87,6 +87,20 @@ export function normalizeBearingDegrees(deg: number | null | undefined): number 
   return Math.round(((deg % 360) + 360) % 360) % 360;
 }
 
+const LEGACY_DIRECTION_TAG_REGEX = /\[(?:TrafficDirection|Heading|Bearing):\s*([-\d.]+)°?\]/i;
+
+/**
+ * Extracts a compass bearing in degrees from a legacy note direction tag, if present.
+ */
+export function extractDirectionFromNote(baseNote?: string | null): number | undefined {
+  if (!baseNote) return undefined;
+  const match = baseNote.match(LEGACY_DIRECTION_TAG_REGEX);
+  if (!match) return undefined;
+  const parsed = Number(match[1]);
+  if (!Number.isFinite(parsed)) return undefined;
+  return Math.round(((parsed % 360) + 360) % 360);
+}
+
 /**
  * Returns the shortest angular separation between two compass bearings in [0, 180].
  */

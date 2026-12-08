@@ -138,24 +138,13 @@ describe('SessionProvider, Navigation API & Spatial API Branch Coverage', () => 
     expect(objRes.totalPages).toBe(3);
   });
 
-  it('covers spatial API backend generic fallback to Nominatim fallback & formatResolvedLocationTitle edge cases', async () => {
+  it('covers spatial API backend failure & formatResolvedLocationTitle edge cases', async () => {
     expect(formatResolvedLocationTitle({ latitude: 10, longitude: 106, roadName: null, displayAddress: '123.45, Không xác định' })).toBe('123.45, Không xác định');
     expect(formatResolvedLocationTitle({ latitude: 10, longitude: 106, roadName: null, displayAddress: 'Việt Nam' })).toBeNull();
 
-    // Backend returns generic 'Việt Nam', fallback resolves street name
-    mockApiRequest
-      .mockResolvedValueOnce({ latitude: 10.77, longitude: 106.7, roadName: null, displayAddress: 'Việt Nam' })
-      .mockResolvedValueOnce({
-        address: { street: 'Đường Lê Lợi' },
-        display_name: 'Đường Lê Lợi, Q1',
-      });
-    const res = await resolveLocation(10.77, 106.7, 'tok');
-    expect(res?.roadName).toBe('Đường Lê Lợi');
-
-    // Primary backend call fails, fallback also fails -> returns null
-    mockApiRequest
-      .mockRejectedValueOnce(new Error('Down'))
-      .mockRejectedValueOnce(new Error('Also down'));
+    // Primary backend call fails -> returns null without duplicate retry
+    mockApiRequest.mockRejectedValueOnce(new Error('Down'));
     expect(await resolveLocation(10.77, 106.7, 'tok')).toBeNull();
+    expect(mockApiRequest).toHaveBeenCalledTimes(1);
   });
 });

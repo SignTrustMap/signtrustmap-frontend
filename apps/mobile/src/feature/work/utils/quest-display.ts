@@ -112,6 +112,21 @@ export function getQuestTypeLabel(
 }
 
 /**
+ * Formats an ISO timestamp or Date from the backend into a compact DD/MM/YYYY HH:mm label.
+ */
+export function formatQuestDateTime(value?: string | Date | null): string | null {
+  if (!value) return null;
+  const date = typeof value === 'string' ? new Date(value) : value;
+  if (Number.isNaN(date.getTime())) return null;
+  const day = String(date.getDate()).padStart(2, '0');
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const year = date.getFullYear();
+  const hours = String(date.getHours()).padStart(2, '0');
+  const minutes = String(date.getMinutes()).padStart(2, '0');
+  return `${day}/${month}/${year} ${hours}:${minutes}`;
+}
+
+/**
  * Formats GPS verification progress for WAITING_FOR_GPS quests without parentheses.
  */
 export function formatGpsQuestProgress(

@@ -24,7 +24,6 @@ jest.mock('@/feature/upload/utils/survey-image', () => ({
 
 jest.mock('@/api/survey-submission/survey-submission', () => ({
   completeSurveyUpload: jest.fn(),
-  createMockSubmissionStatus: jest.fn((id: string) => ({ submission: { id, status: 'PENDING_CORRECTION' } })),
   createSurveySubmission: jest.fn(),
   updateSurveySubmission: jest.fn(),
   submitSurveySubmission: jest.fn(),

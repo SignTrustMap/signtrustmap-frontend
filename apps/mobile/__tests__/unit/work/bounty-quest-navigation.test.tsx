@@ -151,17 +151,24 @@ describe('Bounty quest navigation', () => {
       displayAddress: 'Đường Nguyễn Huệ, Quận 1',
       distanceMeters: 340,
       totalRewardCredits: 120,
+      verificationMode: 'GPS_ONLY',
+      targetStatus: 'WAITING_FOR_GPS',
+      votesCount: 0,
+      requiredGpsVerifications: 3,
+      createdAt: '2026-12-08T08:30:00.000Z',
     });
 
-    const { getByText } = await render(
+    const { getByText, queryByText } = await render(
       <ActiveQuestItemCard claim={claim} onAbandon={jest.fn()} />,
     );
 
-    expect(getByText('Biển cần kiểm tra lại')).toBeTruthy();
+    expect(getByText('Xác thực GPS')).toBeTruthy();
     expect(getByText('P.102')).toBeTruthy();
     expect(getByText('Đường cấm đi ngược chiều')).toBeTruthy();
     expect(getByText('Đường Nguyễn Huệ, Quận 1')).toBeTruthy();
     expect(getByText('Cách 340 m')).toBeTruthy();
+    expect(getByText(/\d{2}\/\d{2}\/2026 \d{2}:\d{2}/)).toBeTruthy();
+    expect(queryByText(/lượt/)).toBeNull();
     expect(getByText('+120 điểm')).toBeTruthy();
   });
 
@@ -184,10 +191,11 @@ describe('Bounty quest navigation', () => {
       baseRewardCredits: 10,
       escalatedBonusCredits: 5,
       totalRewardCredits: 15,
+      createdAt: '2026-12-08T08:30:00.000Z',
     };
 
     const onClaim = jest.fn();
-    const { getByLabelText, getByText } = await render(
+    const { getByLabelText, getByText, queryByText } = await render(
       <BountyQuestCard quest={quest} onClaim={onClaim} />,
     );
 
@@ -197,6 +205,9 @@ describe('Bounty quest navigation', () => {
     expect(getByText('Cấm rẽ trái')).toBeTruthy();
     expect(getByText('Đường Lê Lợi, Quận 1')).toBeTruthy();
     expect(getByText('Cách 1.3 km')).toBeTruthy();
+    expect(getByText('•')).toBeTruthy();
+    expect(getByText(/\d{2}\/\d{2}\/2026 \d{2}:\d{2}/)).toBeTruthy();
+    expect(queryByText(/lượt/)).toBeNull();
     expect(getByText('+15 điểm')).toBeTruthy();
     expect(getByText('Thời gian làm 90 phút')).toBeTruthy();
 
