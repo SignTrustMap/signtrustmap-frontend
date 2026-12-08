@@ -1,7 +1,6 @@
-import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Sparkle, Image as ImageIcon } from '@phosphor-icons/react'
 import { Pagination } from '@/components/common/Pagination'
+import { TableEmptyRow } from '@/components/common/ListEmptyState'
 import { UserIdentityButton } from '@/components/common/UserProfileDetailModal'
 import type { UserProfileSummary } from '@/api/services/user.service'
 import type { MissingSignTypeReport } from '@/data'
@@ -16,6 +15,8 @@ interface MissingSignsTableViewProps {
   onPageSizeChange: (size: number) => void
   onSelectReport: (report: MissingSignTypeReport) => void
   onInspectUser?: (userId: string, summary?: UserProfileSummary | null) => void
+  hasFilter?: boolean
+  onResetFilter?: () => void
 }
 
 function formatDate(val?: string, isEn = false): string {
@@ -23,9 +24,12 @@ function formatDate(val?: string, isEn = false): string {
   try {
     const d = new Date(val)
     if (isNaN(d.getTime())) return val
-    return isEn
+    const hours = String(d.getHours()).padStart(2, '0')
+    const minutes = String(d.getMinutes()).padStart(2, '0')
+    const datePart = isEn
       ? d.toLocaleDateString('en-US', { year: 'numeric', month: '2-digit', day: '2-digit' })
       : d.toLocaleDateString('vi-VN', { year: 'numeric', month: '2-digit', day: '2-digit' })
+    return `${hours}:${minutes} • ${datePart}`
   } catch {
     return val
   }
@@ -109,10 +113,11 @@ export function MissingSignsTableView({
   onPageSizeChange,
   onSelectReport,
   onInspectUser,
+  hasFilter = false,
+  onResetFilter,
 }: MissingSignsTableViewProps) {
   const { i18n } = useTranslation(['ops', 'common'])
   const isEn = i18n.language?.startsWith('en')
-  const [failedImages, setFailedImages] = useState<Record<string, boolean>>({})
 
   return (
     <div className="bg-white dark:bg-[#0A171C] border border-[#E8E4E3] dark:border-white/10 rounded-2xl shadow-xs overflow-hidden">
@@ -121,9 +126,8 @@ export function MissingSignsTableView({
           <thead className="bg-gray-50/80 dark:bg-white/5 text-gray-500 dark:text-gray-400 font-mono border-b border-gray-200 dark:border-white/10">
             <tr>
               <th className="py-3 px-4 font-semibold whitespace-nowrap">{isEn ? 'Proposal ID' : 'Mã đề xuất'}</th>
-              <th className="py-3 px-4 font-semibold min-w-[200px]">{isEn ? 'Proposed sign' : 'Tên biển đề xuất'}</th>
+              <th className="py-3 px-4 font-semibold min-w-[200px]">{isEn ? 'Target entity' : 'Đối tượng'}</th>
               <th className="py-3 px-4 font-semibold whitespace-nowrap">{isEn ? 'Category' : 'Nhóm biển'}</th>
-              <th className="py-3 px-4 font-semibold whitespace-nowrap">{isEn ? 'Evidence' : 'Ảnh thực địa'}</th>
               <th className="py-3 px-4 font-semibold whitespace-nowrap">{isEn ? 'Reporter' : 'Người tạo'}</th>
               <th className="py-3 px-4 font-semibold whitespace-nowrap">{isEn ? 'Created at' : 'Thời gian tạo'}</th>
               <th className="py-3 px-4 font-semibold whitespace-nowrap">{isEn ? 'Status' : 'Trạng thái'}</th>
@@ -132,22 +136,14 @@ export function MissingSignsTableView({
           </thead>
           <tbody className="divide-y divide-gray-100 dark:divide-white/5">
             {reports.length === 0 ? (
-              <tr>
-                <td colSpan={8} className="py-14 text-center text-gray-400 dark:text-gray-500 space-y-2">
-                  <Sparkle size={36} className="mx-auto opacity-40 text-[#007b8b] dark:text-[#00c4de]" />
-                  <p className="text-sm font-bold text-gray-700 dark:text-gray-300">
-                    {isEn ? 'No new sign proposals found' : 'Không có đề xuất biển mới'}
-                  </p>
-                  <p className="text-xs">
-                    {isEn
-                      ? 'No reports match your current filter criteria.'
-                      : 'Hiện không có báo cáo nào khớp với bộ lọc tìm kiếm.'}
-                  </p>
-                </td>
-              </tr>
+              <TableEmptyRow
+                colSpan={7}
+                isEn={isEn}
+                hasFilter={hasFilter}
+                onReset={onResetFilter}
+              />
             ) : (
               reports.map((report) => {
-                const hasImgError = failedImages[report.id] || !report.sampleImageUrl
                 const status = getStatusDisplay(report.status, isEn)
                 const categoryName = getCategoryName(report.category, report.proposedCategoryId, isEn)
                 const shortReporter = getShortReporter(report)
@@ -175,26 +171,7 @@ export function MissingSignsTableView({
                       {categoryName}
                     </td>
 
-                    {/* 4. Ảnh thực địa: thumbnail gọn gàng, bo góc đẹp mắt */}
-                    <td className="py-2.5 px-4 whitespace-nowrap">
-                      <div className="relative w-10 h-10 rounded-lg overflow-hidden border border-gray-200 dark:border-white/10 bg-gray-100 dark:bg-black/30 shrink-0 group-hover:border-[#007b8b]/40 dark:group-hover:border-[#00c4de]/40 transition-colors">
-                        {!hasImgError ? (
-                          <img
-                            src={report.sampleImageUrl}
-                            alt={report.tempLabel}
-                            onError={() => setFailedImages((prev) => ({ ...prev, [report.id]: true }))}
-                            className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-300"
-                            loading="lazy"
-                          />
-                        ) : (
-                          <div className="w-full h-full flex items-center justify-center bg-gray-100 dark:bg-white/5 text-gray-400 dark:text-gray-500">
-                            <ImageIcon size={18} weight="light" />
-                          </div>
-                        )}
-                      </div>
-                    </td>
-
-                    {/* 5. Người tạo (ưu tiên tên, fallback UUID; bấm để xem hồ sơ) */}
+                    {/* 4. Người tạo (ưu tiên tên, fallback UUID; bấm để xem hồ sơ) */}
                     <td className="py-3.5 px-4 font-mono text-[11px] text-gray-600 dark:text-gray-400 whitespace-nowrap max-w-[180px]">
                       {report.reporterId && onInspectUser ? (
                         <UserIdentityButton
@@ -250,7 +227,7 @@ export function MissingSignsTableView({
           pageSize={pageSize}
           onPageChange={onPageChange}
           onPageSizeChange={onPageSizeChange}
-          pageSizeOptions={[5, 10, 20]}
+          pageSizeOptions={[10, 20, 50]}
         />
       </div>
     </div>

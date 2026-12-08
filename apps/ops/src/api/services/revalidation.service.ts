@@ -83,6 +83,8 @@ export interface RevalidationTaskItem {
   urgency?: number
   route_classification_id?: number | null
   status: 'OPEN' | 'EVALUATING' | 'COMPLETED' | 'EXPIRED' | 'ESCALATED_MODERATION' | string
+  trafficDirection?: number | null
+  cardinalDirection?: string | null
   created_at?: string
   createdAt?: string
   expired_at?: string | null
@@ -152,9 +154,23 @@ export interface EvidenceVotePayload {
   note?: string
 }
 
+export interface ResolveTaskPayload {
+  decision: 'STILL_ACTIVE' | 'UNCHANGED' | 'REMOVED' | 'MISSING' | 'CHANGED' | 'INVALID'
+  suggestedSignTypeId?: number
+  note?: string
+}
+
 export interface RequestRecapturePayload {
   reason: string
   note?: string
+}
+
+export interface CreateRevalidationTaskPayload {
+  verifiedSignId: string
+  priority?: 'LOW' | 'MEDIUM' | 'HIGH'
+  rewardCredits?: number
+  freshnessRuleId?: number
+  expiresInDays?: number
 }
 
 export interface RevalidationTasksSummary {
@@ -202,6 +218,14 @@ export function normalizeRevalidationTask(raw: any): RevalidationTaskItem {
 }
 
 export const revalidationService = {
+  /**
+   * Staff/Admin manually creates a field revalidation task (POST /api/v1/revalidation/tasks)
+   */
+  createTask: async (dto: CreateRevalidationTaskPayload): Promise<RevalidationTaskItem> => {
+    const res = await http.post<RevalidationTaskItem>(API_ENDPOINTS.REVALIDATION.TASKS, dto)
+    return normalizeRevalidationTask(res)
+  },
+
   /**
    * Get operational KPI summary for revalidation tasks via GET /api/v1/revalidation/tasks/summary
    */
@@ -283,10 +307,18 @@ export const revalidationService = {
   },
 
   /**
+   * Staff/Admin authoritative verdict (STILL_ACTIVE, REMOVED, CHANGED, INVALID)
+   */
+  resolveTask: async (taskId: string, dto: ResolveTaskPayload): Promise<any> => {
+    return http.post<any>(API_ENDPOINTS.REVALIDATION.TASK_RESOLVE(taskId), dto)
+  },
+
+  /**
    * Trigger AI early classification on task evidence photo
    */
   triggerEarlyClassify: async (taskId: string, mediaUrl?: string): Promise<{
-    success: boolean
+    success?: boolean
+    classification?: EarlyClassificationResult
     earlyClassification?: EarlyClassificationResult
     resolvedSignTypeId?: number | null
   }> => {

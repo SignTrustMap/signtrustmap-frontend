@@ -13,7 +13,7 @@ import {
   WarningCircle,
   Camera,
 } from '@phosphor-icons/react'
-import { isValidVietnamPhone, normalizeVietnamPhone } from '@shared/types'
+import { isValidVietnamPhone, normalizeVietnamPhone, isValidPersonName } from '@shared/types'
 import { Avatar, AvatarImage, AvatarFallback, getInitials } from '@shared/ui'
 import { useAuth } from '@/features/auth/AuthContext'
 import { useTheme } from '@/context/ThemeContext'
@@ -139,6 +139,9 @@ export function ProfileModal({ isOpen, onClose }: ProfileModalProps) {
     const trimmedName = name.trim()
     if (!trimmedName) {
       setNameError(t('profile.name_required', { defaultValue: 'Họ tên không được để trống' }))
+      hasError = true
+    } else if (!isValidPersonName(trimmedName)) {
+      setNameError(t('profile.name_invalid', { defaultValue: 'Họ tên không được chứa ký tự đặc biệt hoặc chữ số' }))
       hasError = true
     } else {
       setNameError(null)
@@ -391,27 +394,30 @@ export function ProfileModal({ isOpen, onClose }: ProfileModalProps) {
                       if (nameError) setNameError(null)
                     }}
                     onBlur={() => {
-                      if (!name.trim()) setNameError(t('profile.name_required', { defaultValue: 'Họ tên không được để trống' }))
+                      const trimmed = name.trim()
+                      if (!trimmed) {
+                        setNameError(t('profile.name_required', { defaultValue: 'Họ tên không được để trống' }))
+                      } else if (!isValidPersonName(trimmed)) {
+                        setNameError(t('profile.name_invalid', { defaultValue: 'Họ tên không được chứa ký tự đặc biệt hoặc chữ số' }))
+                      }
                     }}
                     placeholder={t('profile.placeholder_fullname', { defaultValue: 'Nhập họ và tên của bạn' })}
                     aria-invalid={!!nameError}
-                    className={`w-full px-4 py-2.5 rounded-xl border text-sm font-semibold transition-colors outline-none ${
+                    className={`w-full px-4 py-2.5 rounded-xl border text-sm font-medium transition-all outline-none ${
                       nameError
-                        ? 'border-rose-500 text-rose-600 dark:text-rose-400 bg-rose-50/50 dark:bg-rose-500/10 focus:border-rose-500 focus:ring-1 focus:ring-rose-500'
+                        ? isDark
+                          ? 'bg-white/5 border-rose-500 text-white placeholder:text-gray-500 focus:border-rose-500 focus:ring-2 focus:ring-rose-500/20'
+                          : 'bg-white border-rose-500 text-gray-900 placeholder:text-gray-400 focus:border-rose-500 focus:ring-2 focus:ring-rose-500/20 shadow-xs'
                         : isDark
                         ? 'bg-black/30 border-white/20 text-white focus:border-[#00c4de] focus:ring-1 focus:ring-[#00c4de]'
                         : 'bg-white border-gray-300 text-gray-900 focus:border-[#007b8b] focus:ring-1 focus:ring-[#007b8b]'
                     }`}
                   />
                 </div>
-                {nameError ? (
+                {nameError && (
                   <p className="text-xs text-rose-500 dark:text-rose-400 mt-1 flex items-center gap-1 font-medium">
                     <WarningCircle size={14} weight="fill" className="shrink-0" />
                     <span>{nameError}</span>
-                  </p>
-                ) : (
-                  <p className="text-xs text-gray-600 dark:text-gray-300 mt-1 font-medium">
-                    {t('profile.fullname_helper', { defaultValue: 'Tên hiển thị công khai trên hệ thống và nhật ký kiểm toán.' })}
                   </p>
                 )}
               </div>
@@ -431,23 +437,21 @@ export function ProfileModal({ isOpen, onClose }: ProfileModalProps) {
                     onBlur={handlePhoneBlur}
                     placeholder={t('profile.placeholder_phone', { defaultValue: '0912 345 678' })}
                     aria-invalid={!!phoneError}
-                    className={`w-full px-4 py-2.5 rounded-xl border text-sm font-semibold transition-colors outline-none ${
+                    className={`w-full px-4 py-2.5 rounded-xl border text-sm font-medium transition-all outline-none ${
                       phoneError
-                        ? 'border-rose-500 text-rose-600 dark:text-rose-400 bg-rose-50/50 dark:bg-rose-500/10 focus:border-rose-500 focus:ring-1 focus:ring-rose-500'
+                        ? isDark
+                          ? 'bg-white/5 border-rose-500 text-white placeholder:text-gray-500 focus:border-rose-500 focus:ring-2 focus:ring-rose-500/20'
+                          : 'bg-white border-rose-500 text-gray-900 placeholder:text-gray-400 focus:border-rose-500 focus:ring-2 focus:ring-rose-500/20 shadow-xs'
                         : isDark
                         ? 'bg-black/30 border-white/20 text-white focus:border-[#00c4de] focus:ring-1 focus:ring-[#00c4de]'
                         : 'bg-white border-gray-300 text-gray-900 focus:border-[#007b8b] focus:ring-1 focus:ring-[#007b8b]'
                     }`}
                   />
                 </div>
-                {phoneError ? (
+                {phoneError && (
                   <p className="text-xs text-rose-500 dark:text-rose-400 mt-1 flex items-center gap-1 font-medium">
                     <WarningCircle size={14} weight="fill" className="shrink-0" />
                     <span>{phoneError}</span>
-                  </p>
-                ) : (
-                  <p className="text-xs text-gray-600 dark:text-gray-300 mt-1 font-medium">
-                    {t('profile.phone_helper', { defaultValue: 'Số điện thoại gồm 10 chữ số (Ví dụ: 0912 345 678).' })}
                   </p>
                 )}
               </div>
@@ -612,18 +616,6 @@ export function ProfileModal({ isOpen, onClose }: ProfileModalProps) {
                 {t('profile.btn_cancel', { defaultValue: 'Hủy thay đổi' })}
               </button>
             )}
-
-            <button
-              type="button"
-              onClick={onClose}
-              className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-bold border transition-colors cursor-pointer ${
-                isDark
-                  ? 'border-white/15 text-gray-300 hover:bg-white/10'
-                  : 'border-gray-300 text-gray-700 hover:bg-gray-100'
-              }`}
-            >
-              {t('profile.btn_close', { defaultValue: 'Đóng' })}
-            </button>
 
             {activeTab === 'info' ? (
               <button

@@ -10,7 +10,9 @@
     "preview": "vite preview --port 5174"
   },
   "dependencies": {
+    "@maplibre/maplibre-gl-leaflet": "^0.1.4",
     "@phosphor-icons/react": "^2.1.7",
+    "@protomaps/basemaps": "^5.7.2",
     "@shared/map": "*",
     "@shared/types": "*",
     "@shared/ui": "*",
@@ -19,6 +21,7 @@
     "i18next": "^26.4.0",
     "i18next-browser-languagedetector": "^8.2.1",
     "leaflet": "^1.9.4",
+    "maplibre-gl": "^6.21.0",
     "motion": "^12.23.3",
     "react": "19.2.3",
     "react-dom": "19.2.3",

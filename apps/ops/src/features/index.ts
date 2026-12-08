@@ -15,7 +15,6 @@ export { default as CatalogPage } from './catalog/CatalogPage'
 export { default as CatalogSignDetailPage } from './catalog/CatalogSignDetailPage'
 export { default as CatalogSignCreatePage } from './catalog/CatalogSignCreatePage'
 export { default as MissingSignsPage } from './catalog/MissingSignsPage'
-export { default as SpatialOverridesPage } from './spatial/SpatialOverridesPage'
 export { default as AdminEscalationsPage } from './escalations/AdminEscalationsPage'
 
 // Economy
@@ -23,9 +22,6 @@ export { default as CreditRulesPage } from './economy/CreditRulesPage'
 
 // AI Pipeline & AIOps
 export { default as AiopsPage } from './aiops/AiopsPage'
-
-// Data Export
-export { default as SpatialDataExportPage } from './exports/SpatialDataExportPage'
 
 // System Configuration & Audit
 export { default as SystemSettingsPage } from './settings/SystemSettingsPage'

@@ -10,6 +10,7 @@ import { env } from '@/config/env'
  * Pulled dynamically from centralized env configuration.
  */
 export const AIOPS_BASE_URL: string = env.aiopsEdgeUrl.replace(/\/$/, '')
+export const AIOPS_FALLBACK_URL: string = env.aiFallbackUrl.replace(/\/$/, '')
 
 export const API_ENDPOINTS = {
   AUTH: {
@@ -48,6 +49,17 @@ export const API_ENDPOINTS = {
     TASK_HISTORY_DETAIL: (taskId: string) => `/api/v1/admin/tasks/${encodeURIComponent(taskId)}/history`,
   },
 
+  // ── Admin Bounty Board ────────────────────────────────────────────
+  BOUNTY_BOARD: {
+    LIST: '/api/v1/admin/bounty-board',
+  },
+
+  // ── Admin Verified Signs Governance ───────────────────────────────
+  ADMIN_SIGNS: {
+    DELETE: (id: string) => `/api/v1/admin/signs/${encodeURIComponent(id)}`,
+    FRESHNESS: (id: string) => `/api/v1/admin/signs/${encodeURIComponent(id)}/freshness`,
+  },
+
   // ── GIS Spatial Data Export ───────────────────────────────────────
   EXPORTS: {
     SIGNS: (format: string = 'geojson', status?: string) =>
@@ -62,6 +74,7 @@ export const API_ENDPOINTS = {
     BASE: '/api/v1/catalog/sign-types',
     SIGN_TYPES: '/api/v1/catalog/sign-types',
     SIGN_TYPE_DETAIL: (id: number | string) => `/api/v1/catalog/sign-types/${id}`,
+    SIGN_TYPE_HARD_DELETE: (id: number | string) => `/api/v1/catalog/sign-types/${id}/hard`,
     CATEGORIES: '/api/v1/catalog/categories',
     CATEGORY_DETAIL: (id: number | string) => `/api/v1/catalog/categories/${id}`,
     SUPPORT_SHOTS: (signTypeId: number | string) => `/api/v1/catalog/sign-types/${signTypeId}/support-shots`,
@@ -127,6 +140,8 @@ export const API_ENDPOINTS = {
     SYSTEM_SWITCH_KEY: (key: string) => `/api/v1/admin/system-switches/${encodeURIComponent(key)}`,
     DEMO_MODE_ENABLE: '/api/v1/admin/system-switches/demo-mode/enable',
     DEMO_MODE_DISABLE: '/api/v1/admin/system-switches/demo-mode/disable',
+    SYSTEM_METRICS: '/api/v1/admin/system/metrics',
+    SYSTEM_STREAM: '/api/v1/admin/system/stream',
   },
 
   // ── Economy, Rewards & Wallet Adjustments ─────────────────────────
@@ -188,6 +203,7 @@ export const API_ENDPOINTS = {
     SIGN_EVIDENCES: (id: string) => `/api/v1/revalidation/signs/${id}/evidences`,
     TASK_SUBMIT_EVIDENCE: (id: string) => `/api/v1/revalidation/tasks/${id}/evidence`,
     TASK_FINALIZE: (taskId: string) => `/api/v1/revalidation/tasks/${taskId}/finalize`,
+    TASK_RESOLVE: (taskId: string) => `/api/v1/revalidation/tasks/${taskId}/resolve`,
     TASK_EARLY_CLASSIFY: (taskId: string) => `/api/v1/revalidation/tasks/${taskId}/early-classify`,
     EVIDENCE_VOTE: (evidenceId: string) => `/api/v1/revalidation/evidence/${evidenceId}/vote`,
     EVIDENCE_QUEUE: '/api/v1/revalidation/evidence/queue',
@@ -208,6 +224,8 @@ export const API_ENDPOINTS = {
     SIGNS_ALONG_ROUTE: '/api/v1/signs/along-route',
     SIGNS_IN_BOUNDS: '/api/v1/signs',
     ADDRESS_SEARCH: '/api/v1/addresses/search',
+    GEOCODING_SEARCH: '/api/v1/geocoding/search',
+    GEOCODING_REVERSE: '/api/v1/geocoding/reverse',
     SAVED_PLACES: '/api/v1/places/saved',
     RECENT_SEARCHES: '/api/v1/places/recent-searches',
     RECENT_SEARCH_DETAIL: (id: string) => `/api/v1/places/recent-searches/${id}`,
@@ -325,6 +343,7 @@ export const API_ENDPOINTS = {
     CLASSIFIER_DEPLOY: (versionId: number | string) => `/api/v1/classifier/versions/${versionId}/deploy`,
     CLASSIFIER_ROLLBACK: '/api/v1/classifier/rollback',
     CLASSIFIER_SWITCH: (versionId: number | string) => `/api/v1/classifier/switch/${versionId}`,
+    CLASSIFIER_VERSION_BY_ID: (versionId: number | string) => `/api/v1/classifier/versions/${versionId}`,
 
     // Detector Lifecycle (strictly no rebuild endpoint)
     DETECTOR_VERSIONS: '/api/v1/detector/versions',
@@ -332,5 +351,12 @@ export const API_ENDPOINTS = {
     DETECTOR_DEPLOY: (versionId: number | string) => `/api/v1/detector/versions/${versionId}/deploy`,
     DETECTOR_ROLLBACK: '/api/v1/detector/rollback',
     DETECTOR_SWITCH: (versionId: number | string) => `/api/v1/detector/switch/${versionId}`,
+    DETECTOR_VERSION_BY_ID: (versionId: number | string) => `/api/v1/detector/versions/${versionId}`,
+
+    // Backbone Versioning
+    BACKBONES: '/api/v1/backbones',
+    BACKBONES_ACTIVE: '/api/v1/backbones/active',
+    BACKBONE_ACTIVATE: (backboneId: number | string) => `/api/v1/backbones/${backboneId}/activate`,
+    BACKBONE_BY_ID: (backboneId: number | string) => `/api/v1/backbones/${backboneId}`,
   },
 } as const

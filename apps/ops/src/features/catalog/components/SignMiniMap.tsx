@@ -1,14 +1,86 @@
 import { useEffect, useRef } from 'react'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
-import { Plus, Minus, ArrowSquareOut, MapPin } from '@phosphor-icons/react'
+import { Plus, Minus, Crosshair } from '@phosphor-icons/react'
 import { useTheme } from '@/context/ThemeContext'
-import { setupLeafletDefaultIcons } from '@shared/map'
+import { createTileLayer, setupLeafletDefaultIcons } from '@shared/map'
 
 setupLeafletDefaultIcons()
 
-const ESRI_TILE_URL =
-  'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}'
+const CARDINAL_TO_DEGREES: Record<string, number> = {
+  N: 0,
+  NNE: 22.5,
+  NE: 45,
+  ENE: 67.5,
+  E: 90,
+  ESE: 112.5,
+  SE: 135,
+  SSE: 157.5,
+  S: 180,
+  SSW: 202.5,
+  SW: 225,
+  WSW: 247.5,
+  W: 270,
+  WNW: 292.5,
+  NW: 315,
+  NNW: 337.5,
+}
+
+function resolveBearingDegrees(
+  direction?: number | null,
+  cardinalDirection?: string | null
+): number | null {
+  if (direction !== null && direction !== undefined && Number.isFinite(Number(direction))) {
+    return ((Number(direction) % 360) + 360) % 360
+  }
+  if (cardinalDirection) {
+    const key = cardinalDirection.trim().toUpperCase()
+    if (key in CARDINAL_TO_DEGREES) {
+      return CARDINAL_TO_DEGREES[key]
+    }
+  }
+  return null
+}
+
+function createDirectionArrowIcon(bearingDeg: number, isDark: boolean): L.DivIcon {
+  const arrowColor = isDark ? '#00c4de' : '#007b8b'
+  return L.divIcon({
+    className: 'sign-minimap-direction',
+    html: `
+      <div style="width: 120px; height: 120px; position: relative; display: flex; align-items: center; justify-content: center; pointer-events: none;">
+        <div style="
+          position: absolute;
+          inset: 0;
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          justify-content: flex-start;
+          padding-top: 6px;
+          transform: rotate(${bearingDeg}deg);
+          transform-origin: center center;
+          filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.3));
+        ">
+          <div style="
+            width: 0;
+            height: 0;
+            border-left: 9px solid transparent;
+            border-right: 9px solid transparent;
+            border-bottom: 13px solid ${arrowColor};
+            margin-bottom: -2px;
+          "></div>
+          <div style="
+            width: 6px;
+            height: 44px;
+            background: ${arrowColor};
+            border-radius: 3px;
+          "></div>
+        </div>
+      </div>
+    `,
+    iconSize: [120, 120],
+    iconAnchor: [60, 60],
+  })
+}
 
 function createMapPinIcon(): L.DivIcon {
   return L.divIcon({
@@ -32,22 +104,28 @@ export interface SignMiniMapProps {
   lat: number
   lng: number
   title?: string
+  direction?: number | null
+  cardinalDirection?: string | null
   heightClassName?: string
+  hideGoogleMapsLink?: boolean
 }
 
 export function SignMiniMap({
   lat,
   lng,
   title,
+  direction,
+  cardinalDirection,
   heightClassName = 'h-[160px] sm:h-[180px]',
 }: SignMiniMapProps) {
   const { isDark } = useTheme()
   const mapContainerRef = useRef<HTMLDivElement>(null)
   const mapInstanceRef = useRef<L.Map | null>(null)
-  const tileLayerRef = useRef<L.TileLayer | null>(null)
+  const tileLayerRef = useRef<L.MaplibreGL | null>(null)
 
   const validLat = Number.isFinite(Number(lat)) && Math.abs(Number(lat)) <= 90 ? Number(lat) : 10.7769
   const validLng = Number.isFinite(Number(lng)) && Math.abs(Number(lng)) <= 180 ? Number(lng) : 106.7009
+  const bearingDeg = resolveBearingDegrees(direction, cardinalDirection)
 
   useEffect(() => {
     if (!mapContainerRef.current || mapInstanceRef.current) return
@@ -62,12 +140,16 @@ export function SignMiniMap({
       dragging: true,
     })
 
-    const tile = L.tileLayer(ESRI_TILE_URL, {
-      maxZoom: 19,
-      attribution: 'Esri',
-      className: isDark ? 'dark-tiles' : '',
-    }).addTo(map)
+    const tile = createTileLayer('esri', { isDark }).addTo(map)
     tileLayerRef.current = tile
+
+    if (bearingDeg !== null) {
+      L.marker([validLat, validLng], {
+        icon: createDirectionArrowIcon(bearingDeg, isDark),
+        interactive: false,
+        zIndexOffset: -10,
+      }).addTo(map)
+    }
 
     const marker = L.marker([validLat, validLng], { icon: createMapPinIcon() }).addTo(map)
     if (title) {
@@ -87,7 +169,7 @@ export function SignMiniMap({
       mapInstanceRef.current = null
       tileLayerRef.current = null
     }
-  }, [validLat, validLng, isDark, title])
+  }, [validLat, validLng, isDark, title, bearingDeg])
 
   const handleZoomIn = (e: React.MouseEvent) => {
     e.stopPropagation()
@@ -108,47 +190,52 @@ export function SignMiniMap({
     <div className={`relative w-full rounded-xl overflow-hidden border border-gray-200 dark:border-white/10 ${heightClassName} bg-slate-100 dark:bg-black/40 shadow-2xs group`}>
       <div ref={mapContainerRef} className="w-full h-full z-0" />
 
-      {/* Floating GPS coordinates chip */}
-      <div className="absolute top-2 left-2 z-10 px-2 py-0.5 rounded-md bg-white/90 dark:bg-black/80 backdrop-blur-xs border border-gray-200/80 dark:border-white/10 text-[10px] font-mono text-gray-700 dark:text-gray-200 flex items-center gap-1 shadow-2xs pointer-events-none">
-        <MapPin size={11} className="text-[#EA4335]" weight="bold" />
-        <span>{validLat.toFixed(5)}°, {validLng.toFixed(5)}°</span>
-      </div>
-
-      {/* Floating Controls: Recenter, Zoom In/Out, Google Maps Link */}
-      <div className="absolute top-2 right-2 z-10 flex items-center gap-1">
+      {/* Bottom-right floating controls matching /product/map */}
+      <div className="absolute bottom-3 right-3 z-10 flex flex-col items-center gap-2 pointer-events-auto">
         <button
           type="button"
           onClick={handleRecenter}
-          className="w-6 h-6 rounded-md bg-white/90 dark:bg-black/80 hover:bg-white dark:hover:bg-black backdrop-blur-xs border border-gray-200/80 dark:border-white/10 text-gray-700 dark:text-gray-200 flex items-center justify-center text-[10px] shadow-2xs transition-colors cursor-pointer"
+          className={`w-9 h-9 rounded-2xl border flex items-center justify-center shadow-lg hover:shadow-xl transition-all cursor-pointer active:scale-95 ${
+            isDark
+              ? 'bg-[#071317] border-[#00c4de]/50 text-[#00c4de] hover:bg-[#0c1e24]'
+              : 'bg-white border-teal-400 text-[#007b8b] hover:bg-gray-50'
+          }`}
           title="Đưa về vị trí biển"
         >
-          <MapPin size={12} weight="bold" />
+          <Crosshair size={17} weight="bold" />
         </button>
-        <button
-          type="button"
-          onClick={handleZoomIn}
-          className="w-6 h-6 rounded-md bg-white/90 dark:bg-black/80 hover:bg-white dark:hover:bg-black backdrop-blur-xs border border-gray-200/80 dark:border-white/10 text-gray-700 dark:text-gray-200 flex items-center justify-center text-[10px] shadow-2xs transition-colors cursor-pointer"
-          title="Phóng to"
+
+        <div
+          className={`flex flex-col rounded-2xl border shadow-lg overflow-hidden ${
+            isDark
+              ? 'bg-[#071317] border-white/10 text-gray-100'
+              : 'bg-white border-gray-200 text-gray-800'
+          }`}
         >
-          <Plus size={11} weight="bold" />
-        </button>
-        <button
-          type="button"
-          onClick={handleZoomOut}
-          className="w-6 h-6 rounded-md bg-white/90 dark:bg-black/80 hover:bg-white dark:hover:bg-black backdrop-blur-xs border border-gray-200/80 dark:border-white/10 text-gray-700 dark:text-gray-200 flex items-center justify-center text-[10px] shadow-2xs transition-colors cursor-pointer"
-          title="Thu nhỏ"
-        >
-          <Minus size={11} weight="bold" />
-        </button>
-        <a
-          href={`https://www.google.com/maps?q=${validLat},${validLng}`}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="w-6 h-6 rounded-md bg-white/90 dark:bg-black/80 hover:bg-white dark:hover:bg-black backdrop-blur-xs border border-gray-200/80 dark:border-white/10 text-[#007b8b] dark:text-[#00c4de] flex items-center justify-center text-[10px] shadow-2xs transition-colors cursor-pointer"
-          title="Mở Google Maps"
-        >
-          <ArrowSquareOut size={12} weight="bold" />
-        </a>
+          <button
+            type="button"
+            onClick={handleZoomIn}
+            className={`w-9 h-8 flex items-center justify-center transition-colors cursor-pointer active:bg-gray-200 dark:active:bg-white/20 ${
+              isDark ? 'hover:bg-white/10' : 'hover:bg-gray-100'
+            }`}
+            title="Phóng to"
+          >
+            <Plus size={15} weight="bold" />
+          </button>
+
+          <div className={`w-full h-px ${isDark ? 'bg-white/10' : 'bg-gray-200'}`} />
+
+          <button
+            type="button"
+            onClick={handleZoomOut}
+            className={`w-9 h-8 flex items-center justify-center transition-colors cursor-pointer active:bg-gray-200 dark:active:bg-white/20 ${
+              isDark ? 'hover:bg-white/10' : 'hover:bg-gray-100'
+            }`}
+            title="Thu nhỏ"
+          >
+            <Minus size={15} weight="bold" />
+          </button>
+        </div>
       </div>
     </div>
   )

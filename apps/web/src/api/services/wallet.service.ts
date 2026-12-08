@@ -42,7 +42,7 @@ export interface TopUpPackage {
 }
 
 export interface PaymentGatewayOption {
-  id: 'VIETQR' | 'MOMO'
+  id: 'VIETQR' | 'MOMO' | 'VNPAY'
   name: string
 }
 
@@ -98,7 +98,30 @@ export const DEFAULT_TOP_UP_PACKAGES: TopUpPackage[] = [
 export const AVAILABLE_PAYMENT_GATEWAYS: PaymentGatewayOption[] = [
   { id: 'VIETQR', name: 'Chuyển khoản VietQR' },
   { id: 'MOMO', name: 'Ví MoMo' },
+  { id: 'VNPAY', name: 'VNPay' },
 ]
+
+export interface CreateVnpayPaymentPayload {
+  packageId?: number
+  customAmount?: number
+  returnUrl?: string
+  bankCode?: string
+  locale?: 'vn' | 'en'
+  idempotencyKey?: string
+}
+
+export interface VnpayReturnVerifyResponse {
+  success: boolean
+  responseCode: string
+  orderCode: string
+  status: string
+  amountVnd: number
+  credited: boolean
+  creditAmount: number
+  transactionNo: string | null
+  bankCode: string | null
+  message: string
+}
 
 export const walletService = {
   /**
@@ -170,5 +193,27 @@ export const walletService = {
    */
   getMyOrder: async (orderCode: string): Promise<MyPaymentOrderDetail> => {
     return http.get<MyPaymentOrderDetail>(API_ENDPOINTS.PAYMENTS.MY_ORDER_DETAIL(orderCode))
+  },
+
+  /**
+   * Create VNPay 2.1.0 payment order and get redirect payUrl
+   */
+  createVnpayPayment: async (
+    payload: CreateVnpayPaymentPayload,
+  ): Promise<TopUpOrderResponse> => {
+    return http.post<TopUpOrderResponse>(API_ENDPOINTS.PAYMENTS.VNPAY_CREATE, payload)
+  },
+
+  /**
+   * Verify VNPay return URL query parameters and settle order idempotently
+   */
+  verifyVnpayReturn: async (
+    queryParams: Record<string, string>,
+  ): Promise<VnpayReturnVerifyResponse> => {
+    const search = new URLSearchParams(queryParams).toString()
+    const url = search
+      ? `${API_ENDPOINTS.PAYMENTS.VNPAY_RETURN}?${search}`
+      : API_ENDPOINTS.PAYMENTS.VNPAY_RETURN
+    return http.get<VnpayReturnVerifyResponse>(url)
   },
 }

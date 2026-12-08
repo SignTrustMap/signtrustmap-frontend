@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import { useToast } from '@/context/ToastContext'
+import { Image as ImageIcon } from '@phosphor-icons/react'
 import CustomSelect, { type OptionItem } from '@/components/common/CustomSelect'
 import {
   AiopsService,
@@ -278,9 +279,7 @@ export function InferenceSandboxPanel({
                 </div>
               </div>
             ) : (
-              <button
-                type="button"
-                onClick={() => fileInputRef.current?.click()}
+              <div
                 onDragOver={(e) => {
                   e.preventDefault()
                   setIsDragging(true)
@@ -291,19 +290,31 @@ export function InferenceSandboxPanel({
                   setIsDragging(false)
                   handleFileSelect(e.dataTransfer.files?.[0] || null)
                 }}
-                className={`w-full p-6 rounded-xl border-2 border-dashed transition-colors cursor-pointer text-center space-y-1 ${
+                className={`w-full flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-4 py-2.5 rounded-xl text-xs transition-colors border border-dashed ${
                   isDragging
                     ? 'border-[#007b8b] bg-[#007b8b]/5 dark:border-[#00c4de]'
-                    : 'border-gray-200 dark:border-white/15 hover:border-[#007b8b] dark:hover:border-[#00c4de] bg-gray-50/40 dark:bg-[#061115]'
+                    : 'border-gray-300 dark:border-white/20 bg-white/70 dark:bg-black/20 hover:border-[#007b8b]/60 dark:hover:border-[#00c4de]/60'
                 }`}
               >
-                <div className="text-xs font-mono font-bold text-gray-800 dark:text-gray-200">
-                  Chọn, kéo thả hoặc dán ảnh
-                </div>
-                <div className="text-[11px] font-mono text-gray-400">
-                  JPG, PNG, WEBP, BMP
-                </div>
-              </button>
+                <button
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                  className="flex-1 flex items-center gap-3 min-w-0 text-left cursor-pointer"
+                >
+                  <ImageIcon size={15} className="text-gray-400 shrink-0" />
+                  <span className="text-gray-500 dark:text-gray-400 truncate">
+                    Kéo thả, dán hoặc chọn ảnh kiểm thử
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                  className="px-3 py-1.5 rounded-lg bg-gray-100 hover:bg-[#007b8b]/10 dark:bg-white/10 dark:hover:bg-[#00c4de]/15 text-gray-700 hover:text-[#007b8b] dark:text-gray-200 dark:hover:text-[#00c4de] font-semibold transition-colors cursor-pointer shrink-0"
+                >
+                  Chọn ảnh
+                </button>
+              </div>
             )}
           </div>
 

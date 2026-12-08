@@ -32,6 +32,7 @@ const RevalidationReviewPage = lazy(() =>
 )
 const WalletPage = lazy(() => import('@/features/wallet/WalletPage'))
 const CatalogPage = lazy(() => import('@/features/catalog/CatalogPage'))
+const CatalogSignDetailPage = lazy(() => import('@/features/catalog/CatalogSignDetailPage'))
 const TermsPage = lazy(() => import('@/features/legal/TermsPage'))
 const PrivacyPage = lazy(() => import('@/features/legal/PrivacyPage'))
 const ProfilePage = lazy(() => import('@/features/profile/ProfilePage'))
@@ -171,6 +172,7 @@ function AppLayout() {
             <Route path="/product/app" element={<ProductApp />} />
             <Route path="/docs" element={<Docs />} />
             <Route path="/catalog" element={<CatalogPage />} />
+            <Route path="/catalog/:id" element={<CatalogSignDetailPage />} />
             <Route path="/about" element={<AboutPage />} />
             <Route path="/terms" element={<TermsPage />} />
             <Route path="/privacy" element={<PrivacyPage />} />

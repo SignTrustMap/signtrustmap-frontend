@@ -171,8 +171,8 @@
       "zoom_out": "Thu nhỏ"
     },
     "crop_modal": {
-      "title": "Ảnh thực địa từ camera hành trình",
-      "image_alt": "Ảnh thực địa camera",
+      "title": "Ảnh thực địa",
+      "image_alt": "Ảnh thực địa biển báo",
       "ai_extracted": "Hình ảnh được cắt tự động bởi mô hình AI từ video khảo sát",
       "open_original": "Mở ảnh gốc"
     },

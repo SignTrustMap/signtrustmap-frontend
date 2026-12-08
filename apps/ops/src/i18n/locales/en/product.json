@@ -171,10 +171,10 @@
       "zoom_out": "Zoom out"
     },
     "crop_modal": {
-      "title": "Field Dashcam Evidence Photo",
-      "image_alt": "Camera field crop",
+      "title": "Field Photo",
+      "image_alt": "Field sign photo",
       "ai_extracted": "Image automatically cropped by AI pipeline from dashcam video",
-      "open_original": "Open original image"
+      "open_original": "Open original"
     },
     "sign_marker": {
       "traffic_sign": "Traffic Sign",

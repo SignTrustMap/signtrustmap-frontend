@@ -1,5 +1,33 @@
-import { http } from '../client'
+import { apiClient, http } from '../client'
 import { API_ENDPOINTS } from '../endpoints'
+
+export interface BackendSystemMetrics {
+  timestamp: string
+  uptime_seconds: number
+  process_uptime_seconds: number
+  cpu: {
+    total_percent: number | null
+    per_core_percent: number[]
+    core_count: number
+  }
+  memory: {
+    total_mb: number
+    available_mb: number
+    used_mb: number
+    percent: number
+  }
+  filesystem: {
+    total_gb: number
+    available_gb: number
+    used_gb: number
+  } | null
+  network: {
+    download_speed_kbps: number | null
+    upload_speed_kbps: number | null
+    total_recv_mb: number
+    total_sent_mb: number
+  } | null
+}
 
 export interface SystemParameterItem {
   id?: number
@@ -206,6 +234,89 @@ export const systemService = {
   disableDemoMode: async (data?: { reason?: string }): Promise<SystemFeatureFlagItem[]> => {
     const res: any = await http.post(API_ENDPOINTS.SETTINGS.DEMO_MODE_DISABLE, data || {})
     return Array.isArray(res) ? res : res?.data || []
+  },
+
+  // ── Backend System Performance Metrics & SSE Stream ─────────────
+  getSystemMetrics: async (): Promise<BackendSystemMetrics> => {
+    const res: any = await http.get(API_ENDPOINTS.SETTINGS.SYSTEM_METRICS)
+    return res?.data || res
+  },
+
+  streamSystemMetrics: (
+    onData: (metrics: BackendSystemMetrics) => void,
+    onError?: (err: any) => void
+  ): (() => void) => {
+    const controller = new AbortController()
+    let isCancelled = false
+
+    const startStream = async () => {
+      try {
+        const baseUrl = (apiClient.defaults.baseURL || '').replace(/\/$/, '')
+        const url = `${baseUrl}${API_ENDPOINTS.SETTINGS.SYSTEM_STREAM}`
+        const token =
+          localStorage.getItem('stm_access_token') || sessionStorage.getItem('stm_access_token')
+
+        const headers: Record<string, string> = {
+          Accept: 'text/event-stream',
+        }
+        if (token) {
+          headers.Authorization = `Bearer ${token}`
+        }
+
+        const response = await fetch(url, {
+          method: 'GET',
+          headers,
+          signal: controller.signal,
+        })
+
+        if (!response.ok || !response.body) {
+          throw new Error(`Stream HTTP error: ${response.status} ${response.statusText}`)
+        }
+
+        const reader = response.body.getReader()
+        const decoder = new TextDecoder()
+        let buffer = ''
+
+        while (!isCancelled) {
+          const { done, value } = await reader.read()
+          if (done) break
+
+          buffer += decoder.decode(value, { stream: true })
+          const lines = buffer.split('\n')
+          buffer = lines.pop() || ''
+
+          for (const line of lines) {
+            const trimmed = line.trim()
+            if (trimmed.startsWith('data:')) {
+              try {
+                const rawJson = trimmed.replace(/^data:\s*/, '')
+                if (rawJson && rawJson !== '[DONE]') {
+                  const parsed = JSON.parse(rawJson)
+                  const payload: BackendSystemMetrics = parsed?.cpu ? parsed : parsed?.data || parsed
+                  if (payload?.cpu && payload?.memory) {
+                    onData(payload)
+                  }
+                }
+              } catch (e) {
+                console.warn('[SystemMetrics SSE Parse Error]', e)
+              }
+            }
+          }
+        }
+      } catch (err: any) {
+        if (!isCancelled && err?.name !== 'AbortError') {
+          console.error('[SystemMetrics SSE Error]', err)
+          if (onError) onError(err)
+        }
+      }
+    }
+
+    startStream()
+
+    return () => {
+      isCancelled = true
+      controller.abort()
+    }
   },
 
   // ── Backward Compatibility Helpers ──────────────────────────────

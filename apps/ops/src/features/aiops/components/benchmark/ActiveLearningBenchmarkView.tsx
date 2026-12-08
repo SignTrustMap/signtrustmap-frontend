@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { CircleNotch } from '@phosphor-icons/react'
-import { RebuildPipelineStepper } from '../lifecycle/RebuildPipelineStepper'
 import { useAlBenchmark } from '../../hooks/useAlBenchmark'
 import { BenchmarkLivePanel } from './BenchmarkLivePanel'
 import { BenchmarkLearningCurveChart } from './BenchmarkLearningCurveChart'
@@ -288,7 +287,7 @@ export function ActiveLearningBenchmarkView() {
         />
       )}
 
-      {/* Results: Chart + Comparison Table + Phases Summary */}
+      {/* Results: Chart + Comparison Table */}
       {!initialLoading && hasStrategies && result && (
         <div className="space-y-4">
           <BenchmarkLearningCurveChart strategies={result.strategies} />
@@ -297,15 +296,6 @@ export function ActiveLearningBenchmarkView() {
             baseline={result.baseline}
             strategies={result.strategies}
           />
-
-          {result.phases && result.phases.length > 0 && (
-            <div className="bg-white dark:bg-[#0A171C] border border-[#E8E4E3] dark:border-white/10 rounded-xl p-4 sm:p-5 shadow-xs">
-              <RebuildPipelineStepper
-                phases={result.phases}
-                title={t('mlops.al_benchmark.phases_title')}
-              />
-            </div>
-          )}
         </div>
       )}
     </div>

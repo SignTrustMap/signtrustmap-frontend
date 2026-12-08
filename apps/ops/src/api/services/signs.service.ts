@@ -56,6 +56,22 @@ export interface TrafficSignItem {
   lastVerifiedAt?: string
 }
 
+export interface UpdateSignFreshnessPayload {
+  freshnessScore: number
+  reason?: string
+}
+
+export interface UpdateSignFreshnessResponse {
+  id: string
+  previousFreshnessScore: number
+  freshnessScore: number
+  previousLastVerifiedAt: string | null
+  lastVerifiedAt: string
+  lifetimeDays: number
+  status: string
+  updatedAt: string
+}
+
 export interface SignsFilterParams {
   category?: string
   status?: string
@@ -148,5 +164,19 @@ export const signsService = {
    */
   getSignHistory: (id: string) => {
     return http.get<SignHistoryResponse>(API_ENDPOINTS.SIGNS.HISTORY(id))
+  },
+
+  /**
+   * Soft-delete a verified traffic sign (ADMIN only)
+   */
+  deleteVerifiedSign: (id: string) => {
+    return http.delete<void>(API_ENDPOINTS.ADMIN_SIGNS.DELETE(id))
+  },
+
+  /**
+   * Manually adjust freshness score (0..1) of a verified traffic sign (ADMIN only)
+   */
+  updateVerifiedSignFreshness: (id: string, payload: UpdateSignFreshnessPayload) => {
+    return http.patch<UpdateSignFreshnessResponse>(API_ENDPOINTS.ADMIN_SIGNS.FRESHNESS(id), payload)
   },
 }

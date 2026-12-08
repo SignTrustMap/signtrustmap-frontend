@@ -2,6 +2,7 @@ import { useState, useRef, useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
+import { createTileLayer } from '@shared/map'
 import {
   MapTrifold,
   ListBullets,
@@ -77,13 +78,10 @@ export default function SurveyRevalidationPage() {
         center: [10.7769, 106.6955],
         zoom: 13,
         zoomControl: true,
+        attributionControl: false,
       })
 
-      L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
-        maxZoom: 19,
-        className: isDark ? 'dark-tiles' : '',
-      }).addTo(map)
+      createTileLayer('osm', { isDark }).addTo(map)
 
       markersGroupRef.current = L.layerGroup().addTo(map)
       mapInstanceRef.current = map
@@ -201,9 +199,8 @@ export default function SurveyRevalidationPage() {
         actions={
           <div className="flex items-center gap-3 shrink-0">
             <div
-              className={`p-3 rounded-2xl border text-center min-w-32 ${
-                isDark ? 'bg-[#071317] border-white/10' : 'bg-white border-[#E8E4E3] shadow-xs'
-              }`}
+              className={`p-3 rounded-2xl border text-center min-w-32 ${isDark ? 'bg-[#071317] border-white/10' : 'bg-white border-[#E8E4E3] shadow-xs'
+                }`}
             >
               <span className="text-[10px] font-bold uppercase text-gray-500 dark:text-gray-400 tracking-wider block">
                 {t('survey.reval.daily_quota')}
@@ -214,9 +211,8 @@ export default function SurveyRevalidationPage() {
             </div>
 
             <div
-              className={`p-3 rounded-2xl border text-center min-w-32 ${
-                isDark ? 'bg-[#071317] border-white/10' : 'bg-white border-[#E8E4E3] shadow-xs'
-              }`}
+              className={`p-3 rounded-2xl border text-center min-w-32 ${isDark ? 'bg-[#071317] border-white/10' : 'bg-white border-[#E8E4E3] shadow-xs'
+                }`}
             >
               <span className="text-[10px] font-bold uppercase text-gray-500 dark:text-gray-400 tracking-wider block">
                 {t('survey.reval.accumulated_credits')}
@@ -232,9 +228,8 @@ export default function SurveyRevalidationPage() {
 
       {/* ─── Filter & View Switcher Toolbar (Integrated into shared DataFilterBar) ─── */}
       <div
-        className={`p-4 rounded-2xl border transition-colors relative z-20 ${
-          isDark ? 'bg-[#071317] border-white/10' : 'bg-white border-[#E8E4E3] shadow-xs'
-        }`}
+        className={`p-4 rounded-2xl border transition-colors relative z-20 ${isDark ? 'bg-[#071317] border-white/10' : 'bg-white border-[#E8E4E3] shadow-xs'
+          }`}
       >
         <DataFilterBar
           searchQuery={searchQuery}
@@ -272,20 +267,18 @@ export default function SurveyRevalidationPage() {
 
           {/* View Mode Toggle */}
           <div
-            className={`inline-flex p-1 rounded-xl border shrink-0 ${
-              isDark ? 'bg-black/40 border-white/10' : 'bg-gray-100 border-gray-200'
-            }`}
+            className={`inline-flex p-1 rounded-xl border shrink-0 ${isDark ? 'bg-black/40 border-white/10' : 'bg-gray-100 border-gray-200'
+              }`}
           >
             <button
               type="button"
               onClick={() => setViewMode('map')}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                viewMode === 'map'
-                  ? isDark
-                    ? 'bg-[#00c4de] text-black shadow-xs'
-                    : 'bg-white text-[#007b8b] shadow-xs'
-                  : 'text-gray-500 hover:text-gray-900 dark:hover:text-white'
-              }`}
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${viewMode === 'map'
+                ? isDark
+                  ? 'bg-[#00c4de] text-black shadow-xs'
+                  : 'bg-white text-[#007b8b] shadow-xs'
+                : 'text-gray-500 hover:text-gray-900 dark:hover:text-white'
+                }`}
             >
               <MapTrifold size={15} weight="bold" />
               <span>{t('survey.reval.view_map')}</span>
@@ -293,13 +286,12 @@ export default function SurveyRevalidationPage() {
             <button
               type="button"
               onClick={() => setViewMode('list')}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                viewMode === 'list'
-                  ? isDark
-                    ? 'bg-[#00c4de] text-black shadow-xs'
-                    : 'bg-white text-[#007b8b] shadow-xs'
-                  : 'text-gray-500 hover:text-gray-900 dark:hover:text-white'
-              }`}
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${viewMode === 'list'
+                ? isDark
+                  ? 'bg-[#00c4de] text-black shadow-xs'
+                  : 'bg-white text-[#007b8b] shadow-xs'
+                : 'text-gray-500 hover:text-gray-900 dark:hover:text-white'
+                }`}
             >
               <ListBullets size={15} weight="bold" />
               <span>{t('survey.reval.view_list', { count: filteredTasks.length })}</span>
@@ -311,9 +303,8 @@ export default function SurveyRevalidationPage() {
       {/* ─── Empty State (When no tasks match current search/filter) ── */}
       {filteredTasks.length === 0 ? (
         <div
-          className={`p-12 rounded-2xl border text-center transition-colors ${
-            isDark ? 'bg-[#071317] border-white/10 text-gray-400' : 'bg-white border-[#E8E4E3]'
-          }`}
+          className={`p-12 rounded-2xl border text-center transition-colors ${isDark ? 'bg-[#071317] border-white/10 text-gray-400' : 'bg-white border-[#E8E4E3]'
+            }`}
         >
           <div className="w-14 h-14 rounded-2xl bg-amber-500/10 text-amber-500 flex items-center justify-center mx-auto mb-3">
             <MagnifyingGlass size={28} weight="bold" />
@@ -327,11 +318,10 @@ export default function SurveyRevalidationPage() {
           <button
             type="button"
             onClick={handleResetFilters}
-            className={`px-4 py-2 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
-              isDark
-                ? 'bg-white/10 hover:bg-white/15 text-white'
-                : 'bg-gray-100 hover:bg-gray-200 text-gray-800'
-            }`}
+            className={`px-4 py-2 rounded-xl text-xs font-bold transition-colors cursor-pointer ${isDark
+              ? 'bg-white/10 hover:bg-white/15 text-white'
+              : 'bg-gray-100 hover:bg-gray-200 text-gray-800'
+              }`}
           >
             {t('survey.reval.btn_reset_filters')}
           </button>
@@ -341,9 +331,8 @@ export default function SurveyRevalidationPage() {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           {/* Map canvas (8 cols) */}
           <div
-            className={`lg:col-span-8 rounded-2xl border overflow-hidden h-[620px] relative isolate z-0 transition-colors ${
-              isDark ? 'bg-[#071317] border-white/10 shadow-lg' : 'bg-white border-[#E8E4E3] shadow-xs'
-            }`}
+            className={`lg:col-span-8 rounded-2xl border overflow-hidden h-[620px] relative isolate z-0 transition-colors ${isDark ? 'bg-[#071317] border-white/10 shadow-lg' : 'bg-white border-[#E8E4E3] shadow-xs'
+              }`}
           >
             <div ref={mapContainerRef} className="w-full h-full z-0" />
             <div className="absolute top-3 left-3 z-10 px-3 py-1.5 rounded-xl text-xs font-bold bg-black/75 backdrop-blur-md text-white border border-white/15 shadow-sm">
@@ -355,22 +344,20 @@ export default function SurveyRevalidationPage() {
           <div className="lg:col-span-4 flex flex-col gap-4">
             {selectedTask ? (
               <div
-                className={`p-5 rounded-2xl border shadow-md transition-colors ${
-                  isDark ? 'bg-[#071317] border-white/10 text-white' : 'bg-white border-[#E8E4E3]'
-                }`}
+                className={`p-5 rounded-2xl border shadow-md transition-colors ${isDark ? 'bg-[#071317] border-white/10 text-white' : 'bg-white border-[#E8E4E3]'
+                  }`}
               >
                 <div className="flex items-start justify-between gap-2 mb-3">
                   <span className="font-mono font-extrabold text-xs px-2.5 py-1 rounded-md bg-[#007b8b]/15 dark:bg-[#00c4de]/15 text-[#007b8b] dark:text-[#00c4de]">
                     {selectedTask.code}
                   </span>
                   <span
-                    className={`text-xs font-bold px-2 py-0.5 rounded-full ${
-                      selectedTask.priority === 'Urgent'
-                        ? 'bg-red-500/15 text-red-600 dark:text-red-400'
-                        : selectedTask.priority === 'High'
+                    className={`text-xs font-bold px-2 py-0.5 rounded-full ${selectedTask.priority === 'Urgent'
+                      ? 'bg-red-500/15 text-red-600 dark:text-red-400'
+                      : selectedTask.priority === 'High'
                         ? 'bg-amber-500/15 text-amber-600 dark:text-amber-400'
                         : 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
-                    }`}
+                      }`}
                   >
                     {t('survey.reval.stale_days', { days: selectedTask.staleDays })}
                   </span>
@@ -395,9 +382,8 @@ export default function SurveyRevalidationPage() {
                 </div>
 
                 <div
-                  className={`p-3 rounded-xl border text-xs mb-4 ${
-                    isDark ? 'bg-white/5 border-white/10' : 'bg-gray-50 border-gray-200'
-                  }`}
+                  className={`p-3 rounded-xl border text-xs mb-4 ${isDark ? 'bg-white/5 border-white/10' : 'bg-gray-50 border-gray-200'
+                    }`}
                 >
                   <span className="font-bold block text-gray-700 dark:text-gray-300 mb-0.5">
                     {t('survey.reval.reval_reason_title')}
@@ -414,11 +400,10 @@ export default function SurveyRevalidationPage() {
                   <button
                     type="button"
                     onClick={() => handleOpenSubmit(selectedTask)}
-                    className={`px-4 py-2 rounded-xl text-xs font-bold transition-all shadow-xs cursor-pointer flex items-center gap-1.5 ${
-                      isDark
-                        ? 'bg-[#00c4de] hover:bg-[#38dbf1] text-black'
-                        : 'bg-[#007b8b] hover:bg-[#00606d] text-white'
-                    }`}
+                    className={`px-4 py-2 rounded-xl text-xs font-bold transition-all shadow-xs cursor-pointer flex items-center gap-1.5 ${isDark
+                      ? 'bg-[#00c4de] hover:bg-[#38dbf1] text-black'
+                      : 'bg-[#007b8b] hover:bg-[#00606d] text-white'
+                      }`}
                   >
                     <Camera size={15} weight="bold" />
                     <span>{t('survey.reval.btn_submit_evidence')}</span>
@@ -427,9 +412,8 @@ export default function SurveyRevalidationPage() {
               </div>
             ) : (
               <div
-                className={`p-8 rounded-2xl border text-center ${
-                  isDark ? 'bg-[#071317] border-white/10 text-gray-400' : 'bg-white border-[#E8E4E3]'
-                }`}
+                className={`p-8 rounded-2xl border text-center ${isDark ? 'bg-[#071317] border-white/10 text-gray-400' : 'bg-white border-[#E8E4E3]'
+                  }`}
               >
                 <ClockCounterClockwise size={32} className="mx-auto text-gray-400 mb-2" />
                 <p className="text-sm font-semibold">{t('survey.reval.no_task_selected_title')}</p>
@@ -446,11 +430,10 @@ export default function SurveyRevalidationPage() {
           {filteredTasks.map((task) => (
             <div
               key={task.id}
-              className={`p-5 rounded-2xl border flex flex-col justify-between transition-all ${
-                isDark
-                  ? 'bg-[#071317] border-white/10 hover:border-white/20'
-                  : 'bg-white border-[#E8E4E3] hover:shadow-md'
-              }`}
+              className={`p-5 rounded-2xl border flex flex-col justify-between transition-all ${isDark
+                ? 'bg-[#071317] border-white/10 hover:border-white/20'
+                : 'bg-white border-[#E8E4E3] hover:shadow-md'
+                }`}
             >
               <div>
                 <div className="flex items-start justify-between gap-2 mb-2">
@@ -458,13 +441,12 @@ export default function SurveyRevalidationPage() {
                     {task.code}
                   </span>
                   <span
-                    className={`text-xs font-bold px-2.5 py-0.5 rounded-full ${
-                      task.priority === 'Urgent'
-                        ? 'bg-red-500/15 text-red-600 dark:text-red-400'
-                        : task.priority === 'High'
+                    className={`text-xs font-bold px-2.5 py-0.5 rounded-full ${task.priority === 'Urgent'
+                      ? 'bg-red-500/15 text-red-600 dark:text-red-400'
+                      : task.priority === 'High'
                         ? 'bg-amber-500/15 text-amber-600 dark:text-amber-400'
                         : 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
-                    }`}
+                      }`}
                   >
                     {t('survey.reval.stale_days_short', { days: task.staleDays })}
                   </span>
@@ -503,13 +485,12 @@ export default function SurveyRevalidationPage() {
                 <button
                   type="button"
                   onClick={() => handleOpenSubmit(task)}
-                  className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-colors cursor-pointer flex items-center gap-1.5 ${
-                    task.status === 'Submitted'
-                      ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
-                      : isDark
+                  className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-colors cursor-pointer flex items-center gap-1.5 ${task.status === 'Submitted'
+                    ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
+                    : isDark
                       ? 'bg-[#00c4de] hover:bg-[#38dbf1] text-black'
                       : 'bg-[#007b8b] hover:bg-[#00606d] text-white'
-                  }`}
+                    }`}
                   disabled={task.status === 'Submitted'}
                 >
                   {task.status === 'Submitted' ? (
@@ -538,11 +519,10 @@ export default function SurveyRevalidationPage() {
       >
         {selectedTask && (
           <div
-            className={`w-full rounded-2xl border p-6 shadow-2xl relative text-left transition-colors ${
-              isDark
-                ? 'bg-[#071317] border-white/15 text-white'
-                : 'bg-white border-[#E8E4E3] text-gray-900'
-            }`}
+            className={`w-full rounded-2xl border p-6 shadow-2xl relative text-left transition-colors ${isDark
+              ? 'bg-[#071317] border-white/15 text-white'
+              : 'bg-white border-[#E8E4E3] text-gray-900'
+              }`}
           >
             {/* Standard Modal Header */}
             <div className="flex items-start justify-between gap-3 pb-4 border-b border-gray-200 dark:border-white/10">
@@ -578,9 +558,8 @@ export default function SurveyRevalidationPage() {
             <form onSubmit={handleSubmitEvidence} className="mt-4 space-y-4">
               {/* Historical Reference Preview */}
               <div
-                className={`p-3.5 rounded-xl border text-xs ${
-                  isDark ? 'bg-white/5 border-white/10' : 'bg-gray-50 border-gray-200'
-                }`}
+                className={`p-3.5 rounded-xl border text-xs ${isDark ? 'bg-white/5 border-white/10' : 'bg-gray-50 border-gray-200'
+                  }`}
               >
                 <div className="flex items-center justify-between mb-2">
                   <span className="font-bold text-gray-700 dark:text-gray-300">
@@ -590,22 +569,20 @@ export default function SurveyRevalidationPage() {
                     <button
                       type="button"
                       onClick={() => setOldImageView('crop')}
-                      className={`px-2.5 py-1 rounded font-semibold cursor-pointer transition-colors ${
-                        oldImageView === 'crop'
-                          ? 'bg-[#007b8b] text-white'
-                          : 'text-gray-500 hover:text-gray-800 dark:hover:text-white'
-                      }`}
+                      className={`px-2.5 py-1 rounded font-semibold cursor-pointer transition-colors ${oldImageView === 'crop'
+                        ? 'bg-[#007b8b] text-white'
+                        : 'text-gray-500 hover:text-gray-800 dark:hover:text-white'
+                        }`}
                     >
                       {t('survey.reval.tab_crop')}
                     </button>
                     <button
                       type="button"
                       onClick={() => setOldImageView('context')}
-                      className={`px-2.5 py-1 rounded font-semibold cursor-pointer transition-colors ${
-                        oldImageView === 'context'
-                          ? 'bg-[#007b8b] text-white'
-                          : 'text-gray-500 hover:text-gray-800 dark:hover:text-white'
-                      }`}
+                      className={`px-2.5 py-1 rounded font-semibold cursor-pointer transition-colors ${oldImageView === 'context'
+                        ? 'bg-[#007b8b] text-white'
+                        : 'text-gray-500 hover:text-gray-800 dark:hover:text-white'
+                        }`}
                     >
                       {t('survey.reval.tab_context')}
                     </button>
@@ -631,11 +608,10 @@ export default function SurveyRevalidationPage() {
                   {t('survey.reval.upload_label')} <span className="text-red-500">*</span>
                 </label>
                 <div
-                  className={`border-2 border-dashed rounded-xl p-4 text-center cursor-pointer transition-colors relative ${
-                    isDark
-                      ? 'border-white/20 hover:border-[#00c4de]/60 bg-white/5'
-                      : 'border-gray-300 hover:border-[#007b8b]/60 bg-gray-50'
-                  }`}
+                  className={`border-2 border-dashed rounded-xl p-4 text-center cursor-pointer transition-colors relative ${isDark
+                    ? 'border-white/20 hover:border-[#00c4de]/60 bg-white/5'
+                    : 'border-gray-300 hover:border-[#007b8b]/60 bg-gray-50'
+                    }`}
                 >
                   <input
                     type="file"
@@ -700,11 +676,10 @@ export default function SurveyRevalidationPage() {
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
                   placeholder={t('survey.reval.notes_placeholder')}
-                  className={`w-full px-3.5 py-2 text-xs rounded-xl border focus:outline-none ${
-                    isDark
-                      ? 'bg-[#030708] border-white/15 text-white placeholder:text-gray-500'
-                      : 'bg-white border-gray-300 text-gray-800 placeholder:text-gray-400'
-                  }`}
+                  className={`w-full px-3.5 py-2 text-xs rounded-xl border focus:outline-none ${isDark
+                    ? 'bg-[#030708] border-white/15 text-white placeholder:text-gray-500'
+                    : 'bg-white border-gray-300 text-gray-800 placeholder:text-gray-400'
+                    }`}
                 />
               </div>
 
@@ -720,11 +695,10 @@ export default function SurveyRevalidationPage() {
                 <button
                   type="submit"
                   disabled={isSubmitting || !evidenceFile}
-                  className={`px-5 py-2.5 rounded-xl text-xs font-bold transition-all shadow-md cursor-pointer flex items-center gap-2 ${
-                    isDark
-                      ? 'bg-[#00c4de] hover:bg-[#38dbf1] text-black disabled:opacity-40 shadow-[#00c4de]/20'
-                      : 'bg-[#007b8b] hover:bg-[#00606d] text-white disabled:opacity-40 shadow-[#007b8b]/20'
-                  }`}
+                  className={`px-5 py-2.5 rounded-xl text-xs font-bold transition-all shadow-md cursor-pointer flex items-center gap-2 ${isDark
+                    ? 'bg-[#00c4de] hover:bg-[#38dbf1] text-black disabled:opacity-40 shadow-[#00c4de]/20'
+                    : 'bg-[#007b8b] hover:bg-[#00606d] text-white disabled:opacity-40 shadow-[#007b8b]/20'
+                    }`}
                 >
                   <Camera size={15} weight="bold" />
                   <span>{isSubmitting ? t('survey.reval.btn_submitting') : t('survey.reval.btn_submit_action')}</span>

@@ -42,7 +42,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         const storedUser = localStorage.getItem(USER_STORAGE_KEY) || sessionStorage.getItem(USER_STORAGE_KEY)
         const token = localStorage.getItem(TOKEN_STORAGE_KEY) || sessionStorage.getItem(TOKEN_STORAGE_KEY)
 
-        if (storedUser) {
+        if (storedUser && token) {
           const parsed = JSON.parse(storedUser)
           if (parsed && parsed.name) {
             parsed.name = sanitizeName(parsed.name)
@@ -54,11 +54,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             }
           }
           setUser(parsed)
+        } else if (storedUser && !token) {
+          localStorage.removeItem(USER_STORAGE_KEY)
+          sessionStorage.removeItem(USER_STORAGE_KEY)
         }
 
         if (token) {
           try {
             const profile = await authService.getMe()
+            // Clean up any leftover silent guest catalog token so unauthenticated visitors stay logged out
+            if (!storedUser && profile.email === 'demo@stm.dev') {
+              localStorage.removeItem(TOKEN_STORAGE_KEY)
+              sessionStorage.removeItem(TOKEN_STORAGE_KEY)
+              setUser(null)
+              return
+            }
+
             const primaryRole = normalizeBackendRole(profile.roles)
             const cachedAvatar = localStorage.getItem(AVATAR_STORAGE_KEY_PREFIX + profile.id) || sessionStorage.getItem(AVATAR_STORAGE_KEY_PREFIX + profile.id)
             const refreshedUser: DemoUserAccount = {

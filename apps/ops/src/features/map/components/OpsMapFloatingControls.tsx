@@ -1,9 +1,7 @@
 import { useTranslation } from 'react-i18next'
-import { CornersOut, Funnel, Minus, Plus, Stack } from '@phosphor-icons/react'
+import { CornersOut, Funnel, Minus, Plus } from '@phosphor-icons/react'
 
 interface OpsMapFloatingControlsProps {
-  tileMode: 'osm' | 'voyager'
-  onToggleTileMode: () => void
   onFitBounds: () => void
   onZoomIn: () => void
   onZoomOut: () => void
@@ -16,13 +14,10 @@ interface OpsMapFloatingControlsProps {
 /**
  * Modern floating controls stack for Ops GIS Map:
  * - Fit Bounds (overview all visible signs)
- * - Map Layer Switcher (Esri Streets vs OSM)
  * - Smart Thinning Toggle
  * - Zoom In & Zoom Out pill stack
  */
 export function OpsMapFloatingControls({
-  tileMode,
-  onToggleTileMode,
   onFitBounds,
   onZoomIn,
   onZoomOut,
@@ -58,17 +53,7 @@ export function OpsMapFloatingControls({
         <CornersOut size={18} weight="bold" className="text-[#007b8b] dark:text-[#00c4de]" />
       </button>
 
-      {/* Button 3: Tile Layer Switcher */}
-      <button
-        type="button"
-        onClick={onToggleTileMode}
-        className="w-10 h-10 rounded-xl border bg-white/95 dark:bg-[#071317]/95 hover:bg-gray-50 dark:hover:bg-white/10 text-gray-700 dark:text-gray-300 border-gray-200/80 dark:border-white/10 flex items-center justify-center shadow-lg hover:shadow-xl transition-all cursor-pointer active:scale-95"
-        title={`${t('map.tile_switch_title')} (${tileMode === 'voyager' ? t('map.tile_voyager') : t('map.tile_osm')})`}
-      >
-        <Stack size={18} weight="bold" className="text-[#007b8b] dark:text-[#00c4de]" />
-      </button>
-
-      {/* Button 4: Zoom In & Zoom Out Stack */}
+      {/* Button 3: Zoom In & Zoom Out Stack */}
       <div className="flex flex-col rounded-xl border border-gray-200/80 dark:border-white/10 bg-white/95 dark:bg-[#071317]/95 shadow-lg overflow-hidden backdrop-blur-md">
         <button
           type="button"

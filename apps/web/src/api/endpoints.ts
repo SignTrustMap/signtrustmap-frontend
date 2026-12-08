@@ -76,6 +76,8 @@ export const API_ENDPOINTS = {
     MY_ORDERS: '/api/v1/payments/orders/me',
     MY_ORDER_DETAIL: (orderCode: string) =>
       `/api/v1/payments/orders/me/${encodeURIComponent(orderCode)}`,
+    VNPAY_CREATE: '/api/v1/payments/vnpay/create',
+    VNPAY_RETURN: '/api/v1/payments/vnpay/return',
   },
   TASKS: {
     REVALIDATION_LIST: '/api/v1/tasks/revalidations',
@@ -87,6 +89,8 @@ export const API_ENDPOINTS = {
     SIGNS_ALONG_ROUTE: '/api/v1/signs/along-route',
     SIGNS_IN_BOUNDS: '/api/v1/signs',
     ADDRESS_SEARCH: '/api/v1/addresses/search',
+    GEOCODING_SEARCH: '/api/v1/geocoding/search',
+    GEOCODING_REVERSE: '/api/v1/geocoding/reverse',
     SAVED_PLACES: '/api/v1/places/saved',
     RECENT_SEARCHES: '/api/v1/places/recent-searches',
     RECENT_SEARCH_DETAIL: (id: string) => `/api/v1/places/recent-searches/${id}`,
