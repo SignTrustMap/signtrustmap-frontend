@@ -2,7 +2,7 @@ import L from 'leaflet'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import '@maplibre/maplibre-gl-leaflet'
 import { setWorkerUrl, type StyleSpecification } from 'maplibre-gl'
-import maplibreWorkerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url'
+import maplibreWorkerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
 import type { TileProviderConfig, TileProviderType } from '../types'
 
 setWorkerUrl(maplibreWorkerUrl)

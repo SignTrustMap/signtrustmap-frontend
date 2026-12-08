@@ -15,6 +15,27 @@ export interface SupportShotItem {
   sharpness?: number | null
 }
 
+interface StagedShotItem {
+  id: string
+  sourceType: 'file' | 'url'
+  file?: File
+  imageUrl?: string
+  previewUrl: string
+  label: string
+  role: 'ANCHOR' | 'MEDOID'
+  isPinned: boolean
+  loadError?: boolean
+}
+
+interface BatchUploadResultItem {
+  id: string
+  fileName: string
+  previewUrl: string
+  status: 'success' | 'error'
+  errorMessage?: string
+  shot?: SupportShotItem
+}
+
 interface CatalogSupportShotsSectionProps {
   signCode: string
   numericId: number
@@ -36,26 +57,38 @@ export const CatalogSupportShotsSection: React.FC<CatalogSupportShotsSectionProp
 
   const [previewShot, setPreviewShot] = useState<SupportShotItem | null>(null)
   const [isAddShotOpen, setIsAddShotOpen] = useState(false)
-  const [shotImageUrl, setShotImageUrl] = useState('')
-  const [shotImageFile, setShotImageFile] = useState<File | null>(null)
-  const [shotImagePreview, setShotImagePreview] = useState('')
+  const [addStep, setAddStep] = useState<'select' | 'configure'>('select')
+  const [shotSourceTab, setShotSourceTab] = useState<'file' | 'url'>('file')
+  const [urlInputs, setUrlInputs] = useState<string[]>([''])
+  const [stagedItems, setStagedItems] = useState<StagedShotItem[]>([])
+  const [activeStagedId, setActiveStagedId] = useState<string | null>(null)
   const [isDraggingOver, setIsDraggingOver] = useState(false)
-  const [shotShowUrlInput, setShotShowUrlInput] = useState(false)
-  const [shotRole, setShotRole] = useState<'ANCHOR' | 'MEDOID'>('MEDOID')
-  const [shotIsPinned, setShotIsPinned] = useState(false)
   const [isShotSubmitting, setIsShotSubmitting] = useState(false)
+  const [uploadProgress, setUploadProgress] = useState<{ completed: number; total: number } | null>(null)
+  const [batchSummary, setBatchSummary] = useState<BatchUploadResultItem[] | null>(null)
 
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null)
   const [isDeletingShot, setIsDeletingShot] = useState(false)
 
   const shotFileInputRef = useRef<HTMLInputElement | null>(null)
-  const shotObjectUrlRef = useRef<string | null>(null)
+  const activeObjectUrlsRef = useRef<Set<string>>(new Set())
+
+  const remainingSlots = Math.max(0, 16 - supportShots.length)
+  const activeStagedItem =
+    stagedItems.find((item) => item.id === activeStagedId) ?? stagedItems[0] ?? null
+
+  const revokeUrl = useCallback((url?: string | null) => {
+    if (!url) return
+    if (activeObjectUrlsRef.current.has(url)) {
+      URL.revokeObjectURL(url)
+      activeObjectUrlsRef.current.delete(url)
+    }
+  }, [])
 
   useEffect(() => {
     return () => {
-      if (shotObjectUrlRef.current) {
-        URL.revokeObjectURL(shotObjectUrlRef.current)
-      }
+      activeObjectUrlsRef.current.forEach((url) => URL.revokeObjectURL(url))
+      activeObjectUrlsRef.current.clear()
     }
   }, [])
 
@@ -107,41 +140,68 @@ export const CatalogSupportShotsSection: React.FC<CatalogSupportShotsSectionProp
     }
   }
 
-  const handleClearShotImage = () => {
-    if (shotObjectUrlRef.current) {
-      URL.revokeObjectURL(shotObjectUrlRef.current)
-      shotObjectUrlRef.current = null
-    }
-    setShotImageFile(null)
-    setShotImageUrl('')
-    setShotImagePreview('')
+  const handleClearAddModalState = useCallback(() => {
+    setStagedItems((prev) => {
+      prev.forEach((item) => {
+        if (item.sourceType === 'file') revokeUrl(item.previewUrl)
+      })
+      return []
+    })
+    setUrlInputs([''])
+    setActiveStagedId(null)
     if (shotFileInputRef.current) shotFileInputRef.current.value = ''
-  }
+  }, [revokeUrl])
+
+  const handleRemoveStagedItem = useCallback(
+    (id: string) => {
+      setStagedItems((prev) => {
+        const target = prev.find((item) => item.id === id)
+        if (target && target.sourceType === 'file') revokeUrl(target.previewUrl)
+        const next = prev.filter((item) => item.id !== id)
+        setActiveStagedId((curr) => (curr === id ? next[0]?.id ?? null : curr))
+        if (next.length === 0) {
+          setAddStep('select')
+        }
+        return next
+      })
+    },
+    [revokeUrl]
+  )
+
+  const handleCloseBatchSummary = useCallback(() => {
+    setBatchSummary((prev) => {
+      prev?.forEach((item) => revokeUrl(item.previewUrl))
+      return null
+    })
+  }, [revokeUrl])
 
   const handleOpenAddShot = () => {
     setPreviewShot(null)
     setConfirmDeleteId(null)
-    handleClearShotImage()
-    setShotShowUrlInput(false)
+    handleClearAddModalState()
+    setUploadProgress(null)
+    setAddStep('select')
+    setShotSourceTab('file')
     setIsDraggingOver(false)
-    setShotRole('MEDOID')
-    setShotIsPinned(false)
     setIsAddShotOpen(true)
   }
 
   const handleCloseAddShot = useCallback(() => {
     if (isShotSubmitting) return
-    handleClearShotImage()
+    handleClearAddModalState()
+    setUploadProgress(null)
     setIsDraggingOver(false)
     setIsAddShotOpen(false)
-  }, [isShotSubmitting])
+  }, [isShotSubmitting, handleClearAddModalState])
 
   useEffect(() => {
-    if (!isAddShotOpen && !previewShot) return
+    if (!isAddShotOpen && !previewShot && !batchSummary) return
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         if (previewShot) {
           setPreviewShot(null)
+        } else if (batchSummary) {
+          handleCloseBatchSummary()
         } else if (isAddShotOpen) {
           handleCloseAddShot()
         }
@@ -149,36 +209,70 @@ export const CatalogSupportShotsSection: React.FC<CatalogSupportShotsSectionProp
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [isAddShotOpen, previewShot, handleCloseAddShot])
+  }, [isAddShotOpen, previewShot, batchSummary, handleCloseAddShot, handleCloseBatchSummary])
 
-  const processShotFile = (file: File) => {
-    const isImage =
-      file.type.startsWith('image/') ||
-      /\.(jpe?g|png|webp|heic|heif)$/i.test(file.name)
-    if (!isImage) {
-      toast.error('Vui lòng chọn tệp hình ảnh (JPG, PNG, WEBP, HEIC)')
-      return
+  const processShotFiles = (fileList: FileList | File[]) => {
+    const incoming = Array.from(fileList)
+    if (incoming.length === 0) return
+
+    const validItems: StagedShotItem[] = []
+    let hasInvalidType = false
+    let hasOversize = false
+
+    for (const file of incoming) {
+      const isImage =
+        file.type.startsWith('image/') ||
+        /\.(jpe?g|png|webp|heic|heif)$/i.test(file.name)
+      if (!isImage) {
+        hasInvalidType = true
+        continue
+      }
+      if (file.size > 50 * 1024 * 1024) {
+        hasOversize = true
+        continue
+      }
+      const previewUrl = URL.createObjectURL(file)
+      activeObjectUrlsRef.current.add(previewUrl)
+      validItems.push({
+        id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+        sourceType: 'file',
+        file,
+        previewUrl,
+        label: file.name,
+        role: 'MEDOID',
+        isPinned: false,
+      })
     }
-    if (file.size > 50 * 1024 * 1024) {
+
+    if (hasInvalidType) {
+      toast.error('Vui lòng chọn tệp ảnh JPG, PNG, WEBP hoặc HEIC')
+    }
+    if (hasOversize) {
       toast.error('Dung lượng tệp vượt quá giới hạn tối đa 50MB')
-      return
     }
-    setShotShowUrlInput(false)
-    setShotImageFile(file)
-    if (shotObjectUrlRef.current) {
-      URL.revokeObjectURL(shotObjectUrlRef.current)
-    }
-    const newUrl = URL.createObjectURL(file)
-    shotObjectUrlRef.current = newUrl
-    setShotImagePreview(newUrl)
-    setShotImageUrl('')
+    if (validItems.length === 0) return
+
+    setStagedItems((prev) => {
+      const allowedNewCount = Math.max(0, remainingSlots - prev.length)
+      const accepted = validItems.slice(0, allowedNewCount)
+      const rejected = validItems.slice(allowedNewCount)
+      rejected.forEach((item) => revokeUrl(item.previewUrl))
+      if (rejected.length > 0) {
+        toast.error(`Chỉ có thể thêm tối đa ${remainingSlots} ảnh mẫu`)
+      }
+      const next = [...prev, ...accepted]
+      if (accepted.length > 0 && !activeStagedId) {
+        setActiveStagedId(accepted[0].id)
+      }
+      return next
+    })
   }
 
   const handleShotFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0]
-    if (file) {
-      processShotFile(file)
+    if (e.target.files && e.target.files.length > 0) {
+      processShotFiles(e.target.files)
     }
+    e.target.value = ''
   }
 
   const handleShotDragOver = (e: React.DragEvent<HTMLDivElement>) => {
@@ -198,38 +292,151 @@ export const CatalogSupportShotsSection: React.FC<CatalogSupportShotsSectionProp
     e.preventDefault()
     e.stopPropagation()
     setIsDraggingOver(false)
-    const file = e.dataTransfer.files?.[0]
-    if (file) {
-      processShotFile(file)
+    if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+      processShotFiles(e.dataTransfer.files)
     }
   }
 
-  const handleSaveShot = async () => {
-    const hasImage = Boolean(shotImageFile || shotImageUrl.trim())
-    if (!hasImage) {
-      toast.error('Vui lòng tải tệp ảnh từ máy hoặc nhập đường dẫn ảnh')
+  const handleNextStep = () => {
+    const cleanUrls = urlInputs.map((u) => u.trim()).filter(Boolean)
+    const fileItems = stagedItems.filter((item) => item.sourceType === 'file')
+    const existingUrlMap = new Map(
+      stagedItems
+        .filter((item) => item.sourceType === 'url' && item.imageUrl)
+        .map((item) => [item.imageUrl!, item])
+    )
+
+    const urlItems: StagedShotItem[] = cleanUrls.map((url) => {
+      const existing = existingUrlMap.get(url)
+      if (existing) return existing
+      return {
+        id: `url-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+        sourceType: 'url',
+        imageUrl: url,
+        previewUrl: url,
+        label: url,
+        role: 'MEDOID',
+        isPinned: false,
+      }
+    })
+
+    const combined = [...fileItems, ...urlItems]
+    if (combined.length === 0) {
+      toast.error('Vui lòng chọn tệp ảnh hoặc nhập đường dẫn URL')
       return
     }
-    if (Number.isNaN(numericId)) return
+    if (combined.length > remainingSlots) {
+      toast.error(`Chỉ có thể thêm tối đa ${remainingSlots} ảnh mẫu`)
+      return
+    }
+
+    setStagedItems(combined)
+    setActiveStagedId((curr) => (curr && combined.some((i) => i.id === curr) ? curr : combined[0].id))
+    setAddStep('configure')
+  }
+
+  const updateStagedItem = (id: string, patch: Partial<StagedShotItem>) => {
+    setStagedItems((prev) => prev.map((item) => (item.id === id ? { ...item, ...patch } : item)))
+  }
+
+  const mapSavedShot = (
+    res: any,
+    fallbackUrl: string,
+    fallbackRole: 'ANCHOR' | 'MEDOID',
+    fallbackPinned: boolean
+  ): SupportShotItem => {
+    const raw = res?.data ?? res ?? {}
+    return {
+      id: String(raw.id || `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`),
+      imageUrl: resolveImageUrl(raw.imageUrl || raw.image_url || fallbackUrl),
+      imageType: raw.imageType ?? raw.image_type ?? 'REAL_PHOTO',
+      role: ((raw.role as string) || fallbackRole) as SupportShotItem['role'],
+      isPrimary: Boolean(raw.isPrimary ?? raw.is_primary),
+      isPinned: Boolean(raw.isPinned ?? raw.is_pinned ?? fallbackPinned),
+      sharpness: raw.sharpness ?? null,
+    }
+  }
+
+  const handleSaveStagedShots = async () => {
+    if (stagedItems.length === 0 || Number.isNaN(numericId)) return
 
     setIsShotSubmitting(true)
+    const itemsToUpload = [...stagedItems]
+    setUploadProgress({ completed: 0, total: itemsToUpload.length })
+
     try {
-      if (shotImageFile) {
-        const formData = new FormData()
-        formData.append('file', shotImageFile)
-        formData.append('role', shotRole)
-        formData.append('isPinned', String(shotIsPinned))
-        await catalogService.addSupportShot(numericId, formData)
-      } else {
-        await catalogService.addSupportShot(numericId, {
-          imageUrl: shotImageUrl.trim(),
-          role: shotRole,
-          isPinned: shotIsPinned,
-        })
+      // Single item: keep direct single-upload feedback
+      if (itemsToUpload.length === 1) {
+        const item = itemsToUpload[0]
+        if (item.sourceType === 'file' && item.file) {
+          const formData = new FormData()
+          formData.append('file', item.file)
+          formData.append('role', item.role)
+          formData.append('isPinned', String(item.isPinned))
+          await catalogService.addSupportShot(numericId, formData)
+        } else if (item.imageUrl) {
+          await catalogService.addSupportShot(numericId, {
+            imageUrl: item.imageUrl,
+            role: item.role,
+            isPinned: item.isPinned,
+          })
+        }
+        setUploadProgress({ completed: 1, total: 1 })
+        toast.success('Đã thêm ảnh mẫu mới thành công')
+        handleClearAddModalState()
+        setUploadProgress(null)
+        setIsAddShotOpen(false)
+        fetchSupportShots()
+        return
       }
-      toast.success('Đã thêm ảnh mẫu mới thành công')
-      handleClearShotImage()
+
+      // Multiple items: upload sequentially with progress bar + summary modal
+      const results: BatchUploadResultItem[] = []
+      for (let i = 0; i < itemsToUpload.length; i++) {
+        const item = itemsToUpload[i]
+        try {
+          let saved: any
+          if (item.sourceType === 'file' && item.file) {
+            const formData = new FormData()
+            formData.append('file', item.file)
+            formData.append('role', item.role)
+            formData.append('isPinned', String(item.isPinned))
+            saved = await catalogService.addSupportShot(numericId, formData)
+          } else {
+            saved = await catalogService.addSupportShot(numericId, {
+              imageUrl: item.imageUrl,
+              role: item.role,
+              isPinned: item.isPinned,
+            })
+          }
+          const mappedShot = mapSavedShot(saved, item.previewUrl, item.role, item.isPinned)
+          results.push({
+            id: item.id,
+            fileName: item.label,
+            previewUrl: mappedShot.imageUrl || item.previewUrl,
+            status: 'success',
+            shot: mappedShot,
+          })
+          if (item.sourceType === 'file') revokeUrl(item.previewUrl)
+        } catch (err: any) {
+          results.push({
+            id: item.id,
+            fileName: item.label,
+            previewUrl: item.previewUrl,
+            status: 'error',
+            errorMessage: err?.message || 'Tải lên thất bại',
+          })
+        }
+        setUploadProgress({ completed: i + 1, total: itemsToUpload.length })
+      }
+
+      setStagedItems([])
+      setUrlInputs([''])
+      setActiveStagedId(null)
+      if (shotFileInputRef.current) shotFileInputRef.current.value = ''
+      setUploadProgress(null)
       setIsAddShotOpen(false)
+      setBatchSummary(results)
       fetchSupportShots()
     } catch (err: any) {
       toast.error(err?.message || 'Không thể lưu ảnh mẫu')
@@ -271,7 +478,7 @@ export const CatalogSupportShotsSection: React.FC<CatalogSupportShotsSectionProp
       {previewShot && (
         <ModalPortal>
           <div
-            className="fixed inset-0 z-[100] flex items-center justify-center bg-black/65 backdrop-blur-xs p-4"
+            className="fixed inset-0 z-[110] flex items-center justify-center bg-black/65 backdrop-blur-xs p-4"
             onClick={() => setPreviewShot(null)}
           >
             <div
@@ -326,7 +533,110 @@ export const CatalogSupportShotsSection: React.FC<CatalogSupportShotsSectionProp
         </ModalPortal>
       )}
 
-      {/* Add support shot modal */}
+      {/* Batch upload summary modal */}
+      {batchSummary && (
+        <ModalPortal>
+          <div
+            className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) handleCloseBatchSummary()
+            }}
+          >
+            <div className="bg-white dark:bg-[#0A171C] border border-gray-200 dark:border-white/15 rounded-2xl p-5 sm:p-6 max-w-3xl w-full shadow-2xl space-y-4 max-h-[90vh] flex flex-col text-xs text-gray-800 dark:text-gray-200 text-left">
+              <div className="flex items-center justify-between border-b border-gray-100 dark:border-white/10 pb-3">
+                <div className="flex items-center gap-3">
+                  <h4 className="text-sm sm:text-base font-bold text-gray-900 dark:text-white">
+                    Kết quả tải ảnh
+                  </h4>
+                  <span className="text-xs font-semibold text-emerald-700 dark:text-emerald-400">
+                    Thành công {batchSummary.filter((i) => i.status === 'success').length} ảnh
+                  </span>
+                  {batchSummary.some((i) => i.status === 'error') && (
+                    <span className="text-xs font-semibold text-red-600 dark:text-red-400">
+                      Thất bại {batchSummary.filter((i) => i.status === 'error').length} ảnh
+                    </span>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  onClick={handleCloseBatchSummary}
+                  className="p-1.5 rounded-lg text-gray-400 hover:text-gray-600 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-white/10 transition-colors cursor-pointer"
+                  aria-label="Đóng"
+                >
+                  <X size={18} weight="bold" />
+                </button>
+              </div>
+
+              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3 overflow-y-auto py-1">
+                {batchSummary.map((item) => {
+                  const isSuccess = item.status === 'success' && item.shot
+                  return (
+                    <div
+                      key={item.id}
+                      onClick={() => {
+                        if (isSuccess && item.shot) setPreviewShot(item.shot)
+                      }}
+                      className={`group rounded-xl border overflow-hidden flex flex-col justify-between bg-white dark:bg-black/30 transition-all ${
+                        isSuccess
+                          ? 'border-gray-200 dark:border-white/10 hover:border-[#007b8b] dark:hover:border-[#00c4de] cursor-pointer'
+                          : 'border-red-200 dark:border-red-900/50'
+                      }`}
+                    >
+                      <div className="relative h-28 bg-gray-50 dark:bg-white/[0.03] flex items-center justify-center p-1.5 overflow-hidden">
+                        <img
+                          src={item.previewUrl}
+                          alt={item.fileName}
+                          className={`w-full h-full object-contain ${
+                            isSuccess ? 'transition-transform duration-200 group-hover:scale-105' : 'opacity-60'
+                          }`}
+                        />
+                        {isSuccess && item.shot && (
+                          <div className="absolute top-1.5 left-1.5 pointer-events-none">
+                            <span
+                              className={`px-1.5 py-0.5 rounded text-[9px] font-bold text-white ${
+                                item.shot.role === 'ANCHOR' ? 'bg-blue-600' : 'bg-purple-600'
+                              }`}
+                            >
+                              {item.shot.role === 'ANCHOR' ? 'Mẫu chuẩn' : 'Biến thể'}
+                            </span>
+                          </div>
+                        )}
+                      </div>
+
+                      <div className="p-2 border-t border-gray-100 dark:border-white/5 bg-gray-50/50 dark:bg-white/[0.02] space-y-0.5">
+                        <div className="text-[11px] font-medium text-gray-800 dark:text-gray-200 truncate">
+                          {item.fileName}
+                        </div>
+                        <div
+                          className={`text-[10px] font-semibold truncate ${
+                            isSuccess
+                              ? 'text-emerald-700 dark:text-emerald-400'
+                              : 'text-red-600 dark:text-red-400'
+                          }`}
+                        >
+                          {isSuccess ? 'Thành công' : item.errorMessage || 'Thất bại'}
+                        </div>
+                      </div>
+                    </div>
+                  )
+                })}
+              </div>
+
+              <div className="flex justify-end pt-2 border-t border-gray-100 dark:border-white/10">
+                <button
+                  type="button"
+                  onClick={handleCloseBatchSummary}
+                  className="px-5 py-2 rounded-xl bg-[#007b8b] hover:bg-[#00606d] text-white font-bold cursor-pointer transition-colors"
+                >
+                  Đóng
+                </button>
+              </div>
+            </div>
+          </div>
+        </ModalPortal>
+      )}
+
+      {/* Add support shot modal (2-step wizard) */}
       {isAdmin && isAddShotOpen && (
         <ModalPortal>
           <div
@@ -335,7 +645,11 @@ export const CatalogSupportShotsSection: React.FC<CatalogSupportShotsSectionProp
               if (e.target === e.currentTarget) handleCloseAddShot()
             }}
           >
-            <div className="bg-white dark:bg-[#0A171C] border border-gray-200 dark:border-white/15 rounded-2xl p-5 sm:p-6 max-w-2xl w-full shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto text-xs text-gray-800 dark:text-gray-200 text-left">
+            <div
+              className={`bg-white dark:bg-[#0A171C] border border-gray-200 dark:border-white/15 rounded-2xl p-5 sm:p-6 w-full shadow-2xl space-y-4 max-h-[90vh] flex flex-col text-xs text-gray-800 dark:text-gray-200 text-left ${
+                addStep === 'configure' ? 'max-w-4xl' : 'max-w-3xl'
+              }`}
+            >
               <div className="flex items-center justify-between border-b border-gray-100 dark:border-white/10 pb-3">
                 <h4 className="text-sm sm:text-base font-bold text-gray-900 dark:text-white">
                   Thêm ảnh mẫu mới
@@ -351,197 +665,386 @@ export const CatalogSupportShotsSection: React.FC<CatalogSupportShotsSectionProp
                 </button>
               </div>
 
-          <input
-            type="file"
-            ref={shotFileInputRef}
-            onChange={handleShotFileChange}
-            accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
-            className="hidden"
-          />
+              <input
+                type="file"
+                multiple
+                ref={shotFileInputRef}
+                onChange={handleShotFileChange}
+                accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
+                className="hidden"
+              />
 
-          <div className="grid grid-cols-1 md:grid-cols-12 gap-4">
-            <div className="md:col-span-6 space-y-2.5">
-              <div className="flex p-1 rounded-xl bg-gray-100 dark:bg-white/5 border border-gray-200 dark:border-white/10">
-                <button
-                  type="button"
-                  onClick={() => setShotShowUrlInput(false)}
-                  className={`flex-1 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                    !shotShowUrlInput
-                      ? 'bg-white dark:bg-[#007b8b] text-gray-900 dark:text-white shadow-xs'
-                      : 'text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white'
-                  }`}
-                >
-                  Tải tệp từ máy
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setShotShowUrlInput(true)}
-                  className={`flex-1 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                    shotShowUrlInput
-                      ? 'bg-white dark:bg-[#007b8b] text-gray-900 dark:text-white shadow-xs'
-                      : 'text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white'
-                  }`}
-                >
-                  Đường dẫn URL
-                </button>
-              </div>
+              {addStep === 'select' ? (
+                <>
+                  <div className="flex p-1 rounded-xl bg-gray-100 dark:bg-white/5 border border-gray-200 dark:border-white/10">
+                    <button
+                      type="button"
+                      onClick={() => setShotSourceTab('file')}
+                      className={`flex-1 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                        shotSourceTab === 'file'
+                          ? 'bg-white dark:bg-[#007b8b] text-gray-900 dark:text-white shadow-xs'
+                          : 'text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white'
+                      }`}
+                    >
+                      Tải tệp từ máy
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setShotSourceTab('url')}
+                      className={`flex-1 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                        shotSourceTab === 'url'
+                          ? 'bg-white dark:bg-[#007b8b] text-gray-900 dark:text-white shadow-xs'
+                          : 'text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white'
+                      }`}
+                    >
+                      Đường dẫn URL
+                    </button>
+                  </div>
 
-              {!shotShowUrlInput ? (
-                shotImagePreview ? (
-                  <div
-                    onDragEnter={handleShotDragOver}
-                    onDragOver={handleShotDragOver}
-                    onDragLeave={handleShotDragLeave}
-                    onDrop={handleShotDrop}
-                    className={`rounded-xl border p-3 flex flex-col items-center justify-center gap-3 transition-colors ${
-                      isDraggingOver
-                        ? 'border-[#007b8b] bg-[#007b8b]/10 dark:border-[#00c4de] dark:bg-[#00c4de]/10'
-                        : 'border-gray-200 dark:border-white/10 bg-white dark:bg-black/30'
-                    }`}
-                  >
-                    <div className="relative rounded-lg overflow-hidden bg-gray-50 dark:bg-black/40 border border-gray-200 dark:border-white/10 max-h-44 flex items-center justify-center p-1">
-                      <img
-                        src={shotImagePreview}
-                        alt="Ảnh xem trước"
-                        className="max-h-40 w-auto object-contain rounded"
-                      />
-                    </div>
-                    <div className="flex items-center gap-2 w-full">
-                      <button
-                        type="button"
-                        onClick={() => shotFileInputRef.current?.click()}
-                        className="flex-1 px-3 py-1.5 rounded-lg border border-gray-300 dark:border-white/15 bg-white dark:bg-white/5 hover:bg-gray-100 dark:hover:bg-white/10 text-[11px] font-semibold text-gray-800 dark:text-gray-200 transition-colors cursor-pointer text-center"
-                      >
-                        Đổi ảnh khác
-                      </button>
-                      <button
-                        type="button"
-                        onClick={handleClearShotImage}
-                        className="px-3 py-1.5 rounded-lg border border-red-200 dark:border-red-800/60 bg-red-50 dark:bg-red-950/30 hover:bg-red-100 dark:hover:bg-red-900/40 text-[11px] font-semibold text-red-600 dark:text-red-400 transition-colors cursor-pointer"
-                      >
-                        Gỡ ảnh
-                      </button>
-                    </div>
+                  <div className="flex-1 overflow-y-auto space-y-3 py-1">
+                    {shotSourceTab === 'file' ? (
+                      <>
+                        <div
+                          onClick={() => shotFileInputRef.current?.click()}
+                          onDragEnter={handleShotDragOver}
+                          onDragOver={handleShotDragOver}
+                          onDragLeave={handleShotDragLeave}
+                          onDrop={handleShotDrop}
+                          className={`border-2 border-dashed rounded-xl py-10 px-6 flex flex-col items-center justify-center text-center cursor-pointer transition-all ${
+                            isDraggingOver
+                              ? 'border-[#007b8b] dark:border-[#00c4de] bg-[#007b8b]/10 dark:bg-[#00c4de]/10 scale-[1.01]'
+                              : 'border-gray-300 dark:border-white/20 hover:border-[#007b8b] dark:hover:border-[#00c4de] bg-white dark:bg-white/[0.02] hover:bg-[#007b8b]/5 dark:hover:bg-[#00c4de]/5'
+                          }`}
+                        >
+                          <span className="text-sm font-bold text-gray-800 dark:text-gray-200">
+                            {isDraggingOver
+                              ? 'Thả ảnh vào đây để chọn'
+                              : 'Kéo thả ảnh hoặc nhấn để chọn tệp'}
+                          </span>
+                          <span className="text-xs text-gray-500 dark:text-gray-400 mt-1">
+                            Hỗ trợ JPG, PNG, WEBP tối đa {remainingSlots} ảnh
+                          </span>
+                        </div>
+
+                        {stagedItems.some((item) => item.sourceType === 'file') && (
+                          <div className="space-y-1.5">
+                            <div className="flex items-center justify-between text-[11px] font-semibold text-gray-600 dark:text-gray-400">
+                              <span>
+                                Đã chọn{' '}
+                                {stagedItems.filter((item) => item.sourceType === 'file').length}{' '}
+                                tệp
+                              </span>
+                              <button
+                                type="button"
+                                onClick={handleClearAddModalState}
+                                className="text-red-600 dark:text-red-400 hover:underline cursor-pointer"
+                              >
+                                Xóa tất cả
+                              </button>
+                            </div>
+                            <div className="max-h-40 overflow-y-auto divide-y divide-gray-100 dark:divide-white/10 rounded-xl border border-gray-200 dark:border-white/10 bg-gray-50/50 dark:bg-black/20">
+                              {stagedItems
+                                .filter((item) => item.sourceType === 'file')
+                                .map((item) => (
+                                  <div
+                                    key={item.id}
+                                    className="flex items-center justify-between px-3 py-2 gap-3"
+                                  >
+                                    <span className="truncate text-xs text-gray-800 dark:text-gray-200">
+                                      {item.label}
+                                    </span>
+                                    <button
+                                      type="button"
+                                      onClick={() => handleRemoveStagedItem(item.id)}
+                                      className="p-1 rounded text-gray-400 hover:text-red-600 dark:hover:text-red-400 transition-colors cursor-pointer shrink-0"
+                                      aria-label="Gỡ tệp"
+                                    >
+                                      <X size={14} weight="bold" />
+                                    </button>
+                                  </div>
+                                ))}
+                            </div>
+                          </div>
+                        )}
+                      </>
+                    ) : (
+                      <div className="space-y-2.5">
+                        <div className="space-y-2 max-h-60 overflow-y-auto pr-0.5">
+                          {urlInputs.map((val, idx) => (
+                            <div key={idx} className="flex items-center gap-2">
+                              <input
+                                type="url"
+                                value={val}
+                                onChange={(e) => {
+                                  const nextVal = e.target.value
+                                  setUrlInputs((prev) =>
+                                    prev.map((item, i) => (i === idx ? nextVal : item))
+                                  )
+                                }}
+                                placeholder="https://..."
+                                className="flex-1 px-3 py-2.5 bg-white dark:bg-black/30 border border-gray-300 dark:border-white/15 rounded-xl text-xs text-gray-900 dark:text-white outline-none focus:border-[#007b8b] dark:focus:border-[#00c4de] transition-colors"
+                              />
+                              {urlInputs.length > 1 && (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setUrlInputs((prev) => prev.filter((_, i) => i !== idx))
+                                  }
+                                  className="p-2 rounded-xl border border-gray-200 dark:border-white/15 text-gray-400 hover:text-red-600 dark:hover:text-red-400 hover:bg-gray-50 dark:hover:bg-white/5 transition-colors cursor-pointer"
+                                  aria-label="Xóa đường dẫn"
+                                >
+                                  <X size={14} weight="bold" />
+                                </button>
+                              )}
+                            </div>
+                          ))}
+                        </div>
+
+                        <button
+                          type="button"
+                          disabled={
+                            stagedItems.filter((i) => i.sourceType === 'file').length +
+                              urlInputs.length >=
+                            remainingSlots
+                          }
+                          onClick={() => setUrlInputs((prev) => [...prev, ''])}
+                          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-gray-200 dark:border-white/15 bg-white dark:bg-white/5 hover:bg-gray-50 dark:hover:bg-white/10 text-xs font-semibold text-[#007b8b] dark:text-[#00c4de] transition-colors cursor-pointer disabled:opacity-50"
+                        >
+                          <Plus size={14} weight="bold" />
+                          <span>Thêm đường dẫn</span>
+                        </button>
+                      </div>
+                    )}
                   </div>
-                ) : (
-                  <div
-                    onClick={() => shotFileInputRef.current?.click()}
-                    onDragEnter={handleShotDragOver}
-                    onDragOver={handleShotDragOver}
-                    onDragLeave={handleShotDragLeave}
-                    onDrop={handleShotDrop}
-                    className={`border-2 border-dashed rounded-xl p-6 flex flex-col items-center justify-center text-center cursor-pointer transition-all ${
-                      isDraggingOver
-                        ? 'border-[#007b8b] dark:border-[#00c4de] bg-[#007b8b]/10 dark:bg-[#00c4de]/10 scale-[1.01]'
-                        : 'border-gray-300 dark:border-white/20 hover:border-[#007b8b] dark:hover:border-[#00c4de] bg-white dark:bg-white/[0.02] hover:bg-[#007b8b]/5 dark:hover:bg-[#00c4de]/5'
-                    }`}
-                  >
-                    <span className="text-xs font-bold text-gray-800 dark:text-gray-200">
-                      {isDraggingOver ? 'Thả ảnh vào đây để tải lên' : 'Kéo thả ảnh hoặc nhấn để chọn tệp'}
-                    </span>
-                    <span className="text-[11px] text-gray-500 dark:text-gray-400 mt-1">
-                      Hỗ trợ JPG, PNG, WEBP tối đa 50MB
-                    </span>
+
+                  <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-gray-100 dark:border-white/10">
+                    <button
+                      type="button"
+                      onClick={handleCloseAddShot}
+                      className="px-4 py-2 rounded-xl bg-gray-100 dark:bg-white/10 hover:bg-gray-200 dark:hover:bg-white/15 text-gray-700 dark:text-gray-300 font-semibold cursor-pointer transition-colors"
+                    >
+                      Hủy
+                    </button>
+                    <button
+                      type="button"
+                      disabled={
+                        !stagedItems.some((i) => i.sourceType === 'file') &&
+                        !urlInputs.some((u) => u.trim().length > 0)
+                      }
+                      onClick={handleNextStep}
+                      className="px-5 py-2 rounded-xl bg-[#007b8b] hover:bg-[#00606d] text-white font-bold cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                    >
+                      Tiếp theo
+                    </button>
                   </div>
-                )
+                </>
               ) : (
-                <div className="space-y-1.5">
-                  <label className="text-[11px] font-bold text-gray-700 dark:text-gray-300 block">
-                    Đường dẫn URL ảnh trực tiếp
-                  </label>
-                  <input
-                    type="url"
-                    value={shotImageUrl}
-                    onChange={(e) => {
-                      setShotImageUrl(e.target.value)
-                      if (shotImageFile) handleClearShotImage()
-                    }}
-                    placeholder="https://..."
-                    className="w-full px-3 py-2 bg-white dark:bg-black/30 border border-gray-300 dark:border-white/15 rounded-xl text-xs text-gray-900 dark:text-white outline-none focus:border-[#007b8b] dark:focus:border-[#00c4de] transition-colors"
-                  />
-                  <p className="text-[10px] text-gray-400 dark:text-gray-500">
-                    Nhập đường dẫn trực tiếp đến tệp ảnh của biển báo
-                  </p>
-                </div>
+                <>
+                  <div className="grid grid-cols-1 md:grid-cols-12 gap-5 flex-1 overflow-y-auto py-1">
+                    {/* Left: loaded image thumbnails */}
+                    <div className="md:col-span-7 space-y-2">
+                      <div className="text-[11px] font-semibold text-gray-600 dark:text-gray-400">
+                        Bấm vào từng ảnh để cài đặt
+                      </div>
+                      <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 max-h-[340px] overflow-y-auto pr-1">
+                        {stagedItems.map((item) => {
+                          const isSelected = activeStagedItem?.id === item.id
+                          return (
+                            <div
+                              key={item.id}
+                              onClick={() => setActiveStagedId(item.id)}
+                              className={`relative rounded-xl border overflow-hidden cursor-pointer bg-white dark:bg-black/30 transition-all ${
+                                isSelected
+                                  ? 'border-[#007b8b] ring-2 ring-[#007b8b]/20 dark:border-[#00c4de] dark:ring-[#00c4de]/25'
+                                  : 'border-gray-200 dark:border-white/10 hover:border-gray-300 dark:hover:border-white/25'
+                              }`}
+                            >
+                              <div className="relative h-24 bg-gray-50 dark:bg-white/[0.03] flex items-center justify-center p-1.5">
+                                {item.loadError ? (
+                                  <span className="text-[11px] text-red-500 text-center px-2">
+                                    Không tải được ảnh
+                                  </span>
+                                ) : (
+                                  <img
+                                    src={item.previewUrl}
+                                    alt={item.label}
+                                    onError={() => updateStagedItem(item.id, { loadError: true })}
+                                    className="w-full h-full object-contain rounded"
+                                  />
+                                )}
+                                <div className="absolute top-1.5 left-1.5 pointer-events-none">
+                                  <span
+                                    className={`px-1.5 py-0.5 rounded text-[9px] font-bold text-white ${
+                                      item.role === 'ANCHOR' ? 'bg-blue-600' : 'bg-purple-600'
+                                    }`}
+                                  >
+                                    {item.role === 'ANCHOR' ? 'Mẫu chuẩn' : 'Biến thể'}
+                                  </span>
+                                </div>
+                                {item.isPinned && (
+                                  <div className="absolute bottom-1.5 left-1.5 pointer-events-none">
+                                    <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-amber-500 text-white">
+                                      Đã ghim
+                                    </span>
+                                  </div>
+                                )}
+                                {!isShotSubmitting && (
+                                  <button
+                                    type="button"
+                                    onClick={(e) => {
+                                      e.stopPropagation()
+                                      handleRemoveStagedItem(item.id)
+                                    }}
+                                    className="absolute top-1 right-1 p-0.5 rounded-full bg-black/60 hover:bg-black/80 text-white transition-colors cursor-pointer"
+                                    aria-label="Gỡ ảnh"
+                                  >
+                                    <X size={11} weight="bold" />
+                                  </button>
+                                )}
+                              </div>
+                            </div>
+                          )
+                        })}
+                      </div>
+                    </div>
+
+                    {/* Right: settings for selected image */}
+                    <div className="md:col-span-5 flex flex-col gap-3">
+                      {activeStagedItem && (
+                        <>
+                          <div className="rounded-xl border border-gray-200 dark:border-white/10 bg-gray-50 dark:bg-black/30 h-40 flex items-center justify-center p-2 overflow-hidden">
+                            {activeStagedItem.loadError ? (
+                              <span className="text-xs text-red-500">Không tải được ảnh</span>
+                            ) : (
+                              <img
+                                src={activeStagedItem.previewUrl}
+                                alt={activeStagedItem.label}
+                                className="max-h-36 w-auto max-w-full object-contain rounded"
+                              />
+                            )}
+                          </div>
+
+                          <div className="space-y-1.5">
+                            <label className="text-[11px] font-bold text-gray-700 dark:text-gray-300 block">
+                              Phân loại vai trò
+                            </label>
+                            <div className="grid grid-cols-2 gap-2">
+                              <button
+                                type="button"
+                                disabled={isShotSubmitting}
+                                onClick={() =>
+                                  updateStagedItem(activeStagedItem.id, { role: 'MEDOID' })
+                                }
+                                className={`py-2.5 px-3 rounded-xl border text-center transition-all cursor-pointer disabled:opacity-50 ${
+                                  activeStagedItem.role === 'MEDOID'
+                                    ? 'border-[#007b8b] bg-[#007b8b]/10 text-[#007b8b] dark:border-[#00c4de] dark:bg-[#00c4de]/15 dark:text-[#00c4de] font-bold shadow-2xs'
+                                    : 'border-gray-200 dark:border-white/10 bg-white dark:bg-black/20 text-gray-700 dark:text-gray-300 hover:border-gray-300'
+                                }`}
+                              >
+                                <div className="text-xs">Biến thể</div>
+                              </button>
+
+                              <button
+                                type="button"
+                                disabled={isShotSubmitting}
+                                onClick={() =>
+                                  updateStagedItem(activeStagedItem.id, { role: 'ANCHOR' })
+                                }
+                                className={`py-2.5 px-3 rounded-xl border text-center transition-all cursor-pointer disabled:opacity-50 ${
+                                  activeStagedItem.role === 'ANCHOR'
+                                    ? 'border-[#007b8b] bg-[#007b8b]/10 text-[#007b8b] dark:border-[#00c4de] dark:bg-[#00c4de]/15 dark:text-[#00c4de] font-bold shadow-2xs'
+                                    : 'border-gray-200 dark:border-white/10 bg-white dark:bg-black/20 text-gray-700 dark:text-gray-300 hover:border-gray-300'
+                                }`}
+                              >
+                                <div className="text-xs">Mẫu chuẩn</div>
+                              </button>
+                            </div>
+                          </div>
+
+                          <label
+                            htmlFor="pinShotCheckbox"
+                            className="flex items-center gap-3 p-3 rounded-xl border border-gray-200 dark:border-white/10 bg-white dark:bg-white/[0.02] hover:bg-gray-100/60 dark:hover:bg-white/[0.04] transition-colors cursor-pointer select-none"
+                          >
+                            <input
+                              type="checkbox"
+                              id="pinShotCheckbox"
+                              disabled={isShotSubmitting}
+                              checked={activeStagedItem.isPinned}
+                              onChange={(e) =>
+                                updateStagedItem(activeStagedItem.id, {
+                                  isPinned: e.target.checked,
+                                })
+                              }
+                              className="w-4 h-4 rounded border-gray-300 text-[#007b8b] focus:ring-[#007b8b] cursor-pointer"
+                            />
+                            <span className="text-xs font-semibold text-gray-800 dark:text-gray-200">
+                              Ghim cố định ảnh mẫu
+                            </span>
+                          </label>
+                        </>
+                      )}
+                    </div>
+                  </div>
+
+                  {uploadProgress && (
+                    <div className="space-y-1.5 pt-1">
+                      <div className="flex items-center justify-between text-[11px] font-semibold text-gray-700 dark:text-gray-300">
+                        <span>
+                          Đang tải lên {uploadProgress.completed} trên {uploadProgress.total} ảnh
+                        </span>
+                        <span>
+                          {Math.round((uploadProgress.completed / uploadProgress.total) * 100)}%
+                        </span>
+                      </div>
+                      <div className="h-2 w-full rounded-full bg-gray-200 dark:bg-white/10 overflow-hidden">
+                        <div
+                          className="h-full rounded-full bg-[#007b8b] dark:bg-[#00c4de] transition-all duration-200"
+                          style={{
+                            width: `${Math.round(
+                              (uploadProgress.completed / uploadProgress.total) * 100
+                            )}%`,
+                          }}
+                        />
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="flex items-center justify-between gap-2.5 pt-3 border-t border-gray-100 dark:border-white/10">
+                    <button
+                      type="button"
+                      disabled={isShotSubmitting}
+                      onClick={() => setAddStep('select')}
+                      className="px-4 py-2 rounded-xl border border-gray-200 dark:border-white/15 bg-white dark:bg-white/5 hover:bg-gray-50 dark:hover:bg-white/10 text-gray-700 dark:text-gray-300 font-semibold cursor-pointer transition-colors disabled:opacity-50"
+                    >
+                      Quay lại
+                    </button>
+
+                    <div className="flex items-center gap-2.5">
+                      <button
+                        type="button"
+                        disabled={isShotSubmitting}
+                        onClick={handleCloseAddShot}
+                        className="px-4 py-2 rounded-xl bg-gray-100 dark:bg-white/10 hover:bg-gray-200 dark:hover:bg-white/15 text-gray-700 dark:text-gray-300 font-semibold cursor-pointer transition-colors disabled:opacity-50"
+                      >
+                        Hủy
+                      </button>
+                      <button
+                        type="button"
+                        disabled={isShotSubmitting || stagedItems.length === 0}
+                        onClick={handleSaveStagedShots}
+                        className="px-5 py-2 rounded-xl bg-[#007b8b] hover:bg-[#00606d] text-white font-bold cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-1.5 shadow-xs transition-colors"
+                      >
+                        {isShotSubmitting && <CircleNotch size={14} className="animate-spin" />}
+                        <span>
+                          {stagedItems.length > 1
+                            ? `Lưu ${stagedItems.length} ảnh`
+                            : 'Lưu ảnh'}
+                        </span>
+                      </button>
+                    </div>
+                  </div>
+                </>
               )}
-            </div>
-
-            <div className="md:col-span-6 flex flex-col justify-between gap-3">
-              <div className="space-y-3">
-                <div className="space-y-1.5">
-                  <label className="text-[11px] font-bold text-gray-700 dark:text-gray-300 block">
-                    Phân loại vai trò
-                  </label>
-                  <div className="grid grid-cols-2 gap-2">
-                    <button
-                      type="button"
-                      onClick={() => setShotRole('MEDOID')}
-                      className={`py-2.5 px-3 rounded-xl border text-center transition-all cursor-pointer ${
-                        shotRole === 'MEDOID'
-                          ? 'border-[#007b8b] bg-[#007b8b]/10 text-[#007b8b] dark:border-[#00c4de] dark:bg-[#00c4de]/15 dark:text-[#00c4de] font-bold shadow-2xs'
-                          : 'border-gray-200 dark:border-white/10 bg-white dark:bg-black/20 text-gray-700 dark:text-gray-300 hover:border-gray-300'
-                      }`}
-                    >
-                      <div className="text-xs">Biến thể</div>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => setShotRole('ANCHOR')}
-                      className={`py-2.5 px-3 rounded-xl border text-center transition-all cursor-pointer ${
-                        shotRole === 'ANCHOR'
-                          ? 'border-[#007b8b] bg-[#007b8b]/10 text-[#007b8b] dark:border-[#00c4de] dark:bg-[#00c4de]/15 dark:text-[#00c4de] font-bold shadow-2xs'
-                          : 'border-gray-200 dark:border-white/10 bg-white dark:bg-black/20 text-gray-700 dark:text-gray-300 hover:border-gray-300'
-                      }`}
-                    >
-                      <div className="text-xs">Mẫu chuẩn</div>
-                    </button>
-                  </div>
-                </div>
-
-                <label
-                  htmlFor="pinShotCheckbox"
-                  className="flex items-center gap-3 p-3 rounded-xl border border-gray-200 dark:border-white/10 bg-white dark:bg-white/[0.02] hover:bg-gray-100/60 dark:hover:bg-white/[0.04] transition-colors cursor-pointer select-none"
-                >
-                  <input
-                    type="checkbox"
-                    id="pinShotCheckbox"
-                    checked={shotIsPinned}
-                    onChange={(e) => setShotIsPinned(e.target.checked)}
-                    className="w-4 h-4 rounded border-gray-300 text-[#007b8b] focus:ring-[#007b8b] cursor-pointer"
-                  />
-                  <div className="flex flex-col">
-                    <span className="text-xs font-semibold text-gray-800 dark:text-gray-200">
-                      Ghim cố định ảnh mẫu
-                    </span>
-                    <span className="text-[10px] text-gray-400 dark:text-gray-500">
-                      Tránh bị thuật toán tự động thay thế
-                    </span>
-                  </div>
-                </label>
-              </div>
-
-              <div className="flex items-center justify-end gap-2.5 pt-2">
-                <button
-                  type="button"
-                  disabled={isShotSubmitting}
-                  onClick={handleCloseAddShot}
-                  className="px-4 py-2 rounded-xl bg-gray-100 dark:bg-white/10 hover:bg-gray-200 dark:hover:bg-white/15 text-gray-700 dark:text-gray-300 font-semibold cursor-pointer transition-colors"
-                >
-                  Hủy
-                </button>
-                <button
-                  type="button"
-                  disabled={isShotSubmitting || (!shotImageFile && !shotImageUrl.trim())}
-                  onClick={handleSaveShot}
-                  className="px-5 py-2 rounded-xl bg-[#007b8b] hover:bg-[#00606d] text-white font-bold cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-1.5 shadow-xs transition-colors"
-                >
-                  {isShotSubmitting && <CircleNotch size={14} className="animate-spin" />}
-                  <span>Thêm ảnh</span>
-                </button>
-              </div>
-            </div>
-          </div>
             </div>
           </div>
         </ModalPortal>
