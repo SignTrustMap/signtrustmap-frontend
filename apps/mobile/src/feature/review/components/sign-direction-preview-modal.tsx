@@ -45,10 +45,7 @@ export function resolveReviewSignDirection(sources: {
 
   const noteDirection = extractDirectionFromNote(detailsSub?.note ?? rawSub?.note);
   const rawNumeric =
-    detailsLoc?.direction ??
-    sources.claim?.trafficDirection ??
-    rawLoc?.direction ??
-    noteDirection;
+    detailsLoc?.direction ?? sources.claim?.trafficDirection ?? rawLoc?.direction ?? noteDirection;
 
   const numericHeading =
     rawNumeric != null && Number.isFinite(Number(rawNumeric)) ? Number(rawNumeric) : undefined;
@@ -57,7 +54,9 @@ export function resolveReviewSignDirection(sources: {
   const normalizedDegrees = normalizeBearingDegrees(resolvedDegrees);
   const cardinalDirection =
     rawCardinal ??
-    (normalizedDegrees !== undefined ? degreesToCardinalDirection(normalizedDegrees) ?? null : null);
+    (normalizedDegrees !== undefined
+      ? (degreesToCardinalDirection(normalizedDegrees) ?? null)
+      : null);
 
   return {
     directionDegrees: normalizedDegrees,
@@ -116,12 +115,12 @@ export function SignDirectionPreviewModal({
     displayDegrees !== undefined ? getCardinalDirectionLabel(displayDegrees) : null;
   const resolvedCardinal =
     normalizeCardinalDirection(cardinalDirection) ??
-    (displayDegrees !== undefined ? degreesToCardinalDirection(displayDegrees) ?? null : null);
+    (displayDegrees !== undefined ? (degreesToCardinalDirection(displayDegrees) ?? null) : null);
 
   const summaryText =
     displayDegrees !== undefined && directionLabel
       ? `${displayDegrees}° (${directionLabel}${resolvedCardinal ? ` · ${resolvedCardinal}` : ''})`
-      : 'Surveyor chưa chọn hướng biển báo';
+      : 'Chưa chọn hướng biển báo';
 
   return (
     <Modal animationType="fade" onRequestClose={onClose} transparent visible={visible}>
@@ -131,12 +130,7 @@ export function SignDirectionPreviewModal({
           onPress={onClose}
           style={styles.backdrop}
         />
-        <View
-          style={[
-            styles.card,
-            { backgroundColor: theme.surface, borderColor: theme.border },
-          ]}
-        >
+        <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border }]}>
           {/* Header */}
           <View style={[styles.header, { borderBottomColor: theme.border }]}>
             <View style={styles.headerLeft}>
@@ -169,15 +163,16 @@ export function SignDirectionPreviewModal({
             style={[
               styles.directionSummaryBox,
               {
-                backgroundColor:
-                  displayDegrees !== undefined ? '#E0F2FE' : theme.backgroundElement,
+                backgroundColor: displayDegrees !== undefined ? '#E0F2FE' : theme.backgroundElement,
                 borderColor: displayDegrees !== undefined ? '#7DD3FC' : theme.border,
               },
             ]}
           >
             <MaterialCommunityIcons
               color={displayDegrees !== undefined ? '#0284C7' : theme.placeholder}
-              name={displayDegrees !== undefined ? 'navigation-variant-outline' : 'compass-off-outline'}
+              name={
+                displayDegrees !== undefined ? 'navigation-variant-outline' : 'compass-off-outline'
+              }
               size={18}
             />
             <Text
@@ -239,7 +234,11 @@ export function SignDirectionPreviewModal({
               </View>
             ) : (
               <View style={styles.emptyMapState} testID="sign-direction-no-coords">
-                <MaterialCommunityIcons color={theme.placeholder} name="map-marker-off-outline" size={28} />
+                <MaterialCommunityIcons
+                  color={theme.placeholder}
+                  name="map-marker-off-outline"
+                  size={28}
+                />
                 <Text style={[styles.emptyMapText, { color: theme.placeholder }]}>
                   Chưa có tọa độ GPS để hiển thị bản đồ hướng biển báo.
                 </Text>
