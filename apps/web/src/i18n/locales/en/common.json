@@ -48,7 +48,7 @@
     "title_capabilities": "Capabilities",
     "wallet_balance": "Wallet Balance",
     "trust_score": "Trust Score",
-    "profile_security": "Account Profile",
+    "profile_security": "My Account",
     "sign_out": "Sign Out",
     "desc_driver": "Route planning, direction-aware navigation & tasks",
     "desc_map": "Inspect signs and flow bearings",
@@ -168,7 +168,7 @@
     }
   },
   "profile": {
-    "modal_title": "Account Profile",
+    "modal_title": "My Account",
     "hero_badge": "SignTrustMap Verified Contributor",
     "credits_balance": "Credits Balance",
     "trust_score": "Trust Score",

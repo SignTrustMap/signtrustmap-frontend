@@ -1289,7 +1289,7 @@
     "signs_verified": "Biển đã lên bản đồ",
     "portal_operations": "Vận hành",
     "profile_avatar_type_error": "Vui lòng chọn file ảnh JPEG, PNG, WebP, GIF, HEIC hoặc HEIF",
-    "profile_avatar_size_error": "Kích thước ảnh không được vượt quá 5MB",
+    "profile_avatar_size_error": "Kích thước ảnh không được vượt quá 20MB",
     "profile_copied": "Đã sao chép",
     "profile_phone_invalid": "Số điện thoại không hợp lệ. Vui lòng nhập số điện thoại gồm 10 chữ số (Ví dụ: 0912 345 678).",
     "profile_name_required": "Họ tên không được để trống",

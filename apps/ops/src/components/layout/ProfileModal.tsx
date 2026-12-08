@@ -88,7 +88,7 @@ export function ProfileModal({ isOpen, onClose }: ProfileModalProps) {
       return
     }
 
-    if (file.size > 5 * 1024 * 1024) {
+    if (file.size > 20 * 1024 * 1024) {
       toast.error(t('ops:core.profile_avatar_size_error'))
       return
     }

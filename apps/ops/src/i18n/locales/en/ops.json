@@ -1275,7 +1275,7 @@
     "signs_verified": "Signs Verified",
     "portal_operations": "Operations",
     "profile_avatar_type_error": "Please select a JPEG, PNG, WebP, GIF, HEIC, or HEIF image file",
-    "profile_avatar_size_error": "Image size must not exceed 5MB",
+    "profile_avatar_size_error": "Image size must not exceed 20MB",
     "profile_copied": "Copied",
     "profile_phone_invalid": "Invalid phone number. Please enter a 10-digit phone number (e.g., 0912 345 678).",
     "profile_name_required": "Full name cannot be empty",

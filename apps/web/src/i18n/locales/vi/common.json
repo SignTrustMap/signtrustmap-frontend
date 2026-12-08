@@ -48,7 +48,7 @@
     "title_capabilities": "Chức năng",
     "wallet_balance": "Số dư ví",
     "trust_score": "Điểm tin cậy",
-    "profile_security": "Hồ sơ Tài khoản",
+    "profile_security": "Tài khoản của tôi",
     "sign_out": "Đăng xuất",
     "desc_driver": "Xem lộ trình và cảnh báo biển báo theo chiều đi",
     "desc_map": "Tra cứu vị trí và hướng biển báo trên bản đồ",
@@ -168,7 +168,7 @@
     }
   },
   "profile": {
-    "modal_title": "Hồ sơ Tài khoản",
+    "modal_title": "Tài khoản của tôi",
     "hero_badge": "Đóng góp viên đã xác thực SignTrustMap",
     "credits_balance": "Số dư Credits",
     "trust_score": "Điểm tin cậy",
