@@ -1,4 +1,5 @@
 import { useState, useMemo } from 'react'
+import { useTranslation } from 'react-i18next'
 import { ModalPortal } from '@/components/common/ModalPortal'
 import { Pagination } from '@/components/common/Pagination'
 import type {
@@ -18,6 +19,7 @@ interface PreviewShotState {
   versionTag: string
   role: string
   statusText: string
+  statusType: 'new' | 'replaced' | 'kept'
 }
 
 function ShotThumbnail({
@@ -35,6 +37,7 @@ function ShotThumbnail({
   muted?: boolean
   onClick: () => void
 }) {
+  const { t } = useTranslation()
   const [imgFailed, setImgFailed] = useState(false)
 
   return (
@@ -48,7 +51,7 @@ function ShotThumbnail({
       <div className="aspect-square w-full flex items-center justify-center bg-neutral-100 dark:bg-black/40 overflow-hidden">
         {imgFailed || !shot.image_url ? (
           <span className="text-[10px] font-mono text-gray-400 px-2 text-center">
-            Lỗi ảnh
+            {t('ops:aiops_life.image_error')}
           </span>
         ) : (
           <img
@@ -79,6 +82,7 @@ export function SupportSetDiffPanel({
   data,
   loading,
 }: SupportSetDiffPanelProps) {
+  const { t } = useTranslation()
   const [onlyChanged, setOnlyChanged] = useState(true)
   const [searchQuery, setSearchQuery] = useState('')
   const [currentPage, setCurrentPage] = useState(1)
@@ -134,7 +138,7 @@ export function SupportSetDiffPanel({
     return (
       <div className="p-12 rounded-xl border border-[#E8E4E3] dark:border-white/10 bg-white dark:bg-[#0A171C] text-center">
         <div className="p-8 rounded-lg border border-dashed border-gray-200 dark:border-white/10 text-xs font-mono text-gray-400">
-          {!data ? 'Không có dữ liệu' : 'Không có thay đổi Support Set'}
+          {!data ? t('ops:aiops_life.no_data') : t('ops:aiops_life.no_support_set_changes')}
         </div>
       </div>
     )
@@ -146,7 +150,7 @@ export function SupportSetDiffPanel({
       <div className="p-4 rounded-xl border border-[#E8E4E3] dark:border-white/10 bg-white dark:bg-[#0A171C] flex flex-col lg:flex-row lg:items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2 text-xs font-mono">
           <span className="font-bold text-gray-900 dark:text-white">
-            {data.affected_classes_count} class được cập nhật
+            {t('ops:aiops_life.updated_classes_count', { count: data.affected_classes_count })}
           </span>
           <span className="text-gray-400">·</span>
           <span className="text-gray-500 dark:text-gray-400">
@@ -165,7 +169,7 @@ export function SupportSetDiffPanel({
                   : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white'
               }`}
             >
-              Chỉ thay đổi
+              {t('ops:aiops_life.only_changed')}
             </button>
             <button
               type="button"
@@ -176,7 +180,7 @@ export function SupportSetDiffPanel({
                   : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white'
               }`}
             >
-              Tất cả
+              {t('ops:aiops_life.filter_all')}
             </button>
           </div>
 
@@ -187,7 +191,7 @@ export function SupportSetDiffPanel({
               setSearchQuery(e.target.value)
               setCurrentPage(1)
             }}
-            placeholder="Tìm mã hoặc tên biển..."
+            placeholder={t('ops:aiops_life.search_sign_placeholder')}
             className="w-full sm:w-64 px-3 py-1.5 rounded-lg border border-gray-200 dark:border-white/10 bg-gray-50/50 dark:bg-[#061115] text-xs text-gray-900 dark:text-white placeholder:text-gray-400 focus:outline-none focus:border-[#007b8b]"
           />
         </div>
@@ -196,7 +200,7 @@ export function SupportSetDiffPanel({
       {/* Classes List */}
       {filteredClasses.length === 0 ? (
         <div className="p-10 rounded-xl border border-[#E8E4E3] dark:border-white/10 bg-white dark:bg-[#0A171C] text-center text-xs font-mono text-gray-400">
-          Không tìm thấy class phù hợp
+          {t('ops:aiops_life.no_matching_classes')}
         </div>
       ) : (
         <div className="space-y-4">
@@ -236,17 +240,17 @@ export function SupportSetDiffPanel({
                   <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-mono">
                     {cls.new_verified_count > 0 && (
                       <span className="px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 font-bold">
-                        {cls.new_verified_count} verified
+                        {t('ops:aiops_life.verified_count_badge', { count: cls.new_verified_count })}
                       </span>
                     )}
                     {addedCount > 0 && (
                       <span className="px-2 py-0.5 rounded bg-[#007b8b]/10 text-[#007b8b] dark:text-[#00c4de] border border-[#007b8b]/20 font-bold">
-                        +{addedCount} mới
+                        {t('ops:aiops_life.added_count_badge', { count: addedCount })}
                       </span>
                     )}
                     {replacedCount > 0 && (
                       <span className="px-2 py-0.5 rounded bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20 font-bold">
-                        -{replacedCount} thay
+                        {t('ops:aiops_life.replaced_count_badge', { count: replacedCount })}
                       </span>
                     )}
                   </div>
@@ -256,7 +260,7 @@ export function SupportSetDiffPanel({
                   <div className="space-y-2">
                     <div className="flex items-center justify-between text-xs font-mono">
                       <span className="font-bold text-gray-600 dark:text-gray-300">
-                        Trước · {data.compare_to_version_tag}
+                        {t('ops:aiops_life.before_version', { version: data.compare_to_version_tag })}
                       </span>
                       <span className="text-gray-400">
                         {visibleBefore.length} / {cls.before_shots.length}
@@ -266,18 +270,21 @@ export function SupportSetDiffPanel({
                     {visibleBefore.length === 0 ? (
                       <div className="p-6 rounded-lg border border-dashed border-gray-200 dark:border-white/10 text-center text-xs font-mono text-gray-400">
                         {cls.before_shots.length === 0
-                          ? 'Class mới chưa có ảnh ở phiên bản trước'
-                          : 'Không có ảnh thay thế'}
+                          ? t('ops:aiops_life.new_class_no_prev_images')
+                          : t('ops:aiops_life.no_replaced_images')}
                       </div>
                     ) : (
                       <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
                         {visibleBefore.map((shot, idx) => {
                           const isReplaced = !afterKeys.has(shot.s3_key)
+                          const statusText = isReplaced
+                            ? t('ops:aiops_life.shot_replaced')
+                            : t('ops:aiops_life.shot_kept')
                           return (
                             <ShotThumbnail
                               key={`before-${shot.s3_key}-${idx}`}
                               shot={shot}
-                              badgeText={isReplaced ? 'Đã thay' : 'Giữ nguyên'}
+                              badgeText={statusText}
                               badgeClass={
                                 isReplaced
                                   ? 'bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/25'
@@ -296,7 +303,8 @@ export function SupportSetDiffPanel({
                                   className: cls.class_name,
                                   versionTag: data.compare_to_version_tag,
                                   role: shot.role,
-                                  statusText: isReplaced ? 'Đã thay' : 'Giữ nguyên',
+                                  statusText,
+                                  statusType: isReplaced ? 'replaced' : 'kept',
                                 })
                               }
                             />
@@ -309,7 +317,7 @@ export function SupportSetDiffPanel({
                   <div className="space-y-2">
                     <div className="flex items-center justify-between text-xs font-mono">
                       <span className="font-bold text-gray-900 dark:text-white">
-                        Sau · {data.version_tag}
+                        {t('ops:aiops_life.after_version', { version: data.version_tag })}
                       </span>
                       <span className="text-gray-400">
                         {visibleAfter.length} / {cls.after_shots.length}
@@ -318,7 +326,7 @@ export function SupportSetDiffPanel({
 
                     {visibleAfter.length === 0 ? (
                       <div className="p-6 rounded-lg border border-dashed border-gray-200 dark:border-white/10 text-center text-xs font-mono text-gray-400">
-                        Không có ảnh mới
+                        {t('ops:aiops_life.no_new_images')}
                       </div>
                     ) : (
                       <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
@@ -326,10 +334,10 @@ export function SupportSetDiffPanel({
                           const isNew = !beforeKeys.has(shot.s3_key)
                           const isVerified = shot.source === 'verified_candidate'
                           const badgeText = isNew
-                            ? 'Ảnh mới'
+                            ? t('ops:aiops_life.shot_new')
                             : isVerified
-                            ? 'Verified'
-                            : 'Giữ nguyên'
+                            ? t('ops:aiops_life.source_verified')
+                            : t('ops:aiops_life.shot_kept')
 
                           return (
                             <ShotThumbnail
@@ -356,6 +364,7 @@ export function SupportSetDiffPanel({
                                   versionTag: data.version_tag,
                                   role: shot.role,
                                   statusText: badgeText,
+                                  statusType: isNew ? 'new' : 'kept',
                                 })
                               }
                             />
@@ -384,7 +393,7 @@ export function SupportSetDiffPanel({
               setCurrentPage(1)
             }}
             pageSizeOptions={[6, 12, 24]}
-            itemLabel="class"
+            itemLabel={t('ops:aiops_life.item_label_class')}
           />
         </div>
       )}
@@ -413,7 +422,7 @@ export function SupportSetDiffPanel({
                 </div>
                 <button
                   type="button"
-                  aria-label="Close"
+                  aria-label={t('ops:aiops_life.close')}
                   onClick={() => setPreviewShot(null)}
                   className="w-7 h-7 shrink-0 rounded-lg text-base font-bold text-gray-400 hover:text-gray-800 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-white/10 flex items-center justify-center transition-colors cursor-pointer"
                 >
@@ -431,24 +440,24 @@ export function SupportSetDiffPanel({
 
               <div className="px-4 py-3 border-t border-gray-200 dark:border-white/10 grid grid-cols-3 gap-2 text-xs font-mono">
                 <div className="min-w-0">
-                  <span className="text-[10px] text-gray-400 uppercase block">Version</span>
+                  <span className="text-[10px] text-gray-400 uppercase block">{t('ops:aiops_life.col_version')}</span>
                   <span className="font-bold text-gray-900 dark:text-white truncate block" title={previewShot.versionTag}>
                     {previewShot.versionTag}
                   </span>
                 </div>
                 <div>
-                  <span className="text-[10px] text-gray-400 uppercase block">Vai trò</span>
+                  <span className="text-[10px] text-gray-400 uppercase block">{t('ops:aiops_life.col_role')}</span>
                   <span className="font-bold text-gray-900 dark:text-white">
                     {previewShot.role}
                   </span>
                 </div>
                 <div>
-                  <span className="text-[10px] text-gray-400 uppercase block">Trạng thái</span>
+                  <span className="text-[10px] text-gray-400 uppercase block">{t('ops:aiops_life.col_status')}</span>
                   <span
                     className={`font-bold ${
-                      previewShot.statusText === 'Ảnh mới'
+                      previewShot.statusType === 'new'
                         ? 'text-emerald-600 dark:text-emerald-400'
-                        : previewShot.statusText === 'Đã thay'
+                        : previewShot.statusType === 'replaced'
                         ? 'text-rose-600 dark:text-rose-400'
                         : 'text-gray-900 dark:text-white'
                     }`}

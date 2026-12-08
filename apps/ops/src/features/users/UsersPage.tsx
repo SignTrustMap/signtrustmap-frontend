@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from 'react'
 import { useSearchParams, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
+import type { TFunction } from 'i18next'
 import { useToast } from '@/context/ToastContext'
 import PageHeader from '@/components/common/PageHeader'
 import { DataFilterBar } from '@/components/common/DataFilterBar'
@@ -23,45 +24,46 @@ import {
   type BanWaveResponse,
 } from '@/api/services/user.service'
 
-const ROLE_LABELS: Record<string, string> = {
-  ADMIN: 'Admin',
-  STAFF: 'Staff',
-  REVIEWER: 'Reviewer',
-  SURVEYOR: 'Surveyor',
-  DRIVER: 'Driver',
+const ROLE_LABEL_KEYS: Record<string, string> = {
+  ADMIN: 'ops:mgmt_i18n.role_admin',
+  STAFF: 'ops:mgmt_i18n.role_staff',
+  REVIEWER: 'ops:mgmt_i18n.role_reviewer',
+  SURVEYOR: 'ops:mgmt_i18n.role_surveyor',
+  DRIVER: 'ops:mgmt_i18n.role_driver',
 }
 
-function formatRoleName(code: string): string {
+function formatRoleName(code: string, t: TFunction): string {
   const upper = (code || '').toUpperCase()
-  return ROLE_LABELS[upper] || code
+  const key = ROLE_LABEL_KEYS[upper]
+  return key ? t(key) : code
 }
 
-function formatShortDate(dateStr?: string | null): string {
+function formatShortDate(dateStr: string | null | undefined, locale: string): string {
   if (!dateStr) return '—'
   const d = new Date(dateStr)
   if (isNaN(d.getTime())) return dateStr
-  return d.toLocaleDateString('vi-VN', {
+  return d.toLocaleDateString(locale, {
     day: '2-digit',
     month: '2-digit',
     year: 'numeric',
   })
 }
 
-function getStatusMeta(status: string) {
+function getStatusMeta(status: string, t: TFunction) {
   switch (status?.toUpperCase()) {
     case 'ACTIVE':
       return {
-        label: 'Hoạt động',
+        label: t('ops:mgmt_i18n.user_status_active'),
         textColor: 'text-emerald-700 dark:text-emerald-400 font-medium',
       }
     case 'SUSPENDED':
       return {
-        label: 'Tạm khóa',
+        label: t('ops:mgmt_i18n.user_status_suspended'),
         textColor: 'text-amber-700 dark:text-amber-400 font-medium',
       }
     case 'BANNED':
       return {
-        label: 'Đã khóa',
+        label: t('ops:mgmt_i18n.user_status_banned'),
         textColor: 'text-red-700 dark:text-red-400 font-medium',
       }
     default:
@@ -118,7 +120,8 @@ function UserAvatar({
 }
 
 export default function UsersPage() {
-  const { t } = useTranslation(['ops', 'common'])
+  const { t, i18n } = useTranslation(['ops', 'common'])
+  const locale = i18n.language?.startsWith('en') ? 'en-US' : 'vi-VN'
   const toast = useToast()
   const [searchParams, setSearchParams] = useSearchParams()
   const navigate = useNavigate()
@@ -162,12 +165,16 @@ export default function UsersPage() {
   const [isBanWaveModalOpen, setIsBanWaveModalOpen] = useState(false)
   const [isBanWavePreviewing, setIsBanWavePreviewing] = useState(false)
   const [banWavePreview, setBanWavePreview] = useState<BanWaveResponse | null>(null)
-  const [banWaveReason, setBanWaveReason] = useState('Điểm uy tín dưới ngưỡng cho phép')
+  const [banWaveReason, setBanWaveReason] = useState(() =>
+    t('ops:mgmt_i18n.default_low_reliability_reason')
+  )
   const [isBanWaveExecuting, setIsBanWaveExecuting] = useState(false)
 
   // Single User Ban Modal State
   const [banTargetUser, setBanTargetUser] = useState<LowReliabilityUserItem | null>(null)
-  const [singleBanReason, setSingleBanReason] = useState('Điểm uy tín dưới ngưỡng cho phép')
+  const [singleBanReason, setSingleBanReason] = useState(() =>
+    t('ops:mgmt_i18n.default_low_reliability_reason')
+  )
   const [isSingleBanning, setIsSingleBanning] = useState(false)
 
   // Debounce search input by 300ms
@@ -243,13 +250,13 @@ export default function UsersPage() {
       }
 
       console.error('Failed to load users from API:', err)
-      toast.error(err?.message || 'Không thể tải danh sách người dùng từ máy chủ')
+      toast.error(err?.message || t('ops:mgmt_i18n.users_load_error'))
       setUsers([])
       setTotalCount(0)
     } finally {
       setIsLoading(false)
     }
-  }, [currentPage, pageSize, debouncedSearch, roleFilter, statusFilter, sortOption, toast])
+  }, [currentPage, pageSize, debouncedSearch, roleFilter, statusFilter, sortOption, t, toast])
 
   useEffect(() => {
     fetchUsers()
@@ -273,13 +280,13 @@ export default function UsersPage() {
         setLowTotalCount(0)
       }
     } catch (err: any) {
-      toast.error(err?.message || 'Không thể tải danh sách tài khoản uy tín thấp')
+      toast.error(err?.message || t('ops:mgmt_i18n.low_rel_load_error'))
       setLowUsers([])
       setLowTotalCount(0)
     } finally {
       setIsLowLoading(false)
     }
-  }, [thresholdInput, minReviewsInput, lowCurrentPage, lowPageSize, toast])
+  }, [thresholdInput, minReviewsInput, lowCurrentPage, lowPageSize, t, toast])
 
   useEffect(() => {
     if (activeTab === 'low_reliability') {
@@ -291,7 +298,7 @@ export default function UsersPage() {
     setIsBanWaveModalOpen(true)
     setIsBanWavePreviewing(true)
     setBanWavePreview(null)
-    setBanWaveReason('Điểm uy tín dưới ngưỡng cho phép')
+    setBanWaveReason(t('ops:mgmt_i18n.default_low_reliability_reason'))
     try {
       const res = await userService.executeBanWave({
         reliabilityThreshold: thresholdInput,
@@ -300,7 +307,7 @@ export default function UsersPage() {
       })
       setBanWavePreview(res)
     } catch (err: any) {
-      toast.error(err?.message || 'Không thể kiểm tra trước danh sách khóa hàng loạt')
+      toast.error(err?.message || t('ops:mgmt_i18n.ban_wave_preview_error'))
     } finally {
       setIsBanWavePreviewing(false)
     }
@@ -313,15 +320,15 @@ export default function UsersPage() {
       const res = await userService.executeBanWave({
         reliabilityThreshold: thresholdInput,
         minReviews: minReviewsInput,
-        reason: banWaveReason.trim() || 'Điểm uy tín dưới ngưỡng cho phép',
+        reason: banWaveReason.trim() || t('ops:mgmt_i18n.default_low_reliability_reason'),
         dryRun: false,
       })
-      toast.success(`Đã khóa ${res.bannedCount} tài khoản thành công`)
+      toast.success(t('ops:mgmt_i18n.ban_wave_success', { count: res.bannedCount }))
       setIsBanWaveModalOpen(false)
       fetchLowUsers()
       fetchUsers()
     } catch (err: any) {
-      toast.error(err?.message || 'Không thể thực hiện khóa hàng loạt')
+      toast.error(err?.message || t('ops:mgmt_i18n.ban_wave_error'))
     } finally {
       setIsBanWaveExecuting(false)
     }
@@ -333,14 +340,18 @@ export default function UsersPage() {
     try {
       await userService.updateStatus(banTargetUser.id, {
         status: 'BANNED',
-        reason: singleBanReason.trim() || 'Điểm uy tín dưới ngưỡng cho phép',
+        reason: singleBanReason.trim() || t('ops:mgmt_i18n.default_low_reliability_reason'),
       })
-      toast.success(`Đã khóa tài khoản ${banTargetUser.fullName || banTargetUser.email}`)
+      toast.success(
+        t('ops:mgmt_i18n.ban_single_success', {
+          name: banTargetUser.fullName || banTargetUser.email,
+        })
+      )
       setBanTargetUser(null)
       fetchLowUsers()
       fetchUsers()
     } catch (err: any) {
-      toast.error(err?.message || 'Không thể khóa tài khoản này')
+      toast.error(err?.message || t('ops:mgmt_i18n.ban_single_error'))
     } finally {
       setIsSingleBanning(false)
     }
@@ -350,7 +361,7 @@ export default function UsersPage() {
     <div className="p-6 sm:p-8 max-w-7xl mx-auto space-y-6 w-full animate-in fade-in duration-200">
       {/* ─── PAGE HEADER ──────────────────────────────────────────────── */}
       <PageHeader
-        title={t('users.title', 'Quản lý người dùng')}
+        title={t('users.title')}
         actions={
           <button
             type="button"
@@ -365,7 +376,7 @@ export default function UsersPage() {
             className="inline-flex items-center gap-2 px-3.5 py-2 text-xs sm:text-sm font-semibold text-gray-700 dark:text-gray-300 bg-white dark:bg-[#071317] border border-[#E8E4E3] dark:border-white/10 hover:bg-gray-50 dark:hover:bg-white/5 rounded-xl transition-all cursor-pointer disabled:opacity-50"
           >
             <ArrowsClockwise size={16} className={(activeTab === 'all' ? isLoading : isLowLoading) ? 'animate-spin' : ''} />
-            <span>{t('common.refresh', 'Làm mới')}</span>
+            <span>{t('ops:mgmt_i18n.refresh')}</span>
           </button>
         }
       />
@@ -380,7 +391,7 @@ export default function UsersPage() {
             : 'text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-white hover:bg-white/40 dark:hover:bg-white/5 border border-transparent'
             }`}
         >
-          <span>Danh sách người dùng</span>
+          <span>{t('ops:mgmt_i18n.tab_users_list')}</span>
         </button>
 
         <button
@@ -391,7 +402,7 @@ export default function UsersPage() {
             : 'text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-white hover:bg-white/40 dark:hover:bg-white/5 border border-transparent'
             }`}
         >
-          <span>Tài khoản uy tín thấp</span>
+          <span>{t('ops:mgmt_i18n.tab_low_reliability')}</span>
         </button>
       </div>
 
@@ -401,12 +412,12 @@ export default function UsersPage() {
           <DataFilterBar
             searchQuery={searchTerm}
             onSearchChange={setSearchTerm}
-            searchPlaceholder="Tìm theo tên hoặc email..."
+            searchPlaceholder={t('ops:mgmt_i18n.users_search_placeholder')}
             sortOptions={[
-              { id: 'createdAt_desc', label: 'Mới nhất' },
-              { id: 'createdAt_asc', label: 'Cũ nhất' },
-              { id: 'fullName_asc', label: 'Tên A–Z' },
-              { id: 'fullName_desc', label: 'Tên Z–A' },
+              { id: 'createdAt_desc', label: t('ops:mgmt_i18n.sort_newest') },
+              { id: 'createdAt_asc', label: t('ops:mgmt_i18n.sort_oldest') },
+              { id: 'fullName_asc', label: t('ops:mgmt_i18n.sort_name_asc') },
+              { id: 'fullName_desc', label: t('ops:mgmt_i18n.sort_name_desc') },
             ]}
             selectedSort={sortOption}
             onSelectSort={(val) => {
@@ -423,12 +434,12 @@ export default function UsersPage() {
               }}
               size="sm"
               options={[
-                { value: 'all', label: 'Tất cả vai trò' },
-                { value: 'ADMIN', label: 'Admin' },
-                { value: 'STAFF', label: 'Staff' },
-                { value: 'REVIEWER', label: 'Reviewer' },
-                { value: 'SURVEYOR', label: 'Surveyor' },
-                { value: 'DRIVER', label: 'Driver' },
+                { value: 'all', label: t('ops:mgmt_i18n.all_roles') },
+                { value: 'ADMIN', label: t('ops:mgmt_i18n.role_admin') },
+                { value: 'STAFF', label: t('ops:mgmt_i18n.role_staff') },
+                { value: 'REVIEWER', label: t('ops:mgmt_i18n.role_reviewer') },
+                { value: 'SURVEYOR', label: t('ops:mgmt_i18n.role_surveyor') },
+                { value: 'DRIVER', label: t('ops:mgmt_i18n.role_driver') },
               ]}
               className="w-full sm:w-44"
             />
@@ -442,10 +453,10 @@ export default function UsersPage() {
               }}
               size="sm"
               options={[
-                { value: 'ACTIVE', label: 'Hoạt động' },
-                { value: 'SUSPENDED', label: 'Tạm khóa' },
-                { value: 'BANNED', label: 'Đã khóa' },
-                { value: 'all', label: 'Tất cả trạng thái' },
+                { value: 'ACTIVE', label: t('ops:mgmt_i18n.user_status_active') },
+                { value: 'SUSPENDED', label: t('ops:mgmt_i18n.user_status_suspended') },
+                { value: 'BANNED', label: t('ops:mgmt_i18n.user_status_banned') },
+                { value: 'all', label: t('ops:mgmt_i18n.all_statuses') },
               ]}
               className="w-full sm:w-44"
             />
@@ -457,13 +468,13 @@ export default function UsersPage() {
               <table className="w-full text-left text-xs">
                 <thead className="bg-gray-50/80 dark:bg-white/5 text-gray-500 dark:text-gray-400 font-mono border-b border-gray-200 dark:border-white/10">
                   <tr>
-                    <th className="py-3 px-3 font-semibold w-14 text-center">Hình ảnh</th>
-                    <th className="py-3 px-4 font-semibold">Người dùng</th>
-                    <th className="py-3 px-4 font-semibold">Mã ID</th>
-                    <th className="py-3 px-4 font-semibold">Vai trò</th>
-                    <th className="py-3 px-4 font-semibold">Trạng thái</th>
-                    <th className="py-3 px-4 font-semibold">Ngày tham gia</th>
-                    <th className="py-3 px-4 font-semibold text-center">Chi tiết</th>
+                    <th className="py-3 px-3 font-semibold w-14 text-center">{t('ops:mgmt_i18n.col_avatar')}</th>
+                    <th className="py-3 px-4 font-semibold">{t('ops:mgmt_i18n.col_user')}</th>
+                    <th className="py-3 px-4 font-semibold">{t('ops:mgmt_i18n.col_user_id')}</th>
+                    <th className="py-3 px-4 font-semibold">{t('ops:mgmt_i18n.col_role')}</th>
+                    <th className="py-3 px-4 font-semibold">{t('ops:mgmt_i18n.col_status')}</th>
+                    <th className="py-3 px-4 font-semibold">{t('ops:mgmt_i18n.col_joined_date')}</th>
+                    <th className="py-3 px-4 font-semibold text-center">{t('ops:mgmt_i18n.col_details')}</th>
                   </tr>
                 </thead>
                 <tbody
@@ -476,7 +487,7 @@ export default function UsersPage() {
                       <td colSpan={7} className="py-12 text-center text-gray-400 font-medium">
                         <div className="inline-flex items-center gap-2 text-neutral-500">
                           <CircleNotch size={18} className="animate-spin text-[#007b8b] dark:text-[#00c4de]" />
-                          <span>Đang tải danh sách người dùng từ hệ thống...</span>
+                          <span>{t('ops:mgmt_i18n.loading_users_list')}</span>
                         </div>
                       </td>
                     </tr>
@@ -498,7 +509,7 @@ export default function UsersPage() {
                     />
                   ) : (
                     users.map((u) => {
-                      const statusMeta = getStatusMeta(u.status)
+                      const statusMeta = getStatusMeta(u.status, t)
 
                       return (
                         <tr
@@ -515,7 +526,7 @@ export default function UsersPage() {
                           <td className="py-3.5 px-4">
                             <div className="space-y-0.5">
                               <p className="font-semibold text-gray-900 dark:text-gray-100">
-                                {u.full_name || 'Chưa đặt tên'}
+                                {u.full_name || t('ops:mgmt_i18n.unnamed_user')}
                               </p>
                               <p className="text-[11px] text-gray-500 dark:text-gray-400 font-mono">
                                 {u.email}
@@ -543,7 +554,7 @@ export default function UsersPage() {
                                           : 'text-gray-700 dark:text-gray-300'
                                       }
                                     >
-                                      {formatRoleName(r)}
+                                      {formatRoleName(r, t)}
                                     </span>
                                   </span>
                                 )
@@ -560,7 +571,7 @@ export default function UsersPage() {
 
                           {/* 6. Ngày tham gia */}
                           <td className="py-3.5 px-4 text-gray-500 dark:text-gray-400 font-mono text-[11px] whitespace-nowrap">
-                            {formatShortDate(u.created_at)}
+                            {formatShortDate(u.created_at, locale)}
                           </td>
 
                           {/* 7. Nút xem chi tiết */}
@@ -573,7 +584,7 @@ export default function UsersPage() {
                               }}
                               className="px-3 py-1 rounded-lg text-xs font-semibold bg-gray-100 hover:bg-[#007b8b] hover:text-white dark:bg-white/10 dark:hover:bg-[#00c4de] dark:hover:text-black transition-all cursor-pointer"
                             >
-                              Chi tiết
+                              {t('ops:mgmt_i18n.details_btn')}
                             </button>
                           </td>
                         </tr>
@@ -607,7 +618,7 @@ export default function UsersPage() {
             <div className="flex flex-wrap items-center gap-4">
               <div className="flex items-center gap-2">
                 <span className="text-xs font-semibold text-gray-700 dark:text-gray-300 whitespace-nowrap">
-                  Ngưỡng uy tín
+                  {t('ops:mgmt_i18n.reliability_threshold')}
                 </span>
                 <input
                   type="number"
@@ -622,7 +633,7 @@ export default function UsersPage() {
 
               <div className="flex items-center gap-2">
                 <span className="text-xs font-semibold text-gray-700 dark:text-gray-300 whitespace-nowrap">
-                  Số bài đánh giá tối thiểu
+                  {t('ops:mgmt_i18n.min_reviews_label')}
                 </span>
                 <input
                   type="number"
@@ -642,7 +653,7 @@ export default function UsersPage() {
                 }}
                 className="px-4 py-1.5 text-xs font-semibold bg-gray-100 hover:bg-gray-200 dark:bg-white/10 dark:hover:bg-white/15 text-gray-800 dark:text-gray-200 rounded-lg transition-colors cursor-pointer disabled:opacity-50"
               >
-                Lọc dữ liệu
+                {t('ops:mgmt_i18n.filter_data_btn')}
               </button>
             </div>
 
@@ -651,7 +662,7 @@ export default function UsersPage() {
               onClick={handleOpenBanWave}
               className="px-4 py-2 text-xs font-bold bg-red-600 hover:bg-red-700 text-white rounded-xl shadow-xs transition-colors cursor-pointer"
             >
-              Khóa hàng loạt
+              {t('ops:mgmt_i18n.ban_wave_btn')}
             </button>
           </div>
 
@@ -661,13 +672,13 @@ export default function UsersPage() {
               <table className="w-full text-left text-xs">
                 <thead className="bg-gray-50/80 dark:bg-white/5 text-gray-500 dark:text-gray-400 font-mono border-b border-gray-200 dark:border-white/10">
                   <tr>
-                    <th className="py-3 px-4 font-semibold">Người dùng</th>
-                    <th className="py-3 px-4 font-semibold">Mã tài khoản</th>
-                    <th className="py-3 px-4 font-semibold">Điểm uy tín</th>
-                    <th className="py-3 px-4 font-semibold">Tổng bài đánh giá</th>
-                    <th className="py-3 px-4 font-semibold">Sai liên tiếp</th>
-                    <th className="py-3 px-4 font-semibold">Phân loại</th>
-                    <th className="py-3 px-4 font-semibold text-center">Thao tác</th>
+                    <th className="py-3 px-4 font-semibold">{t('ops:mgmt_i18n.col_user')}</th>
+                    <th className="py-3 px-4 font-semibold">{t('ops:mgmt_i18n.col_account_id')}</th>
+                    <th className="py-3 px-4 font-semibold">{t('ops:mgmt_i18n.col_reliability_score')}</th>
+                    <th className="py-3 px-4 font-semibold">{t('ops:mgmt_i18n.col_total_reviews')}</th>
+                    <th className="py-3 px-4 font-semibold">{t('ops:mgmt_i18n.col_consecutive_errors')}</th>
+                    <th className="py-3 px-4 font-semibold">{t('ops:mgmt_i18n.col_classification')}</th>
+                    <th className="py-3 px-4 font-semibold text-center">{t('ops:mgmt_i18n.col_actions')}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100 dark:divide-white/5">
@@ -676,7 +687,7 @@ export default function UsersPage() {
                       <td colSpan={7} className="py-12 text-center text-gray-400 font-medium">
                         <div className="inline-flex items-center gap-2 text-neutral-500">
                           <CircleNotch size={18} className="animate-spin text-[#007b8b] dark:text-[#00c4de]" />
-                          <span>Đang tải danh sách tài khoản uy tín thấp...</span>
+                          <span>{t('ops:mgmt_i18n.loading_low_rel_users')}</span>
                         </div>
                       </td>
                     </tr>
@@ -704,7 +715,7 @@ export default function UsersPage() {
                         <td className="py-3.5 px-4">
                           <div className="space-y-0.5">
                             <p className="font-semibold text-gray-900 dark:text-gray-100">
-                              {u.fullName || 'Chưa đặt tên'}
+                              {u.fullName || t('ops:mgmt_i18n.unnamed_user')}
                             </p>
                             <p className="text-[11px] text-gray-500 dark:text-gray-400 font-mono">
                               {u.email}
@@ -728,11 +739,11 @@ export default function UsersPage() {
                         <td className="py-3.5 px-4">
                           {u.isProvisional ? (
                             <span className="px-2 py-0.5 rounded text-[11px] bg-amber-50 dark:bg-amber-500/10 text-amber-700 dark:text-amber-300 font-medium">
-                              Tài khoản mới
+                              {t('ops:mgmt_i18n.provisional_account')}
                             </span>
                           ) : (
                             <span className="px-2 py-0.5 rounded text-[11px] bg-neutral-100 dark:bg-white/10 text-neutral-600 dark:text-neutral-300">
-                              Tài khoản bình thường
+                              {t('ops:mgmt_i18n.normal_account')}
                             </span>
                           )}
                         </td>
@@ -742,11 +753,11 @@ export default function UsersPage() {
                             onClick={(e) => {
                               e.stopPropagation()
                               setBanTargetUser(u)
-                              setSingleBanReason('Điểm uy tín dưới ngưỡng cho phép')
+                              setSingleBanReason(t('ops:mgmt_i18n.default_low_reliability_reason'))
                             }}
                             className="px-3 py-1 rounded-lg text-xs font-semibold text-red-600 hover:text-white hover:bg-red-600 dark:text-red-400 dark:hover:bg-red-600 dark:hover:text-white border border-red-200 dark:border-red-900/40 transition-colors cursor-pointer"
                           >
-                            Khóa tài khoản
+                            {t('ops:mgmt_i18n.ban_account_btn')}
                           </button>
                         </td>
                       </tr>
@@ -786,7 +797,7 @@ export default function UsersPage() {
             >
               <div className="flex items-center justify-between px-5 py-3.5 border-b border-gray-200 dark:border-white/10 bg-gray-50/60 dark:bg-white/[0.02] shrink-0">
                 <span className="font-bold text-sm text-gray-900 dark:text-white">
-                  Khóa tài khoản hàng loạt
+                  {t('ops:mgmt_i18n.ban_wave_modal_title')}
                 </span>
                 <button
                   type="button"
@@ -802,30 +813,33 @@ export default function UsersPage() {
                 {isBanWavePreviewing ? (
                   <div className="py-8 text-center text-gray-500">
                     <CircleNotch size={24} className="animate-spin mx-auto mb-2 text-[#007b8b] dark:text-[#00c4de]" />
-                    <p>Đang kiểm tra danh sách tài khoản cần khóa...</p>
+                    <p>{t('ops:mgmt_i18n.ban_wave_previewing')}</p>
                   </div>
                 ) : (
                   <>
                     <div className="p-3.5 rounded-xl border border-amber-200/80 dark:border-amber-500/20 bg-amber-50/50 dark:bg-amber-500/5 space-y-1">
                       <p className="font-semibold text-amber-900 dark:text-amber-200 text-xs">
-                        Có {banWavePreview?.matchedCount || 0} tài khoản có điểm uy tín dưới {thresholdInput}% sẽ bị khóa.
+                        {t('ops:mgmt_i18n.ban_wave_summary', {
+                          count: banWavePreview?.matchedCount || 0,
+                          threshold: thresholdInput,
+                        })}
                       </p>
                       <p className="text-[11px] text-amber-700/80 dark:text-amber-300/70">
-                        Thao tác này sẽ chuyển trạng thái của toàn bộ tài khoản đủ điều kiện sang Đã khóa và thu hồi quyền đánh giá.
+                        {t('ops:mgmt_i18n.ban_wave_warning_desc')}
                       </p>
                     </div>
 
                     {banWavePreview && banWavePreview.bannedUsers.length > 0 && (
                       <div className="space-y-1.5">
                         <span className="font-bold text-gray-900 dark:text-white">
-                          Danh sách tài khoản áp dụng
+                          {t('ops:mgmt_i18n.ban_wave_affected_list')}
                         </span>
                         <div className="max-h-48 overflow-y-auto rounded-xl border border-gray-200/80 dark:border-white/10 bg-gray-50/50 dark:bg-white/[0.02] divide-y divide-gray-200/60 dark:divide-white/5 p-2">
                           {banWavePreview.bannedUsers.map((u: any) => (
                             <div key={u.id} className="py-1.5 px-2 flex items-center justify-between">
                               <div>
                                 <span className="font-semibold text-gray-900 dark:text-white mr-2">
-                                  {u.fullName || 'Chưa đặt tên'}
+                                  {u.fullName || t('ops:mgmt_i18n.unnamed_user')}
                                 </span>
                                 <span className="font-mono text-gray-500 text-[11px]">
                                   {u.email}
@@ -842,13 +856,13 @@ export default function UsersPage() {
 
                     <div className="space-y-1.5">
                       <label className="block font-bold text-gray-900 dark:text-white">
-                        Lý do khóa tài khoản
+                        {t('ops:mgmt_i18n.ban_reason_label')}
                       </label>
                       <input
                         type="text"
                         value={banWaveReason}
                         onChange={(e) => setBanWaveReason(e.target.value)}
-                        placeholder="Nhập lý do khóa tài khoản..."
+                        placeholder={t('ops:mgmt_i18n.ban_reason_placeholder')}
                         className="w-full px-3 py-2 rounded-lg border border-gray-200 dark:border-white/15 bg-white dark:bg-white/5 text-xs text-gray-900 dark:text-white placeholder-gray-400 focus:outline-hidden focus:ring-1 focus:ring-[#007b8b]"
                       />
                     </div>
@@ -863,7 +877,7 @@ export default function UsersPage() {
                   onClick={() => setIsBanWaveModalOpen(false)}
                   className="px-4 py-2 rounded-xl border border-gray-200 dark:border-white/15 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-white/5 font-semibold transition-colors cursor-pointer disabled:opacity-50"
                 >
-                  Hủy bỏ
+                  {t('ops:mgmt_i18n.cancel')}
                 </button>
                 <button
                   type="button"
@@ -871,7 +885,7 @@ export default function UsersPage() {
                   onClick={handleConfirmBanWave}
                   className="px-5 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white font-semibold shadow-xs transition-colors cursor-pointer disabled:opacity-50"
                 >
-                  {isBanWaveExecuting ? 'Đang thực hiện...' : 'Xác nhận khóa'}
+                  {isBanWaveExecuting ? t('ops:mgmt_i18n.processing') : t('ops:mgmt_i18n.confirm_ban_btn')}
                 </button>
               </div>
             </div>
@@ -892,7 +906,7 @@ export default function UsersPage() {
             >
               <div className="flex items-center justify-between px-5 py-3.5 border-b border-gray-200 dark:border-white/10 bg-gray-50/60 dark:bg-white/[0.02] shrink-0">
                 <span className="font-bold text-sm text-gray-900 dark:text-white">
-                  Khóa tài khoản
+                  {t('ops:mgmt_i18n.ban_account_btn')}
                 </span>
                 <button
                   type="button"
@@ -906,12 +920,14 @@ export default function UsersPage() {
 
               <div className="p-5 space-y-4 text-xs">
                 <p>
-                  Bạn có chắc muốn khóa tài khoản <span className="font-bold text-gray-900 dark:text-white">{banTargetUser.fullName || banTargetUser.email}</span> không?
+                  {t('ops:mgmt_i18n.confirm_ban_single_msg', {
+                    name: banTargetUser.fullName || banTargetUser.email,
+                  })}
                 </p>
 
                 <div className="space-y-1.5">
                   <label className="block font-bold text-gray-900 dark:text-white">
-                    Lý do khóa tài khoản
+                    {t('ops:mgmt_i18n.ban_reason_label')}
                   </label>
                   <input
                     type="text"
@@ -929,7 +945,7 @@ export default function UsersPage() {
                   onClick={() => setBanTargetUser(null)}
                   className="px-4 py-2 rounded-xl border border-gray-200 dark:border-white/15 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-white/5 font-semibold transition-colors cursor-pointer disabled:opacity-50"
                 >
-                  Hủy bỏ
+                  {t('ops:mgmt_i18n.cancel')}
                 </button>
                 <button
                   type="button"
@@ -937,7 +953,7 @@ export default function UsersPage() {
                   onClick={handleConfirmSingleBan}
                   className="px-5 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white font-semibold shadow-xs transition-colors cursor-pointer disabled:opacity-50"
                 >
-                  {isSingleBanning ? 'Đang thực hiện...' : 'Xác nhận khóa'}
+                  {isSingleBanning ? t('ops:mgmt_i18n.processing') : t('ops:mgmt_i18n.confirm_ban_btn')}
                 </button>
               </div>
             </div>

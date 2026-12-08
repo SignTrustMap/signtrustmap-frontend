@@ -26,8 +26,7 @@ function formatUptime(seconds: number): string {
 type AiopsTabId = 'metrics' | 'models' | 'benchmark' | 'versions'
 
 export default function AiopsPage() {
-  const { t, i18n } = useTranslation('ops')
-  const isEn = i18n.language?.startsWith('en')
+  const { t } = useTranslation('ops')
 
   // Search Params for direct URL linking (?tab=versions hoặc ?tab=lifecycle)
   const [searchParams, setSearchParams] = useSearchParams()
@@ -171,7 +170,7 @@ export default function AiopsPage() {
               : 'text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-white hover:bg-white/40 dark:hover:bg-white/5 border border-transparent'
           }`}
         >
-          <span>{isEn ? 'Model Files' : 'Tệp mô hình'}</span>
+          <span>{t('ops:aiops_core.tab_models')}</span>
           {modelsData && (
             <span className="px-1.5 py-0.2 rounded text-[10px] font-mono font-bold bg-neutral-200/70 dark:bg-white/10 text-neutral-600 dark:text-neutral-300">
               {modelsData.total_detectors + modelsData.total_classifiers}
@@ -189,7 +188,7 @@ export default function AiopsPage() {
               : 'text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-white hover:bg-white/40 dark:hover:bg-white/5 border border-transparent'
           }`}
         >
-          <span>{isEn ? 'Benchmark' : 'Benchmark'}</span>
+          <span>{t('ops:aiops_core.tab_benchmark')}</span>
         </button>
 
         {/* Tab 4: Model Rebuild & Version Management */}
@@ -202,7 +201,7 @@ export default function AiopsPage() {
               : 'text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-white hover:bg-white/40 dark:hover:bg-white/5 border border-transparent'
           }`}
         >
-          <span>{isEn ? 'Model Versions' : 'Quản lý phiên bản'}</span>
+          <span>{t('ops:aiops_core.tab_versions')}</span>
         </button>
       </div>
 
@@ -210,8 +209,8 @@ export default function AiopsPage() {
       <ErrorBoundary
         key={activeTab}
         variant="card"
-        title="Module AI MLOps tạm thời gặp sự cố"
-        description="Đã xảy ra lỗi khi kết nối hoặc dựng dữ liệu từ AI Service (ai.signmap.site). Vui lòng thử lại tab này."
+        title={t('ops:aiops_core.error_boundary_title')}
+        description={t('ops:aiops_core.error_boundary_desc')}
       >
       {/* Tab 1: Live Hardware & AI Telemetry Stream */}
       {activeTab === 'metrics' && (

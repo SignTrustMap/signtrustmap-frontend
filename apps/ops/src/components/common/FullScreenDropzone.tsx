@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { ModalPortal } from './ModalPortal'
 
 interface FullScreenDropzoneProps {
@@ -16,8 +17,10 @@ function hasFileTransfer(e: DragEvent): boolean {
 export function FullScreenDropzone({
   enabled = true,
   onDropFiles,
-  label = 'Thả ảnh vào đây để tải lên',
+  label,
 }: FullScreenDropzoneProps) {
+  const { t } = useTranslation()
+  const displayLabel = label ?? t('ops:core.dropzone_label')
   const [isActive, setIsActive] = useState(false)
   const dragDepthRef = useRef(0)
   const onDropRef = useRef(onDropFiles)
@@ -91,7 +94,7 @@ export function FullScreenDropzone({
       <div className="fixed inset-0 z-[200] bg-black/45 backdrop-blur-xs flex items-center justify-center p-6 pointer-events-none animate-in fade-in duration-150">
         <div className="rounded-2xl border-2 border-dashed border-[#007b8b] dark:border-[#00c4de] bg-white/95 dark:bg-[#0A171C]/95 px-10 py-8 text-center shadow-2xl">
           <p className="text-sm sm:text-base font-bold text-[#007b8b] dark:text-[#00c4de]">
-            {label}
+            {displayLabel}
           </p>
         </div>
       </div>

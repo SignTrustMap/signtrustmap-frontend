@@ -1,4 +1,5 @@
 import { apiClient } from '../client'
+import i18n from '@/i18n'
 import { API_ENDPOINTS } from '../endpoints'
 import type {
   DirectionsRawResponse,
@@ -25,13 +26,13 @@ export const navigationService = {
         return response.modes
       }
       return [
-        { id: 'DRIVING', label: 'Ô tô' },
-        { id: 'BIKE', label: 'Xe máy' },
+        { id: 'DRIVING', label: i18n.t('ops:map_svc.vehicle_car') },
+        { id: 'BIKE', label: i18n.t('ops:map_svc.vehicle_motorcycle') },
       ]
     } catch {
       return [
-        { id: 'DRIVING', label: 'Ô tô' },
-        { id: 'BIKE', label: 'Xe máy' },
+        { id: 'DRIVING', label: i18n.t('ops:map_svc.vehicle_car') },
+        { id: 'BIKE', label: i18n.t('ops:map_svc.vehicle_motorcycle') },
       ]
     }
   },
@@ -61,7 +62,7 @@ export const navigationService = {
 
     const shortest = response?.shortestPath
     if (!shortest) {
-      throw new Error('Không thể tìm thấy tuyến đường phù hợp.')
+      throw new Error(i18n.t('ops:map_svc.route_not_found'))
     }
 
     const coordinates = shortest.geometry.map(

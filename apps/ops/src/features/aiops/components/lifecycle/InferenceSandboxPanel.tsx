@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
+import { useTranslation } from 'react-i18next'
 import { useToast } from '@/context/ToastContext'
 import { Image as ImageIcon } from '@phosphor-icons/react'
 import CustomSelect, { type OptionItem } from '@/components/common/CustomSelect'
@@ -29,6 +30,7 @@ export function InferenceSandboxPanel({
   versions,
   initialVersionId,
 }: InferenceSandboxPanelProps) {
+  const { t } = useTranslation()
   const toast = useToast()
   const fileInputRef = useRef<HTMLInputElement | null>(null)
 
@@ -134,7 +136,7 @@ export function InferenceSandboxPanel({
 
   const handleRunTest = async () => {
     if (!selectedFile) {
-      toast.error('Vui lòng chọn ảnh để kiểm thử')
+      toast.error(t('ops:aiops_life.sandbox_select_image_error'))
       return
     }
     setIsRunning(true)
@@ -152,15 +154,18 @@ export function InferenceSandboxPanel({
       setSelectedDetIdx(0)
       toast.success(
         res.detections_count > 0
-          ? `Phát hiện ${res.detections_count} biển báo trong ${res.inference_time_ms} ms`
-          : 'Đã chạy xong nhưng chưa phát hiện biển báo'
+          ? t('ops:aiops_life.sandbox_detected_toast', {
+              count: res.detections_count,
+              ms: res.inference_time_ms,
+            })
+          : t('ops:aiops_life.sandbox_no_detection_toast')
       )
       fetchHistory()
     } catch (err: any) {
       toast.error(
         err?.response?.data?.detail ||
           err?.message ||
-          'Không thể chạy kiểm thử nhận diện'
+          t('ops:aiops_life.sandbox_run_error')
       )
     } finally {
       setIsRunning(false)
@@ -187,10 +192,10 @@ export function InferenceSandboxPanel({
       if (activeResult?.test_id === testId) {
         setActiveResult(null)
       }
-      toast.success('Đã xoá kết quả kiểm thử')
+      toast.success(t('ops:aiops_life.sandbox_delete_success'))
     } catch (err: any) {
       toast.error(
-        err?.response?.data?.detail || err?.message || 'Không thể xoá bản ghi'
+        err?.response?.data?.detail || err?.message || t('ops:aiops_life.sandbox_delete_error')
       )
     } finally {
       setDeletingId(null)
@@ -199,15 +204,15 @@ export function InferenceSandboxPanel({
 
   const versionOptions: OptionItem[] = useMemo(() => {
     if (versions.length === 0) {
-      return [{ value: '', label: 'Đang Active' }]
+      return [{ value: '', label: t('ops:aiops_life.currently_active') }]
     }
     return [...versions]
       .sort((a, b) => Number(b.is_active) - Number(a.is_active) || b.id - a.id)
       .map((v) => ({
         value: String(v.id),
-        label: `${v.version_tag} · ${v.is_active ? 'Active' : 'Archived'}`,
+        label: `${v.version_tag} · ${v.is_active ? t('ops:aiops_life.status_active') : t('ops:aiops_life.status_archived')}`,
       }))
-  }, [versions])
+  }, [versions, t])
 
   const activeDetections = activeResult?.detections || []
   const focusedDetection = activeDetections[selectedDetIdx] || activeDetections[0] || null
@@ -221,13 +226,13 @@ export function InferenceSandboxPanel({
           {/* Version selector */}
           <div className="space-y-1.5">
             <label className="text-xs font-mono font-bold text-gray-700 dark:text-gray-300 block">
-              Phiên bản Classifier
+              {t('ops:aiops_life.sandbox_classifier_version')}
             </label>
             <CustomSelect
               options={versionOptions}
               value={selectedVersionId}
               onChange={(val) => setSelectedVersionId(String(val))}
-              placeholder="Chọn phiên bản"
+              placeholder={t('ops:aiops_life.sandbox_select_version_placeholder')}
               size="sm"
               direction="down"
               portal
@@ -243,7 +248,7 @@ export function InferenceSandboxPanel({
           />
           <div className="space-y-1.5">
             <label className="text-xs font-mono font-bold text-gray-700 dark:text-gray-300 block">
-              Ảnh kiểm thử
+              {t('ops:aiops_life.sandbox_test_image')}
             </label>
             <input
               ref={fileInputRef}
@@ -271,14 +276,14 @@ export function InferenceSandboxPanel({
                       onClick={() => fileInputRef.current?.click()}
                       className="text-[#007b8b] dark:text-[#00c4de] font-bold hover:underline cursor-pointer"
                     >
-                      Đổi ảnh
+                      {t('ops:aiops_life.sandbox_change_image')}
                     </button>
                     <button
                       type="button"
                       onClick={handleClearFile}
                       className="text-rose-600 dark:text-rose-400 font-bold hover:underline cursor-pointer"
                     >
-                      Xoá
+                      {t('ops:aiops_life.delete')}
                     </button>
                   </div>
                 </div>
@@ -308,7 +313,7 @@ export function InferenceSandboxPanel({
                 >
                   <ImageIcon size={15} className="text-gray-400 shrink-0" />
                   <span className="text-gray-500 dark:text-gray-400 truncate">
-                    Kéo thả, dán hoặc chọn ảnh kiểm thử
+                    {t('ops:aiops_life.sandbox_dropzone_hint')}
                   </span>
                 </button>
 
@@ -317,7 +322,7 @@ export function InferenceSandboxPanel({
                   onClick={() => fileInputRef.current?.click()}
                   className="px-3 py-1.5 rounded-lg bg-gray-100 hover:bg-[#007b8b]/10 dark:bg-white/10 dark:hover:bg-[#00c4de]/15 text-gray-700 hover:text-[#007b8b] dark:text-gray-200 dark:hover:text-[#00c4de] font-semibold transition-colors cursor-pointer shrink-0"
                 >
-                  Chọn ảnh
+                  {t('ops:aiops_life.sandbox_choose_image')}
                 </button>
               </div>
             )}
@@ -327,7 +332,7 @@ export function InferenceSandboxPanel({
           <div className="space-y-1.5">
             <div className="flex items-center justify-between text-xs font-mono">
               <label className="font-bold text-gray-700 dark:text-gray-300">
-                Ngưỡng phát hiện
+                {t('ops:aiops_life.sandbox_detect_threshold')}
               </label>
               <span className="px-2 py-0.5 rounded bg-gray-100 dark:bg-white/10 font-bold text-gray-900 dark:text-white">
                 {detectConf.toFixed(2)}
@@ -354,10 +359,10 @@ export function InferenceSandboxPanel({
             />
             <div className="space-y-0.5">
               <span className="text-xs font-mono font-bold text-gray-900 dark:text-white block">
-                Fallback toàn ảnh
+                {t('ops:aiops_life.sandbox_full_image_fallback')}
               </span>
               <span className="text-[11px] text-gray-500 dark:text-gray-400 block">
-                Phân loại toàn bộ ảnh khi Detector không thấy khung
+                {t('ops:aiops_life.sandbox_full_image_fallback_desc')}
               </span>
             </div>
           </label>
@@ -372,7 +377,7 @@ export function InferenceSandboxPanel({
             {isRunning && (
               <span className="w-3.5 h-3.5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
             )}
-            <span>{isRunning ? 'Đang nhận diện...' : 'Chạy nhận diện'}</span>
+            <span>{isRunning ? t('ops:aiops_life.sandbox_running') : t('ops:aiops_life.sandbox_run')}</span>
           </button>
         </div>
 
@@ -381,10 +386,10 @@ export function InferenceSandboxPanel({
           {!activeResult ? (
             <div className="flex-1 min-h-[260px] flex flex-col items-center justify-center text-center space-y-1.5">
               <div className="text-sm font-bold font-mono text-gray-700 dark:text-gray-200">
-                Chưa có kết quả
+                {t('ops:aiops_life.sandbox_no_result')}
               </div>
               <p className="text-xs text-gray-500 dark:text-gray-400">
-                Chọn hoặc dán ảnh để bắt đầu kiểm thử
+                {t('ops:aiops_life.sandbox_no_result_hint')}
               </p>
             </div>
           ) : (
@@ -406,15 +411,15 @@ export function InferenceSandboxPanel({
                           : 'bg-gray-100 dark:bg-white/10 text-gray-600 dark:text-gray-400 border-gray-200 dark:border-white/10'
                       }`}
                     >
-                      {activeResult.classifier_version?.is_active ? 'Active' : 'Archived'}
+                      {activeResult.classifier_version?.is_active ? t('ops:aiops_life.status_active') : t('ops:aiops_life.status_archived')}
                     </span>
                   </div>
                 </div>
 
                 <div className="flex items-center gap-3 text-[11px] font-mono text-gray-500 dark:text-gray-400">
-                  <span>Phát hiện: <strong className="text-gray-900 dark:text-white">{activeResult.detections_count}</strong></span>
-                  <span>Thời gian: <strong className="text-gray-900 dark:text-white">{activeResult.inference_time_ms} ms</strong></span>
-                  <span>Tổng class: <strong className="text-gray-900 dark:text-white">{activeResult.classifier_version?.total_classes ?? '-'}</strong></span>
+                  <span>{t('ops:aiops_life.sandbox_detections_label')} <strong className="text-gray-900 dark:text-white">{activeResult.detections_count}</strong></span>
+                  <span>{t('ops:aiops_life.sandbox_time_label')} <strong className="text-gray-900 dark:text-white">{activeResult.inference_time_ms} ms</strong></span>
+                  <span>{t('ops:aiops_life.sandbox_total_classes_label')} <strong className="text-gray-900 dark:text-white">{activeResult.classifier_version?.total_classes ?? '-'}</strong></span>
                 </div>
               </div>
 
@@ -462,7 +467,7 @@ export function InferenceSandboxPanel({
                                 : 'bg-[#007b8b] text-white'
                             }`}
                           >
-                            {isNew ? 'Mới · ' : ''}
+                            {isNew ? t('ops:aiops_life.new_badge_prefix') : ''}
                             {det.top1?.standard_code} · {confPct}%
                           </span>
                         </button>
@@ -475,10 +480,10 @@ export function InferenceSandboxPanel({
               {activeResult.status === 'NO_DETECTION' || activeDetections.length === 0 ? (
                 <div className="p-4 rounded-xl border border-amber-500/25 bg-amber-500/5 text-xs space-y-1">
                   <div className="font-mono font-bold text-amber-700 dark:text-amber-300">
-                    Không phát hiện biển báo nào
+                    {t('ops:aiops_life.sandbox_no_signs_detected')}
                   </div>
                   <p className="text-gray-600 dark:text-gray-300">
-                    Bạn có thể giảm ngưỡng Detect Confidence xuống thấp hơn hoặc bật Fallback toàn ảnh rồi chạy lại.
+                    {t('ops:aiops_life.sandbox_no_signs_hint')}
                   </p>
                 </div>
               ) : (
@@ -497,7 +502,7 @@ export function InferenceSandboxPanel({
                               : 'bg-gray-50 dark:bg-[#061115] text-gray-700 dark:text-gray-300 border-gray-200 dark:border-white/10'
                           }`}
                         >
-                          Biển #{idx + 1} · {det.top1?.standard_code}
+                          {t('ops:aiops_life.sandbox_sign_pill', { index: idx + 1 })} · {det.top1?.standard_code}
                         </button>
                       ))}
                     </div>
@@ -510,18 +515,18 @@ export function InferenceSandboxPanel({
                       <div className="p-3.5 rounded-xl border border-gray-200 dark:border-white/10 bg-gray-50/50 dark:bg-[#061115] space-y-2.5">
                         <div className="flex items-center justify-between gap-2">
                           <span className="text-[10px] font-mono uppercase font-bold text-gray-400">
-                            Kết quả Top-1
+                            {t('ops:aiops_life.sandbox_top1_result')}
                           </span>
                           <div className="flex items-center gap-1.5">
                             {focusedDetection.top1?.is_new_in_version && (
                               <span className="px-1.5 py-0.5 rounded text-[10px] font-mono font-bold bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/25">
-                                Class mới
+                                {t('ops:aiops_life.new_class_badge')}
                               </span>
                             )}
                             <span className="px-1.5 py-0.5 rounded text-[10px] font-mono font-bold bg-gray-200/70 dark:bg-white/10 text-gray-700 dark:text-gray-300">
                               {focusedDetection.source === 'full_image_fallback'
-                                ? 'Fallback toàn ảnh'
-                                : 'Detector'}
+                                ? t('ops:aiops_life.sandbox_full_image_fallback')
+                                : t('ops:aiops_life.source_detector')}
                             </span>
                           </div>
                         </div>
@@ -537,13 +542,13 @@ export function InferenceSandboxPanel({
 
                         <div className="grid grid-cols-2 gap-2 pt-2 border-t border-gray-200/70 dark:border-white/10 text-[11px] font-mono">
                           <div>
-                            <span className="text-gray-400 block">Classify Confidence</span>
+                            <span className="text-gray-400 block">{t('ops:aiops_life.sandbox_classify_conf')}</span>
                             <strong className="text-gray-900 dark:text-white">
                               {((focusedDetection.top1?.classify_confidence ?? focusedDetection.top1?.confidence ?? 0) * 100).toFixed(2)}%
                             </strong>
                           </div>
                           <div>
-                            <span className="text-gray-400 block">Detect Confidence</span>
+                            <span className="text-gray-400 block">{t('ops:aiops_life.sandbox_detect_conf')}</span>
                             <strong className="text-gray-900 dark:text-white">
                               {(focusedDetection.detect_confidence * 100).toFixed(1)}%
                             </strong>
@@ -561,7 +566,7 @@ export function InferenceSandboxPanel({
                       {/* Top-5 Table */}
                       <div className="p-3.5 rounded-xl border border-gray-200 dark:border-white/10 bg-gray-50/50 dark:bg-[#061115] space-y-2">
                         <span className="text-[10px] font-mono uppercase font-bold text-gray-400 block">
-                          Top-5 dự đoán gần nhất
+                          {t('ops:aiops_life.sandbox_top5_predictions')}
                         </span>
                         <div className="space-y-2">
                           {(focusedDetection.top5 || []).map((pred, pIdx) => {
@@ -578,7 +583,7 @@ export function InferenceSandboxPanel({
                                     </span>
                                     {pred.is_new_in_version && (
                                       <span className="px-1 py-0.2 rounded text-[9px] font-mono font-bold bg-amber-500/15 text-amber-600 dark:text-amber-400 shrink-0">
-                                        Mới
+                                        {t('ops:aiops_life.new_badge')}
                                       </span>
                                     )}
                                     <span className="text-gray-600 dark:text-gray-300 truncate">
@@ -616,7 +621,7 @@ export function InferenceSandboxPanel({
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2">
             <h4 className="text-sm font-bold font-mono text-gray-900 dark:text-white">
-              Lịch sử kiểm thử
+              {t('ops:aiops_life.sandbox_history_title')}
             </h4>
             {historyTotal > 0 && (
               <span className="text-xs font-mono text-gray-400">
@@ -633,7 +638,7 @@ export function InferenceSandboxPanel({
                 onChange={(e) => setFilterBySelectedVersion(e.target.checked)}
                 className="accent-[#007b8b] cursor-pointer"
               />
-              <span>Theo phiên bản đang chọn</span>
+              <span>{t('ops:aiops_life.sandbox_filter_by_selected_version')}</span>
             </label>
             <button
               type="button"
@@ -641,18 +646,18 @@ export function InferenceSandboxPanel({
               disabled={historyLoading}
               className="px-2.5 py-1 rounded-md border border-gray-200 dark:border-white/10 hover:bg-gray-50 dark:hover:bg-white/5 font-semibold text-gray-700 dark:text-gray-300 cursor-pointer disabled:opacity-50"
             >
-              Làm mới
+              {t('ops:aiops_life.refresh')}
             </button>
           </div>
         </div>
 
         {historyLoading ? (
           <div className="py-8 text-center text-xs font-mono text-gray-400">
-            Đang tải lịch sử...
+            {t('ops:aiops_life.sandbox_history_loading')}
           </div>
         ) : historyItems.length === 0 ? (
           <div className="py-8 text-center text-xs font-mono text-gray-400 border border-dashed border-gray-200 dark:border-white/10 rounded-lg">
-            Chưa có lượt kiểm thử nào được lưu
+            {t('ops:aiops_life.sandbox_history_empty')}
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
@@ -699,7 +704,10 @@ export function InferenceSandboxPanel({
                         </span>
                       )}
                       <span className="text-gray-400">
-                        {item.detections_count} biển · {item.inference_time_ms} ms
+                        {t('ops:aiops_life.sandbox_history_meta', {
+                          count: item.detections_count,
+                          ms: item.inference_time_ms,
+                        })}
                       </span>
                     </div>
                     <div className="flex items-center justify-between gap-2 text-[10px] font-mono text-gray-400">
@@ -710,7 +718,7 @@ export function InferenceSandboxPanel({
                         disabled={deletingId === item.test_id}
                         className="text-rose-600 dark:text-rose-400 font-bold hover:underline cursor-pointer disabled:opacity-50"
                       >
-                        {deletingId === item.test_id ? 'Đang xoá...' : 'Xoá'}
+                        {deletingId === item.test_id ? t('ops:aiops_life.deleting') : t('ops:aiops_life.delete')}
                       </button>
                     </div>
                   </div>

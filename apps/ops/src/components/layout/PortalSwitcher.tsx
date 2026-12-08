@@ -1,9 +1,11 @@
 import { useNavigate } from 'react-router-dom'
+import { useTranslation } from 'react-i18next'
 import { useAuth } from '@/features/auth/AuthContext'
 import { ArrowsLeftRight, ShieldStar } from '@phosphor-icons/react'
 
 export function PortalSwitcher() {
   const { user } = useAuth()
+  const { t } = useTranslation()
   const navigate = useNavigate()
 
   // Only visible for admin
@@ -21,7 +23,7 @@ export function PortalSwitcher() {
             : 'text-gray-500 hover:text-gray-700'
         }`}
       >
-        Vận hành
+        {t('ops:core.portal_operations')}
       </button>
       <ArrowsLeftRight size={12} className="text-gray-400 shrink-0" />
       <button
@@ -33,7 +35,7 @@ export function PortalSwitcher() {
         }`}
       >
         <ShieldStar size={12} />
-        Admin
+        {t('ops:core.role_admin')}
       </button>
     </div>
   )

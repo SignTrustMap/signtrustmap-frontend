@@ -111,12 +111,12 @@ export function BenchmarkComparisonTable({
 
   const columns: Array<{ key: SortKey; label: string; alignRight?: boolean }> = [
     { key: 'name', label: t('mlops.al_benchmark.col_strategy') },
-    { key: 'top1', label: 'Top-1 Acc', alignRight: true },
-    { key: 'delta', label: 'Δ vs Base', alignRight: true },
-    { key: 'top5', label: 'Top-5 Acc', alignRight: true },
-    { key: 'macro_f1', label: 'Macro F1', alignRight: true },
-    { key: 'coverage', label: 'Class Coverage', alignRight: true },
-    { key: 'latency', label: 'Selection Latency', alignRight: true },
+    { key: 'top1', label: t('ops:aiops_core.al_col_top1'), alignRight: true },
+    { key: 'delta', label: t('ops:aiops_core.al_col_delta'), alignRight: true },
+    { key: 'top5', label: t('ops:aiops_core.al_col_top5'), alignRight: true },
+    { key: 'macro_f1', label: t('ops:aiops_core.al_col_macro_f1'), alignRight: true },
+    { key: 'coverage', label: t('ops:aiops_core.al_col_coverage'), alignRight: true },
+    { key: 'latency', label: t('ops:aiops_core.al_col_latency'), alignRight: true },
   ]
 
   return (

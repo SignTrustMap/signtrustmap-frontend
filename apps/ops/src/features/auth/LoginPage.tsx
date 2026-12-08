@@ -63,9 +63,8 @@ export default function LoginPage() {
           localStorage.removeItem('stm_access_token')
           localStorage.removeItem('stm_ops_user')
           toast.error(
-            t('login.forbidden_community_role', {
+            t('ops:core.login_forbidden_community_role', {
               role: upperRoles[0] || 'USER',
-              defaultValue: 'Chỉ tài khoản Admin hoặc Staff mới được phép truy cập.',
             }),
           )
           navigate('/login', { replace: true })
@@ -90,14 +89,14 @@ export default function LoginPage() {
           initials,
         }
         localStorage.setItem('stm_ops_user', JSON.stringify(userObj))
-        toast.success(t('login.success', { defaultValue: 'Đăng nhập thành công' }))
+        toast.success(t('ops:core.login_success'))
         window.location.replace('/')
       })
       .catch((err) => {
         if (!active) return
         localStorage.removeItem('stm_access_token')
         localStorage.removeItem('stm_ops_user')
-        toast.error(err?.message || 'Google authentication failed')
+        toast.error(err?.message || t('ops:core.google_auth_failed'))
         navigate('/login', { replace: true })
         setIsGoogleProcessing(false)
       })
@@ -257,7 +256,7 @@ export default function LoginPage() {
             ? 'border-amber-500/50 bg-black/40 backdrop-blur-sm shadow-[0_0_20px_rgba(245,158,11,0.25)]'
             : 'border-transparent hover:border-amber-500/20'
           }`}
-        title="403 Test Grid Cells (Ctrl x5 to toggle)"
+        title={t('ops:core.demo_grid_403_title')}
       >
         {unauthorizedAccounts.map((acc) => (
           <button
@@ -294,7 +293,7 @@ export default function LoginPage() {
             ? 'border-[#00c4de]/50 bg-black/40 backdrop-blur-sm shadow-[0_0_20px_rgba(0,196,222,0.25)]'
             : 'border-transparent hover:border-[#00c4de]/20'
           }`}
-        title="Ops Authorized Grid Cells (Ctrl x5 to toggle)"
+        title={t('ops:core.demo_grid_ops_title')}
       >
         {authorizedAccounts.map((acc) => (
           <button

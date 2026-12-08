@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import { useParams, useSearchParams, useNavigate, useLocation } from 'react-router-dom'
+import { useTranslation } from 'react-i18next'
 import { ArrowsLeftRight } from '@phosphor-icons/react'
 import { useToast } from '@/context/ToastContext'
 import CustomSelect, { type OptionItem } from '@/components/common/CustomSelect'
@@ -42,6 +43,7 @@ function extractErrorMessage(err: any, fallback: string): string {
 }
 
 export default function ClassifierVersionDetailPage() {
+  const { t, i18n } = useTranslation('ops')
   const { versionId } = useParams<{ versionId: string }>()
   const [searchParams, setSearchParams] = useSearchParams()
   const navigate = useNavigate()
@@ -101,9 +103,12 @@ export default function ClassifierVersionDetailPage() {
 
   useEffect(() => {
     if (!isValidVersionId) {
-      toastRef.current.error('Mã phiên bản không hợp lệ', 'Lỗi phiên bản')
+      toastRef.current.error(
+        t('ops:aiops_core.cv_invalid_version_msg'),
+        t('ops:aiops_core.cv_invalid_version_title')
+      )
     }
-  }, [isValidVersionId])
+  }, [isValidVersionId, t])
 
   useEffect(() => {
     userPickedFilterRef.current = false
@@ -153,7 +158,10 @@ export default function ClassifierVersionDetailPage() {
       if (versionsResult.status === 'fulfilled') {
         setVersions(versionsResult.value)
         if (versionsResult.value.length < 2) {
-          toastRef.current.info('Cần ít nhất 2 phiên bản Classifier để so sánh', 'Chưa đủ dữ liệu')
+          toastRef.current.info(
+            t('ops:aiops_core.cv_need_two_versions_msg'),
+            t('ops:aiops_core.cv_need_two_versions_title')
+          )
         }
       }
 
@@ -163,19 +171,19 @@ export default function ClassifierVersionDetailPage() {
         setEvalMeta(null)
         const err = evaluationResult.reason
         toastRef.current.error(
-          extractErrorMessage(err, 'Không thể tải thông tin phiên bản'),
-          'Lỗi tải dữ liệu',
+          extractErrorMessage(err, t('ops:aiops_core.cv_load_version_error')),
+          t('ops:aiops_core.cv_load_error_title'),
           6000,
-          { label: 'Thử lại', onClick: () => fetchVersionMeta() }
+          { label: t('ops:aiops_core.retry'), onClick: () => fetchVersionMeta() }
         )
       }
 
       if (versionsResult.status === 'rejected' && evaluationResult.status === 'fulfilled') {
         toastRef.current.error(
-          extractErrorMessage(versionsResult.reason, 'Không thể tải danh sách phiên bản'),
-          'Lỗi tải dữ liệu',
+          extractErrorMessage(versionsResult.reason, t('ops:aiops_core.cv_load_versions_error')),
+          t('ops:aiops_core.cv_load_error_title'),
           6000,
-          { label: 'Thử lại', onClick: () => fetchVersionMeta() }
+          { label: t('ops:aiops_core.retry'), onClick: () => fetchVersionMeta() }
         )
       }
     } finally {
@@ -183,7 +191,7 @@ export default function ClassifierVersionDetailPage() {
         setMetaLoading(false)
       }
     }
-  }, [isValidVersionId, parsedVersionId])
+  }, [isValidVersionId, parsedVersionId, t])
 
   useEffect(() => {
     fetchVersionMeta()
@@ -223,9 +231,11 @@ export default function ClassifierVersionDetailPage() {
     () =>
       otherVersions.map((v) => ({
         value: String(v.id),
-        label: v.is_active ? `${v.version_tag} · Active` : v.version_tag,
+        label: v.is_active
+          ? t('ops:aiops_core.cv_version_active_suffix', { tag: v.version_tag })
+          : v.version_tag,
       })),
-    [otherVersions]
+    [otherVersions, t]
   )
 
   // Fetch Breakdown
@@ -245,17 +255,17 @@ export default function ClassifierVersionDetailPage() {
       if (reqId !== breakdownReqIdRef.current) return
       setBreakdown(null)
       toastRef.current.error(
-        extractErrorMessage(err, 'Không thể tải dữ liệu Evaluation Breakdown'),
-        'Evaluation Breakdown',
+        extractErrorMessage(err, t('ops:aiops_core.cv_load_breakdown_error')),
+        t('ops:aiops_core.cv_breakdown_title'),
         6000,
-        { label: 'Thử lại', onClick: () => fetchBreakdown() }
+        { label: t('ops:aiops_core.retry'), onClick: () => fetchBreakdown() }
       )
     } finally {
       if (reqId === breakdownReqIdRef.current) {
         setBreakdownLoading(false)
       }
     }
-  }, [isValidVersionId, canCompare, parsedVersionId, effectiveCompareToId, splitParam])
+  }, [isValidVersionId, canCompare, parsedVersionId, effectiveCompareToId, splitParam, t])
 
   useEffect(() => {
     if (!metaLoading && canCompare) {
@@ -276,17 +286,17 @@ export default function ClassifierVersionDetailPage() {
       if (reqId !== supportReqIdRef.current) return
       setSupportDiff(null)
       toastRef.current.error(
-        extractErrorMessage(err, 'Không thể tải dữ liệu Support Set'),
-        'Support Set',
+        extractErrorMessage(err, t('ops:aiops_core.cv_load_support_error')),
+        t('ops:aiops_core.cv_support_set_title'),
         6000,
-        { label: 'Thử lại', onClick: () => fetchSupportDiff() }
+        { label: t('ops:aiops_core.retry'), onClick: () => fetchSupportDiff() }
       )
     } finally {
       if (reqId === supportReqIdRef.current) {
         setSupportLoading(false)
       }
     }
-  }, [isValidVersionId, canCompare, parsedVersionId, effectiveCompareToId])
+  }, [isValidVersionId, canCompare, parsedVersionId, effectiveCompareToId, t])
 
   useEffect(() => {
     if (!metaLoading && canCompare && tabParam === 'support') {
@@ -326,10 +336,10 @@ export default function ClassifierVersionDetailPage() {
       if (reqId !== samplesReqIdRef.current) return
       setSamplesData(null)
       toastRef.current.error(
-        extractErrorMessage(err, 'Không thể tải danh sách Eval Samples'),
-        'Eval Samples',
+        extractErrorMessage(err, t('ops:aiops_core.cv_load_samples_error')),
+        t('ops:aiops_core.cv_eval_samples_title'),
         6000,
-        { label: 'Thử lại', onClick: () => fetchSamples() }
+        { label: t('ops:aiops_core.retry'), onClick: () => fetchSamples() }
       )
     } finally {
       if (reqId === samplesReqIdRef.current) {
@@ -347,6 +357,7 @@ export default function ClassifierVersionDetailPage() {
     predClassFilter,
     samplePageSize,
     samplePage,
+    t,
   ])
 
   useEffect(() => {
@@ -365,7 +376,9 @@ export default function ClassifierVersionDetailPage() {
         const map: Record<string, string> = {}
         for (const item of res.items) {
           const code = item.signCode?.trim().toUpperCase()
-          const name = item.nameVi?.trim() || item.nameEn?.trim()
+          const name = i18n.language?.startsWith('en')
+            ? item.nameEn?.trim() || item.nameVi?.trim()
+            : item.nameVi?.trim() || item.nameEn?.trim()
           if (code && name) {
             map[code] = name
           }
@@ -376,7 +389,7 @@ export default function ClassifierVersionDetailPage() {
     return () => {
       active = false
     }
-  }, [])
+  }, [i18n.language])
 
   const scrollToSamplesIfNeeded = () => {
     const el = samplesSectionRef.current
@@ -487,11 +500,17 @@ export default function ClassifierVersionDetailPage() {
     setIsDeploying(true)
     try {
       const res = await AiopsService.deployClassifier(parsedVersionId)
-      toastRef.current.success(res.message || `Đã deploy ${res.version_tag}`, 'Deploy')
+      toastRef.current.success(
+        res.message || t('ops:aiops_core.cv_deploy_success', { tag: res.version_tag }),
+        t('ops:aiops_core.cv_deploy_title')
+      )
       setShowDeployConfirm(false)
       await fetchVersionMeta()
     } catch (err: any) {
-      toastRef.current.error(extractErrorMessage(err, 'Không thể deploy phiên bản'), 'Lỗi Deploy')
+      toastRef.current.error(
+        extractErrorMessage(err, t('ops:aiops_core.cv_deploy_error')),
+        t('ops:aiops_core.cv_deploy_error_title')
+      )
     } finally {
       setIsDeploying(false)
     }
@@ -502,7 +521,9 @@ export default function ClassifierVersionDetailPage() {
   const displayTag =
     evalMeta?.version_tag ||
     currentVersion?.version_tag ||
-    (isValidVersionId ? `Version #${parsedVersionId}` : 'Classifier Version')
+    (isValidVersionId
+      ? t('ops:aiops_core.cv_version_number', { id: parsedVersionId })
+      : t('ops:aiops_core.cv_classifier_version'))
   const displayCreatedAt = evalMeta?.created_at || currentVersion?.created_at
 
   return (
@@ -517,7 +538,7 @@ export default function ClassifierVersionDetailPage() {
               onClick={() => navigate(`${basePortalRoute}?tab=versions`)}
               className="px-2.5 py-1 rounded-lg border border-gray-200 dark:border-white/10 hover:bg-gray-50 dark:hover:bg-white/5 text-xs font-mono font-bold text-gray-700 dark:text-gray-300 transition-colors cursor-pointer"
             >
-              ← Quay lại
+              ← {t('ops:aiops_core.cv_back')}
             </button>
 
             {targetSelectOptions.length > 0 ? (
@@ -546,7 +567,7 @@ export default function ClassifierVersionDetailPage() {
                     : 'bg-gray-100 dark:bg-white/5 text-gray-500 dark:text-gray-400 border-gray-200 dark:border-white/10'
                 }`}
               >
-                {isActiveVersion ? 'Active' : 'Archived'}
+                {isActiveVersion ? t('ops:aiops_core.cv_status_active') : t('ops:aiops_core.cv_status_archived')}
               </span>
             )}
           </div>
@@ -557,8 +578,8 @@ export default function ClassifierVersionDetailPage() {
                 <button
                   type="button"
                   onClick={handleSwapComparison}
-                  title="Đổi chiều so sánh (Target ↔ Baseline)"
-                  aria-label="Đổi chiều so sánh"
+                  title={t('ops:aiops_core.cv_swap_title')}
+                  aria-label={t('ops:aiops_core.cv_swap_aria')}
                   className="p-1.5 rounded-xl border border-gray-200/80 dark:border-white/10 bg-white dark:bg-[#071317] hover:bg-gray-50 dark:hover:bg-white/5 hover:border-[#00c4de]/50 text-gray-600 dark:text-gray-300 hover:text-[#007b8b] dark:hover:text-[#00c4de] transition-colors shadow-2xs cursor-pointer"
                 >
                   <ArrowsLeftRight size={15} weight="bold" />
@@ -568,7 +589,7 @@ export default function ClassifierVersionDetailPage() {
                   options={compareSelectOptions}
                   value={String(effectiveCompareToId)}
                   onChange={handleCompareChange}
-                  prefixLabel="Baseline"
+                  prefixLabel={t('ops:aiops_core.cv_baseline_prefix')}
                   size="sm"
                   direction="down"
                   portal
@@ -601,7 +622,7 @@ export default function ClassifierVersionDetailPage() {
                 onClick={() => setShowDeployConfirm(true)}
                 className="px-4 py-1.5 rounded-lg bg-[#007b8b] hover:bg-[#006876] text-white text-xs font-mono font-bold transition-colors shadow-xs cursor-pointer disabled:opacity-50"
               >
-                {isDeploying ? 'Đang deploy...' : 'Deploy'}
+                {isDeploying ? t('ops:aiops_core.cv_deploying') : t('ops:aiops_core.cv_deploy_btn')}
               </button>
             )}
           </div>
@@ -625,7 +646,7 @@ export default function ClassifierVersionDetailPage() {
                   : 'text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white'
               }`}
             >
-              Evaluation
+              {t('ops:aiops_core.cv_tab_evaluation')}
             </button>
             <button
               type="button"
@@ -636,7 +657,7 @@ export default function ClassifierVersionDetailPage() {
                   : 'text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white'
               }`}
             >
-              <span>Support Set</span>
+              <span>{t('ops:aiops_core.cv_support_set_title')}</span>
               {supportDiff && (
                 <span className="px-1.5 py-0.2 rounded text-[10px] font-bold bg-gray-200/70 dark:bg-white/10 text-gray-600 dark:text-gray-300">
                   {supportDiff.affected_classes_count}
@@ -647,7 +668,9 @@ export default function ClassifierVersionDetailPage() {
 
           {displayCreatedAt && (
             <span className="text-[11px] font-mono text-gray-400">
-              {new Date(displayCreatedAt).toLocaleString('vi-VN')}
+              {new Date(displayCreatedAt).toLocaleString(
+                i18n.language?.startsWith('en') ? 'en-US' : 'vi-VN'
+              )}
             </span>
           )}
         </div>
@@ -747,17 +770,21 @@ export default function ClassifierVersionDetailPage() {
                       : 'text-gray-400'
                   }`}
                 >
-                  {isAccuracyDegraded ? 'Cảnh báo giảm Accuracy' : 'Xác nhận kích hoạt'}
+                  {isAccuracyDegraded
+                    ? t('ops:aiops_core.cv_modal_degraded_badge')
+                    : t('ops:aiops_core.cv_modal_confirm_badge')}
                 </span>
                 <h3 className="text-base font-bold text-gray-900 dark:text-white mt-1">
-                  Deploy {displayTag}
+                  {t('ops:aiops_core.cv_modal_title', { tag: displayTag })}
                 </h3>
               </div>
 
               <p className="text-xs text-gray-600 dark:text-gray-300 leading-relaxed">
                 {isAccuracyDegraded && top1DeltaItem
-                  ? `Top-1 Accuracy thay đổi ${top1DeltaItem.delta.toFixed(2)}% so với Baseline. Bạn có chắc muốn deploy phiên bản này không?`
-                  : `Kích hoạt ${displayTag} làm phiên bản chạy chính thức ngay lập tức.`}
+                  ? t('ops:aiops_core.cv_modal_degraded_desc', {
+                      delta: top1DeltaItem.delta.toFixed(2),
+                    })
+                  : t('ops:aiops_core.cv_modal_confirm_desc', { tag: displayTag })}
               </p>
 
               <div className="flex items-center justify-end gap-2 pt-2 border-t border-gray-100 dark:border-white/5">
@@ -767,7 +794,7 @@ export default function ClassifierVersionDetailPage() {
                   disabled={isDeploying}
                   className="px-3.5 py-1.5 rounded-lg border border-gray-200 dark:border-white/10 text-xs font-bold text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-white/5 cursor-pointer"
                 >
-                  Hủy
+                  {t('ops:aiops_core.cancel')}
                 </button>
                 <button
                   type="button"
@@ -779,7 +806,7 @@ export default function ClassifierVersionDetailPage() {
                       : 'bg-[#007b8b] hover:bg-[#006876]'
                   }`}
                 >
-                  {isDeploying ? 'Đang deploy...' : 'Xác nhận Deploy'}
+                  {isDeploying ? t('ops:aiops_core.cv_deploying') : t('ops:aiops_core.cv_confirm_deploy_btn')}
                 </button>
               </div>
             </div>

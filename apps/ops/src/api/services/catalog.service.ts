@@ -1,4 +1,5 @@
 import { http } from '../client'
+import i18n from '@/i18n'
 import { API_ENDPOINTS } from '../endpoints'
 import type { UserProfileSummary } from './user.service'
 
@@ -606,7 +607,10 @@ export const catalogService = {
     return catalogService.updateMissingReport(reportId, { status: 'APPROVED', staffNotes: data?.catalogCode })
   },
   mergeMissingReport: async (reportId: string, targetCatalogCode: string): Promise<any> => {
-    return catalogService.updateMissingReport(reportId, { status: 'APPROVED', staffNotes: `Đã gộp vào biển ${targetCatalogCode} trong Catalog chuẩn.` })
+    return catalogService.updateMissingReport(reportId, {
+      status: 'APPROVED',
+      staffNotes: i18n.t('ops:map_svc.merged_into_catalog', { code: targetCatalogCode }),
+    })
   },
 }
 

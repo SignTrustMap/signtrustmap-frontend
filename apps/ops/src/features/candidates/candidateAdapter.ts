@@ -1,6 +1,7 @@
 import type { CandidateDetailResponse } from '@/api/services/candidates.service'
 import type { CandidateDetailData } from '@/data/candidates'
 import { resolveImageUrl } from '@/features/map/utils/signUrlHelpers'
+import i18n from '@/i18n'
 
 /**
  * Transforms NestJS backend CandidateDetailResponse into CandidateDetailData expected by CandidateDetailPage UI.
@@ -18,7 +19,7 @@ export function adaptCandidateDetailResponse(
   // 1. Resolve label & sign code
   const signType = candidate.predictedSignType
   const code = signType?.signCode?.trim() || 'P.102'
-  const name = signType?.nameVi?.trim() || signType?.nameEn?.trim() || 'Biển báo'
+  const name = signType?.nameVi?.trim() || signType?.nameEn?.trim() || i18n.t('ops:map_svc.candidate_default_sign')
   const predictedLabel = `${code} - ${name}`
 
   // 2. Resolve image URLs
@@ -50,14 +51,16 @@ export function adaptCandidateDetailResponse(
 
   // 6. Surveyor profile
   const surveyorId = submission?.surveyor_id || submission?.surveyorId || ''
-  const surveyorName = surveyorId ? `Khảo sát viên #${surveyorId.slice(0, 6).toUpperCase()}` : 'Khảo sát viên ẩn danh'
+  const surveyorName = surveyorId
+    ? i18n.t('ops:map_svc.candidate_surveyor_code', { code: surveyorId.slice(0, 6).toUpperCase() })
+    : i18n.t('ops:map_svc.candidate_surveyor_anonymous')
   const surveyorInitials = surveyorId ? surveyorId.slice(0, 2).toUpperCase() : 'KS'
 
   // 7. Audit logs
   const createdDate = candidate.createdAt ? new Date(candidate.createdAt) : new Date()
   const formattedTime = !isNaN(createdDate.getTime())
     ? `${createdDate.getHours().toString().padStart(2, '0')}:${createdDate.getMinutes().toString().padStart(2, '0')} ${createdDate.getDate()}/${createdDate.getMonth() + 1}`
-    : 'Gần đây'
+    : i18n.t('ops:map_svc.candidate_recent_time')
 
   const auditLogs = [
     {

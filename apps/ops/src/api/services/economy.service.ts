@@ -1,4 +1,5 @@
 import { http } from '../client'
+import i18n from '@/i18n'
 import { API_ENDPOINTS } from '../endpoints'
 
 export type ContributorRole = 'surveyor' | 'reviewer' | 'contributor' | 'driver'
@@ -17,7 +18,7 @@ export interface CreditApprovalItem {
   activityType: 'Khảo sát thực địa' | 'Kiểm duyệt cộng đồng' | 'Tái xác thực biển báo' | 'Nhiệm vụ hàng ngày' | string
   activityKey: 'survey' | 'review' | 'revalidation' | 'daily' | string
   amount: number
-  riskLevel: 'Thấp' | 'Nghi vấn' | 'Cảnh báo gian lận'
+  riskLevel: 'Thấp' | 'Nghi vấn' | 'Cảnh báo gian lận' | string
   evidenceSummary: string
   createdAt: string
   status: 'Pending' | 'Approved' | 'Rejected'
@@ -207,16 +208,22 @@ export const economyService = {
           walletId: r.walletId || r.wallet_id || r.userId,
           isWalletFrozen: !!(r.isWalletFrozen || r.wallet_is_frozen),
           user: {
-            name: r.user?.name || r.userName || r.user_name || 'Contributor',
+            name: r.user?.name || r.userName || r.user_name || i18n.t('ops:map_svc.contributor_default_name'),
             email: r.user?.email || r.userEmail || r.user_email || '',
             avatarBg: r.user?.avatarBg || 'bg-[#dbeafe] text-[#1d4ed8]',
             role: r.user?.role || r.role || 'surveyor',
           },
-          activityType: r.activityType || 'Khảo sát thực địa',
+          activityType: r.activityType || i18n.t('ops:map_svc.activity_field_survey'),
           activityKey: r.activityKey || 'survey',
           amount: Number(r.amount ?? r.rewardAmount ?? r.reward_amount ?? 0),
-          riskLevel: r.riskLevel || (r.riskScore > 80 ? 'Cảnh báo gian lận' : r.riskScore > 40 ? 'Nghi vấn' : 'Thấp'),
-          evidenceSummary: r.evidenceSummary || r.title || 'Bằng chứng ghi nhận đóng góp',
+          riskLevel:
+            r.riskLevel ||
+            (r.riskScore > 80
+              ? i18n.t('ops:map_svc.risk_fraud_alert')
+              : r.riskScore > 40
+                ? i18n.t('ops:map_svc.risk_suspicious')
+                : i18n.t('ops:map_svc.risk_low')),
+          evidenceSummary: r.evidenceSummary || r.title || i18n.t('ops:map_svc.evidence_default_summary'),
           createdAt: r.createdAt || (r.created_at ? new Date(r.created_at).toLocaleString('vi-VN') : ''),
           status: r.status || (r.rewardStatus === 'PAID' ? 'Approved' : r.rewardStatus === 'REJECTED' ? 'Rejected' : 'Pending'),
           evidenceUrl: r.evidenceUrl || r.firstImg,
@@ -224,7 +231,7 @@ export const economyService = {
           riskReason: r.riskReason,
           deviceModel: r.deviceModel,
           gpsDistance: r.gpsDistance,
-          payoutMethod: r.payoutMethod || 'Ví SignTrustMap Contributor',
+          payoutMethod: r.payoutMethod || i18n.t('ops:map_svc.payout_wallet_default'),
           reviewedBy: r.reviewedBy,
           reviewedAt: r.reviewedAt,
         }))

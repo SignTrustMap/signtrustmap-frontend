@@ -12,6 +12,7 @@ import { Link } from 'react-router-dom'
 import { useState } from 'react'
 import { useTheme } from '@/context/ThemeContext'
 import { useTranslation } from 'react-i18next'
+import { docsExternalUrl } from '@/config/env'
 
 interface MegaDropdownProps {
   onClose: () => void
@@ -41,7 +42,8 @@ export function MegaDropdown({ onClose }: MegaDropdownProps) {
       icon: <Brain size={26} weight="duotone" className="text-[#00c4de]" />,
       title: t('mega.items.ai_pipeline_title'),
       description: t('mega.items.ai_pipeline_desc'),
-      href: '/docs',
+      href: docsExternalUrl,
+      external: true,
       badge: t('mega.items.ai_pipeline_badge'),
       category: 'explore',
     },
@@ -65,7 +67,8 @@ export function MegaDropdown({ onClose }: MegaDropdownProps) {
       icon: <ArrowsClockwise size={26} weight="duotone" className="text-[#00c4de]" />,
       title: t('mega.items.active_learning_title'),
       description: t('mega.items.active_learning_desc'),
-      href: '/docs',
+      href: docsExternalUrl,
+      external: true,
       badge: t('mega.items.active_learning_badge'),
       category: 'developer',
     },
@@ -73,7 +76,8 @@ export function MegaDropdown({ onClose }: MegaDropdownProps) {
       icon: <Code size={26} weight="duotone" className="text-[#00c4de]" />,
       title: t('mega.items.api_title'),
       description: t('mega.items.api_desc'),
-      href: '/docs',
+      href: docsExternalUrl,
+      external: true,
       badge: t('mega.items.api_badge'),
       category: 'developer',
     },
@@ -154,68 +158,89 @@ export function MegaDropdown({ onClose }: MegaDropdownProps) {
         {/* Right Product Grid */}
         <div className="flex-1 p-6 flex flex-col justify-between">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-            {filteredItems.map((item) => (
-              <Link
-                key={item.title}
-                to={item.href}
-                onClick={onClose}
-                className={`group flex flex-col justify-between p-4 rounded-xl border transition-all ${
-                  isDark
-                    ? 'bg-white/[0.02] hover:bg-white/[0.06] border-white/5 hover:border-[#00c4de]/40'
-                    : 'bg-white hover:bg-gray-50 border-gray-200 hover:border-[#007b8b]/40 shadow-sm'
-                }`}
-              >
-                <div>
-                  <div className="flex items-center justify-between mb-2.5">
-                    <div className={`w-9 h-9 rounded-md flex items-center justify-center ${
-                      isDark ? 'bg-[#007b8b]/20' : 'bg-teal-50'
-                    }`}>
-                      {item.icon}
-                    </div>
-                    {item.badge && (
-                      <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold border ${
-                        isDark
-                          ? 'bg-[#00c4de]/20 text-[#00c4de] border-[#00c4de]/30'
-                          : 'bg-teal-50 text-[#007b8b] border-teal-200'
+            {filteredItems.map((item) => {
+              const cardClassName = `group flex flex-col justify-between p-4 rounded-xl border transition-all ${
+                isDark
+                  ? 'bg-white/[0.02] hover:bg-white/[0.06] border-white/5 hover:border-[#00c4de]/40'
+                  : 'bg-white hover:bg-gray-50 border-gray-200 hover:border-[#007b8b]/40 shadow-sm'
+              }`
+              const cardContent = (
+                <>
+                  <div>
+                    <div className="flex items-center justify-between mb-2.5">
+                      <div className={`w-9 h-9 rounded-md flex items-center justify-center ${
+                        isDark ? 'bg-[#007b8b]/20' : 'bg-teal-50'
                       }`}>
-                        {item.badge}
-                      </span>
-                    )}
+                        {item.icon}
+                      </div>
+                      {item.badge && (
+                        <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold border ${
+                          isDark
+                            ? 'bg-[#00c4de]/20 text-[#00c4de] border-[#00c4de]/30'
+                            : 'bg-teal-50 text-[#007b8b] border-teal-200'
+                        }`}>
+                          {item.badge}
+                        </span>
+                      )}
+                    </div>
+                    <h4 className={`text-sm font-bold transition-colors mb-1.5 ${
+                      isDark ? 'text-white group-hover:text-[#00c4de]' : 'text-gray-900 group-hover:text-[#007b8b]'
+                    }`}>
+                      {item.title}
+                    </h4>
+                    <p className={`text-xs leading-relaxed line-clamp-2 ${
+                      isDark ? 'text-gray-400' : 'text-gray-600'
+                    }`}>
+                      {item.description}
+                    </p>
                   </div>
-                  <h4 className={`text-sm font-bold transition-colors mb-1.5 ${
-                    isDark ? 'text-white group-hover:text-[#00c4de]' : 'text-gray-900 group-hover:text-[#007b8b]'
+                  <div className={`mt-3.5 flex items-center gap-1 text-xs font-semibold opacity-0 group-hover:opacity-100 transition-opacity ${
+                    isDark ? 'text-[#00c4de]' : 'text-[#007b8b]'
                   }`}>
-                    {item.title}
-                  </h4>
-                  <p className={`text-xs leading-relaxed line-clamp-2 ${
-                    isDark ? 'text-gray-400' : 'text-gray-600'
-                  }`}>
-                    {item.description}
-                  </p>
-                </div>
-                <div className={`mt-3.5 flex items-center gap-1 text-xs font-semibold opacity-0 group-hover:opacity-100 transition-opacity ${
-                  isDark ? 'text-[#00c4de]' : 'text-[#007b8b]'
-                }`}>
-                  <span>{t('mega.view_detail')}</span>
-                  <ArrowRight size={12} weight="bold" />
-                </div>
-              </Link>
-            ))}
+                    <span>{t('mega.view_detail')}</span>
+                    <ArrowRight size={12} weight="bold" />
+                  </div>
+                </>
+              )
+              return 'external' in item && item.external ? (
+                <a
+                  key={item.title}
+                  href={item.href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={onClose}
+                  className={cardClassName}
+                >
+                  {cardContent}
+                </a>
+              ) : (
+                <Link
+                  key={item.title}
+                  to={item.href}
+                  onClick={onClose}
+                  className={cardClassName}
+                >
+                  {cardContent}
+                </Link>
+              )
+            })}
           </div>
 
           <div className={`mt-5 pt-3.5 border-t flex items-center justify-between text-xs ${
             isDark ? 'border-white/5 text-gray-400' : 'border-gray-200 text-gray-500'
           }`}>
             <span>{t('mega.standard_note')}</span>
-            <Link
-              to="/docs"
+            <a
+              href={docsExternalUrl}
+              target="_blank"
+              rel="noopener noreferrer"
               onClick={onClose}
               className={`hover:underline flex items-center gap-1 font-medium text-xs ${
                 isDark ? 'text-[#00c4de]' : 'text-[#007b8b]'
               }`}
             >
               {t('mega.tech_docs')} <ArrowRight size={14} />
-            </Link>
+            </a>
           </div>
         </div>
       </div>

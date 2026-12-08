@@ -1,5 +1,6 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
+import type { TFunction } from 'i18next'
 import { ModalPortal } from '@/components/common/ModalPortal'
 import {
   UserIdentityButton,
@@ -34,12 +35,6 @@ import CustomSelect from '@/components/common/CustomSelect'
 import { type MissingSignTypeReport, candidateRecaptureCache } from '@/data'
 import type { RecaptureReasonCode, MissingRejectReasonKey } from './index'
 
-const REJECT_REASON_OPTIONS = [
-  { value: 'reason_not_sign', label: 'Không phải biển báo giao thông' },
-  { value: 'reason_blurred', label: 'Hình ảnh không đạt tiêu chuẩn' },
-  { value: 'reason_duplicate', label: 'Báo cáo trùng lặp đã tồn tại' },
-]
-
 interface MissingSignInspectionModalProps {
   report: MissingSignTypeReport
   isHidden?: boolean
@@ -69,37 +64,37 @@ function formatDate(dateStr?: string | Date): string {
 
 
 
-function getHeaderStatusConfig(status: MissingSignTypeReport['status']) {
+function getHeaderStatusConfig(status: MissingSignTypeReport['status'], t: TFunction<'ops'>) {
   switch (status) {
     case 'Approved':
       return {
-        label: 'Đã phê duyệt',
+        label: t('ops:catalog_comp.header_status_approved'),
         textColor: 'text-emerald-700 dark:text-emerald-400',
       }
     case 'Rejected':
       return {
-        label: 'Đã bác bỏ',
+        label: t('ops:catalog_comp.header_status_rejected'),
         textColor: 'text-red-600 dark:text-red-400',
       }
     case 'Merged':
       return {
-        label: 'Đã gộp Catalog',
+        label: t('ops:catalog_comp.header_status_merged'),
         textColor: 'text-purple-700 dark:text-purple-400',
       }
     case 'Incomplete':
       return {
-        label: 'Yêu cầu chụp lại',
+        label: t('ops:catalog_comp.header_status_incomplete'),
         textColor: 'text-amber-700 dark:text-amber-400',
       }
     case 'Escalated':
       return {
-        label: 'Chờ Admin xử lý',
+        label: t('ops:catalog_comp.header_status_escalated'),
         textColor: 'text-purple-700 dark:text-purple-400',
       }
     case 'Open':
     default:
       return {
-        label: 'Chờ xử lý',
+        label: t('ops:catalog_comp.header_status_open'),
         textColor: 'text-amber-700 dark:text-amber-400',
       }
   }
@@ -115,57 +110,63 @@ interface DecisionConfig {
   defaultNote: string
 }
 
-function getDecisionConfig(status: MissingSignTypeReport['status'], mergedIntoId?: number | null): DecisionConfig {
+function getDecisionConfig(
+  status: MissingSignTypeReport['status'],
+  t: TFunction<'ops'>,
+  mergedIntoId?: number | null
+): DecisionConfig {
   switch (status) {
     case 'Approved':
       return {
-        label: 'Phê chuẩn',
+        label: t('ops:catalog_comp.decision_approved'),
         icon: CheckCircle,
         cardClass: 'border-emerald-500/25 bg-emerald-50/60 dark:bg-emerald-950/20',
         titleClass: 'text-emerald-700 dark:text-emerald-400',
         badgeClass: 'text-emerald-600 dark:text-emerald-400',
         iconClass: 'text-emerald-600 dark:text-emerald-400',
-        defaultNote: 'Đã phê duyệt và ban hành vào Catalog.',
+        defaultNote: t('ops:catalog_comp.decision_approved_note'),
       }
     case 'Rejected':
       return {
-        label: 'Bác bỏ',
+        label: t('ops:catalog_comp.decision_rejected'),
         icon: XCircle,
         cardClass: 'border-red-500/25 bg-red-50/50 dark:bg-red-950/20',
         titleClass: 'text-red-700 dark:text-red-400',
         badgeClass: 'text-red-600 dark:text-red-400',
         iconClass: 'text-red-600 dark:text-red-400',
-        defaultNote: 'Đề xuất đã bị từ chối.',
+        defaultNote: t('ops:catalog_comp.decision_rejected_note'),
       }
     case 'Merged':
       return {
-        label: 'Đã gộp Catalog',
+        label: t('ops:catalog_comp.decision_merged'),
         icon: CheckCircle,
         cardClass: 'border-purple-500/25 bg-purple-50/60 dark:bg-purple-950/20',
         titleClass: 'text-purple-700 dark:text-purple-400',
         badgeClass: 'text-purple-600 dark:text-purple-400',
         iconClass: 'text-purple-600 dark:text-purple-400',
-        defaultNote: mergedIntoId ? `Đã gộp vào biển báo #${mergedIntoId} trong Catalog chuẩn.` : 'Đề xuất đã được gộp vào Catalog chuẩn.',
+        defaultNote: mergedIntoId
+          ? t('ops:catalog_comp.decision_merged_into_note', { id: mergedIntoId })
+          : t('ops:catalog_comp.decision_merged_note'),
       }
     case 'Incomplete':
       return {
-        label: 'Yêu cầu chụp lại',
+        label: t('ops:catalog_comp.decision_incomplete'),
         icon: Camera,
         cardClass: 'border-amber-500/25 bg-amber-50/50 dark:bg-amber-950/20',
         titleClass: 'text-amber-700 dark:text-amber-400',
         badgeClass: 'text-amber-600 dark:text-amber-400',
         iconClass: 'text-amber-600 dark:text-amber-400',
-        defaultNote: 'Đang chờ Surveyor chụp lại ảnh hiện trường mới.',
+        defaultNote: t('ops:catalog_comp.decision_incomplete_note'),
       }
     default:
       return {
-        label: 'Đang xử lý',
+        label: t('ops:catalog_comp.decision_default'),
         icon: CheckCircle,
         cardClass: 'border-gray-200 dark:border-white/10 bg-gray-50/50 dark:bg-white/[0.02]',
         titleClass: 'text-gray-700 dark:text-gray-300',
         badgeClass: 'text-gray-600 dark:text-gray-300',
         iconClass: 'text-gray-500',
-        defaultNote: 'Hồ sơ đang trong quy trình đánh giá.',
+        defaultNote: t('ops:catalog_comp.decision_default_note'),
       }
   }
 }
@@ -186,7 +187,14 @@ export function MissingSignInspectionModal({
   onDirectRecapture,
 }: MissingSignInspectionModalProps) {
   const { t, i18n } = useTranslation('ops')
-  const isEn = i18n.language?.startsWith('en')
+  const rejectReasonOptions = useMemo(
+    () => [
+      { value: 'reason_not_sign', label: t('ops:catalog_comp.reject_reason_not_sign') },
+      { value: 'reason_blurred', label: t('ops:catalog_comp.reject_reason_blurred') },
+      { value: 'reason_duplicate', label: t('ops:catalog_comp.reject_reason_duplicate') },
+    ],
+    [t]
+  )
   const [activeImageTab, setActiveImageTab] = useState<'crop' | 'context'>('crop')
   const [imgLoadError, setImgLoadError] = useState(false)
   const [copiedTargetId, setCopiedTargetId] = useState(false)
@@ -285,7 +293,7 @@ export function MissingSignInspectionModal({
     Number.isFinite(report.lng) &&
     (report.lat !== 0 || report.lng !== 0)
 
-  const headerStatusConfig = getHeaderStatusConfig(report.status)
+  const headerStatusConfig = getHeaderStatusConfig(report.status, t)
 
   const isResolvedOrClosed =
     report.status === 'Approved' ||
@@ -293,7 +301,7 @@ export function MissingSignInspectionModal({
     report.status === 'Merged' ||
     report.status === 'Incomplete'
 
-  const decisionConfig = getDecisionConfig(report.status, report.mergedIntoSignTypeId)
+  const decisionConfig = getDecisionConfig(report.status, t, report.mergedIntoSignTypeId)
   const DecisionIcon = decisionConfig.icon
 
   const handleConfirmAction = async () => {
@@ -351,11 +359,11 @@ export function MissingSignInspectionModal({
   if (actionType === 'ESCALATE' && !escalateNotes.trim()) isSubmitDisabled = true
   if (actionType === 'RECAPTURE' && !recaptureNote.trim()) isSubmitDisabled = true
 
-  let actionButtonText = 'Xác nhận xử lý'
-  if (actionType === 'MERGE') actionButtonText = 'Tiếp tục'
-  else if (actionType === 'ESCALATE') actionButtonText = 'Xác nhận chuyển Admin'
-  else if (actionType === 'RECAPTURE') actionButtonText = 'Gửi yêu cầu chụp lại'
-  else if (actionType === 'REJECT') actionButtonText = 'Xác nhận từ chối'
+  let actionButtonText = t('ops:catalog_comp.btn_confirm_action')
+  if (actionType === 'MERGE') actionButtonText = t('ops:catalog_comp.btn_continue')
+  else if (actionType === 'ESCALATE') actionButtonText = t('ops:catalog_comp.btn_confirm_escalate')
+  else if (actionType === 'RECAPTURE') actionButtonText = t('ops:catalog_comp.btn_send_recapture')
+  else if (actionType === 'REJECT') actionButtonText = t('ops:catalog_comp.btn_confirm_reject')
 
   const confirmActionButton = (
     <button
@@ -375,7 +383,7 @@ export function MissingSignInspectionModal({
       {isSubmitting ? (
         <span className="inline-flex items-center gap-1.5">
           <CircleNotch size={14} className="animate-spin" />
-          <span>Đang xử lý...</span>
+          <span>{t('ops:catalog_comp.btn_processing')}</span>
         </span>
       ) : (
         <span>{actionButtonText}</span>
@@ -407,11 +415,11 @@ export function MissingSignInspectionModal({
               onClick={onClose}
               className="px-2.5 py-1 rounded-lg border border-gray-200 dark:border-white/10 hover:bg-gray-50 dark:hover:bg-white/5 text-xs font-bold text-gray-700 dark:text-gray-300 transition-colors cursor-pointer"
             >
-              ← {isEn ? 'Back' : 'Quay lại'}
+              ← {t('ops:catalog_comp.btn_back')}
             </button>
           )}
           <span className={isPage ? 'text-base sm:text-lg font-extrabold text-gray-900 dark:text-white' : 'font-semibold text-gray-900 dark:text-white'}>
-            {t('missing_signs.catalog_proposal', 'Đề xuất loại biển mới')}
+            {t('ops:catalog_comp.catalog_proposal_title')}
           </span>
           <span className="text-gray-300 dark:text-gray-600">•</span>
           <span className={`font-medium ${headerStatusConfig.textColor}`}>
@@ -424,7 +432,7 @@ export function MissingSignInspectionModal({
             type="button"
             onClick={onClose}
             className="w-8 h-8 rounded-lg flex items-center justify-center text-gray-400 hover:text-gray-700 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-white/10 transition-colors cursor-pointer shrink-0 ml-2"
-            title="Đóng"
+            title={t('ops:catalog_comp.btn_close')}
           >
             <X size={18} weight="bold" />
           </button>
@@ -448,7 +456,7 @@ export function MissingSignInspectionModal({
                   ) : (
                     <div className="w-full h-full flex flex-col items-center justify-center p-4 text-center text-gray-400 space-y-1">
                       <ImageIcon size={32} weight="light" className="opacity-50" />
-                      <p className="text-xs text-gray-400">Không có ảnh hiển thị</p>
+                      <p className="text-xs text-gray-400">{t('ops:catalog_comp.no_image_available')}</p>
                     </div>
                   )}
 
@@ -469,7 +477,7 @@ export function MissingSignInspectionModal({
                             : 'text-gray-600 hover:text-gray-900 hover:bg-gray-100 dark:text-gray-300 dark:hover:text-white dark:hover:bg-white/10'
                           }`}
                       >
-                        Ảnh cắt
+                        {t('ops:catalog_comp.tab_cropped_image')}
                       </button>
                       <button
                         type="button"
@@ -482,7 +490,7 @@ export function MissingSignInspectionModal({
                             : 'text-gray-600 hover:text-gray-900 hover:bg-gray-100 dark:text-gray-300 dark:hover:text-white dark:hover:bg-white/10'
                           }`}
                       >
-                        Toàn cảnh
+                        {t('ops:catalog_comp.tab_context_image')}
                       </button>
                     </div>
                   )}
@@ -494,10 +502,10 @@ export function MissingSignInspectionModal({
                       target="_blank"
                       rel="noopener noreferrer"
                       className="absolute bottom-2 right-2 inline-flex items-center gap-1 px-2 py-0.5 rounded bg-black/75 hover:bg-black/90 backdrop-blur-xs text-white text-[10px] font-mono transition-colors"
-                      title="Mở ảnh gốc trong tab mới"
+                      title={t('ops:catalog_comp.open_original_image_title')}
                     >
                       <ArrowSquareOut size={12} />
-                      <span>Ảnh gốc</span>
+                      <span>{t('ops:catalog_comp.original_image_label')}</span>
                     </a>
                   )}
                 </div>
@@ -513,7 +521,7 @@ export function MissingSignInspectionModal({
                 ) : (
                   <div className="h-[130px] flex flex-col items-center justify-center p-3 rounded-xl border border-dashed border-gray-200 dark:border-white/10 text-center text-gray-400 text-xs">
                     <MapPin size={16} className="mx-auto mb-1 opacity-50" />
-                    <span>Không có toạ độ định vị GPS</span>
+                    <span>{t('ops:catalog_comp.no_gps_coordinates')}</span>
                   </div>
                 )}
               </div>
@@ -534,7 +542,7 @@ export function MissingSignInspectionModal({
                     <div className="flex items-center justify-between py-1.5 px-3 text-gray-500 dark:text-gray-400 text-[11px] font-mono">
                       <span className="flex items-center gap-1.5 text-gray-500 dark:text-gray-400 shrink-0">
                         <Tag size={12} className="text-gray-400 shrink-0" />
-                        <span>{isEn ? 'Target ID:' : 'Mã đối tượng:'}</span>
+                        <span>{t('ops:catalog_comp.target_id_label')}</span>
                       </span>
                       <div className="flex items-center gap-1.5 min-w-0 font-mono">
                         <span className="text-gray-700 dark:text-gray-300 select-all truncate">
@@ -548,7 +556,7 @@ export function MissingSignInspectionModal({
                             setTimeout(() => setCopiedTargetId(false), 2000)
                           }}
                           className="p-0.5 rounded text-gray-400 hover:text-gray-700 dark:hover:text-white cursor-pointer shrink-0 transition-colors"
-                          title={isEn ? 'Copy full target UUID' : 'Sao chép UUID đối tượng'}
+                          title={t('ops:catalog_comp.copy_target_uuid_title')}
                         >
                           {copiedTargetId ? <Check size={12} className="text-emerald-500" /> : <Copy size={12} />}
                         </button>
@@ -560,7 +568,7 @@ export function MissingSignInspectionModal({
                   <div className="flex items-center justify-between py-1.5 px-3 text-gray-500 dark:text-gray-400 text-[11px] font-mono">
                     <span className="flex items-center gap-1.5 text-gray-500 dark:text-gray-400 shrink-0">
                       <MapPin size={12} className="text-gray-400 shrink-0" />
-                      <span>{isEn ? 'Location:' : 'Vị trí:'}</span>
+                      <span>{t('ops:catalog_comp.location_label')}</span>
                     </span>
                     <span className="text-gray-700 dark:text-gray-300 select-all truncate">
                       {hasValidLocation
@@ -577,15 +585,15 @@ export function MissingSignInspectionModal({
                         <UserIdentityButton
                           userId={report.reporterId}
                           initialUser={report.reporter}
-                          prefix={isEn ? 'Reporter' : 'Người báo cáo'}
-                          isEn={isEn}
+                          prefix={t('ops:catalog_comp.reporter_prefix')}
+                          isEn={i18n.language?.startsWith('en')}
                           onOpenProfile={(id, summary) => setInspectingUser({ id, summary })}
                         />
                       ) : (
                         <span className="truncate">
-                          <span>{isEn ? 'Reporter:' : 'Người báo cáo:'}</span>{' '}
+                          <span>{t('ops:catalog_comp.reporter_colon_label')}</span>{' '}
                           <span className="text-gray-700 dark:text-gray-200">
-                            {report.reportedBy || 'Hệ thống'}
+                            {report.reportedBy || t('ops:catalog_comp.system_reporter')}
                           </span>
                         </span>
                       )}
@@ -604,8 +612,8 @@ export function MissingSignInspectionModal({
                         <UserIdentityButton
                           userId={report.reviewedBy}
                           initialUser={report.reviewer}
-                          prefix="Staff"
-                          isEn={isEn}
+                          prefix={t('ops:catalog_comp.staff_prefix')}
+                          isEn={i18n.language?.startsWith('en')}
                           onOpenProfile={(id, summary) => setInspectingUser({ id, summary })}
                         />
                       </div>
@@ -625,15 +633,15 @@ export function MissingSignInspectionModal({
                           <UserIdentityButton
                             userId={recaptureDetails?.surveyorId || recaptureDetails?.assignedSurveyor?.id || (report as any)?.assignedSurveyor?.id}
                             initialUser={recaptureDetails?.assignedSurveyor || (report as any)?.assignedSurveyor}
-                            prefix="Surveyor"
-                            isEn={isEn}
+                            prefix={t('ops:catalog_comp.surveyor_prefix')}
+                            isEn={i18n.language?.startsWith('en')}
                             onOpenProfile={(id, summary) => setInspectingUser({ id, summary })}
                           />
                         ) : (
                           <span className="truncate">
-                            <span>Surveyor:</span>{' '}
+                            <span>{t('ops:catalog_comp.surveyor_colon_label')}</span>{' '}
                             <span className="text-amber-700 dark:text-amber-400">
-                              {isEn ? 'Assigning' : 'Đang phân công'}
+                              {t('ops:catalog_comp.surveyor_assigning')}
                             </span>
                           </span>
                         )}
@@ -647,12 +655,8 @@ export function MissingSignInspectionModal({
                           }`}
                         >
                           {recaptureDetails?.completedAt
-                            ? isEn
-                              ? 'Done'
-                              : 'Đã chụp'
-                            : isEn
-                            ? 'Pending'
-                            : 'Chờ chụp'}
+                            ? t('ops:catalog_comp.recapture_done')
+                            : t('ops:catalog_comp.recapture_pending')}
                         </span>
                         {recaptureDetails?.completedAt && (
                           <>
@@ -672,7 +676,7 @@ export function MissingSignInspectionModal({
                       <div>
                         <span className="text-[10px] font-semibold text-gray-500 dark:text-gray-400 flex items-center gap-1 mb-1">
                           <ChatText size={12} className="text-gray-400 shrink-0" />
-                          <span>Mô tả từ người gửi:</span>
+                          <span>{t('ops:catalog_comp.reporter_note_label')}</span>
                         </span>
                         <div className="px-2.5 py-1.5 rounded-lg border border-gray-200/80 dark:border-white/10 bg-gray-50/70 dark:bg-white/[0.02] text-gray-800 dark:text-gray-200 text-xs leading-relaxed">
                           {report.reporterNote}
@@ -684,7 +688,7 @@ export function MissingSignInspectionModal({
                       <div>
                         <span className="text-[10px] font-semibold text-gray-500 dark:text-gray-400 flex items-center gap-1 mb-1">
                           <ChatText size={12} className="text-gray-400 shrink-0" />
-                          <span>Ghi chú của Staff:</span>
+                          <span>{t('ops:catalog_comp.staff_note_label')}</span>
                         </span>
                         <div className="px-2.5 py-1.5 rounded-lg border border-gray-200/80 dark:border-white/10 bg-gray-50/70 dark:bg-white/[0.02] text-gray-800 dark:text-gray-200 text-xs leading-relaxed">
                           {report.staffNotes}
@@ -699,7 +703,7 @@ export function MissingSignInspectionModal({
                   <div className="p-2.5 sm:p-3 rounded-xl border border-gray-200 dark:border-white/10 bg-gray-50/50 dark:bg-white/[0.02] space-y-2">
                     <div className="flex items-center gap-1.5 text-xs font-bold text-gray-900 dark:text-white">
                       <ShieldCheck size={15} weight="bold" className="text-[#007b8b] dark:text-[#00c4de]" />
-                      <span>Quyết định xử lý</span>
+                      <span>{t('ops:catalog_comp.decision_section_title')}</span>
                     </div>
 
                     {/* Action Choice Pills (Clean, simple, text-only, exactly like /escalations) */}
@@ -712,7 +716,7 @@ export function MissingSignInspectionModal({
                             : 'bg-white dark:bg-black/30 border-gray-200 dark:border-white/10 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-white/5'
                           }`}
                       >
-                        Gộp Catalog
+                        {t('ops:catalog_comp.action_merge_catalog')}
                       </button>
 
                       {report.status === 'Open' && (
@@ -724,7 +728,7 @@ export function MissingSignInspectionModal({
                               : 'bg-white dark:bg-black/30 border-gray-200 dark:border-white/10 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-white/5'
                             }`}
                         >
-                          Chuyển Admin
+                          {t('ops:catalog_comp.action_escalate_admin')}
                         </button>
                       )}
 
@@ -737,7 +741,7 @@ export function MissingSignInspectionModal({
                               : 'bg-white dark:bg-black/30 border-gray-200 dark:border-white/10 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-white/5'
                             }`}
                         >
-                          Yêu cầu chụp lại
+                          {t('ops:catalog_comp.action_request_recapture')}
                         </button>
                       )}
 
@@ -749,7 +753,7 @@ export function MissingSignInspectionModal({
                             : 'bg-white dark:bg-black/30 border-gray-200 dark:border-white/10 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-white/5'
                           }`}
                       >
-                        Từ chối
+                        {t('ops:catalog_comp.action_reject')}
                       </button>
                     </div>
 
@@ -757,13 +761,13 @@ export function MissingSignInspectionModal({
                     {actionType === 'MERGE' && (
                       <div className="space-y-1">
                         <label className="text-[11px] font-bold text-gray-700 dark:text-gray-300 block">
-                          Ghi chú:
+                          {t('ops:catalog_comp.note_colon_label')}
                         </label>
                         <textarea
                           rows={2}
                           value={mergeNotes}
                           onChange={(e) => setMergeNotes(e.target.value)}
-                          placeholder="Nhập ghi chú gộp biển..."
+                          placeholder={t('ops:catalog_comp.merge_note_placeholder')}
                           className="w-full p-2 rounded-lg border border-gray-300 dark:border-white/15 bg-white dark:bg-black/50 text-gray-900 dark:text-white placeholder:text-gray-400 outline-none focus:border-[#007b8b] dark:focus:border-[#00c4de] focus:ring-1 focus:ring-[#007b8b]/20 text-xs resize-none"
                         />
                       </div>
@@ -772,13 +776,13 @@ export function MissingSignInspectionModal({
                     {actionType === 'ESCALATE' && (
                       <div className="space-y-1">
                         <label className="text-[11px] font-bold text-gray-700 dark:text-gray-300 block">
-                          Ghi chú sơ bộ về biển: <span className="text-red-500">*</span>
+                          {t('ops:catalog_comp.escalate_note_colon_label')} <span className="text-red-500">*</span>
                         </label>
                         <textarea
                           rows={2}
                           value={escalateNotes}
                           onChange={(e) => setEscalateNotes(e.target.value)}
-                          placeholder="Ghi nhận diện mạo, chức năng hoặc thông tin sơ bộ về biển lạ gửi lên Admin thẩm định..."
+                          placeholder={t('ops:catalog_comp.escalate_inspection_placeholder')}
                           className="w-full p-2 rounded-lg border border-gray-300 dark:border-white/15 bg-white dark:bg-black/50 text-gray-900 dark:text-white placeholder:text-gray-400 outline-none focus:border-[#007b8b] dark:focus:border-[#00c4de] focus:ring-1 focus:ring-[#007b8b]/20 text-xs resize-none"
                         />
                       </div>
@@ -787,13 +791,13 @@ export function MissingSignInspectionModal({
                     {actionType === 'RECAPTURE' && (
                       <div className="space-y-1">
                         <label className="text-[11px] font-bold text-gray-700 dark:text-gray-300 block">
-                          Ghi chú: <span className="text-red-500">*</span>
+                          {t('ops:catalog_comp.note_colon_label')} <span className="text-red-500">*</span>
                         </label>
                         <textarea
                           rows={2}
                           value={recaptureNote}
                           onChange={(e) => setRecaptureNote(e.target.value)}
-                          placeholder="Nhập ghi chú..."
+                          placeholder={t('ops:catalog_comp.note_placeholder')}
                           className="w-full p-2 rounded-lg border border-gray-300 dark:border-white/15 bg-white dark:bg-black/50 text-gray-900 dark:text-white placeholder:text-gray-400 outline-none focus:border-[#007b8b] dark:focus:border-[#00c4de] focus:ring-1 focus:ring-[#007b8b]/20 text-xs resize-none"
                         />
                       </div>
@@ -802,12 +806,12 @@ export function MissingSignInspectionModal({
                     {actionType === 'REJECT' && (
                       <div className="space-y-1">
                         <label className="text-[11px] font-bold text-gray-700 dark:text-gray-300 block">
-                          Lý do từ chối:
+                          {t('ops:catalog_comp.reject_reason_label')}
                         </label>
                         <CustomSelect
                           value={rejectReason}
                           onChange={(val) => setRejectReason(val as MissingRejectReasonKey)}
-                          options={REJECT_REASON_OPTIONS}
+                          options={rejectReasonOptions}
                           size="sm"
                           direction="down"
                           portal={true}
@@ -832,7 +836,7 @@ export function MissingSignInspectionModal({
                       <div className="flex items-center gap-1.5 min-w-0">
                         <DecisionIcon size={13} weight="fill" className={`${decisionConfig.iconClass} shrink-0`} />
                         <span className="text-[10px] font-semibold text-gray-500 dark:text-gray-400">
-                          Kết quả xử lý:
+                          {t('ops:catalog_comp.processing_result_label')}
                         </span>
                         <span className={`text-[10px] font-bold ${decisionConfig.badgeClass}`}>
                           {decisionConfig.label}
@@ -878,7 +882,7 @@ export function MissingSignInspectionModal({
                 onClick={onClose}
                 className="px-5 py-2 text-xs font-bold rounded-xl bg-gray-100 hover:bg-gray-200 dark:bg-white/10 dark:hover:bg-white/15 text-gray-700 dark:text-gray-200 transition-colors cursor-pointer"
               >
-                {t('missing_signs.btn_cancel', 'Hủy')}
+                {t('ops:catalog_comp.btn_cancel')}
               </button>
 
               {report.status === 'Open' && confirmActionButton}
@@ -905,7 +909,7 @@ export function MissingSignInspectionModal({
       <UserProfileDetailModal
         userId={inspectingUser?.id || null}
         initialSummary={inspectingUser?.summary}
-        isEn={isEn}
+        isEn={i18n.language?.startsWith('en')}
         onClose={() => setInspectingUser(null)}
       />
     </>

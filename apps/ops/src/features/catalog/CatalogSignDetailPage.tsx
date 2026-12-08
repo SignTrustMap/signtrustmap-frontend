@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
+import { useTranslation } from 'react-i18next'
 import { CircleNotch } from '@phosphor-icons/react'
 import { useToast } from '@/context/ToastContext'
 import { useAuth } from '@/features/auth/AuthContext'
@@ -40,6 +41,7 @@ function getSavedReturnUrl(stateBackTo?: string): string {
  */
 export default function CatalogSignDetailPage() {
   const { signId } = useParams<{ signId: string }>()
+  const { t } = useTranslation('ops')
   const navigate = useNavigate()
   const location = useLocation()
   const { user } = useAuth()
@@ -73,7 +75,7 @@ export default function CatalogSignDetailPage() {
 
   const fetchSignDetail = useCallback(async () => {
     if (!signId) {
-      setLoadError('Không tìm thấy mã biển báo')
+      setLoadError(t('ops:catalog_pages.err_sign_id_not_found'))
       setIsLoading(false)
       return
     }
@@ -90,7 +92,7 @@ export default function CatalogSignDetailPage() {
               const target = normalizeSignCodeCase(signId)
               const found = res.items.find((item) => normalizeSignCodeCase(item.signCode) === target)
               if (!found) {
-                throw new Error('Không tìm thấy biển báo trong danh mục')
+                throw new Error(t('ops:catalog_pages.err_sign_not_found_in_catalog'))
               }
               return found
             }),
@@ -100,12 +102,12 @@ export default function CatalogSignDetailPage() {
       setSign(mapBackendSignTypeToEntry(rawSign))
     } catch (err: any) {
       console.error('[CatalogSignDetailPage] Failed to load sign detail:', err)
-      setLoadError(err?.response?.data?.message || err?.message || 'Không thể tải thông tin biển báo')
+      setLoadError(err?.response?.data?.message || err?.message || t('ops:catalog_pages.err_load_sign_detail'))
       setSign(null)
     } finally {
       setIsLoading(false)
     }
-  }, [signId])
+  }, [signId, t])
 
   useEffect(() => {
     fetchSignDetail()
@@ -171,7 +173,7 @@ export default function CatalogSignDetailPage() {
     const file = e.target.files?.[0]
     if (file) {
       if (file.size > 20 * 1024 * 1024) {
-        toast.error('Dung lượng tệp vượt quá giới hạn tối đa 20MB')
+        toast.error(t('ops:catalog_pages.err_image_too_large'))
         return
       }
       setImageFile(file)
@@ -258,15 +260,15 @@ export default function CatalogSignDetailPage() {
     if (!sign) return
 
     if (!codeNumber.trim()) {
-      toast.error('Vui lòng nhập số hiệu biển')
+      toast.error(t('ops:catalog_pages.err_missing_code_number'))
       return
     }
     if (!newNameVi.trim()) {
-      toast.error('Vui lòng điền tên tiếng Việt')
+      toast.error(t('ops:catalog_pages.err_missing_name_vi'))
       return
     }
     if (allowedVehicles.length === 0) {
-      toast.error('Vui lòng chọn ít nhất một loại phương tiện áp dụng')
+      toast.error(t('ops:catalog_pages.err_missing_vehicles'))
       return
     }
 
@@ -343,10 +345,10 @@ export default function CatalogSignDetailPage() {
 
       setSign(updatedEntry)
       upsertCatalogCacheEntry(updatedEntry)
-      toast.success('Đã cập nhật thông tin biển báo thành công')
+      toast.success(t('ops:catalog_pages.toast_updated'))
     } catch (err: any) {
       console.error('Failed to update traffic sign:', err)
-      toast.error(err?.response?.data?.message || err?.message || 'Không thể cập nhật thông tin biển báo')
+      toast.error(err?.response?.data?.message || err?.message || t('ops:catalog_pages.err_update_failed'))
     } finally {
       setIsSubmitting(false)
     }
@@ -364,11 +366,11 @@ export default function CatalogSignDetailPage() {
               onClick={() => navigate(backUrl)}
               className="px-2.5 py-1 rounded-lg border border-gray-200 dark:border-white/10 hover:bg-gray-50 dark:hover:bg-white/5 text-xs font-bold text-gray-700 dark:text-gray-300 transition-colors cursor-pointer"
             >
-              ← Quay lại
+              ← {t('ops:catalog_pages.back')}
             </button>
 
             <h1 className="text-base sm:text-lg font-extrabold text-gray-900 dark:text-white truncate">
-              Chi tiết biển báo
+              {t('ops:catalog_pages.detail_title')}
             </h1>
 
             {sign && (
@@ -380,7 +382,7 @@ export default function CatalogSignDetailPage() {
                 }`}
               >
                 <span className={`w-1.5 h-1.5 rounded-full ${isSignActive ? 'bg-emerald-500' : 'bg-gray-400'}`} />
-                {isSignActive ? 'Đang hoạt động' : 'Không hoạt động'}
+                {isSignActive ? t('ops:catalog_pages.status_active_full') : t('ops:catalog_pages.status_inactive')}
               </span>
             )}
           </div>
@@ -394,7 +396,7 @@ export default function CatalogSignDetailPage() {
                   onClick={() => syncFormWithSign(sign)}
                   className="px-3.5 py-1.5 rounded-lg text-xs font-semibold text-gray-700 dark:text-gray-300 bg-gray-100 hover:bg-gray-200 dark:bg-white/10 dark:hover:bg-white/15 transition-colors cursor-pointer disabled:opacity-50"
                 >
-                  Hủy thay đổi
+                  {t('ops:catalog_pages.discard_changes')}
                 </button>
               )}
               <button
@@ -403,7 +405,7 @@ export default function CatalogSignDetailPage() {
                 disabled={!isDirty || isSubmitting || !codeNumber.trim() || !newNameVi.trim() || allowedVehicles.length === 0}
                 className="px-4 py-1.5 rounded-lg text-xs font-bold bg-[#007b8b] hover:bg-[#00606d] text-white flex items-center justify-center min-w-[104px] shadow-xs transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
               >
-                {isSubmitting ? <CircleNotch size={14} className="animate-spin" /> : 'Lưu thay đổi'}
+                {isSubmitting ? <CircleNotch size={14} className="animate-spin" /> : t('ops:catalog_pages.save_changes')}
               </button>
             </div>
           )}
@@ -412,15 +414,15 @@ export default function CatalogSignDetailPage() {
         {isLoading ? (
           <div className="py-16 px-6 text-center space-y-3">
             <CircleNotch size={28} className="animate-spin text-[#007b8b] dark:text-[#00c4de] mx-auto" />
-            <p className="text-xs text-neutral-500 font-medium">Đang tải thông tin biển báo...</p>
+            <p className="text-xs text-neutral-500 font-medium">{t('ops:catalog_pages.loading_sign_detail')}</p>
           </div>
         ) : loadError || !sign ? (
           <div className="py-12 px-6 text-center space-y-3">
             <h3 className="text-base font-extrabold text-gray-900 dark:text-white">
-              Không thể tải thông tin biển báo
+              {t('ops:catalog_pages.err_load_sign_detail')}
             </h3>
             <p className="text-xs text-gray-600 dark:text-gray-400 max-w-md mx-auto">
-              {loadError || 'Biển báo không tồn tại trong danh mục.'}
+              {loadError || t('ops:catalog_pages.sign_not_in_catalog')}
             </p>
             <div className="flex items-center justify-center gap-2.5 pt-2">
               <button
@@ -428,14 +430,14 @@ export default function CatalogSignDetailPage() {
                 onClick={() => navigate(backUrl)}
                 className="px-4 py-2 rounded-xl text-xs font-semibold bg-white dark:bg-white/10 border border-gray-200 dark:border-white/15 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-white/15 cursor-pointer"
               >
-                Quay lại danh mục
+                {t('ops:catalog_pages.back_to_catalog')}
               </button>
               <button
                 type="button"
                 onClick={fetchSignDetail}
                 className="px-4 py-2 rounded-xl text-xs font-bold bg-[#007b8b] hover:bg-[#00606d] text-white cursor-pointer"
               >
-                Thử lại
+                {t('ops:catalog_pages.retry')}
               </button>
             </div>
           </div>
@@ -445,22 +447,22 @@ export default function CatalogSignDetailPage() {
               <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-start">
                 <div className="md:col-span-4 flex flex-col gap-3">
                   <div className="text-[11px] font-bold text-gray-700 dark:text-gray-300">
-                    Ảnh đại diện biển báo <span className="text-red-500">*</span>
+                    {t('ops:catalog_pages.representative_image_label')} <span className="text-red-500">*</span>
                   </div>
 
                   <div className="relative aspect-square max-h-[240px] w-full rounded-xl border border-gray-200 dark:border-white/10 bg-gray-50/50 dark:bg-black/30 overflow-hidden flex items-center justify-center">
                     {imageFile ? (
                       <img
                         src={imagePreview}
-                        alt="Ảnh mới tải lên"
+                        alt={t('ops:catalog_pages.newly_uploaded_image')}
                         className="w-full h-full object-contain p-3"
                       />
                     ) : imageUrl.trim() ? (
                       <img
                         src={imageUrl.trim()}
-                        alt="Ảnh từ URL"
+                        alt={t('ops:catalog_pages.image_from_url_alt')}
                         className="w-full h-full object-contain p-3"
-                        onError={() => setImageError('Không thể tải ảnh từ URL đã nhập')}
+                        onError={() => setImageError(t('ops:catalog_pages.err_load_image_url'))}
                       />
                     ) : (
                       <TrafficSignGraphic
@@ -479,7 +481,7 @@ export default function CatalogSignDetailPage() {
                     {imageFile && (
                       <div className="absolute top-2 left-2 pointer-events-none">
                         <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-600 text-white shadow-xs">
-                          Ảnh mới tải lên
+                          {t('ops:catalog_pages.newly_uploaded_image')}
                         </span>
                       </div>
                     )}
@@ -501,7 +503,7 @@ export default function CatalogSignDetailPage() {
                             onClick={() => fileInputRef.current?.click()}
                             className="flex-1 px-3 py-1.5 rounded-lg border border-gray-300 dark:border-white/15 bg-white dark:bg-black/30 hover:bg-gray-100 dark:hover:bg-white/5 text-[11px] font-semibold text-gray-800 dark:text-gray-200 transition-colors cursor-pointer text-center shadow-2xs"
                           >
-                            {imageFile || imageUrl ? 'Đổi ảnh khác' : 'Tải ảnh từ máy'}
+                            {imageFile || imageUrl ? t('ops:catalog_pages.change_image') : t('ops:catalog_pages.upload_from_device')}
                           </button>
 
                           {(imageFile || imageUrl) && (
@@ -510,21 +512,21 @@ export default function CatalogSignDetailPage() {
                               onClick={handleClearImage}
                               className="px-3 py-1.5 rounded-lg border border-red-300 dark:border-red-800/60 bg-red-50 dark:bg-red-950/30 hover:bg-red-100/90 dark:hover:bg-red-900/40 hover:border-red-400 text-[11px] font-semibold text-red-600 dark:text-red-400 transition-colors cursor-pointer text-center shrink-0 shadow-2xs"
                             >
-                              Dùng lại ảnh gốc
+                              {t('ops:catalog_pages.restore_original_image')}
                             </button>
                           )}
                         </div>
 
                         <div className="flex items-center justify-between">
                           <p className="text-[11px] text-gray-500 dark:text-gray-400 leading-normal">
-                            Hỗ trợ định dạng SVG hoặc PNG, tối đa 20MB
+                            {t('ops:catalog_pages.image_format_hint')}
                           </p>
                           <button
                             type="button"
                             onClick={() => setShowUrlInput((prev) => !prev)}
                             className="text-[11px] text-[#007b8b] dark:text-[#00c4de] hover:underline cursor-pointer shrink-0 ml-1"
                           >
-                            {showUrlInput ? 'Ẩn URL' : 'Dùng URL'}
+                            {showUrlInput ? t('ops:catalog_pages.hide_url') : t('ops:catalog_pages.use_url')}
                           </button>
                         </div>
 
@@ -549,7 +551,7 @@ export default function CatalogSignDetailPage() {
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                     <div className="space-y-1">
                       <label className="text-[11px] font-bold text-gray-700 dark:text-gray-300 block">
-                        Nhóm biển <span className="text-red-500">*</span>
+                        {t('ops:catalog_pages.sign_group_label')} <span className="text-red-500">*</span>
                       </label>
                       {isAdmin ? (
                         <CustomSelect
@@ -561,13 +563,20 @@ export default function CatalogSignDetailPage() {
                           }}
                           className="w-full"
                           buttonClassName="w-full text-xs font-semibold"
-                          options={CATEGORY_OPTIONS}
+                          options={CATEGORY_OPTIONS.map((c) => ({
+                            value: c.value,
+                            id: c.id,
+                            label: t(c.labelKey),
+                          }))}
                         />
                       ) : (
                         <input
                           type="text"
                           readOnly
-                          value={CATEGORY_OPTIONS.find((c) => c.value === newCategory)?.label || newCategory}
+                          value={(() => {
+                            const found = CATEGORY_OPTIONS.find((c) => c.value === newCategory)
+                            return found ? t(found.labelKey) : newCategory
+                          })()}
                           className="w-full px-2.5 py-2 bg-gray-100 dark:bg-white/5 border border-gray-300 dark:border-white/15 rounded-lg text-xs font-semibold text-gray-700 dark:text-gray-300"
                         />
                       )}
@@ -575,7 +584,7 @@ export default function CatalogSignDetailPage() {
 
                     <div className="space-y-1">
                       <label className="text-[11px] font-bold text-gray-700 dark:text-gray-300 block">
-                        Mã biển <span className="text-red-500">*</span>
+                        {t('ops:catalog_pages.sign_code_label')} <span className="text-red-500">*</span>
                       </label>
 
                       <div className="flex items-center gap-2">
@@ -585,7 +594,7 @@ export default function CatalogSignDetailPage() {
                             readOnly
                             tabIndex={-1}
                             value={codePrefix}
-                            title="Tiền tố tự động gán theo nhóm biển"
+                            title={t('ops:catalog_pages.prefix_auto_title')}
                             className="w-16 sm:w-20 px-2.5 py-2 rounded-lg border text-center font-mono font-bold text-xs select-none outline-none transition-colors cursor-not-allowed border-gray-300 dark:border-white/15 bg-gray-100 dark:bg-white/5 text-gray-700 dark:text-gray-300"
                           />
                         </div>
@@ -597,7 +606,7 @@ export default function CatalogSignDetailPage() {
                             disabled={!isAdmin}
                             value={codeNumber}
                             onChange={(e) => setCodeNumber(e.target.value)}
-                            placeholder="127a hoặc 130"
+                            placeholder={t('ops:catalog_pages.code_number_placeholder')}
                             className="w-full px-3 py-2 rounded-lg border bg-white dark:bg-black/50 text-gray-900 dark:text-white font-mono text-xs placeholder:text-gray-400 outline-none transition-colors border-gray-300 dark:border-white/15 focus:border-[#007b8b] dark:focus:border-[#00c4de] focus:ring-1 focus:ring-[#007b8b]/20 disabled:opacity-60"
                           />
                         </div>
@@ -607,7 +616,7 @@ export default function CatalogSignDetailPage() {
 
                   <div className="space-y-1">
                     <label className="text-[11px] font-bold text-gray-700 dark:text-gray-300 block">
-                      Tên tiếng Việt <span className="text-red-500">*</span>
+                      {t('ops:catalog_pages.name_vi_label')} <span className="text-red-500">*</span>
                     </label>
                     <input
                       type="text"
@@ -615,21 +624,21 @@ export default function CatalogSignDetailPage() {
                       disabled={!isAdmin}
                       value={newNameVi}
                       onChange={(e) => setNewNameVi(e.target.value)}
-                      placeholder="Cấm dừng xe và đỗ xe"
+                      placeholder={t('ops:catalog_pages.name_vi_placeholder')}
                       className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-white/15 bg-white dark:bg-black/50 text-gray-900 dark:text-white text-xs placeholder:text-gray-400 outline-none focus:border-[#007b8b] dark:focus:border-[#00c4de] focus:ring-1 focus:ring-[#007b8b]/20 disabled:opacity-60"
                     />
                   </div>
 
                   <div className="space-y-1">
                     <label className="text-[11px] font-bold text-gray-700 dark:text-gray-300 block">
-                      Tên tiếng Anh
+                      {t('ops:catalog_pages.name_en_label')}
                     </label>
                     <input
                       type="text"
                       disabled={!isAdmin}
                       value={newNameEn}
                       onChange={(e) => setNewNameEn(e.target.value)}
-                      placeholder="No Stopping and Parking"
+                      placeholder={t('ops:catalog_pages.name_en_placeholder')}
                       className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-white/15 bg-white dark:bg-black/50 text-gray-900 dark:text-white text-xs placeholder:text-gray-400 outline-none focus:border-[#007b8b] dark:focus:border-[#00c4de] focus:ring-1 focus:ring-[#007b8b]/20 disabled:opacity-60"
                     />
                   </div>
@@ -637,7 +646,7 @@ export default function CatalogSignDetailPage() {
                   <div className="space-y-1.5">
                     <div className="flex items-center justify-between">
                       <label className="text-[11px] font-bold text-gray-700 dark:text-gray-300 block">
-                        Phương tiện áp dụng <span className="text-red-500">*</span>
+                        {t('ops:catalog_pages.applicable_vehicles_label')} <span className="text-red-500">*</span>
                       </label>
                       {isAdmin && (
                         <div className="flex items-center gap-2">
@@ -646,7 +655,7 @@ export default function CatalogSignDetailPage() {
                             onClick={() => setAllowedVehicles(VEHICLE_OPTIONS.map((v) => v.value))}
                             className="text-[10px] text-[#007b8b] dark:text-[#00c4de] hover:underline cursor-pointer font-medium"
                           >
-                            Chọn tất cả
+                            {t('ops:catalog_pages.select_all')}
                           </button>
                           <span className="text-gray-300 dark:text-white/20">•</span>
                           <button
@@ -654,7 +663,7 @@ export default function CatalogSignDetailPage() {
                             onClick={() => setAllowedVehicles([])}
                             className="text-[10px] text-gray-500 hover:text-gray-700 dark:hover:text-gray-300 hover:underline cursor-pointer font-medium"
                           >
-                            Bỏ chọn
+                            {t('ops:catalog_pages.deselect_all')}
                           </button>
                         </div>
                       )}
@@ -684,7 +693,7 @@ export default function CatalogSignDetailPage() {
                                 : 'bg-white dark:bg-black/30 border-gray-200 dark:border-white/10 text-gray-600 dark:text-gray-400 hover:border-gray-300'
                             }`}
                           >
-                            <span className="truncate">{v.labelVi}</span>
+                            <span className="truncate">{t(v.labelKey)}</span>
                           </button>
                         )
                       })}
@@ -693,11 +702,11 @@ export default function CatalogSignDetailPage() {
                     <div className="min-h-[16px] flex items-center">
                       {allowedVehicles.length === 0 ? (
                         <p className="text-[10px] text-red-500 font-medium animate-in fade-in">
-                          Vui lòng chọn ít nhất 1 loại phương tiện áp dụng
+                          {t('ops:catalog_pages.err_min_one_vehicle')}
                         </p>
                       ) : (
                         <p className="text-[10px] text-gray-400 dark:text-gray-500">
-                          Các loại phương tiện tuân thủ theo quy định của biển báo
+                          {t('ops:catalog_pages.applicable_vehicles_hint')}
                         </p>
                       )}
                     </div>
@@ -705,7 +714,7 @@ export default function CatalogSignDetailPage() {
 
                   <div className="space-y-1.5">
                     <label className="text-[11px] font-bold text-gray-700 dark:text-gray-300 block">
-                      Trạng thái áp dụng
+                      {t('ops:catalog_pages.applicable_status_label')}
                     </label>
                     {isAdmin ? (
                       <div className="inline-flex p-1 rounded-xl bg-gray-100 dark:bg-white/5 border border-gray-200 dark:border-white/10">
@@ -718,7 +727,7 @@ export default function CatalogSignDetailPage() {
                               : 'text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white'
                           }`}
                         >
-                          Đang hoạt động
+                          {t('ops:catalog_pages.status_active_full')}
                         </button>
                         <button
                           type="button"
@@ -729,7 +738,7 @@ export default function CatalogSignDetailPage() {
                               : 'text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white'
                           }`}
                         >
-                          Không hoạt động
+                          {t('ops:catalog_pages.status_inactive')}
                         </button>
                       </div>
                     ) : (
@@ -740,7 +749,7 @@ export default function CatalogSignDetailPage() {
                             : 'bg-gray-500/10 text-gray-600 dark:text-gray-400 border-gray-500/30'
                         }`}
                       >
-                        {editStatus === 'Active' ? 'Đang hoạt động' : 'Không hoạt động'}
+                        {editStatus === 'Active' ? t('ops:catalog_pages.status_active_full') : t('ops:catalog_pages.status_inactive')}
                       </span>
                     )}
                   </div>

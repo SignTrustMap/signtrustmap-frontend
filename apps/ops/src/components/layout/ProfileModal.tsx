@@ -84,12 +84,12 @@ export function ProfileModal({ isOpen, onClose }: ProfileModalProps) {
       validTypes.includes(file.type.toLowerCase()) ||
       /\.(jpe?g|png|webp|gif|heic|heif)$/i.test(file.name)
     if (!isImage) {
-      toast.error(t('profile.avatar_type_error', { defaultValue: 'Vui lòng chọn file ảnh JPEG, PNG, WebP, GIF, HEIC hoặc HEIF' }))
+      toast.error(t('ops:core.profile_avatar_type_error'))
       return
     }
 
     if (file.size > 5 * 1024 * 1024) {
-      toast.error(t('profile.avatar_size_error', { defaultValue: 'Kích thước ảnh không được vượt quá 5MB' }))
+      toast.error(t('ops:core.profile_avatar_size_error'))
       return
     }
 
@@ -127,7 +127,7 @@ export function ProfileModal({ isOpen, onClose }: ProfileModalProps) {
   const handleCopyEmail = () => {
     navigator.clipboard.writeText(user.email)
     setCopiedEmail(true)
-    toast.success(t('profile.copied', { defaultValue: 'Đã sao chép' }))
+    toast.success(t('ops:core.profile_copied'))
     setTimeout(() => setCopiedEmail(false), 2000)
   }
 
@@ -139,11 +139,7 @@ export function ProfileModal({ isOpen, onClose }: ProfileModalProps) {
   const handlePhoneBlur = () => {
     const trimmed = phone.trim()
     if (trimmed && !isValidVietnamPhone(trimmed)) {
-      setPhoneError(
-        t('profile.phone_invalid', {
-          defaultValue: 'Số điện thoại không hợp lệ. Vui lòng nhập số điện thoại gồm 10 chữ số (Ví dụ: 0912 345 678).',
-        })
-      )
+      setPhoneError(t('ops:core.profile_phone_invalid'))
     }
   }
 
@@ -153,10 +149,10 @@ export function ProfileModal({ isOpen, onClose }: ProfileModalProps) {
 
     const trimmedName = name.trim()
     if (!trimmedName) {
-      setNameError(t('profile.name_required', { defaultValue: 'Họ tên không được để trống' }))
+      setNameError(t('ops:core.profile_name_required'))
       hasError = true
     } else if (!isValidPersonName(trimmedName)) {
-      setNameError(t('profile.name_invalid', { defaultValue: 'Họ tên không được chứa ký tự đặc biệt hoặc chữ số' }))
+      setNameError(t('ops:core.profile_name_invalid'))
       hasError = true
     } else {
       setNameError(null)
@@ -164,11 +160,7 @@ export function ProfileModal({ isOpen, onClose }: ProfileModalProps) {
 
     const trimmedPhone = phone.trim()
     if (trimmedPhone && !isValidVietnamPhone(trimmedPhone)) {
-      setPhoneError(
-        t('profile.phone_invalid', {
-          defaultValue: 'Số điện thoại không hợp lệ. Vui lòng nhập số điện thoại gồm 10 chữ số (Ví dụ: 0912 345 678).',
-        })
-      )
+      setPhoneError(t('ops:core.profile_phone_invalid'))
       hasError = true
     } else {
       setPhoneError(null)
@@ -203,10 +195,10 @@ export function ProfileModal({ isOpen, onClose }: ProfileModalProps) {
       await updateProfile(payload)
       setAvatarFile(null)
       setIsAvatarDirty(false)
-      toast.success(t('profile.save_success', { defaultValue: 'Đã lưu thông tin tài khoản thành công!' }))
+      toast.success(t('ops:core.profile_save_success'))
     } catch (err) {
       console.error('Failed to update ops profile:', err)
-      toast.error(t('profile.save_error', { defaultValue: 'Cập nhật thông tin thất bại. Vui lòng thử lại.' }))
+      toast.error(t('ops:core.profile_save_error'))
     } finally {
       setIsSaving(false)
     }
@@ -235,32 +227,32 @@ export function ProfileModal({ isOpen, onClose }: ProfileModalProps) {
   const handleChangePassword = (e: FormEvent) => {
     e.preventDefault()
     if (!newPw || newPw.length < 8) {
-      toast.error(t('profile.pw_too_short', { defaultValue: 'Mật khẩu phải có tối thiểu 8 ký tự' }))
+      toast.error(t('ops:core.profile_pw_too_short'))
       return
     }
     if (newPw !== confirmPw) {
-      toast.error(t('profile.pw_mismatch', { defaultValue: 'Mật khẩu xác nhận không khớp' }))
+      toast.error(t('ops:core.profile_pw_mismatch'))
       return
     }
     updateProfile({ password: newPw } as any)
     setCurrentPw('')
     setNewPw('')
     setConfirmPw('')
-    toast.success(t('profile.pw_change_success', { defaultValue: 'Đã đổi mật khẩu thành công!' }))
+    toast.success(t('ops:core.profile_pw_change_success'))
   }
 
   const getRoleBadge = (role?: string) => {
     const r = (role || '').trim().toLowerCase()
     if (r === 'admin') {
       return {
-        label: t('profile.roles.admin', { defaultValue: 'Admin' }),
+        label: t('ops:core.role_admin'),
         bg: isDark
           ? 'bg-purple-900/40 text-purple-200 border-purple-500/50'
           : 'bg-purple-100 text-purple-900 border-purple-300',
       }
     }
     return {
-      label: t('profile.roles.staff', { defaultValue: 'Staff' }),
+      label: t('ops:core.role_staff'),
       bg: isDark
         ? 'bg-blue-900/40 text-blue-200 border-blue-500/50'
         : 'bg-blue-100 text-blue-900 border-blue-300',
@@ -316,8 +308,8 @@ export function ProfileModal({ isOpen, onClose }: ProfileModalProps) {
                       ? 'bg-[#00c4de] hover:bg-[#38dbf1] text-black border-[#071317]'
                       : 'bg-[#007b8b] hover:bg-[#00606d] text-white border-white'
                   }`}
-                  title={t('profile.change_avatar', { defaultValue: 'Đổi ảnh đại diện' })}
-                  aria-label={t('profile.change_avatar', { defaultValue: 'Đổi ảnh đại diện' })}
+                  title={t('ops:core.profile_change_avatar')}
+                  aria-label={t('ops:core.profile_change_avatar')}
                 >
                   <Camera size={13} weight="bold" />
                 </button>
@@ -350,7 +342,7 @@ export function ProfileModal({ isOpen, onClose }: ProfileModalProps) {
                         ? 'border-white/15 bg-white/5 hover:bg-white/10 text-gray-200'
                         : 'border-gray-200 bg-white hover:bg-gray-100 text-gray-700'
                     }`}
-                    title={t('profile.copy_email', { defaultValue: 'Sao chép' })}
+                    title={t('ops:core.profile_copy_email')}
                   >
                     <Envelope size={13} className="text-[#007b8b] dark:text-[#00c4de] shrink-0" />
                     <span className="truncate max-w-[180px] sm:max-w-[220px]">{user.email}</span>
@@ -372,7 +364,7 @@ export function ProfileModal({ isOpen, onClose }: ProfileModalProps) {
                   ? 'border-white/10 text-gray-400 hover:text-white hover:bg-white/5'
                   : 'border-gray-200 text-gray-500 hover:text-gray-900 hover:bg-gray-100'
               }`}
-              aria-label={t('profile.btn_close', { defaultValue: 'Đóng' })}
+              aria-label={t('ops:core.close')}
             >
               <X size={16} weight="bold" />
             </button>
@@ -389,7 +381,7 @@ export function ProfileModal({ isOpen, onClose }: ProfileModalProps) {
               }`}
             >
               <User size={16} weight={activeTab === 'info' ? 'fill' : 'regular'} />
-              <span>{t('profile.tab_general', { defaultValue: 'Thông tin cá nhân' })}</span>
+              <span>{t('ops:core.profile_tab_general')}</span>
             </button>
 
             <button
@@ -402,7 +394,7 @@ export function ProfileModal({ isOpen, onClose }: ProfileModalProps) {
               }`}
             >
               <Key size={16} weight={activeTab === 'security' ? 'fill' : 'regular'} />
-              <span>{t('profile.tab_security', { defaultValue: 'Bảo mật & Mật khẩu' })}</span>
+              <span>{t('ops:core.profile_tab_security')}</span>
             </button>
           </div>
         </div>
@@ -412,7 +404,7 @@ export function ProfileModal({ isOpen, onClose }: ProfileModalProps) {
             <form id="profile-form" onSubmit={handleUpdateProfile} className="space-y-4">
               <div>
                 <label className="block text-sm font-bold text-gray-900 dark:text-gray-100 mb-1.5">
-                  {t('profile.label_fullname', { defaultValue: 'Họ và tên hiển thị' })} <span className="text-red-500">*</span>
+                  {t('ops:core.profile_label_fullname')} <span className="text-red-500">*</span>
                 </label>
                 <div className="relative">
                   <input
@@ -427,12 +419,12 @@ export function ProfileModal({ isOpen, onClose }: ProfileModalProps) {
                     onBlur={() => {
                       const trimmed = name.trim()
                       if (!trimmed) {
-                        setNameError(t('profile.name_required', { defaultValue: 'Họ tên không được để trống' }))
+                        setNameError(t('ops:core.profile_name_required'))
                       } else if (!isValidPersonName(trimmed)) {
-                        setNameError(t('profile.name_invalid', { defaultValue: 'Họ tên không được chứa ký tự đặc biệt hoặc chữ số' }))
+                        setNameError(t('ops:core.profile_name_invalid'))
                       }
                     }}
-                    placeholder={t('profile.placeholder_fullname', { defaultValue: 'Nhập họ và tên của bạn' })}
+                    placeholder={t('ops:core.profile_placeholder_fullname')}
                     aria-invalid={!!nameError}
                     className={`w-full px-4 py-2.5 rounded-xl border text-sm font-medium transition-all outline-none ${
                       nameError
@@ -455,7 +447,7 @@ export function ProfileModal({ isOpen, onClose }: ProfileModalProps) {
 
               <div>
                 <label className="block text-sm font-bold text-gray-900 dark:text-gray-100 mb-1.5">
-                  {t('profile.label_phone', { defaultValue: 'Số điện thoại' })}
+                  {t('ops:core.phone')}
                 </label>
                 <div className="relative">
                   <input
@@ -466,7 +458,7 @@ export function ProfileModal({ isOpen, onClose }: ProfileModalProps) {
                     value={phone}
                     onChange={(e) => handlePhoneChange(e.target.value)}
                     onBlur={handlePhoneBlur}
-                    placeholder={t('profile.placeholder_phone', { defaultValue: '0912 345 678' })}
+                    placeholder={t('ops:core.profile_placeholder_phone')}
                     aria-invalid={!!phoneError}
                     className={`w-full px-4 py-2.5 rounded-xl border text-sm font-medium transition-all outline-none ${
                       phoneError
@@ -490,7 +482,7 @@ export function ProfileModal({ isOpen, onClose }: ProfileModalProps) {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
                 <div>
                   <label className="block text-sm font-bold text-gray-900 dark:text-gray-100 mb-1.5">
-                    {t('profile.label_email', { defaultValue: 'Địa chỉ Email' })}
+                    {t('ops:core.profile_label_email')}
                   </label>
                   <div className="relative">
                     <input
@@ -505,14 +497,14 @@ export function ProfileModal({ isOpen, onClose }: ProfileModalProps) {
                     />
                     <div className="absolute right-3 top-1/2 -translate-y-1/2 flex items-center gap-1.5 text-xs font-semibold text-gray-600 dark:text-gray-400">
                       <Lock size={14} />
-                      <span>{t('profile.email_locked', { defaultValue: 'Cố định' })}</span>
+                      <span>{t('ops:core.profile_email_locked')}</span>
                     </div>
                   </div>
                 </div>
 
                 <div>
                   <label className="block text-sm font-bold text-gray-900 dark:text-gray-100 mb-1.5">
-                    {t('profile.badge_role', { defaultValue: 'Vai trò hệ thống' })}
+                    {t('ops:core.profile_badge_role')}
                   </label>
                   <div className={`flex items-center gap-2.5 h-10 px-3.5 rounded-xl border ${
                     isDark
@@ -535,7 +527,7 @@ export function ProfileModal({ isOpen, onClose }: ProfileModalProps) {
             <form id="security-form" onSubmit={handleChangePassword} className="space-y-4">
               <div>
                 <label className="block text-sm font-bold text-gray-900 dark:text-gray-100 mb-1.5">
-                  {t('profile.label_current_pw', { defaultValue: 'Mật khẩu hiện tại' })} <span className="text-red-500">*</span>
+                  {t('ops:core.profile_label_current_pw')} <span className="text-red-500">*</span>
                 </label>
                 <div className="relative">
                   <input
@@ -543,7 +535,7 @@ export function ProfileModal({ isOpen, onClose }: ProfileModalProps) {
                     required
                     value={currentPw}
                     onChange={(e) => setCurrentPw(e.target.value)}
-                    placeholder={t('profile.placeholder_current_pw', { defaultValue: '••••••••' })}
+                    placeholder="••••••••"
                     className={`w-full px-4 py-2.5 pr-11 rounded-xl border text-sm font-semibold transition-colors outline-none ${
                       isDark
                         ? 'bg-black/30 border-white/20 text-white focus:border-[#00c4de] focus:ring-1 focus:ring-[#00c4de]'
@@ -554,7 +546,7 @@ export function ProfileModal({ isOpen, onClose }: ProfileModalProps) {
                     type="button"
                     onClick={() => setShowCurrentPw(!showCurrentPw)}
                     className="absolute right-3.5 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-800 dark:hover:text-gray-200 cursor-pointer"
-                    aria-label={showCurrentPw ? t('common.aria_hide_pw', { defaultValue: 'Ẩn mật khẩu' }) : t('common.aria_show_pw', { defaultValue: 'Hiện mật khẩu' })}
+                    aria-label={showCurrentPw ? t('ops:core.hide_password') : t('ops:core.show_password')}
                   >
                     {showCurrentPw ? <EyeSlash size={16} /> : <Eye size={16} />}
                   </button>
@@ -564,7 +556,7 @@ export function ProfileModal({ isOpen, onClose }: ProfileModalProps) {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-sm font-bold text-gray-900 dark:text-gray-100 mb-1.5">
-                    {t('profile.label_new_pw', { defaultValue: 'Mật khẩu mới' })} <span className="text-red-500">*</span>
+                    {t('ops:core.profile_label_new_pw')} <span className="text-red-500">*</span>
                   </label>
                   <div className="relative">
                     <input
@@ -572,7 +564,7 @@ export function ProfileModal({ isOpen, onClose }: ProfileModalProps) {
                       required
                       value={newPw}
                       onChange={(e) => setNewPw(e.target.value)}
-                      placeholder={t('profile.placeholder_new_pw', { defaultValue: 'Tối thiểu 8 ký tự' })}
+                      placeholder={t('ops:core.profile_placeholder_new_pw')}
                       className={`w-full px-4 py-2.5 pr-11 rounded-xl border text-sm font-semibold transition-colors outline-none ${
                         isDark
                           ? 'bg-black/30 border-white/20 text-white focus:border-[#00c4de] focus:ring-1 focus:ring-[#00c4de]'
@@ -583,7 +575,7 @@ export function ProfileModal({ isOpen, onClose }: ProfileModalProps) {
                       type="button"
                       onClick={() => setShowNewPw(!showNewPw)}
                       className="absolute right-3.5 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-800 dark:hover:text-gray-200 cursor-pointer"
-                      aria-label={showNewPw ? t('common.aria_hide_pw', { defaultValue: 'Ẩn mật khẩu' }) : t('common.aria_show_pw', { defaultValue: 'Hiện mật khẩu' })}
+                      aria-label={showNewPw ? t('ops:core.hide_password') : t('ops:core.show_password')}
                     >
                       {showNewPw ? <EyeSlash size={16} /> : <Eye size={16} />}
                     </button>
@@ -592,7 +584,7 @@ export function ProfileModal({ isOpen, onClose }: ProfileModalProps) {
 
                 <div>
                   <label className="block text-sm font-bold text-gray-900 dark:text-gray-100 mb-1.5">
-                    {t('profile.label_confirm_pw', { defaultValue: 'Xác nhận mật khẩu mới' })} <span className="text-red-500">*</span>
+                    {t('ops:core.profile_label_confirm_pw')} <span className="text-red-500">*</span>
                   </label>
                   <div className="relative">
                     <input
@@ -600,7 +592,7 @@ export function ProfileModal({ isOpen, onClose }: ProfileModalProps) {
                       required
                       value={confirmPw}
                       onChange={(e) => setConfirmPw(e.target.value)}
-                      placeholder={t('profile.placeholder_confirm_pw', { defaultValue: 'Nhập lại mật khẩu mới' })}
+                      placeholder={t('ops:core.profile_placeholder_confirm_pw')}
                       className={`w-full px-4 py-2.5 pr-11 rounded-xl border text-sm font-semibold transition-colors outline-none ${
                         isDark
                           ? 'bg-black/30 border-white/20 text-white focus:border-[#00c4de] focus:ring-1 focus:ring-[#00c4de]'
@@ -611,7 +603,7 @@ export function ProfileModal({ isOpen, onClose }: ProfileModalProps) {
                       type="button"
                       onClick={() => setShowConfirmPw(!showConfirmPw)}
                       className="absolute right-3.5 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-800 dark:hover:text-gray-200 cursor-pointer"
-                      aria-label={showConfirmPw ? t('common.aria_hide_pw', { defaultValue: 'Ẩn mật khẩu' }) : t('common.aria_show_pw', { defaultValue: 'Hiện mật khẩu' })}
+                      aria-label={showConfirmPw ? t('ops:core.hide_password') : t('ops:core.show_password')}
                     >
                       {showConfirmPw ? <EyeSlash size={16} /> : <Eye size={16} />}
                     </button>
@@ -619,7 +611,7 @@ export function ProfileModal({ isOpen, onClose }: ProfileModalProps) {
                 </div>
               </div>
               <p className="text-xs text-gray-600 dark:text-gray-300 font-medium">
-                {t('profile.pw_too_short', { defaultValue: 'Mật khẩu phải có tối thiểu 8 ký tự để đảm bảo an toàn tài khoản.' })}
+                {t('ops:core.profile_pw_hint')}
               </p>
             </form>
           )}
@@ -644,7 +636,7 @@ export function ProfileModal({ isOpen, onClose }: ProfileModalProps) {
                     : 'border-gray-300 text-gray-700 hover:bg-gray-100 cursor-pointer'
                 }`}
               >
-                {t('profile.btn_cancel', { defaultValue: 'Hủy thay đổi' })}
+                {t('ops:core.profile_btn_cancel')}
               </button>
             )}
 
@@ -662,8 +654,8 @@ export function ProfileModal({ isOpen, onClose }: ProfileModalProps) {
                 {isSaving && <CircleNotch size={14} className="animate-spin" />}
                 <span>
                   {isSaving
-                    ? t('profile.saving', { defaultValue: 'Đang lưu...' })
-                    : t('profile.btn_save', { defaultValue: 'Lưu thay đổi' })}
+                    ? t('ops:core.saving')
+                    : t('ops:core.save_changes')}
                 </span>
               </button>
             ) : (
@@ -672,7 +664,7 @@ export function ProfileModal({ isOpen, onClose }: ProfileModalProps) {
                 form="security-form"
                 className="px-5 py-2 rounded-xl text-xs sm:text-sm font-bold text-white dark:text-black bg-[#007b8b] hover:bg-[#00606d] dark:bg-[#00c4de] dark:hover:bg-[#38dbf1] shadow-sm shadow-[#007b8b]/20 dark:shadow-[#00c4de]/20 transition-all cursor-pointer"
               >
-                {t('profile.btn_change_pw', { defaultValue: 'Cập nhật mật khẩu' })}
+                {t('ops:core.profile_btn_change_pw')}
               </button>
             )}
           </div>

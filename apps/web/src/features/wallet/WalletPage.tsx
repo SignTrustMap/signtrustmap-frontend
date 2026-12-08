@@ -407,7 +407,7 @@ export default function WalletPage() {
                           setCustomCredits(Math.max(0, parseInt(e.target.value, 10) || 0))
                         }}
                         placeholder="Từ 10 đến 10.000"
-                        className={`w-full px-4 py-2.5 rounded-xl text-sm font-bold border transition-colors outline-none ${
+                        className={`w-full pl-4 pr-16 py-2.5 rounded-xl text-sm font-bold border transition-colors outline-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none ${
                           isCustomMode
                             ? isDark
                               ? 'bg-black/30 border-[#00c4de] text-white'
@@ -417,13 +417,8 @@ export default function WalletPage() {
                             : 'bg-gray-50/70 border-gray-200 text-gray-700'
                         }`}
                       />
-                      <div className="absolute right-3 top-1/2 -translate-y-1/2 flex items-center gap-2">
-                        {isCustomMode && customCredits > 0 && (
-                          <span className="font-mono text-xs font-bold text-amber-500 dark:text-amber-400">
-                            {(customCredits * 1000).toLocaleString('vi-VN')} đ
-                          </span>
-                        )}
-                        <span className="text-xs font-bold text-gray-400">Credits</span>
+                      <div className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 flex items-center">
+                        <span className="text-xs font-bold text-gray-400">Credit</span>
                       </div>
                     </div>
                   </div>
@@ -811,9 +806,9 @@ export default function WalletPage() {
                         }`}
                       >
                         {isPositive ? (
-                          <ArrowDownLeft size={14} weight="bold" />
-                        ) : (
                           <ArrowUpRight size={14} weight="bold" />
+                        ) : (
+                          <ArrowDownLeft size={14} weight="bold" />
                         )}
                       </div>
 

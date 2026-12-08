@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { CircleNotch, MagnifyingGlass, X } from '@phosphor-icons/react'
 import { useToast } from '@/context/ToastContext'
 import { extractApiErrorMessage } from '@/api/client'
@@ -10,11 +11,8 @@ import { ModalPortal } from '@/components/common/ModalPortal'
 import { MissingSignMergeModal } from '@/features/catalog/components/MissingSignMergeModal'
 import { TrafficSignGraphic } from '@/features/catalog/components/TrafficSignGraphic'
 
-interface HardDeleteSignTypeSectionProps {
-  isEn: boolean
-}
-
-export function HardDeleteSignTypeSection({ isEn }: HardDeleteSignTypeSectionProps) {
+export function HardDeleteSignTypeSection() {
+  const { t, i18n } = useTranslation('ops')
   const toast = useToast()
 
   const [selectedSignTypes, setSelectedSignTypes] = useState<CatalogSignTypeItem[]>([])
@@ -66,24 +64,18 @@ export function HardDeleteSignTypeSection({ isEn }: HardDeleteSignTypeSectionPro
     if (failedItems.length === 0) {
       toast.success(
         targets.length === 1
-          ? isEn
-            ? `Permanently deleted ${targets[0].signCode}`
-            : `Đã xóa vĩnh viễn loại biển ${targets[0].signCode}`
-          : isEn
-            ? `Permanently deleted ${successCount} sign types`
-            : `Đã xóa vĩnh viễn ${successCount} loại biển`
+          ? t('ops:settings_i18n.toast_sign_type_deleted_single', { code: targets[0].signCode })
+          : t('ops:settings_i18n.toast_sign_type_deleted_multi', { count: successCount })
       )
     } else if (successCount > 0) {
       toast.error(
-        isEn
-          ? `Deleted ${successCount}, failed ${failedItems.length}`
-          : `Đã xóa ${successCount} loại biển, thất bại ${failedItems.length} loại biển`
+        t('ops:settings_i18n.toast_sign_type_delete_partial', {
+          success: successCount,
+          failed: failedItems.length,
+        })
       )
     } else {
-      toast.error(
-        lastErrorMsg ||
-          (isEn ? 'Could not permanently delete sign type' : 'Không thể xóa vĩnh viễn loại biển')
-      )
+      toast.error(lastErrorMsg || t('ops:settings_i18n.err_sign_type_delete_failed'))
     }
   }
 
@@ -92,7 +84,7 @@ export function HardDeleteSignTypeSection({ isEn }: HardDeleteSignTypeSectionPro
       <div className="bg-white dark:bg-[#0A171C] border border-[#E8E4E3] dark:border-white/10 rounded-2xl p-6 shadow-xs space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-base font-bold text-gray-900 dark:text-white">
-            {isEn ? 'Hard delete sign type' : 'Xóa vĩnh viễn loại biển'}
+            {t('ops:settings_i18n.hard_delete_sign_type_title')}
           </h2>
           {selectedSignTypes.length > 0 && (
             <button
@@ -100,7 +92,7 @@ export function HardDeleteSignTypeSection({ isEn }: HardDeleteSignTypeSectionPro
               onClick={() => setIsPickerOpen(true)}
               className="px-3 py-1.5 rounded-lg bg-gray-100 hover:bg-[#007b8b]/10 dark:bg-white/10 dark:hover:bg-[#00c4de]/15 text-xs text-gray-700 hover:text-[#007b8b] dark:text-gray-200 dark:hover:text-[#00c4de] font-semibold transition-colors cursor-pointer"
             >
-              {isEn ? 'Change selection' : 'Thêm hoặc đổi biển'}
+              {t('ops:settings_i18n.btn_change_sign_selection')}
             </button>
           )}
         </div>
@@ -114,7 +106,7 @@ export function HardDeleteSignTypeSection({ isEn }: HardDeleteSignTypeSectionPro
             >
               <MagnifyingGlass size={15} className="text-gray-400 shrink-0" />
               <span className="text-gray-500 dark:text-gray-400">
-                {isEn ? 'No sign type selected' : 'Chưa chọn loại biển'}
+                {t('ops:settings_i18n.no_sign_type_selected')}
               </span>
             </button>
             <button
@@ -122,13 +114,13 @@ export function HardDeleteSignTypeSection({ isEn }: HardDeleteSignTypeSectionPro
               onClick={() => setIsPickerOpen(true)}
               className="px-3 py-1.5 rounded-lg bg-gray-100 hover:bg-[#007b8b]/10 dark:bg-white/10 dark:hover:bg-[#00c4de]/15 text-gray-700 hover:text-[#007b8b] dark:text-gray-200 dark:hover:text-[#00c4de] font-semibold transition-colors cursor-pointer shrink-0"
             >
-              {isEn ? 'Browse catalog' : 'Chọn từ danh mục'}
+              {t('ops:settings_i18n.btn_browse_catalog')}
             </button>
           </div>
         ) : (
           <div className="max-h-56 overflow-y-auto divide-y divide-gray-100 dark:divide-white/10 rounded-xl border border-gray-200 dark:border-white/15 bg-white dark:bg-black/40">
             {selectedSignTypes.map((sign) => {
-              const displayName = isEn
+              const displayName = i18n.language?.startsWith('en')
                 ? sign.nameEn || sign.nameVi
                 : sign.nameVi || sign.nameEn
               return (
@@ -162,7 +154,7 @@ export function HardDeleteSignTypeSection({ isEn }: HardDeleteSignTypeSectionPro
                     onClick={() =>
                       setSelectedSignTypes((prev) => prev.filter((item) => item.id !== sign.id))
                     }
-                    title={isEn ? 'Remove' : 'Bỏ chọn'}
+                    title={t('ops:settings_i18n.btn_remove')}
                     className="p-1.5 rounded-lg text-gray-400 hover:text-gray-700 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-white/10 transition-colors cursor-pointer shrink-0"
                   >
                     <X size={14} />
@@ -180,7 +172,7 @@ export function HardDeleteSignTypeSection({ isEn }: HardDeleteSignTypeSectionPro
               onClick={() => setSelectedSignTypes([])}
               className="px-3.5 py-2 rounded-xl border border-gray-200 dark:border-white/15 bg-white dark:bg-white/5 hover:bg-gray-50 dark:hover:bg-white/10 text-xs font-semibold text-gray-700 dark:text-gray-300 transition-colors cursor-pointer"
             >
-              {isEn ? 'Clear all' : 'Bỏ chọn tất cả'}
+              {t('ops:settings_i18n.btn_clear_all')}
             </button>
           )}
           <button
@@ -190,12 +182,10 @@ export function HardDeleteSignTypeSection({ isEn }: HardDeleteSignTypeSectionPro
             className="px-4 py-2 rounded-xl text-xs font-semibold bg-red-600 hover:bg-red-700 text-white transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
           >
             {selectedSignTypes.length > 1
-              ? isEn
-                ? `Hard delete ${selectedSignTypes.length} signs`
-                : `Xóa ${selectedSignTypes.length} loại biển`
-              : isEn
-                ? 'Hard delete'
-                : 'Xóa vĩnh viễn'}
+              ? t('ops:settings_i18n.btn_hard_delete_signs_count', {
+                  count: selectedSignTypes.length,
+                })
+              : t('ops:settings_i18n.btn_hard_delete')}
           </button>
         </div>
       </div>
@@ -225,14 +215,14 @@ export function HardDeleteSignTypeSection({ isEn }: HardDeleteSignTypeSectionPro
             >
               <div className="flex items-center justify-between px-5 py-3.5 border-b border-gray-100 dark:border-white/10">
                 <h3 className="text-sm font-bold text-gray-900 dark:text-white">
-                  {isEn ? 'Confirm hard delete' : 'Xác nhận xóa vĩnh viễn'}
+                  {t('ops:settings_i18n.confirm_hard_delete_title')}
                 </h3>
                 <button
                   type="button"
                   disabled={isDeleting}
                   onClick={() => setIsConfirmOpen(false)}
                   className="p-1.5 rounded-lg text-gray-400 hover:text-gray-700 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-white/10 transition-colors cursor-pointer disabled:opacity-50"
-                  aria-label={isEn ? 'Close' : 'Đóng'}
+                  aria-label={t('ops:settings_i18n.btn_close')}
                 >
                   <X size={16} weight="bold" />
                 </button>
@@ -241,27 +231,17 @@ export function HardDeleteSignTypeSection({ isEn }: HardDeleteSignTypeSectionPro
               <div className="px-5 py-4 space-y-3 text-xs sm:text-sm text-gray-700 dark:text-gray-300">
                 <div>
                   {selectedSignTypes.length === 1 ? (
-                    isEn ? (
-                      <>
-                        Are you sure you want to permanently delete{' '}
-                        <span className="font-mono font-bold text-gray-900 dark:text-white">
-                          {selectedSignTypes[0].signCode}
-                        </span>
-                        ?
-                      </>
-                    ) : (
-                      <>
-                        Bạn có chắc chắn muốn xóa vĩnh viễn loại biển{' '}
-                        <span className="font-mono font-bold text-gray-900 dark:text-white">
-                          {selectedSignTypes[0].signCode}
-                        </span>{' '}
-                        không?
-                      </>
-                    )
-                  ) : isEn ? (
-                    `Are you sure you want to permanently delete ${selectedSignTypes.length} selected sign types?`
+                    <>
+                      {t('ops:settings_i18n.confirm_hard_delete_sign_single_prefix')}{' '}
+                      <span className="font-mono font-bold text-gray-900 dark:text-white">
+                        {selectedSignTypes[0].signCode}
+                      </span>
+                      {t('ops:settings_i18n.confirm_hard_delete_sign_single_suffix')}
+                    </>
                   ) : (
-                    `Bạn có chắc chắn muốn xóa vĩnh viễn ${selectedSignTypes.length} loại biển đã chọn không?`
+                    t('ops:settings_i18n.confirm_hard_delete_signs_multi', {
+                      count: selectedSignTypes.length,
+                    })
                   )}
                 </div>
 
@@ -269,9 +249,10 @@ export function HardDeleteSignTypeSection({ isEn }: HardDeleteSignTypeSectionPro
                   <div className="space-y-1.5">
                     <div className="flex items-center justify-between text-[11px] font-semibold text-gray-700 dark:text-gray-300">
                       <span>
-                        {isEn
-                          ? `Deleting ${deleteProgress.completed} of ${deleteProgress.total}`
-                          : `Đang xóa ${deleteProgress.completed} trên ${deleteProgress.total} loại biển`}
+                        {t('ops:settings_i18n.deleting_signs_progress', {
+                          completed: deleteProgress.completed,
+                          total: deleteProgress.total,
+                        })}
                       </span>
                       <span>
                         {Math.round((deleteProgress.completed / deleteProgress.total) * 100)}%
@@ -296,7 +277,7 @@ export function HardDeleteSignTypeSection({ isEn }: HardDeleteSignTypeSectionPro
                   onClick={() => setIsConfirmOpen(false)}
                   className="px-4 py-2 rounded-xl text-xs font-semibold text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-white/10 transition-colors cursor-pointer disabled:opacity-50"
                 >
-                  {isEn ? 'Cancel' : 'Hủy'}
+                  {t('ops:settings_i18n.btn_cancel')}
                 </button>
                 <button
                   type="button"
@@ -307,12 +288,8 @@ export function HardDeleteSignTypeSection({ isEn }: HardDeleteSignTypeSectionPro
                   {isDeleting && <CircleNotch size={14} className="animate-spin" />}
                   <span>
                     {isDeleting
-                      ? isEn
-                        ? 'Deleting...'
-                        : 'Đang xóa...'
-                      : isEn
-                        ? 'Hard delete'
-                        : 'Xóa vĩnh viễn'}
+                      ? t('ops:settings_i18n.btn_deleting')
+                      : t('ops:settings_i18n.btn_hard_delete')}
                   </span>
                 </button>
               </div>

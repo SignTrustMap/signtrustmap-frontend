@@ -25,7 +25,6 @@ import {
 
 export default function MissingSignsPage() {
   const { t, i18n } = useTranslation(['ops', 'common'])
-  const isEn = i18n.language?.startsWith('en')
   const navigate = useNavigate()
   const location = useLocation()
   const { isCollapsed } = useSidebar()
@@ -221,18 +220,18 @@ export default function MissingSignsPage() {
 
   // Status filter options
   const statusOptions: OptionItem[] = useMemo(() => [
-    { value: 'all', label: isEn ? 'All Statuses' : 'Tất cả trạng thái', count: kpiCounts.total },
-    { value: 'Open', label: isEn ? 'Pending Triage' : 'Chờ thẩm định', count: kpiCounts.pending },
-    { value: 'Escalated', label: isEn ? 'Escalated to Admin' : 'Chờ Admin duyệt', count: kpiCounts.escalated },
-    { value: 'Approved', label: isEn ? 'Approved' : 'Đã phê duyệt', count: kpiCounts.approved },
-    { value: 'Merged', label: isEn ? 'Merged into Catalog' : 'Đã gộp Catalog', count: kpiCounts.merged },
-    { value: 'Incomplete', label: isEn ? 'Needs Info' : 'Cần bổ sung', count: kpiCounts.incomplete },
-    { value: 'Rejected', label: isEn ? 'Rejected' : 'Đã từ chối', count: kpiCounts.rejected },
-  ], [isEn, kpiCounts])
+    { value: 'all', label: t('ops:catalog_pages.missing_status_all'), count: kpiCounts.total },
+    { value: 'Open', label: t('ops:catalog_pages.missing_status_open'), count: kpiCounts.pending },
+    { value: 'Escalated', label: t('ops:catalog_pages.missing_status_escalated'), count: kpiCounts.escalated },
+    { value: 'Approved', label: t('ops:catalog_pages.missing_status_approved'), count: kpiCounts.approved },
+    { value: 'Merged', label: t('ops:catalog_pages.missing_status_merged'), count: kpiCounts.merged },
+    { value: 'Incomplete', label: t('ops:catalog_pages.missing_status_incomplete'), count: kpiCounts.incomplete },
+    { value: 'Rejected', label: t('ops:catalog_pages.missing_status_rejected'), count: kpiCounts.rejected },
+  ], [t, kpiCounts])
 
   // Category filter options - clean mock data and sort by standard hierarchy
   const categoryOptions: OptionItem[] = useMemo(() => {
-    const base: OptionItem[] = [{ value: 'all', label: t('missing_signs.cat_all', isEn ? 'All Categories' : 'Tất cả nhóm') }]
+    const base: OptionItem[] = [{ value: 'all', label: t('ops:catalog_pages.missing_cat_all') }]
     if (categories.length > 0) {
       // Filter out test/mock categories like "Mock Traffic Signs"
       const cleanCategories = categories.filter(
@@ -246,29 +245,32 @@ export default function MissingSignsPage() {
       cleanCategories.sort((a, b) => (a.sortOrder ?? 99) - (b.sortOrder ?? 99))
 
       cleanCategories.forEach((c) => {
-        base.push({ value: `cat_${c.id}`, label: isEn ? (c.nameEn || c.nameVi) : c.nameVi })
+        base.push({
+          value: `cat_${c.id}`,
+          label: i18n.language?.startsWith('en') ? (c.nameEn || c.nameVi) : (c.nameVi || c.nameEn),
+        })
       })
     } else {
       base.push(
-        { value: 'prohibitory', label: isEn ? 'Prohibitory signs' : 'Biển báo cấm' },
-        { value: 'warning', label: isEn ? 'Warning signs' : 'Biển cảnh báo' },
-        { value: 'mandatory', label: isEn ? 'Mandatory signs' : 'Biển hiệu lệnh' },
-        { value: 'guide', label: isEn ? 'Information signs' : 'Biển chỉ dẫn' },
-        { value: 'supplementary', label: isEn ? 'Supplementary signs' : 'Biển phụ' }
+        { value: 'prohibitory', label: t('ops:catalog_pages.category_prohibitory') },
+        { value: 'warning', label: t('ops:catalog_pages.category_warning') },
+        { value: 'mandatory', label: t('ops:catalog_pages.category_mandatory') },
+        { value: 'guide', label: t('ops:catalog_pages.category_guide') },
+        { value: 'supplementary', label: t('ops:catalog_pages.category_additional') }
       )
     }
     return base
-  }, [categories, t, isEn])
+  }, [categories, t, i18n.language])
 
   // Sort filter options
   const sortOptions: OptionItem[] = useMemo(() => [
-    { value: 'newest', label: isEn ? 'Newest first' : 'Mới nhất' },
-    { value: 'oldest', label: isEn ? 'Oldest' : 'Cũ nhất' },
-    { value: 'name_asc', label: isEn ? 'Sign Name: A → Z' : 'Tên biển: A → Z' },
-    { value: 'name_desc', label: isEn ? 'Sign Name: Z → A' : 'Tên biển: Z → A' },
-    { value: 'confidence_desc', label: isEn ? 'AI Confidence: High → Low' : 'Độ tin cậy AI: Cao → Thấp' },
-    { value: 'confidence_asc', label: isEn ? 'AI Confidence: Low → High' : 'Độ tin cậy AI: Thấp → Cao' },
-  ], [isEn])
+    { value: 'newest', label: t('ops:catalog_pages.sort_newest') },
+    { value: 'oldest', label: t('ops:catalog_pages.sort_oldest') },
+    { value: 'name_asc', label: t('ops:catalog_pages.sort_name_asc') },
+    { value: 'name_desc', label: t('ops:catalog_pages.sort_name_desc') },
+    { value: 'confidence_desc', label: t('ops:catalog_pages.sort_confidence_desc') },
+    { value: 'confidence_asc', label: t('ops:catalog_pages.sort_confidence_asc') },
+  ], [t])
 
   // Main reports filtering & sorting
   const normalizedSearchQuery = searchQuery.trim().replace(/^#+/, '').trim().toLowerCase()
@@ -346,7 +348,7 @@ export default function MissingSignsPage() {
     <div className="p-4 sm:p-6 lg:p-8 w-full max-w-[1680px] mx-auto space-y-6">
       {/* ─── HEADER ─────────────────────────────────────────────────── */}
       <PageHeader
-        title={t('missing_signs.title', 'Đề xuất biển mới')}
+        title={t('ops:catalog_pages.missing_title')}
         actions={
           <button
             type="button"
@@ -355,7 +357,7 @@ export default function MissingSignsPage() {
             className="inline-flex items-center gap-2 px-3.5 py-2 text-xs sm:text-sm font-semibold text-gray-700 dark:text-gray-300 bg-white dark:bg-[#071317] border border-[#E8E4E3] dark:border-white/10 hover:bg-gray-50 dark:hover:bg-white/5 rounded-xl transition-all cursor-pointer disabled:opacity-50"
           >
             <ArrowsClockwise size={16} className={isLoading ? 'animate-spin' : ''} />
-            <span>{isEn ? 'Refresh' : 'Làm mới'}</span>
+            <span>{t('ops:catalog_pages.refresh')}</span>
           </button>
         }
       />
@@ -364,7 +366,7 @@ export default function MissingSignsPage() {
       <DataFilterBar
         searchQuery={searchQuery}
         onSearchChange={setSearchQuery}
-        searchPlaceholder={isEn ? 'Search by proposal ID, label, reporter...' : 'Tìm mã đề xuất, tên biển, người tạo...'}
+        searchPlaceholder={t('ops:catalog_pages.missing_search_placeholder')}
         sortOptions={sortOptions.map((opt) => ({ id: opt.value, label: opt.label }))}
         selectedSort={selectedSort}
         onSelectSort={(val) => {
@@ -394,7 +396,7 @@ export default function MissingSignsPage() {
       {isLoading && paginatedReports.length === 0 ? (
         <div className="py-16 px-6 text-center space-y-3 rounded-2xl border border-gray-200 dark:border-white/10 bg-white dark:bg-[#0A171C] shadow-xs">
           <CircleNotch size={28} className="animate-spin text-[#007b8b] dark:text-[#00c4de] mx-auto" />
-          <p className="text-xs text-neutral-500 font-medium">Đang tải danh sách báo cáo biển mới/thiếu...</p>
+          <p className="text-xs text-neutral-500 font-medium">{t('ops:catalog_pages.loading_missing_reports')}</p>
         </div>
       ) : (
         <div className={`transition-opacity ${isLoading ? 'opacity-60 pointer-events-none' : ''}`}>
@@ -434,7 +436,7 @@ export default function MissingSignsPage() {
       <UserProfileDetailModal
         userId={inspectingUser?.id || null}
         initialSummary={inspectingUser?.summary}
-        isEn={isEn}
+        isEn={i18n.language?.startsWith('en')}
         onClose={() => setInspectingUser(null)}
       />
     </div>

@@ -28,7 +28,6 @@ export default function TasksPage() {
   const navigate = useNavigate();
   const location = useLocation();
   const { t, i18n } = useTranslation('ops');
-  const isEn = i18n.language?.startsWith('en');
 
   const [tasks, setTasks] = useState<ExtendedRevalidationTask[]>([]);
   const [totalCount, setTotalCount] = useState<number>(0);
@@ -188,7 +187,7 @@ export default function TasksPage() {
     <div className="p-6 sm:p-8 w-full max-w-[1680px] mx-auto space-y-6 animate-in fade-in duration-200">
       {/* Header */}
       <PageHeader
-        title={t('tasks.title', isEn ? 'Revalidation Tasks' : 'Nhiệm vụ tái thẩm định')}
+        title={t('ops:tasks_i18n.tasks_title')}
         actions={
           <button
             type="button"
@@ -200,7 +199,7 @@ export default function TasksPage() {
               size={16}
               className={isLoading ? 'animate-spin' : ''}
             />
-            <span>{isEn ? 'Refresh' : 'Làm mới'}</span>
+            <span>{t('ops:tasks_i18n.refresh')}</span>
           </button>
         }
       />
@@ -209,15 +208,11 @@ export default function TasksPage() {
       <DataFilterBar
         searchQuery={searchQuery}
         onSearchChange={setSearchQuery}
-        searchPlaceholder={
-          isEn
-            ? 'Search by task ID, sign code, name or location...'
-            : 'Tìm mã nhiệm vụ, mã biển, tên biển, vị trí...'
-        }
+        searchPlaceholder={t('ops:tasks_i18n.tasks_search_placeholder')}
         sortOptions={[
-          { id: 'newest', label: isEn ? 'Newest' : 'Mới nhất' },
-          { id: 'urgency', label: isEn ? 'Urgency' : 'Độ khẩn cấp' },
-          { id: 'reward_desc', label: isEn ? 'Highest reward' : 'Thưởng cao nhất' },
+          { id: 'newest', label: t('ops:tasks_i18n.sort_newest') },
+          { id: 'urgency', label: t('ops:tasks_i18n.sort_urgency') },
+          { id: 'reward_desc', label: t('ops:tasks_i18n.sort_reward_desc') },
         ]}
         selectedSort={selectedSort}
         onSelectSort={(val) => {
@@ -235,17 +230,17 @@ export default function TasksPage() {
           options={[
             {
               value: 'all',
-              label: isEn ? 'All statuses' : 'Tất cả trạng thái',
+              label: t('ops:tasks_i18n.filter_all_statuses'),
               count: kpiStats.totalActive,
             },
             {
               value: 'critical',
-              label: isEn ? 'Critical' : 'Khẩn cấp',
+              label: t('ops:tasks_i18n.status_critical'),
               count: kpiStats.criticalCount,
             },
             {
               value: 'pending',
-              label: isEn ? 'Pending review' : 'Chờ duyệt',
+              label: t('ops:tasks_i18n.status_pending_review_lower'),
               count: kpiStats.pendingEvidenceCount,
             },
           ]}
@@ -259,13 +254,13 @@ export default function TasksPage() {
           <table className="w-full text-left text-xs">
             <thead className="bg-gray-50/80 dark:bg-white/5 text-gray-500 dark:text-gray-400 font-mono border-b border-gray-200 dark:border-white/10">
               <tr>
-                <th className="py-3 px-4 font-semibold">{isEn ? 'Task ID' : 'Mã nhiệm vụ'}</th>
-                <th className="py-3 px-4 font-semibold">{isEn ? 'Sign' : 'Biển báo'}</th>
-                <th className="py-3 px-4 font-semibold">{isEn ? 'Location' : 'Vị trí'}</th>
-                <th className="py-3 px-4 font-semibold">{isEn ? 'Status' : 'Trạng thái'}</th>
-                <th className="py-3 px-4 font-semibold text-center">{isEn ? 'Evidence' : 'Bằng chứng'}</th>
-                <th className="py-3 px-4 font-semibold text-right">{isEn ? 'Reward' : 'Thưởng'}</th>
-                <th className="py-3 px-4 font-semibold text-center">{isEn ? 'Details' : 'Chi tiết'}</th>
+                <th className="py-3 px-4 font-semibold">{t('ops:tasks_i18n.col_task_id')}</th>
+                <th className="py-3 px-4 font-semibold">{t('ops:tasks_i18n.col_sign')}</th>
+                <th className="py-3 px-4 font-semibold">{t('ops:tasks_i18n.col_location')}</th>
+                <th className="py-3 px-4 font-semibold">{t('ops:tasks_i18n.col_status')}</th>
+                <th className="py-3 px-4 font-semibold text-center">{t('ops:tasks_i18n.col_evidence')}</th>
+                <th className="py-3 px-4 font-semibold text-right">{t('ops:tasks_i18n.col_reward')}</th>
+                <th className="py-3 px-4 font-semibold text-center">{t('ops:tasks_i18n.col_details')}</th>
               </tr>
             </thead>
             <tbody
@@ -281,14 +276,14 @@ export default function TasksPage() {
                         size={18}
                         className="animate-spin text-[#007b8b] dark:text-[#00c4de]"
                       />
-                      <span>{isEn ? 'Loading tasks...' : 'Đang tải danh sách nhiệm vụ...'}</span>
+                      <span>{t('ops:tasks_i18n.loading_tasks')}</span>
                     </div>
                   </td>
                 </tr>
               ) : filteredTasks.length === 0 ? (
                 <TableEmptyRow
                   colSpan={7}
-                  isEn={Boolean(isEn)}
+                  isEn={Boolean(i18n.language?.startsWith('en'))}
                   hasFilter={activeTab !== 'all' || Boolean(searchQuery.trim())}
                   onReset={() => {
                     setSearchQuery('');
@@ -299,16 +294,16 @@ export default function TasksPage() {
               ) : (
                 filteredTasks.map((task) => {
                   const catalogEntry = { code: task.signCode, nameVi: task.signName };
-                  let statusText = isEn ? 'Needs check' : 'Cần kiểm tra';
+                  let statusText = t('ops:tasks_i18n.status_needs_check');
                   let statusClass = 'text-amber-700 dark:text-amber-400';
                   if (task.status === 'COMPLETED') {
-                    statusText = isEn ? 'Completed' : 'Đã hoàn tất';
+                    statusText = t('ops:tasks_i18n.status_completed');
                     statusClass = 'text-emerald-700 dark:text-emerald-400';
                   } else if (task.freshnessStatus === 'Critical') {
-                    statusText = isEn ? 'Critical' : 'Khẩn cấp';
+                    statusText = t('ops:tasks_i18n.status_critical');
                     statusClass = 'text-red-700 dark:text-red-400';
                   } else if (task.freshnessStatus === 'Pending Evidence') {
-                    statusText = isEn ? 'Pending review' : 'Chờ duyệt';
+                    statusText = t('ops:tasks_i18n.status_pending_review_lower');
                     statusClass = 'text-[#007b8b] dark:text-[#00c4de]';
                   }
 
@@ -358,9 +353,7 @@ export default function TasksPage() {
 
                       <td className="py-3.5 px-4 text-center font-mono text-gray-700 dark:text-gray-300 whitespace-nowrap">
                         {task.submittedEvidenceCount > 0
-                          ? isEn
-                            ? `${task.submittedEvidenceCount} photos`
-                            : `${task.submittedEvidenceCount} ảnh`
+                          ? t('ops:tasks_i18n.evidence_photos_count', { count: task.submittedEvidenceCount })
                           : '0'}
                       </td>
 
@@ -377,7 +370,7 @@ export default function TasksPage() {
                           onClick={() => openTaskDetail(task)}
                           className="px-3 py-1 rounded-lg text-xs font-semibold bg-gray-100 hover:bg-[#007b8b] hover:text-white dark:bg-white/10 dark:hover:bg-[#00c4de] dark:hover:text-black transition-all cursor-pointer"
                         >
-                          {isEn ? 'Details' : 'Chi tiết'}
+                          {t('ops:tasks_i18n.col_details')}
                         </button>
                       </td>
                     </tr>

@@ -11,8 +11,8 @@ export default function PlaceholderPage({
   title,
   description,
 }: PlaceholderPageProps) {
-  const { t } = useTranslation('common')
-  const displayDesc = description || t('placeholder_desc', 'Feature under active development.')
+  const { t } = useTranslation()
+  const displayDesc = description || t('ops:core.placeholder_desc')
 
   return (
     <div className="p-6 flex items-center justify-center min-h-64">

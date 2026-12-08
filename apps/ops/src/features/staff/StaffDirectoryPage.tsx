@@ -126,11 +126,11 @@ export default function StaffDirectoryPage() {
             buttonClassName="w-full"
             options={[
               { value: 'all', label: t('staff.role_all') },
-              { value: 'Admin', label: 'Admin' },
-              { value: 'Staff', label: 'Staff' },
-              { value: 'Reviewer', label: 'Reviewer' },
-              { value: 'Surveyor', label: 'Surveyor' },
-              { value: 'Driver', label: 'Driver' },
+              { value: 'Admin', label: t('ops:mgmt_i18n.role_admin') },
+              { value: 'Staff', label: t('ops:mgmt_i18n.role_staff') },
+              { value: 'Reviewer', label: t('ops:mgmt_i18n.role_reviewer') },
+              { value: 'Surveyor', label: t('ops:mgmt_i18n.role_surveyor') },
+              { value: 'Driver', label: t('ops:mgmt_i18n.role_driver') },
             ]}
           />
         </div>

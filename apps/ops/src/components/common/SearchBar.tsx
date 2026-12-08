@@ -84,8 +84,8 @@ export function SearchBar({
           type="button"
           onClick={handleClear}
           className={`absolute ${clearOffsets} top-1/2 -translate-y-1/2 p-1 rounded-md text-gray-400 hover:text-gray-700 dark:hover:text-white hover:bg-gray-200/60 dark:hover:bg-white/10 transition-colors cursor-pointer`}
-          title={t('common.clear_search', 'Clear search')}
-          aria-label={t('common.clear_search', 'Clear search')}
+          title={t('ops:core.clear_search')}
+          aria-label={t('ops:core.clear_search')}
         >
           <X size={size === 'sm' ? 12 : 14} weight="bold" />
         </button>

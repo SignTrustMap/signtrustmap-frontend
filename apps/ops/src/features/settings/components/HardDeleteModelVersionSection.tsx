@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { Check, CircleNotch, MagnifyingGlass, X } from '@phosphor-icons/react'
 import { useToast } from '@/context/ToastContext'
 import { extractApiErrorMessage } from '@/api/client'
@@ -8,14 +9,11 @@ import {
 } from '@/api/services/aiops.service'
 import { ModalPortal } from '@/components/common/ModalPortal'
 
-interface HardDeleteModelVersionSectionProps {
-  isEn: boolean
-}
-
 type ModelKind = 'CLASSIFIER' | 'DETECTOR'
 type StatusFilter = 'all' | 'active' | 'inactive'
 
-export function HardDeleteModelVersionSection({ isEn }: HardDeleteModelVersionSectionProps) {
+export function HardDeleteModelVersionSection() {
+  const { t } = useTranslation('ops')
   const toast = useToast()
 
   const [modelKind, setModelKind] = useState<ModelKind>('CLASSIFIER')
@@ -126,15 +124,13 @@ export function HardDeleteModelVersionSection({ isEn }: HardDeleteModelVersionSe
   const blockReason = useMemo(() => {
     if (selectedVersions.length === 0) return null
     if (selectedVersions.some((v) => v.is_active)) {
-      return isEn ? 'Cannot delete an Active version' : 'Không thể xóa phiên bản đang Active'
+      return t('ops:settings_i18n.err_delete_active_version')
     }
     if (versions.length <= 1 || versions.length - selectedVersions.length < 1) {
-      return isEn
-        ? 'Cannot delete all remaining versions'
-        : 'Không thể xóa toàn bộ phiên bản còn lại'
+      return t('ops:settings_i18n.err_delete_all_versions')
     }
     return null
-  }, [selectedVersions, versions.length, isEn])
+  }, [selectedVersions, versions.length, t])
 
   const handleDelete = async () => {
     if (selectedVersions.length === 0 || blockReason) return
@@ -172,24 +168,24 @@ export function HardDeleteModelVersionSection({ isEn }: HardDeleteModelVersionSe
     if (failedItems.length === 0) {
       toast.success(
         targets.length === 1
-          ? isEn
-            ? `Deleted ${targets[0].version_tag}, relinked ${totalRelinked} records`
-            : `Đã xóa phiên bản ${targets[0].version_tag}, chuyển liên kết ${totalRelinked} bản ghi`
-          : isEn
-            ? `Deleted ${successCount} model versions, relinked ${totalRelinked} records`
-            : `Đã xóa ${successCount} phiên bản model, chuyển liên kết ${totalRelinked} bản ghi`
+          ? t('ops:settings_i18n.toast_version_deleted_single', {
+              tag: targets[0].version_tag,
+              count: totalRelinked,
+            })
+          : t('ops:settings_i18n.toast_version_deleted_multi', {
+              count: successCount,
+              relinked: totalRelinked,
+            })
       )
     } else if (successCount > 0) {
       toast.error(
-        isEn
-          ? `Deleted ${successCount}, failed ${failedItems.length}`
-          : `Đã xóa ${successCount} phiên bản, thất bại ${failedItems.length} phiên bản`
+        t('ops:settings_i18n.toast_version_delete_partial', {
+          success: successCount,
+          failed: failedItems.length,
+        })
       )
     } else {
-      toast.error(
-        lastErrorMsg ||
-          (isEn ? 'Could not delete model version' : 'Không thể xóa phiên bản model')
-      )
+      toast.error(lastErrorMsg || t('ops:settings_i18n.err_version_delete_failed'))
     }
   }
 
@@ -198,7 +194,7 @@ export function HardDeleteModelVersionSection({ isEn }: HardDeleteModelVersionSe
       <div className="bg-white dark:bg-[#0A171C] border border-[#E8E4E3] dark:border-white/10 rounded-2xl p-6 shadow-xs space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-base font-bold text-gray-900 dark:text-white">
-            {isEn ? 'Delete model version' : 'Xóa phiên bản model'}
+            {t('ops:settings_i18n.delete_model_version_title')}
           </h2>
 
           <div className="inline-flex items-center p-1 rounded-lg bg-gray-100 dark:bg-white/5 border border-gray-200/80 dark:border-white/10 text-xs font-semibold">
@@ -236,7 +232,7 @@ export function HardDeleteModelVersionSection({ isEn }: HardDeleteModelVersionSe
             >
               <MagnifyingGlass size={15} className="text-gray-400 shrink-0" />
               <span className="text-gray-500 dark:text-gray-400">
-                {isEn ? 'No version selected' : 'Chưa chọn phiên bản'}
+                {t('ops:settings_i18n.no_version_selected')}
               </span>
             </button>
             <button
@@ -244,7 +240,7 @@ export function HardDeleteModelVersionSection({ isEn }: HardDeleteModelVersionSe
               onClick={() => setIsPickerOpen(true)}
               className="px-3 py-1.5 rounded-lg bg-gray-100 hover:bg-[#007b8b]/10 dark:bg-white/10 dark:hover:bg-[#00c4de]/15 text-gray-700 hover:text-[#007b8b] dark:text-gray-200 dark:hover:text-[#00c4de] font-semibold transition-colors cursor-pointer shrink-0"
             >
-              {isEn ? 'Select version' : 'Chọn từ danh sách'}
+              {t('ops:settings_i18n.btn_select_version')}
             </button>
           </div>
         ) : (
@@ -268,7 +264,7 @@ export function HardDeleteModelVersionSection({ isEn }: HardDeleteModelVersionSe
                         : 'bg-gray-100 text-gray-600 dark:bg-white/10 dark:text-gray-400'
                     }`}
                   >
-                    {ver.is_active ? 'Active' : 'Inactive'}
+                    {ver.is_active ? t('ops:settings_i18n.status_active') : t('ops:settings_i18n.status_inactive')}
                   </span>
                 </div>
                 <button
@@ -276,7 +272,7 @@ export function HardDeleteModelVersionSection({ isEn }: HardDeleteModelVersionSe
                   onClick={() =>
                     setSelectedVersions((prev) => prev.filter((item) => item.id !== ver.id))
                   }
-                  title={isEn ? 'Remove' : 'Bỏ chọn'}
+                  title={t('ops:settings_i18n.btn_remove')}
                   className="p-1.5 rounded-lg text-gray-400 hover:text-gray-700 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-white/10 transition-colors cursor-pointer shrink-0"
                 >
                   <X size={14} />
@@ -300,7 +296,7 @@ export function HardDeleteModelVersionSection({ isEn }: HardDeleteModelVersionSe
                 onClick={() => setIsPickerOpen(true)}
                 className="px-3 py-2 rounded-xl bg-gray-100 hover:bg-[#007b8b]/10 dark:bg-white/10 dark:hover:bg-[#00c4de]/15 text-xs text-gray-700 hover:text-[#007b8b] dark:text-gray-200 dark:hover:text-[#00c4de] font-semibold transition-colors cursor-pointer"
               >
-                {isEn ? 'Add or change versions' : 'Thêm hoặc đổi phiên bản'}
+                {t('ops:settings_i18n.btn_add_or_change_versions')}
               </button>
             )}
           </div>
@@ -312,7 +308,7 @@ export function HardDeleteModelVersionSection({ isEn }: HardDeleteModelVersionSe
                 onClick={() => setSelectedVersions([])}
                 className="px-3.5 py-2 rounded-xl border border-gray-200 dark:border-white/15 bg-white dark:bg-white/5 hover:bg-gray-50 dark:hover:bg-white/10 text-xs font-semibold text-gray-700 dark:text-gray-300 transition-colors cursor-pointer"
               >
-                {isEn ? 'Clear all' : 'Bỏ chọn tất cả'}
+                {t('ops:settings_i18n.btn_clear_all')}
               </button>
             )}
             <button
@@ -322,12 +318,8 @@ export function HardDeleteModelVersionSection({ isEn }: HardDeleteModelVersionSe
               className="px-4 py-2 rounded-xl text-xs font-semibold bg-red-600 hover:bg-red-700 text-white transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
             >
               {selectedVersions.length > 1
-                ? isEn
-                  ? `Delete ${selectedVersions.length} versions`
-                  : `Xóa ${selectedVersions.length} phiên bản`
-                : isEn
-                  ? 'Delete version'
-                  : 'Xóa phiên bản'}
+                ? t('ops:settings_i18n.btn_delete_versions_count', { count: selectedVersions.length })
+                : t('ops:settings_i18n.btn_delete_version')}
             </button>
           </div>
         </div>
@@ -348,12 +340,12 @@ export function HardDeleteModelVersionSection({ isEn }: HardDeleteModelVersionSe
               <div className="px-5 py-4 sm:px-6 border-b border-gray-200 dark:border-white/10 flex items-center justify-between shrink-0">
                 <div className="flex items-center gap-2.5 flex-wrap min-w-0">
                   <h3 className="font-extrabold text-base sm:text-lg text-gray-900 dark:text-white">
-                    {isEn
-                      ? `Select ${modelKind === 'CLASSIFIER' ? 'Classifier' : 'Detector'} Version`
-                      : `Chọn phiên bản ${modelKind === 'CLASSIFIER' ? 'Classifier' : 'Detector'}`}
+                    {t('ops:settings_i18n.select_model_version_title', {
+                      kind: modelKind === 'CLASSIFIER' ? 'Classifier' : 'Detector',
+                    })}
                   </h3>
                   <span className="text-[11px] font-mono font-bold px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
-                    {versions.length} {isEn ? 'versions' : 'phiên bản'}
+                    {t('ops:settings_i18n.versions_count', { count: versions.length })}
                   </span>
                 </div>
 
@@ -361,7 +353,7 @@ export function HardDeleteModelVersionSection({ isEn }: HardDeleteModelVersionSe
                   type="button"
                   onClick={() => setIsPickerOpen(false)}
                   className="w-9 h-9 rounded-xl border border-gray-200 dark:border-white/10 flex items-center justify-center text-gray-400 hover:text-gray-700 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-white/5 transition-colors cursor-pointer shrink-0"
-                  aria-label={isEn ? 'Close' : 'Đóng'}
+                  aria-label={t('ops:settings_i18n.btn_close')}
                 >
                   <X size={18} weight="bold" />
                 </button>
@@ -378,11 +370,7 @@ export function HardDeleteModelVersionSection({ isEn }: HardDeleteModelVersionSe
                       type="text"
                       value={searchQuery}
                       onChange={(e) => setSearchQuery(e.target.value)}
-                      placeholder={
-                        isEn
-                          ? 'Search by version tag or note...'
-                          : 'Tìm theo tên phiên bản hoặc ghi chú...'
-                      }
+                      placeholder={t('ops:settings_i18n.search_versions_placeholder')}
                       className="w-full pl-10 pr-9 py-2 text-xs sm:text-sm font-medium rounded-xl border bg-white dark:bg-black/50 border-gray-300 dark:border-white/15 text-gray-900 dark:text-white placeholder:text-gray-400 dark:placeholder:text-gray-500 outline-none focus:border-[#007b8b] dark:focus:border-[#00c4de] focus:ring-2 focus:ring-[#007b8b]/20 dark:focus:ring-[#00c4de]/20 transition-all"
                     />
                     {searchQuery && (
@@ -409,12 +397,10 @@ export function HardDeleteModelVersionSection({ isEn }: HardDeleteModelVersionSe
                         }`}
                       >
                         {filter === 'all'
-                          ? isEn
-                            ? 'All'
-                            : 'Tất cả'
+                          ? t('ops:settings_i18n.filter_all')
                           : filter === 'active'
-                            ? 'Active'
-                            : 'Inactive'}
+                            ? t('ops:settings_i18n.status_active')
+                            : t('ops:settings_i18n.status_inactive')}
                       </button>
                     ))}
                   </div>
@@ -429,13 +415,13 @@ export function HardDeleteModelVersionSection({ isEn }: HardDeleteModelVersionSe
                       className="animate-spin text-[#007b8b] dark:text-[#00c4de] mx-auto"
                     />
                     <p className="text-xs text-gray-500">
-                      {isEn ? 'Loading versions...' : 'Đang tải danh sách phiên bản...'}
+                      {t('ops:settings_i18n.loading_versions')}
                     </p>
                   </div>
                 ) : filteredVersions.length === 0 ? (
                   <div className="py-16 text-center space-y-2">
                     <p className="text-sm font-bold text-gray-800 dark:text-gray-200">
-                      {isEn ? 'No matching versions found' : 'Không tìm thấy phiên bản phù hợp'}
+                      {t('ops:settings_i18n.no_matching_versions')}
                     </p>
                   </div>
                 ) : (
@@ -466,7 +452,7 @@ export function HardDeleteModelVersionSection({ isEn }: HardDeleteModelVersionSe
                                   : 'bg-gray-100 text-gray-600 dark:bg-white/10 dark:text-gray-400'
                               }`}
                             >
-                              {ver.is_active ? 'Active' : 'Inactive'}
+                              {ver.is_active ? t('ops:settings_i18n.status_active') : t('ops:settings_i18n.status_inactive')}
                             </span>
                           </div>
                           {ver.note && (
@@ -487,12 +473,8 @@ export function HardDeleteModelVersionSection({ isEn }: HardDeleteModelVersionSe
                             {isSelected && <Check size={13} weight="bold" />}
                             <span>
                               {isSelected
-                                ? isEn
-                                  ? 'Selected'
-                                  : 'Đã chọn'
-                                : isEn
-                                  ? 'Select'
-                                  : 'Chọn phiên bản'}
+                                ? t('ops:settings_i18n.btn_selected')
+                                : t('ops:settings_i18n.btn_select_version_item')}
                             </span>
                           </span>
                         </div>
@@ -510,12 +492,8 @@ export function HardDeleteModelVersionSection({ isEn }: HardDeleteModelVersionSe
                   className="px-3.5 py-2 rounded-xl border border-gray-200 dark:border-white/15 bg-white dark:bg-white/5 hover:bg-gray-50 dark:hover:bg-white/10 text-xs font-semibold text-gray-700 dark:text-gray-200 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                 >
                   {allFilteredSelected
-                    ? isEn
-                      ? 'Deselect all'
-                      : 'Bỏ chọn tất cả'
-                    : isEn
-                      ? 'Select all'
-                      : 'Chọn tất cả'}
+                    ? t('ops:settings_i18n.btn_deselect_all')
+                    : t('ops:settings_i18n.btn_select_all')}
                 </button>
 
                 <button
@@ -532,13 +510,13 @@ export function HardDeleteModelVersionSection({ isEn }: HardDeleteModelVersionSe
                       : 'bg-gray-200 dark:bg-white/10 text-gray-400 cursor-not-allowed'
                   }`}
                 >
-                  {draftVersions.length > 0
-                    ? isEn
-                      ? `Select ${draftVersions.length} version${draftVersions.length > 1 ? 's' : ''}`
-                      : `Chọn ${draftVersions.length} phiên bản`
-                    : isEn
-                      ? 'Select versions'
-                      : 'Chọn phiên bản'}
+                  {draftVersions.length === 1
+                    ? t('ops:settings_i18n.btn_confirm_select_version_one')
+                    : draftVersions.length > 1
+                      ? t('ops:settings_i18n.btn_confirm_select_version_many', {
+                          count: draftVersions.length,
+                        })
+                      : t('ops:settings_i18n.btn_select_versions')}
                 </button>
               </div>
             </div>
@@ -560,14 +538,14 @@ export function HardDeleteModelVersionSection({ isEn }: HardDeleteModelVersionSe
             >
               <div className="flex items-center justify-between px-5 py-3.5 border-b border-gray-100 dark:border-white/10">
                 <h3 className="text-sm font-bold text-gray-900 dark:text-white">
-                  {isEn ? 'Confirm delete version' : 'Xác nhận xóa phiên bản'}
+                  {t('ops:settings_i18n.confirm_delete_version_title')}
                 </h3>
                 <button
                   type="button"
                   disabled={isDeleting}
                   onClick={() => setIsConfirmOpen(false)}
                   className="p-1.5 rounded-lg text-gray-400 hover:text-gray-700 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-white/10 transition-colors cursor-pointer disabled:opacity-50"
-                  aria-label={isEn ? 'Close' : 'Đóng'}
+                  aria-label={t('ops:settings_i18n.btn_close')}
                 >
                   <X size={16} weight="bold" />
                 </button>
@@ -576,27 +554,17 @@ export function HardDeleteModelVersionSection({ isEn }: HardDeleteModelVersionSe
               <div className="px-5 py-4 space-y-3 text-xs sm:text-sm text-gray-700 dark:text-gray-300">
                 <div>
                   {selectedVersions.length === 1 ? (
-                    isEn ? (
-                      <>
-                        Are you sure you want to delete{' '}
-                        <span className="font-mono font-bold text-gray-900 dark:text-white">
-                          {selectedVersions[0].version_tag}
-                        </span>
-                        ?
-                      </>
-                    ) : (
-                      <>
-                        Bạn có chắc chắn muốn xóa phiên bản{' '}
-                        <span className="font-mono font-bold text-gray-900 dark:text-white">
-                          {selectedVersions[0].version_tag}
-                        </span>{' '}
-                        không?
-                      </>
-                    )
-                  ) : isEn ? (
-                    `Are you sure you want to delete ${selectedVersions.length} selected model versions?`
+                    <>
+                      {t('ops:settings_i18n.confirm_delete_version_single_prefix')}{' '}
+                      <span className="font-mono font-bold text-gray-900 dark:text-white">
+                        {selectedVersions[0].version_tag}
+                      </span>
+                      {t('ops:settings_i18n.confirm_delete_version_single_suffix')}
+                    </>
                   ) : (
-                    `Bạn có chắc chắn muốn xóa ${selectedVersions.length} phiên bản đã chọn không?`
+                    t('ops:settings_i18n.confirm_delete_versions_multi', {
+                      count: selectedVersions.length,
+                    })
                   )}
                 </div>
 
@@ -604,9 +572,10 @@ export function HardDeleteModelVersionSection({ isEn }: HardDeleteModelVersionSe
                   <div className="space-y-1.5">
                     <div className="flex items-center justify-between text-[11px] font-semibold text-gray-700 dark:text-gray-300">
                       <span>
-                        {isEn
-                          ? `Deleting ${deleteProgress.completed} of ${deleteProgress.total}`
-                          : `Đang xóa ${deleteProgress.completed} trên ${deleteProgress.total} phiên bản`}
+                        {t('ops:settings_i18n.deleting_versions_progress', {
+                          completed: deleteProgress.completed,
+                          total: deleteProgress.total,
+                        })}
                       </span>
                       <span>
                         {Math.round((deleteProgress.completed / deleteProgress.total) * 100)}%
@@ -631,7 +600,7 @@ export function HardDeleteModelVersionSection({ isEn }: HardDeleteModelVersionSe
                   onClick={() => setIsConfirmOpen(false)}
                   className="px-4 py-2 rounded-xl text-xs font-semibold text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-white/10 transition-colors cursor-pointer disabled:opacity-50"
                 >
-                  {isEn ? 'Cancel' : 'Hủy'}
+                  {t('ops:settings_i18n.btn_cancel')}
                 </button>
                 <button
                   type="button"
@@ -642,12 +611,8 @@ export function HardDeleteModelVersionSection({ isEn }: HardDeleteModelVersionSe
                   {isDeleting && <CircleNotch size={14} className="animate-spin" />}
                   <span>
                     {isDeleting
-                      ? isEn
-                        ? 'Deleting...'
-                        : 'Đang xóa...'
-                      : isEn
-                        ? 'Delete version'
-                        : 'Xóa phiên bản'}
+                      ? t('ops:settings_i18n.btn_deleting')
+                      : t('ops:settings_i18n.btn_delete_version')}
                   </span>
                 </button>
               </div>

@@ -25,8 +25,7 @@ export function TopupPackageModal({
   onSubmit,
   onDelete,
 }: TopupPackageModalProps) {
-  const { t, i18n } = useTranslation('ops')
-  const isEn = i18n.language?.startsWith('en')
+  const { t } = useTranslation('ops')
 
   const [packageName, setPackageName] = useState('')
   const [priceVnd, setPriceVnd] = useState('50000')
@@ -76,15 +75,15 @@ export function TopupPackageModal({
     const parsedCredits = Number(creditAmount)
 
     if (!trimmedName) {
-      setValidationError('Vui lòng nhập tên gói.')
+      setValidationError(t('ops:economy_i18n.err_pkg_name_required'))
       return
     }
     if (!Number.isFinite(parsedPrice) || parsedPrice < 1000 || parsedPrice > 999999999) {
-      setValidationError('Giá phải từ 1.000 đến 999.999.999 ₫.')
+      setValidationError(t('ops:economy_i18n.err_pkg_price_range'))
       return
     }
     if (!Number.isInteger(parsedCredits) || parsedCredits < 1 || parsedCredits > 1000000) {
-      setValidationError('Số credit phải là số nguyên từ 1 đến 1.000.000.')
+      setValidationError(t('ops:economy_i18n.err_pkg_credits_range'))
       return
     }
 
@@ -111,37 +110,21 @@ export function TopupPackageModal({
           >
             <div className="flex items-center justify-between px-5 py-3.5 border-b border-gray-100 dark:border-white/10">
               <h3 className="text-sm font-bold text-gray-900 dark:text-white">
-                {isEn ? 'Confirm package deletion' : 'Xác nhận xóa gói'}
+                {t('ops:economy_i18n.modal_delete_pkg_title')}
               </h3>
               <button
                 type="button"
                 disabled={isSubmitting}
                 onClick={() => setConfirmDelete(false)}
                 className="p-1.5 rounded-lg text-gray-400 hover:text-gray-700 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-white/10 transition-colors cursor-pointer disabled:opacity-50"
-                aria-label={isEn ? 'Close' : 'Đóng'}
+                aria-label={t('ops:economy_i18n.aria_close')}
               >
                 <X size={16} weight="bold" />
               </button>
             </div>
 
             <div className="px-5 py-4 text-xs sm:text-sm text-gray-700 dark:text-gray-300">
-              {isEn ? (
-                <>
-                  Are you sure you want to delete package{' '}
-                  <span className="font-semibold text-gray-900 dark:text-white">
-                    {editingPackage.packageName}
-                  </span>
-                  ?
-                </>
-              ) : (
-                <>
-                  Bạn có chắc chắn muốn xóa gói{' '}
-                  <span className="font-semibold text-gray-900 dark:text-white">
-                    {editingPackage.packageName}
-                  </span>{' '}
-                  không?
-                </>
-              )}
+              {t('ops:economy_i18n.confirm_delete_pkg_msg', { name: editingPackage.packageName })}
             </div>
 
             <div className="px-5 py-3 border-t border-gray-100 dark:border-white/10 flex items-center justify-end gap-2">

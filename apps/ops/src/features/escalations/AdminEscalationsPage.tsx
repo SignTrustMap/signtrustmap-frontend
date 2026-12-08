@@ -34,7 +34,6 @@ export default function AdminEscalationsPage() {
   const { error } = useToast()
   const navigate = useNavigate()
   const location = useLocation()
-  const isEn = i18n.language?.startsWith('en')
 
   const currentListUrl = `${location.pathname}${location.search}`
   useEffect(() => {
@@ -159,13 +158,13 @@ export default function AdminEscalationsPage() {
       }
     } catch (err: any) {
       console.error('Failed to load moderation cases from API:', err)
-      error(err?.message || (isEn ? 'Failed to fetch escalation cases' : 'Không thể tải danh sách ca chuyển tiếp từ máy chủ'))
+      error(err?.message || t('ops:escalations_i18n.fetch_cases_error'))
       setCases([])
       setTotalCount(0)
     } finally {
       setIsLoading(false)
     }
-  }, [currentPage, pageSize, statusFilter, typeFilter, debouncedSearch, selectedSort, error, isEn])
+  }, [currentPage, pageSize, statusFilter, typeFilter, debouncedSearch, selectedSort, error, t])
 
   useEffect(() => {
     fetchCases()
@@ -259,7 +258,7 @@ export default function AdminEscalationsPage() {
     <div className="p-6 sm:p-8 w-full max-w-[1680px] mx-auto space-y-6 animate-in fade-in duration-200">
       {/* ─── PAGE HEADER ──────────────────────────────────────────────── */}
       <PageHeader
-        title={t('escalations.title', isEn ? 'High-Level Escalations' : 'Phê duyệt cấp cao')}
+        title={t('ops:escalations_i18n.page_title')}
         actions={
           <button
             type="button"
@@ -268,7 +267,7 @@ export default function AdminEscalationsPage() {
             className="inline-flex items-center gap-2 px-3.5 py-2 text-xs sm:text-sm font-semibold text-gray-700 dark:text-gray-300 bg-white dark:bg-[#071317] border border-[#E8E4E3] dark:border-white/10 hover:bg-gray-50 dark:hover:bg-white/5 rounded-xl transition-all cursor-pointer disabled:opacity-50"
           >
             <ArrowsClockwise size={16} className={isLoading ? 'animate-spin' : ''} />
-            <span>{isEn ? 'Refresh' : 'Làm mới'}</span>
+            <span>{t('ops:escalations_i18n.refresh')}</span>
           </button>
         }
       />
@@ -277,12 +276,12 @@ export default function AdminEscalationsPage() {
       <DataFilterBar
         searchQuery={searchTerm}
         onSearchChange={setSearchTerm}
-        searchPlaceholder={isEn ? 'Search by case ID, staff name, email, report...' : 'Tìm mã ca, tên nhân viên, email, báo cáo...'}
+        searchPlaceholder={t('ops:escalations_i18n.search_placeholder')}
         sortOptions={[
-          { id: 'newest', label: isEn ? 'Newest' : 'Mới nhất' },
-          { id: 'oldest', label: isEn ? 'Oldest' : 'Cũ nhất' },
-          { id: 'a_z', label: isEn ? 'A to Z' : 'Tên A-Z' },
-          { id: 'z_a', label: isEn ? 'Z to A' : 'Tên Z-A' },
+          { id: 'newest', label: t('ops:escalations_i18n.sort_newest') },
+          { id: 'oldest', label: t('ops:escalations_i18n.sort_oldest') },
+          { id: 'a_z', label: t('ops:escalations_i18n.sort_az') },
+          { id: 'z_a', label: t('ops:escalations_i18n.sort_za') },
         ]}
         selectedSort={selectedSort}
         onSelectSort={(val) => {
@@ -296,12 +295,12 @@ export default function AdminEscalationsPage() {
           onChange={setTypeFilter}
           size="sm"
           options={[
-            { value: 'all', label: isEn ? 'All case types' : 'Tất cả phân loại' },
-            { value: 'REVIEW_CONFLICT', label: isEn ? 'Review conflict' : 'Xung đột đánh giá' },
-            { value: 'CATALOG_PROPOSAL', label: isEn ? 'Catalog proposal' : 'Đề xuất loại biển mới' },
-            { value: 'SUSPICIOUS_GPS', label: isEn ? 'Suspicious GPS' : 'GPS bất thường' },
-            { value: 'SPAM_SUBMISSION', label: isEn ? 'Spam submission' : 'Nghi vấn spam' },
-            { value: 'PAYMENT_DISCREPANCY', label: isEn ? 'Payment discrepancy' : 'Sai lệch thù lao' },
+            { value: 'all', label: t('ops:escalations_i18n.filter_all_case_types') },
+            { value: 'REVIEW_CONFLICT', label: t('ops:escalations_i18n.case_type_review_conflict') },
+            { value: 'CATALOG_PROPOSAL', label: t('ops:escalations_i18n.case_type_catalog_proposal') },
+            { value: 'SUSPICIOUS_GPS', label: t('ops:escalations_i18n.case_type_suspicious_gps') },
+            { value: 'SPAM_SUBMISSION', label: t('ops:escalations_i18n.case_type_spam_submission') },
+            { value: 'PAYMENT_DISCREPANCY', label: t('ops:escalations_i18n.case_type_payment_discrepancy') },
           ]}
           className="w-full sm:w-52"
         />
@@ -312,11 +311,11 @@ export default function AdminEscalationsPage() {
           onChange={setStatusFilter}
           size="sm"
           options={[
-            { value: 'all', label: isEn ? 'All statuses' : 'Tất cả trạng thái' },
-            { value: 'PENDING', label: isEn ? 'Pending' : 'Chờ xử lý' },
-            { value: 'IN_REVIEW', label: isEn ? 'In review' : 'Đang xem xét' },
-            { value: 'RESOLVED', label: isEn ? 'Resolved' : 'Đã xử lý' },
-            { value: 'DISMISSED', label: isEn ? 'Dismissed' : 'Đã bác bỏ' },
+            { value: 'all', label: t('ops:escalations_i18n.filter_all_statuses') },
+            { value: 'PENDING', label: t('ops:escalations_i18n.status_pending') },
+            { value: 'IN_REVIEW', label: t('ops:escalations_i18n.status_in_review') },
+            { value: 'RESOLVED', label: t('ops:escalations_i18n.status_resolved') },
+            { value: 'DISMISSED', label: t('ops:escalations_i18n.status_dismissed') },
           ]}
           className="w-full sm:w-44"
         />
@@ -328,13 +327,13 @@ export default function AdminEscalationsPage() {
           <table className="w-full text-left text-xs">
             <thead className="bg-gray-50/80 dark:bg-white/5 text-gray-500 dark:text-gray-400 font-mono border-b border-gray-200 dark:border-white/10">
               <tr>
-                <th className="py-3 px-4 font-semibold">{isEn ? 'Case ID' : 'Mã ca'}</th>
-                <th className="py-3 px-4 font-semibold">{isEn ? 'Target ID' : 'Mã đối tượng'}</th>
-                <th className="py-3 px-4 font-semibold">{isEn ? 'Case type' : 'Phân loại'}</th>
-                <th className="py-3 px-4 font-semibold">{isEn ? 'Target entity' : 'Đối tượng'}</th>
-                <th className="py-3 px-4 font-semibold">{isEn ? 'Status' : 'Trạng thái'}</th>
-                <th className="py-3 px-4 font-semibold">{isEn ? 'Created at' : 'Thời gian tạo'}</th>
-                <th className="py-3 px-4 font-semibold text-center">{isEn ? 'Details' : 'Chi tiết'}</th>
+                <th className="py-3 px-4 font-semibold">{t('ops:escalations_i18n.col_case_id')}</th>
+                <th className="py-3 px-4 font-semibold">{t('ops:escalations_i18n.col_target_id')}</th>
+                <th className="py-3 px-4 font-semibold">{t('ops:escalations_i18n.col_case_type')}</th>
+                <th className="py-3 px-4 font-semibold">{t('ops:escalations_i18n.col_target_entity')}</th>
+                <th className="py-3 px-4 font-semibold">{t('ops:escalations_i18n.col_status')}</th>
+                <th className="py-3 px-4 font-semibold">{t('ops:escalations_i18n.col_created_at')}</th>
+                <th className="py-3 px-4 font-semibold text-center">{t('ops:escalations_i18n.col_details')}</th>
               </tr>
             </thead>
             <tbody
@@ -347,14 +346,14 @@ export default function AdminEscalationsPage() {
                   <td colSpan={7} className="py-12 text-center text-gray-400 font-medium">
                     <div className="inline-flex items-center gap-2 text-neutral-500">
                       <CircleNotch size={18} className="animate-spin text-[#007b8b] dark:text-[#00c4de]" />
-                      <span>{isEn ? 'Loading escalation cases from server...' : 'Đang tải danh sách ca chuyển tiếp từ API...'}</span>
+                      <span>{t('ops:escalations_i18n.loading_cases')}</span>
                     </div>
                   </td>
                 </tr>
               ) : paginatedCases.length === 0 ? (
                 <TableEmptyRow
                   colSpan={7}
-                  isEn={Boolean(isEn)}
+                  isEn={Boolean(i18n.language?.startsWith('en'))}
                   hasFilter={
                     typeFilter !== 'all' ||
                     statusFilter !== 'all' ||
@@ -399,7 +398,7 @@ export default function AdminEscalationsPage() {
                                 navigator.clipboard.writeText(rawTargetId)
                               }}
                               className="p-1 rounded text-gray-400 hover:text-gray-700 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-white/10 transition-colors cursor-pointer"
-                              title={isEn ? 'Copy target ID' : 'Sao chép mã đối tượng'}
+                              title={t('ops:escalations_i18n.copy_target_id')}
                             >
                               <Copy size={13} weight="bold" />
                             </button>
@@ -410,18 +409,18 @@ export default function AdminEscalationsPage() {
                       </td>
 
                       <td className="py-3.5 px-4 font-medium text-gray-900 dark:text-gray-100 whitespace-nowrap">
-                        {isEn ? caseType.en : caseType.vi}
+                        {caseType.label}
                       </td>
 
                       <td className="py-3.5 px-4 text-gray-700 dark:text-gray-300">
                         <span className="truncate font-medium block max-w-xs">
-                          {targetTitle || (isEn ? targetEntity.en : targetEntity.vi)}
+                          {targetTitle || targetEntity.label}
                         </span>
                       </td>
 
                       <td className="py-3.5 px-4 whitespace-nowrap">
                         <span className={`font-medium ${status.textColor}`}>
-                          {isEn ? status.en : status.vi}
+                          {status.label}
                         </span>
                       </td>
 
@@ -438,7 +437,7 @@ export default function AdminEscalationsPage() {
                           }}
                           className="px-3 py-1 rounded-lg text-xs font-semibold bg-gray-100 hover:bg-[#007b8b] hover:text-white dark:bg-white/10 dark:hover:bg-[#00c4de] dark:hover:text-black transition-all cursor-pointer"
                         >
-                          {isEn ? 'Details' : 'Chi tiết'}
+                          {t('ops:escalations_i18n.details_btn')}
                         </button>
                       </td>
                     </tr>

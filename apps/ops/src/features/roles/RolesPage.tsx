@@ -111,7 +111,7 @@ export default function RolesPage() {
               {t('roles.role_list_title')}
             </h2>
             <span className="text-[11px] font-mono font-medium text-neutral-400">
-              {roles.length} roles
+              {t('ops:mgmt_i18n.roles_count', { count: roles.length })}
             </span>
           </div>
 
@@ -210,7 +210,7 @@ export default function RolesPage() {
                       {t(cat.nameKey)}
                     </span>
                     <span className="block text-[11px] font-mono text-neutral-400 dark:text-neutral-500 mt-0.5">
-                      module: {cat.module}
+                      {t('ops:mgmt_i18n.role_module_label', { module: cat.module })}
                     </span>
                   </div>
 

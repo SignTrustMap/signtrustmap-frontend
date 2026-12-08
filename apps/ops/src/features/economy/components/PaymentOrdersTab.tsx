@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
+import i18n from '@/i18n'
 import { CircleNotch } from '@phosphor-icons/react'
 import { useToast } from '@/context/ToastContext'
 import { extractApiErrorMessage } from '@/api/client'
@@ -34,32 +35,32 @@ function formatDateTime(dateStr?: string): string {
   })
 }
 
-function getStatusBadge(status: string, isEn: boolean) {
+function getStatusBadge(status: string) {
   const s = (status || '').toUpperCase()
   if (s === 'SUCCESS') {
     return (
       <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400">
-        {isEn ? 'Success' : 'Thành công'}
+        {i18n.t('ops:economy_i18n.status_success')}
       </span>
     )
   }
   if (s === 'PENDING') {
     return (
       <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-400">
-        {isEn ? 'Pending' : 'Đang chờ'}
+        {i18n.t('ops:economy_i18n.status_pending')}
       </span>
     )
   }
   if (s === 'FAILED') {
     return (
       <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-rose-50 text-rose-700 dark:bg-rose-500/15 dark:text-rose-400">
-        {isEn ? 'Failed' : 'Thất bại'}
+        {i18n.t('ops:economy_i18n.status_failed')}
       </span>
     )
   }
   return (
     <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-gray-100 text-gray-600 dark:bg-white/10 dark:text-gray-300">
-      {s === 'EXPIRED' ? (isEn ? 'Expired' : 'Hết hạn') : status}
+      {s === 'EXPIRED' ? i18n.t('ops:economy_i18n.status_expired') : status}
     </span>
   )
 }
@@ -67,8 +68,7 @@ function getStatusBadge(status: string, isEn: boolean) {
 export function PaymentOrdersTab() {
   const navigate = useNavigate()
   const location = useLocation()
-  const { i18n } = useTranslation('ops')
-  const isEn = i18n.language?.startsWith('en')
+  const { t } = useTranslation('ops')
   const toast = useToast()
 
   const [orders, setOrders] = useState<AdminPaymentOrderItem[]>([])
@@ -127,11 +127,11 @@ export function PaymentOrdersTab() {
         setSummary(nextSummary)
       }
     } catch (err: any) {
-      toast.error(extractApiErrorMessage(err) || (isEn ? 'Failed to load orders' : 'Không thể tải đơn thanh toán'))
+      toast.error(extractApiErrorMessage(err) || t('ops:economy_i18n.err_load_orders'))
     } finally {
       setIsLoading(false)
     }
-  }, [page, pageSize, statusFilter, search, toast, isEn])
+  }, [page, pageSize, statusFilter, search, toast, t])
 
   useEffect(() => {
     void fetchOrders()
@@ -151,13 +151,11 @@ export function PaymentOrdersTab() {
     try {
       const res = await economyService.expireStalePaymentOrders(60)
       toast.success(
-        isEn
-          ? `Expired ${res?.expiredCount ?? 0} pending orders`
-          : `Đã hủy ${res?.expiredCount ?? 0} đơn quá hạn`
+        t('ops:economy_i18n.toast_expired_orders', { count: res?.expiredCount ?? 0 })
       )
       await fetchOrders()
     } catch (err: any) {
-      toast.error(extractApiErrorMessage(err) || (isEn ? 'Action failed' : 'Thao tác thất bại'))
+      toast.error(extractApiErrorMessage(err) || t('ops:economy_i18n.err_action_failed'))
     } finally {
       setIsExpiring(false)
     }
@@ -169,7 +167,7 @@ export function PaymentOrdersTab() {
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         <div className="bg-white dark:bg-[#0A171C] border border-gray-200 dark:border-white/10 rounded-xl px-4 py-3">
           <div className="text-[11px] text-gray-500 dark:text-gray-400">
-            {isEn ? 'Total Orders' : 'Tổng đơn'}
+            {t('ops:economy_i18n.summary_total_orders')}
           </div>
           <div className="text-lg font-bold text-gray-900 dark:text-white font-mono mt-0.5">
             {summary?.totalOrders ?? totalCount}
@@ -177,7 +175,7 @@ export function PaymentOrdersTab() {
         </div>
         <div className="bg-white dark:bg-[#0A171C] border border-gray-200 dark:border-white/10 rounded-xl px-4 py-3">
           <div className="text-[11px] text-gray-500 dark:text-gray-400">
-            {isEn ? 'Success' : 'Thành công'}
+            {t('ops:economy_i18n.status_success')}
           </div>
           <div className="text-lg font-bold text-emerald-600 dark:text-emerald-400 font-mono mt-0.5">
             {summary?.byStatus?.SUCCESS?.count ?? 0}
@@ -185,7 +183,7 @@ export function PaymentOrdersTab() {
         </div>
         <div className="bg-white dark:bg-[#0A171C] border border-gray-200 dark:border-white/10 rounded-xl px-4 py-3">
           <div className="text-[11px] text-gray-500 dark:text-gray-400">
-            {isEn ? 'Pending' : 'Đang chờ'}
+            {t('ops:economy_i18n.status_pending')}
           </div>
           <div className="text-lg font-bold text-amber-600 dark:text-amber-400 font-mono mt-0.5">
             {summary?.byStatus?.PENDING?.count ?? 0}
@@ -193,7 +191,7 @@ export function PaymentOrdersTab() {
         </div>
         <div className="bg-white dark:bg-[#0A171C] border border-gray-200 dark:border-white/10 rounded-xl px-4 py-3">
           <div className="text-[11px] text-gray-500 dark:text-gray-400">
-            {isEn ? 'Revenue' : 'Doanh thu'}
+            {t('ops:economy_i18n.summary_revenue')}
           </div>
           <div className="text-lg font-bold text-[#007b8b] dark:text-[#00c4de] font-mono mt-0.5">
             {formatVnd(summary?.totalSettledAmountVnd ?? summary?.byStatus?.SUCCESS?.amountVnd)}
@@ -208,7 +206,7 @@ export function PaymentOrdersTab() {
           setSearch(val)
           setPage(1)
         }}
-        searchPlaceholder={isEn ? 'Search order code, email, name...' : 'Tìm mã đơn, email, tên...'}
+        searchPlaceholder={t('ops:economy_i18n.ph_search_orders')}
       >
         <CustomSelect
           value={statusFilter}
@@ -218,11 +216,11 @@ export function PaymentOrdersTab() {
           }}
           size="sm"
           options={[
-            { value: 'all', label: isEn ? 'All statuses' : 'Tất cả trạng thái' },
-            { value: 'PENDING', label: isEn ? 'Pending' : 'Đang chờ' },
-            { value: 'SUCCESS', label: isEn ? 'Success' : 'Thành công' },
-            { value: 'FAILED', label: isEn ? 'Failed' : 'Thất bại' },
-            { value: 'EXPIRED', label: isEn ? 'Expired' : 'Hết hạn' },
+            { value: 'all', label: t('ops:economy_i18n.filter_all_statuses') },
+            { value: 'PENDING', label: t('ops:economy_i18n.status_pending') },
+            { value: 'SUCCESS', label: t('ops:economy_i18n.status_success') },
+            { value: 'FAILED', label: t('ops:economy_i18n.status_failed') },
+            { value: 'EXPIRED', label: t('ops:economy_i18n.status_expired') },
           ]}
           className="w-full sm:w-44"
         />
@@ -234,12 +232,8 @@ export function PaymentOrdersTab() {
           className="px-3.5 py-2 rounded-xl border border-gray-200 dark:border-white/10 bg-white dark:bg-[#071317] hover:bg-gray-50 dark:hover:bg-white/5 text-xs font-semibold text-gray-700 dark:text-gray-200 cursor-pointer disabled:opacity-50 whitespace-nowrap"
         >
           {isExpiring
-            ? isEn
-              ? 'Expiring...'
-              : 'Đang xử lý...'
-            : isEn
-              ? 'Expire stale orders'
-              : 'Hủy đơn quá hạn'}
+            ? t('ops:economy_i18n.btn_expiring_orders')
+            : t('ops:economy_i18n.btn_expire_stale_orders')}
         </button>
       </DataFilterBar>
 
@@ -249,15 +243,15 @@ export function PaymentOrdersTab() {
           <table className="w-full text-left text-xs">
             <thead className="bg-gray-50/80 dark:bg-white/5 text-gray-500 dark:text-gray-400 font-mono border-b border-gray-200 dark:border-white/10">
               <tr>
-                <th className="py-3 px-4 font-semibold whitespace-nowrap">{isEn ? 'Order Code' : 'Mã đơn'}</th>
-                <th className="py-3 px-4 font-semibold whitespace-nowrap">{isEn ? 'User' : 'Người dùng'}</th>
-                <th className="py-3 px-4 font-semibold whitespace-nowrap">{isEn ? 'Package' : 'Gói nạp'}</th>
-                <th className="py-3 px-4 font-semibold whitespace-nowrap">{isEn ? 'Amount' : 'Số tiền'}</th>
-                <th className="py-3 px-4 font-semibold whitespace-nowrap">Credits</th>
-                <th className="py-3 px-4 font-semibold whitespace-nowrap">{isEn ? 'Gateway' : 'Cổng'}</th>
-                <th className="py-3 px-4 font-semibold whitespace-nowrap">{isEn ? 'Status' : 'Trạng thái'}</th>
-                <th className="py-3 px-4 font-semibold whitespace-nowrap">{isEn ? 'Created' : 'Thời gian'}</th>
-                <th className="py-3 px-4 font-semibold text-center whitespace-nowrap">{isEn ? 'Details' : 'Chi tiết'}</th>
+                <th className="py-3 px-4 font-semibold whitespace-nowrap">{t('ops:economy_i18n.th_order_code')}</th>
+                <th className="py-3 px-4 font-semibold whitespace-nowrap">{t('ops:economy_i18n.th_user')}</th>
+                <th className="py-3 px-4 font-semibold whitespace-nowrap">{t('ops:economy_i18n.th_package')}</th>
+                <th className="py-3 px-4 font-semibold whitespace-nowrap">{t('ops:economy_i18n.th_amount')}</th>
+                <th className="py-3 px-4 font-semibold whitespace-nowrap">{t('ops:economy_i18n.th_credits')}</th>
+                <th className="py-3 px-4 font-semibold whitespace-nowrap">{t('ops:economy_i18n.th_gateway')}</th>
+                <th className="py-3 px-4 font-semibold whitespace-nowrap">{t('ops:economy_i18n.th_status')}</th>
+                <th className="py-3 px-4 font-semibold whitespace-nowrap">{t('ops:economy_i18n.th_created')}</th>
+                <th className="py-3 px-4 font-semibold text-center whitespace-nowrap">{t('ops:economy_i18n.th_details')}</th>
               </tr>
             </thead>
             <tbody
@@ -270,14 +264,14 @@ export function PaymentOrdersTab() {
                   <td colSpan={9} className="py-12 text-center text-gray-400 font-medium">
                     <div className="inline-flex items-center gap-2 text-neutral-500">
                       <CircleNotch size={18} className="animate-spin text-[#007b8b] dark:text-[#00c4de]" />
-                      <span>{isEn ? 'Loading payment orders...' : 'Đang tải danh sách đơn thanh toán...'}</span>
+                      <span>{t('ops:economy_i18n.loading_orders')}</span>
                     </div>
                   </td>
                 </tr>
               ) : orders.length === 0 ? (
                 <tr>
                   <td colSpan={9} className="py-10 text-center text-gray-400">
-                    {isEn ? 'No payment orders found.' : 'Chưa có đơn thanh toán nào.'}
+                    {t('ops:economy_i18n.empty_orders')}
                   </td>
                 </tr>
               ) : (
@@ -305,7 +299,7 @@ export function PaymentOrdersTab() {
                     <td className="py-3.5 px-4 font-mono text-gray-500 dark:text-gray-400 whitespace-nowrap">
                       {order.gateway}
                     </td>
-                    <td className="py-3.5 px-4 whitespace-nowrap">{getStatusBadge(order.status, isEn)}</td>
+                    <td className="py-3.5 px-4 whitespace-nowrap">{getStatusBadge(order.status)}</td>
                     <td className="py-3.5 px-4 font-mono text-[11px] text-gray-500 dark:text-gray-400 whitespace-nowrap">
                       {formatDateTime(order.createdAt)}
                     </td>
@@ -318,7 +312,7 @@ export function PaymentOrdersTab() {
                         onClick={() => void handleOpenOrder(order)}
                         className="px-3 py-1 rounded-lg text-xs font-semibold bg-gray-100 hover:bg-[#007b8b] hover:text-white dark:bg-white/10 dark:hover:bg-[#00c4de] dark:hover:text-black transition-all cursor-pointer"
                       >
-                        {isEn ? 'Details' : 'Chi tiết'}
+                        {t('ops:economy_i18n.btn_details')}
                       </button>
                     </td>
                   </tr>

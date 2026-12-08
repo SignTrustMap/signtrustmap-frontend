@@ -5,6 +5,7 @@ import { MegaDropdown } from './MegaDropdown'
 import { useTheme } from '@/context/ThemeContext'
 import { useTranslation } from 'react-i18next'
 import { useAuth } from '@/context/AuthContext'
+import { docsExternalUrl } from '@/config/env'
 import { UserDropdownMenu } from './UserDropdownMenu'
 import { Avatar, AvatarImage, AvatarFallback, getInitials } from '@shared/ui'
 
@@ -21,8 +22,8 @@ export function Navbar() {
   const userMenuRef = useRef<HTMLDivElement>(null)
 
   // Standard Base Navigation Links (Never modified or bloated)
-  const navLinks = [
-    { label: t('nav.docs'), href: '/docs' },
+  const navLinks: Array<{ label: string; href: string; external?: boolean }> = [
+    { label: t('nav.docs'), href: docsExternalUrl, external: true },
     { label: t('nav.about'), href: '/about' },
   ]
 
@@ -138,25 +139,41 @@ export function Navbar() {
                 {productOpen && <MegaDropdown onClose={() => setProductOpen(false)} />}
               </div>
 
-              {navLinks.map((link) => (
-                <NavLink
-                  key={link.href}
-                  to={link.href}
-                  className={({ isActive }) =>
-                    `px-3.5 py-2 text-[15px] font-medium rounded-full transition-colors ${
-                      isActive
-                        ? isDark
-                          ? 'text-[#00c4de] bg-white/10 font-semibold'
-                          : 'text-[#007b8b] bg-gray-100 font-semibold'
-                        : isDark
+              {navLinks.map((link) =>
+                link.external ? (
+                  <a
+                    key={link.href}
+                    href={link.href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className={`px-3.5 py-2 text-[15px] font-medium rounded-full transition-colors ${
+                      isDark
                         ? 'text-gray-300 hover:text-white hover:bg-white/5'
                         : 'text-gray-700 hover:text-gray-900 hover:bg-gray-100'
-                    }`
-                  }
-                >
-                  {link.label}
-                </NavLink>
-              ))}
+                    }`}
+                  >
+                    {link.label}
+                  </a>
+                ) : (
+                  <NavLink
+                    key={link.href}
+                    to={link.href}
+                    className={({ isActive }) =>
+                      `px-3.5 py-2 text-[15px] font-medium rounded-full transition-colors ${
+                        isActive
+                          ? isDark
+                            ? 'text-[#00c4de] bg-white/10 font-semibold'
+                            : 'text-[#007b8b] bg-gray-100 font-semibold'
+                          : isDark
+                          ? 'text-gray-300 hover:text-white hover:bg-white/5'
+                          : 'text-gray-700 hover:text-gray-900 hover:bg-gray-100'
+                      }`
+                    }
+                  >
+                    {link.label}
+                  </NavLink>
+                )
+              )}
             </nav>
 
             {/* Right Action Area (Replaced with User Profile & Dropdown when logged in) */}
@@ -306,16 +323,29 @@ export function Navbar() {
                   🪙 {t('nav.wallet')}
                 </Link>
               )}
-              {navLinks.map((link) => (
-                <Link
-                  key={link.href}
-                  to={link.href}
-                  onClick={() => setMobileOpen(false)}
-                  className="px-3 py-2 text-sm font-semibold rounded-xl hover:bg-white/10"
-                >
-                  {link.label}
-                </Link>
-              ))}
+              {navLinks.map((link) =>
+                link.external ? (
+                  <a
+                    key={link.href}
+                    href={link.href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={() => setMobileOpen(false)}
+                    className="px-3 py-2 text-sm font-semibold rounded-xl hover:bg-white/10"
+                  >
+                    {link.label}
+                  </a>
+                ) : (
+                  <Link
+                    key={link.href}
+                    to={link.href}
+                    onClick={() => setMobileOpen(false)}
+                    className="px-3 py-2 text-sm font-semibold rounded-xl hover:bg-white/10"
+                  >
+                    {link.label}
+                  </Link>
+                )
+              )}
             </nav>
 
             <div className="pt-4 border-t border-white/10">

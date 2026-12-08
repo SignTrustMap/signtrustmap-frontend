@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { ModalPortal } from '@/components/common/ModalPortal'
 import { Pagination } from '@/components/common/Pagination'
 import type {
@@ -30,21 +31,21 @@ interface EvaluationSamplesInspectorProps {
   onPageSizeChange: (size: number) => void
 }
 
-function getChangeBadge(changeType: string) {
+function getChangeBadge(changeType: string, t: (key: string) => string) {
   if (changeType === 'improved') {
     return {
-      text: 'Cải thiện',
+      text: t('ops:aiops_life.change_improved'),
       cls: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/25',
     }
   }
   if (changeType === 'regressed') {
     return {
-      text: 'Giảm điểm',
+      text: t('ops:aiops_life.change_regressed'),
       cls: 'bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/25',
     }
   }
   return {
-    text: 'Không đổi',
+    text: t('ops:aiops_life.change_unchanged'),
     cls: 'bg-gray-100 dark:bg-white/10 text-gray-600 dark:text-gray-400 border-gray-200 dark:border-white/10',
   }
 }
@@ -58,6 +59,7 @@ function SampleImageThumb({
   alt: string
   onClick: () => void
 }) {
+  const { t } = useTranslation()
   const [failed, setFailed] = useState(false)
 
   return (
@@ -69,7 +71,7 @@ function SampleImageThumb({
     >
       {!url || failed ? (
         <span className="text-[10px] font-mono text-gray-400 px-2 text-center">
-          Không có ảnh
+          {t('ops:aiops_life.no_image')}
         </span>
       ) : (
         <img
@@ -100,6 +102,7 @@ export function EvaluationSamplesInspector({
   onPageChange,
   onPageSizeChange,
 }: EvaluationSamplesInspectorProps) {
+  const { t } = useTranslation()
   const [previewSample, setPreviewSample] = useState<EvaluationSampleDiffItem | null>(null)
 
   const resolveSignName = (signCode?: string | null, fallbackName?: string | null) => {
@@ -112,10 +115,10 @@ export function EvaluationSamplesInspector({
   const hasClassFilter = Boolean(trueClassFilter || predClassFilter)
 
   const filterTabs: Array<{ key: SampleChangeTypeFilter; label: string; count?: number }> = [
-    { key: 'improved', label: 'Cải thiện', count: summary?.improved_count },
-    { key: 'regressed', label: 'Giảm điểm', count: summary?.regressed_count },
-    { key: 'all', label: 'Tất cả', count: summary?.total_samples },
-    { key: 'unchanged', label: 'Không đổi', count: summary?.unchanged_count },
+    { key: 'improved', label: t('ops:aiops_life.change_improved'), count: summary?.improved_count },
+    { key: 'regressed', label: t('ops:aiops_life.change_regressed'), count: summary?.regressed_count },
+    { key: 'all', label: t('ops:aiops_life.filter_all'), count: summary?.total_samples },
+    { key: 'unchanged', label: t('ops:aiops_life.change_unchanged'), count: summary?.unchanged_count },
   ]
 
   return (
@@ -124,7 +127,7 @@ export function EvaluationSamplesInspector({
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
         <div className="flex items-center gap-2">
           <h4 className="text-sm font-bold text-gray-900 dark:text-white">
-            Eval Samples
+            {t('ops:aiops_life.eval_samples_title')}
           </h4>
           {summary && (
             <span className="text-xs font-mono text-gray-500 dark:text-gray-400">
@@ -164,7 +167,7 @@ export function EvaluationSamplesInspector({
         <div className="px-3.5 py-2 rounded-xl bg-gray-50/80 dark:bg-[#061115] border border-gray-200 dark:border-white/10 flex flex-wrap items-center justify-between gap-2 text-xs font-mono">
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-gray-500 dark:text-gray-400 font-semibold">
-              Filter:
+              {t('ops:aiops_life.filter_label')}
             </span>
             {trueClassFilter && (
               <button
@@ -173,7 +176,7 @@ export function EvaluationSamplesInspector({
                 className="px-2.5 py-1 rounded-lg bg-white dark:bg-[#0A171C] border border-gray-200 dark:border-white/10 text-gray-800 dark:text-gray-200 hover:border-gray-300 dark:hover:border-white/25 cursor-pointer inline-flex items-center gap-1.5 transition-colors shadow-2xs"
               >
                 <span>
-                  <span className="text-gray-400">True:</span>{' '}
+                  <span className="text-gray-400">{t('ops:aiops_life.filter_true_label')}</span>{' '}
                   <strong className="text-gray-900 dark:text-white">{trueClassFilter.label}</strong>
                 </span>
                 <span className="text-gray-400 hover:text-gray-700 dark:hover:text-white font-bold">×</span>
@@ -186,7 +189,7 @@ export function EvaluationSamplesInspector({
                 className="px-2.5 py-1 rounded-lg bg-white dark:bg-[#0A171C] border border-gray-200 dark:border-white/10 text-gray-800 dark:text-gray-200 hover:border-gray-300 dark:hover:border-white/25 cursor-pointer inline-flex items-center gap-1.5 transition-colors shadow-2xs"
               >
                 <span>
-                  <span className="text-gray-400">Pred:</span>{' '}
+                  <span className="text-gray-400">{t('ops:aiops_life.filter_pred_label')}</span>{' '}
                   <strong className="text-gray-900 dark:text-white">{predClassFilter.label}</strong>
                 </span>
                 <span className="text-gray-400 hover:text-gray-700 dark:hover:text-white font-bold">×</span>
@@ -199,7 +202,7 @@ export function EvaluationSamplesInspector({
             onClick={onClearAllFilters}
             className="px-2.5 py-1 rounded-lg border border-gray-200 dark:border-white/10 bg-white dark:bg-[#0A171C] hover:bg-gray-100 dark:hover:bg-white/10 text-gray-700 dark:text-gray-300 font-bold cursor-pointer transition-colors"
           >
-            Xóa filter
+            {t('ops:aiops_life.clear_filters')}
           </button>
         </div>
       )}
@@ -229,41 +232,43 @@ export function EvaluationSamplesInspector({
         </div>
       ) : !data ? (
         <div className="p-12 rounded-lg border border-dashed border-gray-200 dark:border-white/10 text-center text-xs font-mono text-gray-400">
-          Không có dữ liệu
+          {t('ops:aiops_life.no_data')}
         </div>
       ) : summary && summary.improved_count === 0 && summary.regressed_count === 0 && !hasClassFilter && (changeType === 'improved' || changeType === 'regressed') ? (
         <div className="p-10 rounded-lg border border-dashed border-gray-200 dark:border-white/10 text-center space-y-3">
           <div className="text-sm font-bold text-gray-900 dark:text-white">
-            Không có thay đổi dự đoán
+            {t('ops:aiops_life.no_prediction_changes')}
           </div>
           <p className="text-xs font-mono text-gray-500 dark:text-gray-400">
-            Cả hai phiên bản cho cùng kết quả trên toàn bộ {summary.total_samples.toLocaleString()} mẫu
+            {t('ops:aiops_life.both_versions_same_result', {
+              count: summary.total_samples.toLocaleString(),
+            })}
           </p>
           <button
             type="button"
             onClick={() => onChangeType('all')}
             className="px-3.5 py-1.5 rounded-lg border border-gray-200 dark:border-white/10 text-xs font-mono font-bold text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-white/5 cursor-pointer"
           >
-            Xem tất cả
+            {t('ops:aiops_life.view_all')}
           </button>
         </div>
       ) : items.length === 0 ? (
         <div className="p-10 rounded-lg border border-dashed border-gray-200 dark:border-white/10 text-center space-y-3">
           <div className="text-xs font-mono text-gray-500 dark:text-gray-400">
-            Không có mẫu phù hợp
+            {t('ops:aiops_life.no_matching_samples')}
           </div>
           <button
             type="button"
             onClick={onClearAllFilters}
             className="px-3.5 py-1.5 rounded-lg border border-gray-200 dark:border-white/10 text-xs font-mono font-bold text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-white/5 cursor-pointer"
           >
-            Xóa filter
+            {t('ops:aiops_life.clear_filters')}
           </button>
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5">
           {items.map((item) => {
-            const badge = getChangeBadge(item.change_type)
+            const badge = getChangeBadge(item.change_type, t)
             const trueName = resolveSignName(item.true_class.sign_code, item.true_class.class_name)
             const beforeName = resolveSignName(item.before.sign_code, item.before.class_name)
             const afterName = resolveSignName(item.after.sign_code, item.after.class_name)
@@ -291,7 +296,7 @@ export function EvaluationSamplesInspector({
 
                     <div>
                       <span className="text-[10px] font-mono uppercase text-gray-400 block">
-                        Ground Truth
+                        {t('ops:aiops_life.ground_truth')}
                       </span>
                       <div className="text-xs font-mono font-bold text-gray-900 dark:text-white">
                         {item.true_class.sign_code}
@@ -307,7 +312,7 @@ export function EvaluationSamplesInspector({
                   <div className="p-2 rounded-lg bg-white dark:bg-[#0A171C] border border-gray-200/80 dark:border-white/10 space-y-1">
                     <div className="flex items-center justify-between gap-1">
                       <span className="text-[10px] text-gray-400 uppercase font-bold">
-                        Trước
+                        {t('ops:aiops_life.col_before')}
                       </span>
                       <span
                         className={`text-[10px] font-bold ${
@@ -316,7 +321,7 @@ export function EvaluationSamplesInspector({
                             : 'text-rose-600 dark:text-rose-400'
                         }`}
                       >
-                        {item.before.is_correct ? 'Đúng' : 'Sai'}
+                        {item.before.is_correct ? t('ops:aiops_life.correct') : t('ops:aiops_life.incorrect')}
                       </span>
                     </div>
                     <div className="font-bold text-gray-900 dark:text-white truncate" title={beforeName}>
@@ -328,14 +333,14 @@ export function EvaluationSamplesInspector({
                       </div>
                     )}
                     <div className="text-[11px] text-gray-500 dark:text-gray-400">
-                      Conf: {(item.before.confidence * 100).toFixed(1)}%
+                      {t('ops:aiops_life.confidence_short', { pct: (item.before.confidence * 100).toFixed(1) })}
                     </div>
                   </div>
 
                   <div className="p-2 rounded-lg bg-white dark:bg-[#0A171C] border border-gray-200/80 dark:border-white/10 space-y-1">
                     <div className="flex items-center justify-between gap-1">
                       <span className="text-[10px] text-gray-400 uppercase font-bold">
-                        Sau
+                        {t('ops:aiops_life.col_after')}
                       </span>
                       <span
                         className={`text-[10px] font-bold ${
@@ -344,7 +349,7 @@ export function EvaluationSamplesInspector({
                             : 'text-rose-600 dark:text-rose-400'
                         }`}
                       >
-                        {item.after.is_correct ? 'Đúng' : 'Sai'}
+                        {item.after.is_correct ? t('ops:aiops_life.correct') : t('ops:aiops_life.incorrect')}
                       </span>
                     </div>
                     <div className="font-bold text-gray-900 dark:text-white truncate" title={afterName}>
@@ -356,7 +361,7 @@ export function EvaluationSamplesInspector({
                       </div>
                     )}
                     <div className="text-[11px] text-gray-500 dark:text-gray-400">
-                      Conf: {(item.after.confidence * 100).toFixed(1)}%
+                      {t('ops:aiops_life.confidence_short', { pct: (item.after.confidence * 100).toFixed(1) })}
                     </div>
                   </div>
                 </div>
@@ -379,7 +384,7 @@ export function EvaluationSamplesInspector({
               onPageChange(1)
             }}
             pageSizeOptions={[12, 24, 48]}
-            itemLabel="mẫu"
+            itemLabel={t('ops:aiops_life.item_label_sample')}
           />
         </div>
       )}
@@ -408,7 +413,7 @@ export function EvaluationSamplesInspector({
                 </div>
                 <button
                   type="button"
-                  aria-label="Close"
+                  aria-label={t('ops:aiops_life.close')}
                   onClick={() => setPreviewSample(null)}
                   className="w-7 h-7 shrink-0 rounded-lg text-base font-bold text-gray-400 hover:text-gray-800 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-white/10 flex items-center justify-center transition-colors cursor-pointer"
                 >
@@ -424,18 +429,18 @@ export function EvaluationSamplesInspector({
               </div>
               <div className="px-4 py-3 border-t border-gray-200 dark:border-white/10 grid grid-cols-2 gap-3 text-xs font-mono">
                 <div>
-                  <span className="text-gray-400 block text-[10px] uppercase">Trước</span>
+                  <span className="text-gray-400 block text-[10px] uppercase">{t('ops:aiops_life.col_before')}</span>
                   <span className="font-bold text-gray-900 dark:text-white block">
-                    {previewSample.before.sign_code} · {(previewSample.before.confidence * 100).toFixed(1)}% · {previewSample.before.is_correct ? 'Đúng' : 'Sai'}
+                    {previewSample.before.sign_code} · {(previewSample.before.confidence * 100).toFixed(1)}% · {previewSample.before.is_correct ? t('ops:aiops_life.correct') : t('ops:aiops_life.incorrect')}
                   </span>
                   <span className="text-[11px] font-sans text-gray-500 dark:text-gray-400 line-clamp-2">
                     {resolveSignName(previewSample.before.sign_code, previewSample.before.class_name)}
                   </span>
                 </div>
                 <div>
-                  <span className="text-gray-400 block text-[10px] uppercase">Sau</span>
+                  <span className="text-gray-400 block text-[10px] uppercase">{t('ops:aiops_life.col_after')}</span>
                   <span className="font-bold text-gray-900 dark:text-white block">
-                    {previewSample.after.sign_code} · {(previewSample.after.confidence * 100).toFixed(1)}% · {previewSample.after.is_correct ? 'Đúng' : 'Sai'}
+                    {previewSample.after.sign_code} · {(previewSample.after.confidence * 100).toFixed(1)}% · {previewSample.after.is_correct ? t('ops:aiops_life.correct') : t('ops:aiops_life.incorrect')}
                   </span>
                   <span className="text-[11px] font-sans text-gray-500 dark:text-gray-400 line-clamp-2">
                     {resolveSignName(previewSample.after.sign_code, previewSample.after.class_name)}

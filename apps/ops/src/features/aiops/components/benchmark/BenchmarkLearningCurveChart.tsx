@@ -156,9 +156,9 @@ export function BenchmarkLearningCurveChart({
   }, [activeHoverBudget, visibleNames, strategies, selectedMetric])
 
   const metricTabs: Array<{ key: CurveMetricKey; label: string }> = [
-    { key: 'top1', label: 'Top-1 Acc' },
-    { key: 'top5', label: 'Top-5 Acc' },
-    { key: 'macro_f1', label: 'Macro F1' },
+    { key: 'top1', label: t('ops:aiops_core.al_col_top1') },
+    { key: 'top5', label: t('ops:aiops_core.al_col_top5') },
+    { key: 'macro_f1', label: t('ops:aiops_core.al_col_macro_f1') },
   ]
 
   return (

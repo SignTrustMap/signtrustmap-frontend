@@ -1,3 +1,4 @@
+import i18n from '@/i18n'
 import type { CatalogCategory, CatalogEntry } from '@/data/catalogData'
 import type { CatalogSignTypeItem, SignCategoryItem, VehicleType } from '@/api/services/catalog.service'
 import { resolveImageUrl, normalizeSignCodeCase } from '@/features/map/utils/signUrlHelpers'
@@ -52,13 +53,13 @@ export function prependCatalogCacheEntry(created: CatalogEntry): void {
   }
 }
 
-export const CATEGORY_OPTIONS: Array<{ value: CatalogCategory; label: string; id: number }> = [
-  { value: 'prohibitory', label: 'Biển báo cấm', id: 1 },
-  { value: 'warning', label: 'Biển báo nguy hiểm', id: 2 },
-  { value: 'mandatory', label: 'Biển hiệu lệnh', id: 3 },
-  { value: 'speed_limit', label: 'Biển giới hạn tốc độ', id: 1 },
-  { value: 'guide', label: 'Biển chỉ dẫn', id: 4 },
-  { value: 'additional', label: 'Biển phụ', id: 5 },
+export const CATEGORY_OPTIONS: Array<{ value: CatalogCategory; labelKey: string; id: number }> = [
+  { value: 'prohibitory', labelKey: 'ops:catalog_pages.category_prohibitory', id: 1 },
+  { value: 'warning', labelKey: 'ops:catalog_pages.category_warning', id: 2 },
+  { value: 'mandatory', labelKey: 'ops:catalog_pages.category_mandatory', id: 3 },
+  { value: 'speed_limit', labelKey: 'ops:catalog_pages.category_speed_limit', id: 1 },
+  { value: 'guide', labelKey: 'ops:catalog_pages.category_guide', id: 4 },
+  { value: 'additional', labelKey: 'ops:catalog_pages.category_additional', id: 5 },
 ]
 
 export const CATEGORY_MAP: Record<string, number> = {
@@ -70,13 +71,13 @@ export const CATEGORY_MAP: Record<string, number> = {
   additional: 5,
 }
 
-export const VEHICLE_OPTIONS: Array<{ value: VehicleType; labelVi: string }> = [
-  { value: 'CAR', labelVi: 'Ô tô' },
-  { value: 'MOTORCYCLE', labelVi: 'Xe máy' },
-  { value: 'TRUCK', labelVi: 'Xe tải' },
-  { value: 'BUS', labelVi: 'Xe buýt' },
-  { value: 'BICYCLE', labelVi: 'Xe đạp' },
-  { value: 'PEDESTRIAN', labelVi: 'Người đi bộ' },
+export const VEHICLE_OPTIONS: Array<{ value: VehicleType; labelKey: string }> = [
+  { value: 'CAR', labelKey: 'ops:catalog_pages.vehicle_car' },
+  { value: 'MOTORCYCLE', labelKey: 'ops:catalog_pages.vehicle_motorcycle' },
+  { value: 'TRUCK', labelKey: 'ops:catalog_pages.vehicle_truck' },
+  { value: 'BUS', labelKey: 'ops:catalog_pages.vehicle_bus' },
+  { value: 'BICYCLE', labelKey: 'ops:catalog_pages.vehicle_bicycle' },
+  { value: 'PEDESTRIAN', labelKey: 'ops:catalog_pages.vehicle_pedestrian' },
 ]
 
 export const DEFAULT_ALLOWED_VEHICLES: VehicleType[] = VEHICLE_OPTIONS.map((v) => v.value)
@@ -180,9 +181,9 @@ export function mapBackendSignTypeToEntry(s: CatalogSignTypeItem): CatalogEntry 
     category,
     shape: (s.shape as any) || 'Circle',
     color: s.colorScheme || 'Red-White',
-    description: s.description || 'Mô tả quy chuẩn kỹ thuật theo QCVN 41:2019/BGTVT.',
-    descriptionVi: s.description || 'Mô tả quy chuẩn kỹ thuật theo QCVN 41:2019/BGTVT.',
-    descriptionEn: s.description || 'Standard technical traffic regulation definition.',
+    description: s.description || i18n.t('ops:catalog_pages.default_description'),
+    descriptionVi: s.description || i18n.t('ops:catalog_pages.default_description'),
+    descriptionEn: s.description || i18n.t('ops:catalog_pages.default_description'),
     aiPrompt: s.aiLabelPrompt || `${(s.shape || 'circle').toLowerCase()} road traffic sign for ${s.signCode}`,
     clipPrompt: s.aiLabelPrompt || `${(s.shape || 'circle').toLowerCase()} road traffic sign for ${s.signCode}`,
     osmMapping: s.osmMapping || `traffic_sign=VN:${s.signCode}`,

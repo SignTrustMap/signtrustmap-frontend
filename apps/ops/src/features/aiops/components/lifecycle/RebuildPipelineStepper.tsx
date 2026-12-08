@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next'
 import type { RebuildPhaseItem } from '@/api/services/aiops.service'
 
 interface RebuildPipelineStepperProps {
@@ -20,9 +21,12 @@ function formatItemValue(value: string | number | boolean | null, unit?: string 
 
 export function RebuildPipelineStepper({
   phases,
-  title = 'Pipeline',
+  title,
   compact = false,
 }: RebuildPipelineStepperProps) {
+  const { t } = useTranslation()
+  const resolvedTitle = title ?? t('ops:aiops_life.pipeline_title')
+
   if (!phases || phases.length === 0) {
     return null
   }
@@ -33,10 +37,10 @@ export function RebuildPipelineStepper({
     <div className="space-y-3 text-left">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h4 className="text-xs font-bold font-mono uppercase tracking-wider text-gray-500 dark:text-gray-400">
-          {title}
+          {resolvedTitle}
         </h4>
         <span className="text-xs font-mono text-gray-500 dark:text-gray-400">
-          Tổng: <strong className="text-gray-900 dark:text-white">{formatElapsedMs(totalMs)}</strong>
+          {t('ops:aiops_life.total_label')} <strong className="text-gray-900 dark:text-white">{formatElapsedMs(totalMs)}</strong>
         </span>
       </div>
 
@@ -51,7 +55,7 @@ export function RebuildPipelineStepper({
               <div className="space-y-2">
                 <div className="flex items-center justify-between gap-2 text-[11px] font-mono">
                   <span className="font-bold text-[#007b8b] dark:text-[#00c4de]">
-                    Bước {idx + 1}
+                    {t('ops:aiops_life.step_number', { step: idx + 1 })}
                   </span>
                   <div className="flex items-center gap-1.5">
                     <span
@@ -61,7 +65,7 @@ export function RebuildPipelineStepper({
                           : 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20'
                       }`}
                     >
-                      {isCompleted ? 'Hoàn tất' : phase.status}
+                      {isCompleted ? t('ops:aiops_life.completed') : phase.status}
                     </span>
                     <span className="text-gray-500 dark:text-gray-400 font-semibold">
                       {formatElapsedMs(phase.elapsed_ms)}

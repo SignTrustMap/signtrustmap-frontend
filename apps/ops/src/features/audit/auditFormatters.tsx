@@ -1,3 +1,5 @@
+import i18n from '@/i18n'
+
 /** Format Date string cleanly to HH:mm • DD/MM/YYYY */
 export function formatDate(dateStr?: string | Date): string {
   if (!dateStr) return '—'
@@ -26,8 +28,7 @@ export function formatFullDate(dateStr?: string | Date): string {
 }
 
 export interface ActionConfig {
-  labelVi: string
-  labelEn: string
+  label: string
   textColor: string
 }
 
@@ -42,89 +43,74 @@ export function getActionConfig(action?: string): ActionConfig {
     a.includes('REJECT') ||
     a.includes('ROLLBACK')
   ) {
-    let vi = 'Vô hiệu hóa tài nguyên'
-    let en = 'Disable resource'
+    let label = i18n.t('ops:audit_i18n.action_disable_resource')
     if (a.includes('BAN_USER')) {
-      vi = 'Khóa tài khoản'
-      en = 'Ban user'
+      label = i18n.t('ops:audit_i18n.action_ban_user')
     } else if (a.includes('DELETE_SIGN')) {
-      vi = 'Xóa biển báo'
-      en = 'Delete sign'
+      label = i18n.t('ops:audit_i18n.action_delete_sign')
     } else if (a.includes('ROLLBACK')) {
-      vi = 'Thu hồi mô hình'
-      en = 'Rollback model'
+      label = i18n.t('ops:audit_i18n.action_rollback_model')
     }
     return {
-      labelVi: vi,
-      labelEn: en,
+      label,
       textColor: 'text-red-700 dark:text-red-400',
     }
   }
 
   if (a.includes('ROLE') || a.includes('PERMISSION') || a === 'ASSIGN_ROLE') {
     return {
-      labelVi: 'Thay đổi vai trò',
-      labelEn: 'Change user role',
+      label: i18n.t('ops:audit_i18n.action_change_user_role'),
       textColor: 'text-purple-700 dark:text-purple-400',
     }
   }
 
   if (a.includes('STATUS') || a.includes('UPDATE_USER')) {
     return {
-      labelVi: 'Cập nhật trạng thái người dùng',
-      labelEn: 'Update user status',
+      label: i18n.t('ops:audit_i18n.action_update_user_status'),
       textColor: 'text-amber-700 dark:text-amber-400',
     }
   }
 
   if (a.includes('RESOLVE') || a.includes('APPROVE') || a.includes('PROMOTE')) {
     return {
-      labelVi: a.includes('PROMOTE') ? 'Phát hành mô hình' : 'Xử lý ca chuyển tiếp',
-      labelEn: a.includes('PROMOTE') ? 'Promote model' : 'Resolve escalation',
+      label: a.includes('PROMOTE')
+        ? i18n.t('ops:audit_i18n.action_promote_model')
+        : i18n.t('ops:audit_i18n.action_resolve_escalation'),
       textColor: 'text-emerald-700 dark:text-emerald-400',
     }
   }
 
   if (a === 'UPDATE_SYSTEM_FLAG' || a.includes('SYSTEM_FLAG')) {
     return {
-      labelVi: 'Thay đổi công tắc hệ thống',
-      labelEn: 'Update system switch',
+      label: i18n.t('ops:audit_i18n.action_update_system_switch'),
       textColor: 'text-amber-700 dark:text-amber-400',
     }
   }
 
   if (a.includes('FRESHNESS_RULE')) {
-    let vi = 'Cập nhật quy tắc độ tươi'
-    let en = 'Update freshness rule'
+    let label = i18n.t('ops:audit_i18n.action_update_freshness_rule')
     let color = 'text-sky-700 dark:text-sky-400'
     if (a.includes('CREATE')) {
-      vi = 'Tạo quy tắc độ tươi'
-      en = 'Create freshness rule'
+      label = i18n.t('ops:audit_i18n.action_create_freshness_rule')
       color = 'text-emerald-700 dark:text-emerald-400'
     } else if (a.includes('DEACTIVATE')) {
-      vi = 'Tắt quy tắc độ tươi'
-      en = 'Disable freshness rule'
+      label = i18n.t('ops:audit_i18n.action_disable_freshness_rule')
       color = 'text-red-700 dark:text-red-400'
     }
-    return { labelVi: vi, labelEn: en, textColor: color }
+    return { label, textColor: color }
   }
 
   if (a.includes('CONFIG') || a.includes('SETTINGS') || a.includes('MATRIX')) {
-    let vi = 'Cập nhật cài đặt'
-    let en = 'Update settings'
+    let label = i18n.t('ops:audit_i18n.action_update_settings')
     if (a.includes('CONSENSUS')) {
-      vi = 'Cấu hình đồng thuận'
-      en = 'Consensus config'
+      label = i18n.t('ops:audit_i18n.action_consensus_config')
     } else if (a.includes('ROUTE')) {
-      vi = 'Ma trận tuyến đường'
-      en = 'Route matrix'
+      label = i18n.t('ops:audit_i18n.action_route_matrix')
     } else if (a.includes('ACTIVE_LEARNING')) {
-      vi = 'Cấu hình học chủ động'
-      en = 'Active learning config'
+      label = i18n.t('ops:audit_i18n.action_active_learning_config')
     }
     return {
-      labelVi: vi,
-      labelEn: en,
+      label,
       textColor: 'text-sky-700 dark:text-sky-400',
     }
   }
@@ -136,33 +122,33 @@ export function getActionConfig(action?: string): ActionConfig {
     a.includes('RETRAIN')
   ) {
     return {
-      labelVi: a.includes('RETRAIN') ? 'Huấn luyện mô hình' : 'Tạo mới dữ liệu',
-      labelEn: a.includes('RETRAIN') ? 'Retrain model' : 'Create data',
+      label: a.includes('RETRAIN')
+        ? i18n.t('ops:audit_i18n.action_retrain_model')
+        : i18n.t('ops:audit_i18n.action_create_data'),
       textColor: 'text-emerald-700 dark:text-emerald-400',
     }
   }
 
   return {
-    labelVi: action || 'Thao tác hệ thống',
-    labelEn: action || 'System action',
+    label: action || i18n.t('ops:audit_i18n.action_system'),
     textColor: 'text-gray-700 dark:text-gray-300',
   }
 }
 
-export function formatResourceName(resourceName?: string, isEn?: boolean): string {
+export function formatResourceName(resourceName?: string): string {
   const r = (resourceName || '').toLowerCase()
-  if (r === 'user_roles') return isEn ? 'User Role' : 'Vai trò người dùng'
-  if (r === 'users' || r === 'user') return isEn ? 'User' : 'Người dùng'
-  if (r === 'signs' || r === 'sign' || r === 'candidate') return isEn ? 'Sign' : 'Biển báo'
-  if (r === 'consensus_configs') return isEn ? 'Consensus Config' : 'Cấu hình đồng thuận'
-  if (r === 'route_classifications') return isEn ? 'Route Classification' : 'Tuyến đường'
-  if (r === 'model_training_jobs') return isEn ? 'Training Job' : 'Tác vụ huấn luyện'
-  if (r === 'ai_model_versions') return isEn ? 'AI Model' : 'Mô hình AI'
-  if (r === 'system_parameters' || r === 'settings') return isEn ? 'System Parameter' : 'Tham số hệ thống'
-  if (r === 'system_feature_flags') return isEn ? 'System Switch' : 'Công tắc hệ thống'
-  if (r === 'freshness_rules') return isEn ? 'Freshness Rule' : 'Quy tắc độ tươi'
-  if (r === 'moderation_cases' || r === 'escalations') return isEn ? 'Escalation Case' : 'Ca chuyển tiếp'
-  return resourceName || (isEn ? 'Resource' : 'Đối tượng')
+  if (r === 'user_roles') return i18n.t('ops:audit_i18n.resource_user_role')
+  if (r === 'users' || r === 'user') return i18n.t('ops:audit_i18n.resource_user')
+  if (r === 'signs' || r === 'sign' || r === 'candidate') return i18n.t('ops:audit_i18n.resource_sign')
+  if (r === 'consensus_configs') return i18n.t('ops:audit_i18n.resource_consensus_config')
+  if (r === 'route_classifications') return i18n.t('ops:audit_i18n.resource_route_classification')
+  if (r === 'model_training_jobs') return i18n.t('ops:audit_i18n.resource_training_job')
+  if (r === 'ai_model_versions') return i18n.t('ops:audit_i18n.resource_ai_model')
+  if (r === 'system_parameters' || r === 'settings') return i18n.t('ops:audit_i18n.resource_system_parameter')
+  if (r === 'system_feature_flags') return i18n.t('ops:audit_i18n.resource_system_switch')
+  if (r === 'freshness_rules') return i18n.t('ops:audit_i18n.resource_freshness_rule')
+  if (r === 'moderation_cases' || r === 'escalations') return i18n.t('ops:audit_i18n.resource_escalation_case')
+  return resourceName || i18n.t('ops:audit_i18n.resource_default')
 }
 
 export function formatIpAddress(ip?: string | null): string {
@@ -177,24 +163,23 @@ export function formatIpAddress(ip?: string | null): string {
   return cleanIp
 }
 
-export function formatFieldValue(val: any, isEn?: boolean): string {
+export function formatFieldValue(val: any): string {
   if (val === null || val === undefined) return '—'
   if (typeof val === 'boolean') {
-    if (isEn) return val ? 'Enabled' : 'Disabled'
-    return val ? 'Bật' : 'Tắt'
+    return val ? i18n.t('ops:audit_i18n.value_enabled') : i18n.t('ops:audit_i18n.value_disabled')
   }
   if (typeof val === 'string') {
     const s = val.toUpperCase()
-    if (s === 'ACTIVE') return isEn ? 'Active' : 'Hoạt động'
-    if (s === 'SUSPENDED') return isEn ? 'Suspended' : 'Tạm khóa'
-    if (s === 'BANNED') return isEn ? 'Banned' : 'Đã khóa'
-    if (s === 'PENDING') return isEn ? 'Pending' : 'Chờ xử lý'
-    if (s === 'RESOLVED') return isEn ? 'Resolved' : 'Đã giải quyết'
-    if (s === 'DISMISSED') return isEn ? 'Dismissed' : 'Đã bác bỏ'
-    if (s === 'ADMIN') return isEn ? 'Administrator' : 'Quản trị viên'
-    if (s === 'STAFF') return isEn ? 'Staff Moderator' : 'Nhân viên kiểm duyệt'
-    if (s === 'SURVEYOR') return isEn ? 'Surveyor' : 'Cộng tác viên thu thập'
-    if (s === 'USER') return isEn ? 'Standard User' : 'Người dùng thông thường'
+    if (s === 'ACTIVE') return i18n.t('ops:audit_i18n.value_active')
+    if (s === 'SUSPENDED') return i18n.t('ops:audit_i18n.value_suspended')
+    if (s === 'BANNED') return i18n.t('ops:audit_i18n.value_banned')
+    if (s === 'PENDING') return i18n.t('ops:audit_i18n.value_pending')
+    if (s === 'RESOLVED') return i18n.t('ops:audit_i18n.value_resolved')
+    if (s === 'DISMISSED') return i18n.t('ops:audit_i18n.value_dismissed')
+    if (s === 'ADMIN') return i18n.t('ops:audit_i18n.role_admin_full')
+    if (s === 'STAFF') return i18n.t('ops:audit_i18n.role_staff_full')
+    if (s === 'SURVEYOR') return i18n.t('ops:audit_i18n.role_surveyor_full')
+    if (s === 'USER') return i18n.t('ops:audit_i18n.role_user_full')
     return val
   }
   if (typeof val === 'object') {
@@ -203,27 +188,27 @@ export function formatFieldValue(val: any, isEn?: boolean): string {
   return String(val)
 }
 
-export function formatFieldKey(key: string, isEn?: boolean): string {
+export function formatFieldKey(key: string): string {
   const k = key.toLowerCase()
-  if (k === 'status') return isEn ? 'Status' : 'Trạng thái'
-  if (k === 'role' || k === 'rolecode') return isEn ? 'Role' : 'Vai trò'
-  if (k === 'isactive') return isEn ? 'Active status' : 'Trạng thái kích hoạt'
-  if (k === 'email') return 'Email'
-  if (k === 'name') return isEn ? 'Full name' : 'Họ và tên'
-  if (k === 'phone') return isEn ? 'Phone number' : 'Số điện thoại'
-  if (k === 'trust_score' || k === 'trustscore') return isEn ? 'Trust score' : 'Điểm uy tín'
-  if (k === 'reason') return isEn ? 'Reason' : 'Lý do'
-  if (k === 'note' || k === 'notes') return isEn ? 'Note' : 'Ghi chú'
+  if (k === 'status') return i18n.t('ops:audit_i18n.field_status')
+  if (k === 'role' || k === 'rolecode') return i18n.t('ops:audit_i18n.field_role')
+  if (k === 'isactive') return i18n.t('ops:audit_i18n.field_active_status')
+  if (k === 'email') return i18n.t('ops:audit_i18n.field_email')
+  if (k === 'name') return i18n.t('ops:audit_i18n.field_full_name')
+  if (k === 'phone') return i18n.t('ops:audit_i18n.field_phone')
+  if (k === 'trust_score' || k === 'trustscore') return i18n.t('ops:audit_i18n.field_trust_score')
+  if (k === 'reason') return i18n.t('ops:audit_i18n.field_reason')
+  if (k === 'note' || k === 'notes') return i18n.t('ops:audit_i18n.field_note')
   return key
 }
 
-export function renderValuesCard(values: any, isEn?: boolean, isAfter?: boolean) {
+export function renderValuesCard(values: any, isAfter?: boolean) {
   if (!values || (typeof values === 'object' && Object.keys(values).length === 0)) {
     return (
       <div className="py-4 text-center text-gray-400 font-mono text-[11px]">
         {isAfter
-          ? (isEn ? 'Resource removed from system' : 'Đã xóa khỏi hệ thống')
-          : (isEn ? 'No previous data' : 'Không có dữ liệu trước')}
+          ? i18n.t('ops:audit_i18n.values_removed')
+          : i18n.t('ops:audit_i18n.values_no_previous')}
       </div>
     )
   }
@@ -240,7 +225,7 @@ export function renderValuesCard(values: any, isEn?: boolean, isAfter?: boolean)
   if (entries.length === 0) {
     return (
       <div className="py-4 text-center text-gray-400 font-mono text-[11px]">
-        {isEn ? 'No other field changes' : 'Không có thay đổi trường khác'}
+        {i18n.t('ops:audit_i18n.values_no_other_changes')}
       </div>
     )
   }
@@ -250,10 +235,10 @@ export function renderValuesCard(values: any, isEn?: boolean, isAfter?: boolean)
       {entries.map(([key, val]) => (
         <div key={key} className="py-1.5 flex items-baseline justify-between gap-2">
           <span className="text-gray-500 dark:text-gray-400 text-[11px]">
-            {formatFieldKey(key, isEn)}
+            {formatFieldKey(key)}
           </span>
           <span className="font-mono font-medium text-gray-900 dark:text-gray-100 text-right break-all">
-            {formatFieldValue(val, isEn)}
+            {formatFieldValue(val)}
           </span>
         </div>
       ))}

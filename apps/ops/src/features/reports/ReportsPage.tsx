@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
+import type { TFunction } from 'i18next'
 import { useSidebar } from '@/context/SidebarContext'
 import { useToast } from '@/context/ToastContext'
 import { DataFilterBar } from '@/components/common/DataFilterBar'
@@ -19,7 +20,7 @@ import {
   ReportDetailModal,
 } from './components'
 
-function mapCaseToSignReport(c: ModerationCaseItem): SignReportItem {
+function mapCaseToSignReport(c: ModerationCaseItem, t: TFunction, locale: string): SignReportItem {
   const status: ReportStatus =
     c.status === 'RESOLVED' || c.status === 'DISMISSED'
       ? 'Resolved'
@@ -41,31 +42,36 @@ function mapCaseToSignReport(c: ModerationCaseItem): SignReportItem {
     : 'incorrect'
 
   const dateStr = c.created_at || c.createdAt
-  const dateFormatted = dateStr ? new Date(dateStr).toLocaleDateString('vi-VN') : 'Gần đây'
+  const dateFormatted = dateStr ? new Date(dateStr).toLocaleDateString(locale) : t('ops:mgmt_i18n.recent_time')
 
   return {
     id: `#CASE-${c.id.slice(0, 8).toUpperCase()}`,
     signCode: c.target_entity_id ? `REF-${c.target_entity_id.slice(0, 6).toUpperCase()}` : 'SIGN-REF',
-    signName: c.case_type || 'Báo cáo sự cố biển báo',
+    signName: c.case_type || t('ops:mgmt_i18n.report_incident_fallback'),
     issueType,
     priority,
-    location: c.target_entity_type ? `${c.target_entity_type}: #${c.target_entity_id?.slice(0, 8)}` : 'Hiện trường ghi nhận',
+    location: c.target_entity_type ? `${c.target_entity_type}: #${c.target_entity_id?.slice(0, 8)}` : t('ops:mgmt_i18n.field_location_fallback'),
     reporter: {
-      name: 'Người dùng cộng đồng',
-      initials: 'ND',
+      name: t('ops:mgmt_i18n.community_user_fallback'),
+      initials: t('ops:mgmt_i18n.community_user_initials'),
       avatarBg: 'bg-blue-100 text-blue-700 dark:bg-blue-500/20 dark:text-[#00c4de]',
     },
     dateSubmitted: dateFormatted,
     status,
-    description: c.notes || c.resolutionNote || 'Báo cáo tiếp nhận từ cộng đồng và người đi đường.',
+    description: c.notes || c.resolutionNote || t('ops:mgmt_i18n.report_desc_fallback'),
     photoUrl: 'https://images.unsplash.com/photo-1563245372-f21724e3856d?w=600&auto=format&fit=crop&q=80',
-    assignedStaff: c.assigned_staff_id ? `Staff #${c.assigned_staff_id.slice(0, 6)}` : undefined,
-    resolvedDate: c.resolved_at || c.resolvedAt ? new Date(c.resolved_at || c.resolvedAt!).toLocaleDateString('vi-VN') : undefined,
+    assignedStaff: c.assigned_staff_id
+      ? t('ops:mgmt_i18n.staff_id_label', { id: c.assigned_staff_id.slice(0, 6) })
+      : undefined,
+    resolvedDate:
+      c.resolved_at || c.resolvedAt
+        ? new Date(c.resolved_at || c.resolvedAt!).toLocaleDateString(locale)
+        : undefined,
   }
 }
 
 export default function ReportsPage() {
-  const { t } = useTranslation('ops')
+  const { t, i18n } = useTranslation('ops')
   const { isCollapsed } = useSidebar()
   const { success, error: toastError } = useToast()
 
@@ -86,7 +92,8 @@ export default function ReportsPage() {
       const res = await escalationService.getCases({ page: 1, pageSize: 50 })
       const items = res?.items || (Array.isArray(res) ? res : [])
       if (Array.isArray(items)) {
-        setReports(items.map(mapCaseToSignReport))
+        const locale = i18n.language?.startsWith('en') ? 'en-US' : 'vi-VN'
+        setReports(items.map((item) => mapCaseToSignReport(item, t, locale)))
       } else {
         setReports([])
       }
@@ -96,7 +103,7 @@ export default function ReportsPage() {
     } finally {
       setIsLoading(false)
     }
-  }, [])
+  }, [i18n.language, t])
 
   useEffect(() => {
     loadCases()
@@ -176,7 +183,7 @@ export default function ReportsPage() {
     try {
       const cleanCaseId = reportId.replace('#CASE-', '').toLowerCase()
       await escalationService.resolveCase(cleanCaseId, {
-        resolutionNote: `Trạng thái ca chuyển sang ${newStatus} bởi Nhân viên điều hành`,
+        resolutionNote: t('ops:mgmt_i18n.report_resolution_note', { status: newStatus }),
         actionType: newStatus === 'Resolved' ? 'RESOLVE' : 'DISMISS',
       })
       success(
@@ -193,7 +200,7 @@ export default function ReportsPage() {
       loadCases()
     } catch (err: any) {
       console.warn('[Reports] Failed to resolve case on backend:', err)
-      toastError(err?.message || 'Không thể cập nhật trạng thái trên máy chủ')
+      toastError(err?.message || t('ops:mgmt_i18n.report_update_status_error'))
     }
   }
 
@@ -204,7 +211,7 @@ export default function ReportsPage() {
 
   function handleExport() {
     const headers = [
-      `${t('reports.th_id', 'ID')},${t('reports.th_sign', 'Sign')},${t('reports.th_type', 'Type')},${t('reports.th_priority', 'Priority')},${t('reports.th_location', 'Location')},${t('reports.th_reporter', 'Reporter')},${t('reports.th_date', 'Date')},${t('reports.th_status', 'Status')}`
+      `${t('reports.th_id')},${t('reports.th_sign')},${t('reports.th_type')},${t('reports.th_priority')},${t('reports.th_location')},${t('reports.th_reporter')},${t('reports.th_date')},${t('reports.th_status')}`
     ]
     const rows = filteredReports.map(
       (r) =>
@@ -295,7 +302,7 @@ export default function ReportsPage() {
       {isLoading ? (
         <div className="p-16 text-center text-gray-400 space-y-3">
           <CircleNotch size={32} className="animate-spin mx-auto text-[#007b8b] dark:text-[#00c4de]" />
-          <p className="text-xs">Đang tải danh sách báo cáo sự cố từ hệ thống...</p>
+          <p className="text-xs">{t('ops:mgmt_i18n.loading_reports')}</p>
         </div>
       ) : (
         <ReportsTableView

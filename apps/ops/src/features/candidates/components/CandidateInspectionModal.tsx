@@ -1,4 +1,6 @@
 import { useState, useEffect } from 'react'
+import { useTranslation } from 'react-i18next'
+import type { TFunction } from 'i18next'
 import { ModalPortal } from '@/components/common/ModalPortal'
 import { candidatesService, type CandidateDetailResponse } from '@/api/services/candidates.service'
 import { resolveImageUrl } from '@/features/map/utils/signUrlHelpers'
@@ -31,49 +33,49 @@ export interface CandidateInspectionModalProps {
 }
 
 const RECAPTURE_REASONS = [
-  { value: 'BLURRY', label: 'Ảnh mờ hoặc rung tay' },
-  { value: 'POOR_LIGHTING', label: 'Ngược sáng hoặc thiếu sáng' },
-  { value: 'WRONG_ANGLE', label: 'Góc chụp quá nghiêng' },
-  { value: 'OCCLUDED', label: 'Bị vật cản che khuất' },
-  { value: 'OTHER', label: 'Lý do khác' },
+  { value: 'BLURRY', labelKey: 'ops:mgmt_i18n.recapture_reason_blurry' },
+  { value: 'POOR_LIGHTING', labelKey: 'ops:mgmt_i18n.recapture_reason_poor_lighting' },
+  { value: 'WRONG_ANGLE', labelKey: 'ops:mgmt_i18n.recapture_reason_wrong_angle' },
+  { value: 'OCCLUDED', labelKey: 'ops:mgmt_i18n.recapture_reason_occluded' },
+  { value: 'OTHER', labelKey: 'ops:mgmt_i18n.recapture_reason_other' },
 ]
 
-function getStatusBadgeConfig(status?: string) {
+function getStatusBadgeConfig(status: string | undefined, t: TFunction) {
   switch (status) {
     case 'VERIFIED':
       return {
-        label: 'Đã xác thực',
+        label: t('ops:mgmt_i18n.inspection_status_verified'),
         badgeClass: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400 border-emerald-200 dark:border-emerald-500/30',
         textColor: 'text-emerald-600 dark:text-emerald-400',
       }
     case 'WAITING_FOR_GPS':
       return {
-        label: 'Chờ xác thực GPS',
+        label: t('ops:mgmt_i18n.inspection_status_waiting_gps'),
         badgeClass: 'bg-violet-50 text-violet-700 dark:bg-violet-500/15 dark:text-violet-300 border-violet-200 dark:border-violet-500/30',
         textColor: 'text-violet-600 dark:text-violet-300',
       }
     case 'IN_CONSENSUS':
       return {
-        label: 'Đang thẩm định',
+        label: t('ops:mgmt_i18n.inspection_status_in_consensus'),
         badgeClass: 'bg-blue-50 text-blue-700 dark:bg-cyan-500/15 dark:text-[#00c4de] border-blue-200 dark:border-cyan-500/30',
         textColor: 'text-[#007b8b] dark:text-[#00c4de]',
       }
     case 'REJECTED':
       return {
-        label: 'Đã từ chối',
+        label: t('ops:mgmt_i18n.inspection_status_rejected'),
         badgeClass: 'bg-red-50 text-red-700 dark:bg-red-500/15 dark:text-red-400 border-red-200 dark:border-red-500/30',
         textColor: 'text-red-600 dark:text-red-400',
       }
     case 'RECAPTURE_REQUESTED':
       return {
-        label: 'Yêu cầu chụp lại',
+        label: t('ops:mgmt_i18n.inspection_status_recapture'),
         badgeClass: 'bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-400 border-amber-200 dark:border-amber-500/30',
         textColor: 'text-amber-600 dark:text-amber-400',
       }
     case 'PENDING_REVIEW':
     default:
       return {
-        label: 'Chờ thẩm định',
+        label: t('ops:mgmt_i18n.inspection_status_pending'),
         badgeClass: 'bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-400 border-amber-200 dark:border-amber-500/30',
         textColor: 'text-amber-600 dark:text-amber-400',
       }
@@ -98,6 +100,7 @@ export function CandidateInspectionModal({
   onClose,
   onStatusUpdated,
 }: CandidateInspectionModalProps) {
+  const { t, i18n } = useTranslation('ops')
   const { success, error } = useToast()
 
   const [isLoading, setIsLoading] = useState<boolean>(true)
@@ -135,7 +138,7 @@ export function CandidateInspectionModal({
       } catch (err: any) {
         console.error('[CandidateInspectionModal] Failed to load candidate:', err)
         if (isMounted) {
-          error(err?.message || 'Không thể tải thông tin ứng viên từ máy chủ')
+          error(err?.message || t('ops:mgmt_i18n.candidate_load_server_error'))
           setData(null)
         }
       } finally {
@@ -166,7 +169,10 @@ export function CandidateInspectionModal({
   // Sign Type
   const signType = candidate?.selectedSignType || candidate?.predictedSignType
   const signCode = signType?.signCode || '—'
-  const signName = signType?.nameVi || signType?.nameEn || 'Biển báo giao thông'
+  const signName =
+    (i18n.language?.startsWith('en')
+      ? signType?.nameEn || signType?.nameVi
+      : signType?.nameVi || signType?.nameEn) || t('ops:mgmt_i18n.traffic_sign_fallback')
   const signGraphicEntry = signCode !== '—' ? { code: signCode, nameVi: signName } : null
   const isWaitingForGps = candidate?.status === 'WAITING_FOR_GPS'
   const gpsVotesCount = candidate?.votesCount ?? data?.voteCount ?? 0
@@ -182,9 +188,9 @@ export function CandidateInspectionModal({
   const hasValidLocation = Number.isFinite(lat) && Number.isFinite(lng) && (lat !== 0 || lng !== 0)
   const fullLocationText = hasValidLocation
     ? `${lat.toFixed(5)}, ${lng.toFixed(5)}`
-    : locationContext?.nearbyRoad || locationContext?.displayLocation || 'Chưa xác định'
+    : locationContext?.nearbyRoad || locationContext?.displayLocation || t('ops:mgmt_i18n.location_unknown')
 
-  const statusConfig = getStatusBadgeConfig(candidate?.status)
+  const statusConfig = getStatusBadgeConfig(candidate?.status, t)
 
   const handleCopyId = () => {
     if (!candidateId) return
@@ -202,14 +208,14 @@ export function CandidateInspectionModal({
         reason: recaptureReason,
         note: recaptureNote.trim() || undefined,
       })
-      success('Đã gửi yêu cầu khảo sát viên chụp lại ảnh hiện trường')
+      success(t('ops:mgmt_i18n.recapture_sent_success'))
       setActionType(null)
       setRecaptureNote('')
       if (onStatusUpdated) onStatusUpdated()
       onClose()
     } catch (err: any) {
       console.error('[CandidateInspectionModal] Recapture error:', err)
-      error(err?.message || 'Không thể gửi yêu cầu chụp lại')
+      error(err?.message || t('ops:mgmt_i18n.recapture_send_error'))
     } finally {
       setIsSubmitting(false)
     }
@@ -223,14 +229,14 @@ export function CandidateInspectionModal({
       await candidatesService.reportOrEscalate(candidateId, {
         reason: escalateNote.trim(),
       })
-      success('Đã chuyển tiếp ca ứng viên sang Quản trị viên điều tra')
+      success(t('ops:mgmt_i18n.escalate_sent_success'))
       setActionType(null)
       setEscalateNote('')
       if (onStatusUpdated) onStatusUpdated()
       onClose()
     } catch (err: any) {
       console.error('[CandidateInspectionModal] Escalate error:', err)
-      error(err?.message || 'Không thể chuyển tiếp sang Quản trị viên')
+      error(err?.message || t('ops:mgmt_i18n.escalate_send_error'))
     } finally {
       setIsSubmitting(false)
     }
@@ -250,7 +256,7 @@ export function CandidateInspectionModal({
           <div className="flex items-center justify-between px-5 py-3 border-b border-gray-200 dark:border-white/10 bg-gray-50/60 dark:bg-white/[0.02] shrink-0">
             <div className="flex flex-wrap items-center gap-2 min-w-0">
               <span className="font-semibold text-gray-900 dark:text-white">
-                Chi tiết kiểm duyệt biển báo
+                {t('ops:mgmt_i18n.inspection_modal_title')}
               </span>
               <span className="text-gray-300 dark:text-gray-600">•</span>
               <span className={`font-medium ${statusConfig.textColor}`}>
@@ -262,7 +268,7 @@ export function CandidateInspectionModal({
               type="button"
               onClick={onClose}
               className="w-8 h-8 rounded-lg flex items-center justify-center text-gray-400 hover:text-gray-700 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-white/10 transition-colors cursor-pointer shrink-0 ml-2"
-              title="Đóng"
+              title={t('ops:mgmt_i18n.close')}
             >
               <X size={18} weight="bold" />
             </button>
@@ -273,16 +279,16 @@ export function CandidateInspectionModal({
             {isLoading ? (
               <div className="py-20 text-center space-y-3">
                 <ArrowsClockwise size={28} className="animate-spin text-[#007b8b] dark:text-[#00c4de] mx-auto" />
-                <p className="text-xs text-gray-500 font-medium">Đang tải thông số giám sát ứng viên từ máy chủ...</p>
+                <p className="text-xs text-gray-500 font-medium">{t('ops:mgmt_i18n.loading_candidate_server')}</p>
               </div>
             ) : !candidate ? (
               <div className="py-16 text-center space-y-2">
                 <WarningOctagon size={32} className="mx-auto text-amber-500 opacity-80" />
                 <p className="text-sm font-bold text-gray-800 dark:text-gray-200">
-                  Không tìm thấy thông tin ứng viên
+                  {t('ops:mgmt_i18n.candidate_not_found')}
                 </p>
                 <p className="text-xs text-gray-500">
-                  Ứng viên này có thể đã được duyệt hoặc không còn tồn tại trong hàng đợi.
+                  {t('ops:mgmt_i18n.candidate_not_found_desc')}
                 </p>
               </div>
             ) : (
@@ -302,7 +308,7 @@ export function CandidateInspectionModal({
                     ) : (
                       <div className="w-full h-full flex flex-col items-center justify-center p-4 text-center text-gray-400 space-y-1">
                         <ImageIcon size={32} weight="light" className="opacity-50" />
-                        <p className="text-xs text-gray-400">Không có ảnh hiển thị</p>
+                        <p className="text-xs text-gray-400">{t('ops:mgmt_i18n.no_image_display')}</p>
                       </div>
                     )}
 
@@ -324,7 +330,7 @@ export function CandidateInspectionModal({
                               : 'text-gray-600 hover:text-gray-900 hover:bg-gray-100 dark:text-gray-300 dark:hover:text-white dark:hover:bg-white/10'
                           }`}
                         >
-                          Ảnh cắt
+                          {t('ops:mgmt_i18n.tab_crop_image')}
                         </button>
                         <button
                           type="button"
@@ -338,7 +344,7 @@ export function CandidateInspectionModal({
                               : 'text-gray-600 hover:text-gray-900 hover:bg-gray-100 dark:text-gray-300 dark:hover:text-white dark:hover:bg-white/10'
                           }`}
                         >
-                          Toàn cảnh
+                          {t('ops:mgmt_i18n.tab_full_frame')}
                         </button>
                       </div>
                     )}
@@ -350,10 +356,10 @@ export function CandidateInspectionModal({
                         target="_blank"
                         rel="noopener noreferrer"
                         className="absolute bottom-2 right-2 inline-flex items-center gap-1 px-2 py-0.5 rounded bg-black/75 hover:bg-black/90 backdrop-blur-xs text-white text-[10px] font-mono transition-colors"
-                        title="Mở ảnh gốc trong tab mới"
+                        title={t('ops:mgmt_i18n.open_original_new_tab')}
                       >
                         <ArrowSquareOut size={12} />
-                        <span>Ảnh gốc</span>
+                        <span>{t('ops:mgmt_i18n.original_image')}</span>
                       </a>
                     )}
                   </div>
@@ -369,7 +375,7 @@ export function CandidateInspectionModal({
                   ) : (
                     <div className="h-[130px] flex flex-col items-center justify-center p-3 rounded-xl border border-dashed border-gray-200 dark:border-white/10 text-center text-gray-400 text-xs">
                       <MapPin size={16} className="mx-auto mb-1 opacity-50" />
-                      <span>Không có toạ độ định vị GPS</span>
+                      <span>{t('ops:mgmt_i18n.no_gps_coordinates')}</span>
                     </div>
                   )}
                 </div>
@@ -397,7 +403,7 @@ export function CandidateInspectionModal({
                           </h3>
                         </div>
                         <div className="flex items-center gap-1.5 mt-0.5 text-[11px] text-gray-500 dark:text-gray-400">
-                          <span>Mã ứng viên:</span>
+                          <span>{t('ops:mgmt_i18n.label_candidate_id')}</span>
                           <span className="font-mono text-gray-700 dark:text-gray-300 select-all">
                             #{candidate.id.slice(0, 16)}...
                           </span>
@@ -405,7 +411,7 @@ export function CandidateInspectionModal({
                             type="button"
                             onClick={handleCopyId}
                             className="text-gray-400 hover:text-gray-700 dark:hover:text-white cursor-pointer shrink-0"
-                            title="Sao chép mã ứng viên"
+                            title={t('ops:mgmt_i18n.copy_candidate_id')}
                           >
                             {copied ? <Check size={12} className="text-emerald-500" /> : <Copy size={12} />}
                           </button>
@@ -415,7 +421,7 @@ export function CandidateInspectionModal({
 
                     <div className="text-right shrink-0">
                       <span className="text-[10px] text-gray-400 uppercase font-mono block">
-                        Độ tin cậy AI
+                        {t('ops:mgmt_i18n.ai_confidence')}
                       </span>
                       <span className="text-base font-extrabold font-mono text-emerald-600 dark:text-emerald-400">
                         {confidencePercent}%
@@ -435,7 +441,7 @@ export function CandidateInspectionModal({
                             submission?.surveyor_name ||
                             (submission?.surveyor_id
                               ? `#${submission.surveyor_id.slice(0, 8)}`
-                              : 'Khảo sát viên ẩn danh')}
+                              : t('ops:mgmt_i18n.anonymous_surveyor'))}
                         </span>
                       </div>
                       <div className="flex items-center gap-1 shrink-0 ml-2">
@@ -448,18 +454,18 @@ export function CandidateInspectionModal({
                   {/* GIS Coordinates Card */}
                   <div className="p-3 rounded-xl border border-gray-200/80 dark:border-white/10 bg-gray-50/50 dark:bg-white/[0.02] space-y-2">
                     <div className="flex items-center justify-between text-xs font-bold text-gray-900 dark:text-white">
-                      <span>Vị trí tọa độ</span>
+                      <span>{t('ops:mgmt_i18n.coordinates_title')}</span>
                     </div>
 
                     <div className="grid grid-cols-2 gap-2 text-xs font-mono">
                       <div className="p-2 rounded-lg bg-white dark:bg-black/20 border border-gray-200/60 dark:border-white/5">
-                        <span className="text-[10px] text-gray-400 font-sans block">Vĩ độ</span>
+                        <span className="text-[10px] text-gray-400 font-sans block">{t('ops:mgmt_i18n.latitude')}</span>
                         <span className="font-bold text-gray-900 dark:text-white mt-0.5 block truncate">
                           {lat ? lat.toFixed(6) : '—'}
                         </span>
                       </div>
                       <div className="p-2 rounded-lg bg-white dark:bg-black/20 border border-gray-200/60 dark:border-white/5">
-                        <span className="text-[10px] text-gray-400 font-sans block">Kinh độ</span>
+                        <span className="text-[10px] text-gray-400 font-sans block">{t('ops:mgmt_i18n.longitude')}</span>
                         <span className="font-bold text-gray-900 dark:text-white mt-0.5 block truncate">
                           {lng ? lng.toFixed(6) : '—'}
                         </span>
@@ -479,10 +485,12 @@ export function CandidateInspectionModal({
                     <div className="flex items-center justify-between">
                       <span className="text-xs font-bold text-gray-900 dark:text-white flex items-center gap-1.5">
                         <Sparkle size={14} className="text-amber-500" />
-                        Top 5 nhận diện của AI
+                        {t('ops:mgmt_i18n.ai_top5_title')}
                       </span>
                       <span className="text-[10px] font-mono text-gray-400">
-                        Độ ưu tiên: {candidate.activeLearningPriority?.toFixed(2) || '0.00'}
+                        {t('ops:mgmt_i18n.priority_label', {
+                          value: candidate.activeLearningPriority?.toFixed(2) || '0.00',
+                        })}
                       </span>
                     </div>
 
@@ -490,7 +498,10 @@ export function CandidateInspectionModal({
                       <div className="space-y-1">
                         {possibleSigns.slice(0, 1).map((p: any, idx: number) => {
                           const pCode = p.standardCode || p.signCode || '—'
-                          const pName = p.nameVi || p.nameEn || pCode
+                          const pName =
+                            (i18n.language?.startsWith('en')
+                              ? p.nameEn || p.nameVi
+                              : p.nameVi || p.nameEn) || pCode
                           const pConf = Math.round(Number(p.confidence || 0) * 100)
 
                           return (
@@ -520,7 +531,7 @@ export function CandidateInspectionModal({
                       </div>
                     ) : (
                       <div className="p-2 text-center text-xs text-gray-400 bg-white dark:bg-black/20 rounded-lg">
-                        Chưa có bảng phân tích gợi ý từ mô hình
+                        {t('ops:mgmt_i18n.no_ai_suggestions')}
                       </div>
                     )}
                   </div>
@@ -531,13 +542,18 @@ export function CandidateInspectionModal({
                       <div className="flex items-center gap-1.5">
                         <Clock size={14} className="text-[#007b8b] dark:text-[#00c4de]" />
                         <span>
-                          {isWaitingForGps ? 'Tiến độ xác thực GPS' : 'Tiến trình thẩm định cộng đồng'}
+                          {isWaitingForGps
+                            ? t('ops:mgmt_i18n.gps_progress_title')
+                            : t('ops:mgmt_i18n.community_consensus_title')}
                         </span>
                       </div>
                       <span className="text-xs font-mono font-bold text-gray-600 dark:text-gray-300">
                         {isWaitingForGps
-                          ? `${gpsVotesCount} / ${requiredGpsCount} lượt`
-                          : `${data?.voteCount || 0} phiếu đã biểu quyết`}
+                          ? t('ops:mgmt_i18n.gps_votes_progress', {
+                              count: gpsVotesCount,
+                              required: requiredGpsCount,
+                            })
+                          : t('ops:mgmt_i18n.votes_cast_count', { count: data?.voteCount || 0 })}
                       </span>
                     </div>
 
@@ -545,8 +561,8 @@ export function CandidateInspectionModal({
                       <CheckCircle size={14} className="text-blue-500 shrink-0 mt-0.5" />
                       <p className="text-[11px] text-gray-500 dark:text-gray-400 leading-relaxed">
                         {isWaitingForGps
-                          ? 'Loại biển đã được duyệt. Đang chờ cộng đồng xác thực vị trí GPS thực tế để đưa lên bản đồ.'
-                          : 'Ứng viên đang trong hàng đợi thẩm định cộng đồng. Hệ thống cần đạt ngưỡng đồng thuận để tự động xuất bản lên bản đồ số.'}
+                          ? t('ops:mgmt_i18n.gps_waiting_desc')
+                          : t('ops:mgmt_i18n.community_consensus_desc')}
                       </p>
                     </div>
 
@@ -560,12 +576,16 @@ export function CandidateInspectionModal({
                               className="flex items-center justify-between gap-3 px-2.5 py-1.5 rounded-lg bg-white dark:bg-black/20 text-[11px]"
                             >
                               <span className="font-semibold text-gray-800 dark:text-gray-200 truncate">
-                                {rev.reviewer?.fullName || rev.reviewerName || 'Người đánh giá'}
+                                {rev.reviewer?.fullName ||
+                                  rev.reviewerName ||
+                                  t('ops:mgmt_i18n.reviewer_fallback')}
                               </span>
                               <div className="flex items-center gap-2.5 shrink-0">
                                 {revTime && (
                                   <span className="font-mono tabular-nums text-[10px] text-gray-400">
-                                    {new Date(revTime).toLocaleString('vi-VN')}
+                                    {new Date(revTime).toLocaleString(
+                                      i18n.language?.startsWith('en') ? 'en-US' : 'vi-VN',
+                                    )}
                                   </span>
                                 )}
                                 <span
@@ -577,7 +597,11 @@ export function CandidateInspectionModal({
                                         : 'text-gray-500'
                                   }`}
                                 >
-                                  {rev.vote === 1 ? 'Đồng ý' : rev.vote === -1 ? 'Từ chối' : 'Bỏ qua'}
+                                  {rev.vote === 1
+                                    ? t('ops:mgmt_i18n.vote_approve')
+                                    : rev.vote === -1
+                                      ? t('ops:mgmt_i18n.vote_reject')
+                                      : t('ops:mgmt_i18n.vote_skip')}
                                 </span>
                               </div>
                             </div>
@@ -595,14 +619,26 @@ export function CandidateInspectionModal({
                           >
                             <div className="flex items-center justify-between gap-2">
                               <span className="font-semibold text-amber-800 dark:text-amber-300">
-                                Yêu cầu chụp lại: {rec.reviewer?.fullName || rec.reviewerName || 'Quản trị'}
+                                {t('ops:mgmt_i18n.recapture_requested_by', {
+                                  name:
+                                    rec.reviewer?.fullName ||
+                                    rec.reviewerName ||
+                                    t('ops:mgmt_i18n.admin_fallback'),
+                                })}
                               </span>
                               <span className="text-gray-500 dark:text-gray-400 font-mono">
-                                {rec.completedAt ? 'Đã chụp' : 'Đang chờ'}
+                                {rec.completedAt
+                                  ? t('ops:mgmt_i18n.recapture_completed')
+                                  : t('ops:mgmt_i18n.recapture_pending')}
                               </span>
                             </div>
                             <p className="text-gray-600 dark:text-gray-300">
-                              Người nhận: {rec.surveyor?.fullName || rec.surveyorName || 'Chưa giao'}
+                              {t('ops:mgmt_i18n.assignee_label', {
+                                name:
+                                  rec.surveyor?.fullName ||
+                                  rec.surveyorName ||
+                                  t('ops:mgmt_i18n.unassigned'),
+                              })}
                               {rec.note ? ` • ${rec.note}` : ''}
                             </p>
                           </div>
@@ -617,7 +653,7 @@ export function CandidateInspectionModal({
                       <div className="flex items-center justify-between">
                         <span className="text-xs font-bold text-amber-900 dark:text-amber-200 flex items-center gap-1.5">
                           <Camera size={14} />
-                          Yêu cầu chụp lại ảnh hiện trường
+                          {t('ops:mgmt_i18n.recapture_form_title')}
                         </span>
                         <button
                           type="button"
@@ -631,7 +667,7 @@ export function CandidateInspectionModal({
                       <div className="space-y-2 text-xs">
                         <div>
                           <label className="text-[11px] text-gray-600 dark:text-gray-400 block mb-1 font-semibold">
-                            Lý do yêu cầu chụp lại:
+                            {t('ops:mgmt_i18n.recapture_reason_label')}
                           </label>
                           <select
                             value={recaptureReason}
@@ -640,20 +676,20 @@ export function CandidateInspectionModal({
                           >
                             {RECAPTURE_REASONS.map((r) => (
                               <option key={r.value} value={r.value}>
-                                {r.label}
+                                {t(r.labelKey)}
                               </option>
                             ))}
                           </select>
                         </div>
                         <div>
                           <label className="text-[11px] text-gray-600 dark:text-gray-400 block mb-1 font-semibold">
-                            Ghi chú cho khảo sát viên:
+                            {t('ops:mgmt_i18n.recapture_note_label')}
                           </label>
                           <input
                             type="text"
                             value={recaptureNote}
                             onChange={(e) => setRecaptureNote(e.target.value)}
-                            placeholder="Cần chụp rõ nét mã biển báo, tránh ngược sáng..."
+                            placeholder={t('ops:mgmt_i18n.recapture_note_placeholder')}
                             className="w-full text-xs p-2 rounded-lg border border-amber-200 dark:border-white/10 bg-white dark:bg-[#0A171C] dark:text-white"
                           />
                         </div>
@@ -665,7 +701,7 @@ export function CandidateInspectionModal({
                           onClick={() => setActionType(null)}
                           className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-gray-100 hover:bg-gray-200 text-gray-700 dark:bg-white/10 dark:text-gray-300 cursor-pointer"
                         >
-                          Hủy
+                          {t('ops:mgmt_i18n.cancel')}
                         </button>
                         <button
                           type="button"
@@ -674,7 +710,7 @@ export function CandidateInspectionModal({
                           className="px-3.5 py-1.5 rounded-lg text-xs font-bold bg-amber-600 hover:bg-amber-700 text-white flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
                         >
                           {isSubmitting ? <ArrowsClockwise size={13} className="animate-spin" /> : <Camera size={13} />}
-                          <span>Gửi yêu cầu chụp lại</span>
+                          <span>{t('ops:mgmt_i18n.send_recapture_btn')}</span>
                         </button>
                       </div>
                     </div>
@@ -685,7 +721,7 @@ export function CandidateInspectionModal({
                       <div className="flex items-center justify-between">
                         <span className="text-xs font-bold text-purple-900 dark:text-purple-200 flex items-center gap-1.5">
                           <Flag size={14} />
-                          Chuyển tiếp Admin điều tra
+                          {t('ops:mgmt_i18n.escalate_form_title')}
                         </span>
                         <button
                           type="button"
@@ -698,13 +734,13 @@ export function CandidateInspectionModal({
 
                       <div className="text-xs">
                         <label className="text-[11px] text-gray-600 dark:text-gray-400 block mb-1 font-semibold">
-                          Lý do chuyển tiếp điều tra:
+                          {t('ops:mgmt_i18n.escalate_reason_label')}
                         </label>
                         <textarea
                           rows={2}
                           value={escalateNote}
                           onChange={(e) => setEscalateNote(e.target.value)}
-                          placeholder="Nhập ghi chú chi tiết cho Quản trị viên..."
+                          placeholder={t('ops:mgmt_i18n.escalate_note_placeholder')}
                           className="w-full text-xs p-2 rounded-lg border border-purple-200 dark:border-white/10 bg-white dark:bg-[#0A171C] dark:text-white"
                         />
                       </div>
@@ -715,7 +751,7 @@ export function CandidateInspectionModal({
                           onClick={() => setActionType(null)}
                           className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-gray-100 hover:bg-gray-200 text-gray-700 dark:bg-white/10 dark:text-gray-300 cursor-pointer"
                         >
-                          Hủy
+                          {t('ops:mgmt_i18n.cancel')}
                         </button>
                         <button
                           type="button"
@@ -724,7 +760,7 @@ export function CandidateInspectionModal({
                           className="px-3.5 py-1.5 rounded-lg text-xs font-bold bg-purple-600 hover:bg-purple-700 text-white flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
                         >
                           {isSubmitting ? <ArrowsClockwise size={13} className="animate-spin" /> : <Flag size={13} />}
-                          <span>Xác nhận chuyển tiếp</span>
+                          <span>{t('ops:mgmt_i18n.confirm_escalate_btn')}</span>
                         </button>
                       </div>
                     </div>
@@ -737,7 +773,10 @@ export function CandidateInspectionModal({
           {/* ─── MODAL FOOTER ─────────────────────────────────────────── */}
           <div className="px-5 py-3 border-t border-gray-200 dark:border-white/10 flex items-center justify-between shrink-0 bg-gray-50/60 dark:bg-white/[0.02]">
             <div className="text-[11px] text-gray-500 dark:text-gray-400 truncate max-w-[340px] sm:max-w-none">
-              <span className="font-semibold text-gray-700 dark:text-gray-300">Quyền can thiệp:</span> Yêu cầu chụp lại hoặc chuyển tiếp Admin điều tra khi có dấu hiệu bất thường.
+              <span className="font-semibold text-gray-700 dark:text-gray-300">
+                {t('ops:mgmt_i18n.intervention_label')}
+              </span>{' '}
+              {t('ops:mgmt_i18n.intervention_desc')}
             </div>
 
             <div className="flex items-center gap-2">
@@ -751,7 +790,7 @@ export function CandidateInspectionModal({
                 }`}
               >
                 <Camera size={14} weight="bold" />
-                <span>Yêu cầu chụp lại</span>
+                <span>{t('ops:mgmt_i18n.recapture_btn')}</span>
               </button>
 
               <button
@@ -764,7 +803,7 @@ export function CandidateInspectionModal({
                 }`}
               >
                 <Flag size={14} weight="bold" />
-                <span>Chuyển tiếp Admin</span>
+                <span>{t('ops:mgmt_i18n.escalate_btn')}</span>
               </button>
 
               <button
@@ -772,7 +811,7 @@ export function CandidateInspectionModal({
                 onClick={onClose}
                 className="px-4 py-1.5 rounded-lg text-xs font-semibold bg-gray-200 hover:bg-gray-300 dark:bg-white/10 dark:hover:bg-white/15 text-gray-800 dark:text-white transition-all cursor-pointer"
               >
-                Đóng
+                {t('ops:mgmt_i18n.close')}
               </button>
             </div>
           </div>
@@ -786,7 +825,7 @@ export function CandidateInspectionModal({
           >
             <img
               src={zoomedImage}
-              alt="Phóng to ảnh bằng chứng"
+              alt={t('ops:mgmt_i18n.zoomed_evidence_alt')}
               className="max-w-full max-h-[90vh] object-contain rounded-xl shadow-2xl"
             />
             <button

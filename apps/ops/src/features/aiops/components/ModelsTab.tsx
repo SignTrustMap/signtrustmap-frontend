@@ -15,8 +15,7 @@ export function ModelsTab({
   modelsData,
   modelsLoading,
 }: ModelsTabProps) {
-  const { i18n } = useTranslation('ops')
-  const isEn = i18n.language?.startsWith('en')
+  const { t } = useTranslation('ops')
 
   const [filterType, setFilterType] = useState<'all' | 'detectors' | 'classifiers'>('all')
   const [searchQuery, setSearchQuery] = useState('')
@@ -73,7 +72,7 @@ export function ModelsTab({
         <div className="flex items-center gap-4 flex-wrap text-xs">
           <div>
             <span className="text-gray-400 font-mono block text-[10px] uppercase font-bold">
-              {isEn ? 'Total models' : 'Tổng số mô hình'}
+              {t('ops:aiops_core.models_total')}
             </span>
             <span className="font-extrabold font-mono text-base text-gray-900 dark:text-white">
               {(modelsData?.total_detectors ?? 0) + (modelsData?.total_classifiers ?? 0)}
@@ -84,7 +83,7 @@ export function ModelsTab({
 
           <div>
             <span className="text-gray-400 font-mono block text-[10px] uppercase font-bold">
-              {isEn ? 'Detectors' : 'Mô hình detector'}
+              {t('ops:aiops_core.models_detectors')}
             </span>
             <span className="font-extrabold font-mono text-base text-purple-600 dark:text-purple-400">
               {modelsData?.total_detectors ?? 0}
@@ -95,7 +94,7 @@ export function ModelsTab({
 
           <div>
             <span className="text-gray-400 font-mono block text-[10px] uppercase font-bold">
-              {isEn ? 'Classifiers' : 'Mô hình classifier'}
+              {t('ops:aiops_core.models_classifiers')}
             </span>
             <span className="font-extrabold font-mono text-base text-[#007b8b] dark:text-[#00c4de]">
               {modelsData?.total_classifiers ?? 0}
@@ -106,7 +105,7 @@ export function ModelsTab({
         {/* Runtime Loaded Engines Info */}
         <div className="flex items-center gap-2 text-xs font-mono">
           <span className="text-gray-400 text-[11px] hidden md:inline">
-            {isEn ? 'Active in runtime:' : 'Mô hình active runtime:'}
+            {t('ops:aiops_core.models_active_runtime')}
           </span>
           <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/25">
             {modelsData?.loaded_detector || 'yolov11x.engine'}
@@ -130,7 +129,7 @@ export function ModelsTab({
                 : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white'
             }`}
           >
-            <span>{isEn ? 'All models' : 'Tất cả'}</span>
+            <span>{t('ops:aiops_core.models_filter_all')}</span>
             <span className="text-[10px] opacity-75 font-mono">{allModels.length}</span>
           </button>
           <button
@@ -142,7 +141,7 @@ export function ModelsTab({
                 : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white'
             }`}
           >
-            <span>{isEn ? 'Detectors' : 'Detectors'}</span>
+            <span>{t('ops:aiops_core.models_filter_detectors')}</span>
             <span className="text-[10px] opacity-75 font-mono">{modelsData?.total_detectors ?? 0}</span>
           </button>
           <button
@@ -154,7 +153,7 @@ export function ModelsTab({
                 : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white'
             }`}
           >
-            <span>{isEn ? 'Classifiers' : 'Classifiers'}</span>
+            <span>{t('ops:aiops_core.models_filter_classifiers')}</span>
             <span className="text-[10px] opacity-75 font-mono">{modelsData?.total_classifiers ?? 0}</span>
           </button>
         </div>
@@ -165,7 +164,7 @@ export function ModelsTab({
             type="text"
             value={searchQuery}
             onChange={(e) => handleSearchChange(e.target.value)}
-            placeholder={isEn ? 'Search models...' : 'Tìm kiếm theo tên file...'}
+            placeholder={t('ops:aiops_core.models_search_placeholder')}
             className="w-full px-3 py-1.5 rounded-lg border border-gray-200 dark:border-white/10 bg-gray-50/50 dark:bg-[#061115] text-xs font-mono text-gray-900 dark:text-white placeholder:text-gray-400 focus:outline-none focus:border-[#007b8b]"
           />
         </div>
@@ -176,30 +175,30 @@ export function ModelsTab({
         {modelsLoading ? (
           <div className="p-12 text-center text-gray-400 flex flex-col items-center justify-center gap-2">
             <CircleNotch size={24} className="animate-spin text-[#007b8b]" />
-            <span className="text-xs font-mono">{isEn ? 'Loading models from Jetson Orin...' : 'Đang tải danh sách mô hình từ máy chủ...'}</span>
+            <span className="text-xs font-mono">{t('ops:aiops_core.models_loading')}</span>
           </div>
         ) : filteredModels.length === 0 ? (
           <div className="p-12 text-center text-gray-400 font-mono text-xs">
-            {isEn ? 'No models match the current filter.' : 'Không tìm thấy mô hình phù hợp.'}
+            {t('ops:aiops_core.models_empty')}
           </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead className="bg-gray-50 dark:bg-white/5 text-gray-500 dark:text-gray-400 font-mono text-[11px] border-b border-gray-200 dark:border-white/10">
                 <tr>
-                  <th className="py-2.5 px-4 font-semibold">{isEn ? 'Model Filename' : 'Tên tệp mô hình'}</th>
-                  <th className="py-2.5 px-4 font-semibold">{isEn ? 'Type' : 'Phân loại'}</th>
-                  <th className="py-2.5 px-4 font-semibold">{isEn ? 'Format' : 'Định dạng'}</th>
-                  <th className="py-2.5 px-4 font-semibold">{isEn ? 'Size' : 'Dung lượng'}</th>
-                  <th className="py-2.5 px-4 font-semibold">{isEn ? 'Modified' : 'Ngày cập nhật'}</th>
-                  <th className="py-2.5 px-4 font-semibold text-center">{isEn ? 'Runtime Status' : 'Trạng thái'}</th>
+                  <th className="py-2.5 px-4 font-semibold">{t('ops:aiops_core.models_col_filename')}</th>
+                  <th className="py-2.5 px-4 font-semibold">{t('ops:aiops_core.models_col_type')}</th>
+                  <th className="py-2.5 px-4 font-semibold">{t('ops:aiops_core.models_col_format')}</th>
+                  <th className="py-2.5 px-4 font-semibold">{t('ops:aiops_core.models_col_size')}</th>
+                  <th className="py-2.5 px-4 font-semibold">{t('ops:aiops_core.models_col_modified')}</th>
+                  <th className="py-2.5 px-4 font-semibold text-center">{t('ops:aiops_core.models_col_status')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100 dark:divide-white/5 font-mono">
                 {paginatedModels.map((m, idx) => (
                   <tr key={idx} className="hover:bg-gray-50/80 dark:hover:bg-white/5 transition-colors">
                     <td className="py-3 px-4 font-bold text-gray-900 dark:text-white select-all">
-                      {m.filename || 'Unknown'}
+                      {m.filename || t('ops:aiops_core.unknown')}
                     </td>
                     <td className="py-3 px-4">
                       <span
@@ -209,7 +208,9 @@ export function ModelsTab({
                             : 'bg-[#007b8b]/10 text-[#007b8b] dark:text-[#00c4de] border border-[#007b8b]/20'
                         }`}
                       >
-                        {m.category === 'detector' ? 'Detector' : 'Classifier'}
+                        {m.category === 'detector'
+                          ? t('ops:aiops_core.models_type_detector')
+                          : t('ops:aiops_core.models_type_classifier')}
                       </span>
                     </td>
                     <td className="py-3 px-4">
@@ -222,7 +223,9 @@ export function ModelsTab({
                             : 'bg-neutral-100 text-neutral-600 dark:bg-white/10 dark:text-neutral-300'
                         }`}
                       >
-                        {m.format === 'engine' ? 'TensorRT' : (m.format || 'weight')}
+                        {m.format === 'engine'
+                          ? 'TensorRT'
+                          : (m.format || t('ops:aiops_core.models_format_weight'))}
                       </span>
                     </td>
                     <td className="py-3 px-4 tabular-nums text-gray-700 dark:text-gray-300 font-semibold">
@@ -240,7 +243,11 @@ export function ModelsTab({
                         }`}
                       >
                         {m.is_loaded && <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />}
-                        <span>{m.is_loaded ? 'Active' : 'Standby'}</span>
+                        <span>
+                          {m.is_loaded
+                            ? t('ops:aiops_core.models_status_active')
+                            : t('ops:aiops_core.models_status_standby')}
+                        </span>
                       </span>
                     </td>
                   </tr>
@@ -263,7 +270,7 @@ export function ModelsTab({
                 setCurrentPage(1)
               }}
               pageSizeOptions={[5, 10, 20, 50]}
-              itemLabel={isEn ? 'models' : 'mô hình'}
+              itemLabel={t('ops:aiops_core.models_unit')}
             />
           </div>
         )}

@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom'
 import { GithubLogo, XLogo, FacebookLogo, ArrowSquareOut } from '@phosphor-icons/react'
 import { useTheme } from '@/context/ThemeContext'
 import { useTranslation } from 'react-i18next'
-import { opsPortalUrl } from '@/config/env'
+import { opsPortalUrl, docsExternalUrl } from '@/config/env'
 
 export function Footer() {
   const { isDark } = useTheme()
@@ -13,7 +13,7 @@ export function Footer() {
       { label: t('footer.links.gis_map'), href: '/product/map' },
       { label: t('footer.links.mobile_app'), href: '/product/app' },
       { label: t('footer.links.ai_pipeline'), href: '/product/map' },
-      { label: t('footer.links.qcvn_catalog'), href: '/docs' },
+      { label: t('footer.links.qcvn_catalog'), href: docsExternalUrl, external: true },
     ],
     [t('footer.sections.solutions')]: [
       { label: t('footer.links.for_surveyor'), href: '/product/app' },
@@ -22,8 +22,8 @@ export function Footer() {
       { label: t('footer.links.ops_portal'), href: opsPortalUrl, external: true },
     ],
     [t('footer.sections.docs_mlops')]: [
-      { label: t('footer.links.api_docs'), href: '/docs' },
-      { label: t('footer.links.active_learning'), href: '/docs' },
+      { label: t('footer.links.api_docs'), href: docsExternalUrl, external: true },
+      { label: t('footer.links.active_learning'), href: docsExternalUrl, external: true },
       { label: t('footer.links.github'), href: 'https://github.com/SignTrustMap', external: true },
     ],
     [t('footer.sections.project')]: [

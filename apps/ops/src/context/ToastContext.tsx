@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useState, useCallback, useMemo } from 'react'
+import { useTranslation } from 'react-i18next'
 import { CheckCircle, XCircle, Warning, Info, X } from '@phosphor-icons/react'
 
 export type ToastType = 'success' | 'error' | 'warning' | 'info'
@@ -31,6 +32,7 @@ interface ToastContextType {
 const ToastContext = createContext<ToastContextType | undefined>(undefined)
 
 export function ToastProvider({ children }: { children: React.ReactNode }) {
+  const { t } = useTranslation()
   const [toasts, setToasts] = useState<ToastItem[]>([])
 
   const removeToast = useCallback((id: string) => {
@@ -133,7 +135,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
               role="alert"
               onClick={() => removeToast(toast.id)}
               className={`group pointer-events-auto cursor-pointer rounded-2xl border p-3.5 sm:p-4 shadow-xl backdrop-blur-md flex items-start gap-3 animate-in fade-in slide-in-from-top-3 duration-200 transition-all hover:scale-[1.01] hover:brightness-105 active:scale-[0.99] ${cardStyle}`}
-              title="Click to dismiss"
+              title={t('ops:core.click_to_dismiss')}
             >
               {icon}
               <div className="flex-1 min-w-0 pr-1">
@@ -168,7 +170,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
                   removeToast(toast.id)
                 }}
                 className="shrink-0 p-1 rounded-lg text-gray-400 group-hover:text-gray-700 dark:group-hover:text-white hover:bg-black/5 dark:hover:bg-white/10 transition-colors cursor-pointer"
-                title="Dismiss"
+                title={t('ops:core.dismiss')}
               >
                 <X size={14} weight="bold" />
               </button>

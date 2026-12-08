@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import type {
   AddedClassItem,
   TrainingDataStatusResponse,
@@ -6,12 +7,6 @@ import type {
 } from '@/api/services/aiops.service'
 import { ClassDistributionDiffModal } from './ClassDistributionDiffModal'
 import { CatalogDistributionModal } from './CatalogDistributionModal'
-
-function getSourceLabel(source?: string): string | null {
-  if (source === 'both') return 'Verified & Shot'
-  if (source === 'support_shot') return 'Support shot'
-  return null
-}
 
 interface TrainingDataStatusCardProps {
   statusData: TrainingDataStatusResponse | null
@@ -26,9 +21,16 @@ export function TrainingDataStatusCard({
   loading,
   onRefresh,
 }: TrainingDataStatusCardProps) {
+  const { t, i18n } = useTranslation()
   const [showDiffModal, setShowDiffModal] = useState(false)
   const [showCatalogModal, setShowCatalogModal] = useState(false)
   const [showAllNewClasses, setShowAllNewClasses] = useState(false)
+
+  const getLocalizedSourceLabel = (source?: string): string | null => {
+    if (source === 'both') return t('ops:aiops_life.source_both')
+    if (source === 'support_shot') return t('ops:aiops_life.source_support_shot')
+    return null
+  }
 
   const pool = statusData?.classifier_pool
   const totalVerified = statusData?.total_verified_signs_platform ?? 0
@@ -51,7 +53,7 @@ export function TrainingDataStatusCard({
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h4 className="text-sm font-bold font-mono text-gray-900 dark:text-white">
-            Trạng thái tập mẫu verified
+            {t('ops:aiops_life.training_data_status_title')}
           </h4>
         </div>
 
@@ -59,15 +61,15 @@ export function TrainingDataStatusCard({
           {loading ? (
             <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-mono font-bold bg-[#007b8b]/10 text-[#007b8b] dark:text-[#00c4de] border border-[#007b8b]/20 animate-in fade-in duration-150">
               <span className="w-2.5 h-2.5 border-1.5 border-[#007b8b]/30 border-t-[#007b8b] dark:border-[#00c4de]/30 dark:border-t-[#00c4de] rounded-full animate-spin shrink-0" />
-              <span>Đang đồng bộ...</span>
+              <span>{t('ops:aiops_life.syncing')}</span>
             </span>
           ) : isEligible ? (
             <span className="px-2.5 py-1 rounded-md text-xs font-mono font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/25">
-              Đủ điều kiện rebuild
+              {t('ops:aiops_life.eligible_for_rebuild')}
             </span>
           ) : (
             <span className="px-2.5 py-1 rounded-md text-xs font-mono font-bold bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/25">
-              Chưa đủ điều kiện rebuild
+              {t('ops:aiops_life.not_eligible_for_rebuild')}
             </span>
           )}
 
@@ -77,7 +79,7 @@ export function TrainingDataStatusCard({
             disabled={loading}
             className="px-2.5 py-1 rounded-md text-xs font-mono font-semibold border border-gray-200 dark:border-white/10 hover:bg-gray-50 dark:hover:bg-white/5 transition-colors cursor-pointer text-gray-700 dark:text-gray-300 disabled:opacity-50 disabled:cursor-not-allowed"
           >
-            Làm mới
+            {t('ops:aiops_life.refresh')}
           </button>
         </div>
       </div>
@@ -86,7 +88,7 @@ export function TrainingDataStatusCard({
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs font-mono">
         <div className="p-3 rounded-lg bg-gray-50/50 dark:bg-[#061115] border border-gray-200 dark:border-white/10">
           <span className="text-[10px] uppercase font-bold text-gray-400 block">
-            Tổng mẫu verified hệ thống
+            {t('ops:aiops_life.total_verified_samples')}
           </span>
           <span className="text-lg font-extrabold text-gray-900 dark:text-white mt-0.5 block">
             {totalVerified.toLocaleString()}
@@ -95,7 +97,7 @@ export function TrainingDataStatusCard({
 
         <div className="p-3 rounded-lg bg-gray-50/50 dark:bg-[#061115] border border-gray-200 dark:border-white/10">
           <span className="text-[10px] uppercase font-bold text-gray-400 block">
-            Mẫu mới tích lũy
+            {t('ops:aiops_life.accumulated_new_samples')}
           </span>
           <div className="flex items-baseline gap-1 mt-0.5">
             <span
@@ -107,13 +109,13 @@ export function TrainingDataStatusCard({
             >
               {newCrops.toLocaleString()}
             </span>
-            <span className="text-[10px] text-gray-400">/ {minThreshold} tối thiểu</span>
+            <span className="text-[10px] text-gray-400">{t('ops:aiops_life.min_threshold_suffix', { count: minThreshold })}</span>
           </div>
         </div>
 
         <div className="p-3 rounded-lg bg-gray-50/50 dark:bg-[#061115] border border-gray-200 dark:border-white/10">
           <span className="text-[10px] uppercase font-bold text-gray-400 block">
-            Số class biến động
+            {t('ops:aiops_life.affected_classes_label')}
           </span>
           <span className="text-lg font-extrabold text-[#007b8b] dark:text-[#00c4de] mt-0.5 block">
             {affectedClasses}
@@ -122,10 +124,10 @@ export function TrainingDataStatusCard({
 
         <div className="p-3 rounded-lg bg-gray-50/50 dark:bg-[#061115] border border-gray-200 dark:border-white/10">
           <span className="text-[10px] uppercase font-bold text-gray-400 block">
-            Phiên bản active
+            {t('ops:aiops_life.active_version_label')}
           </span>
           <span className="text-sm font-bold text-gray-900 dark:text-white mt-1 block truncate">
-            {pool?.active_version_tag || 'Chưa xác định'}
+            {pool?.active_version_tag || t('ops:aiops_life.unknown_version')}
           </span>
         </div>
       </div>
@@ -137,7 +139,7 @@ export function TrainingDataStatusCard({
             <div className="flex items-center gap-2">
               <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" />
               <h5 className="text-xs font-bold font-mono text-gray-900 dark:text-white">
-                Class mới phát hiện
+                {t('ops:aiops_life.newly_discovered_classes')}
               </h5>
               <span className="px-1.5 py-0.5 rounded text-[11px] font-mono font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">
                 {newClassesCount}
@@ -150,16 +152,21 @@ export function TrainingDataStatusCard({
                 onClick={() => setShowAllNewClasses((prev) => !prev)}
                 className="text-[11px] font-mono font-bold text-[#007b8b] dark:text-[#00c4de] hover:underline cursor-pointer"
               >
-                {showAllNewClasses ? 'Thu gọn' : `Xem tất cả ${newClasses.length}`}
+                {showAllNewClasses
+                  ? t('ops:aiops_life.collapse')
+                  : t('ops:aiops_life.view_all_count', { count: newClasses.length })}
               </button>
             )}
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
             {visibleNewClasses.map((cls) => {
-              const sourceLabel = getSourceLabel(cls.source)
+              const sourceLabel = getLocalizedSourceLabel(cls.source)
               const shotCount = cls.support_shot_count ?? 0
               const verifiedCount = cls.current_verified_count ?? 0
+              const displayName = i18n.language?.startsWith('en')
+                ? cls.name_en || cls.name_vi
+                : cls.name_vi || cls.name_en
               return (
                 <div
                   key={cls.sign_code}
@@ -174,7 +181,7 @@ export function TrainingDataStatusCard({
                         className="w-full h-full object-contain p-0.5"
                       />
                     ) : (
-                      <span className="text-[10px] font-mono text-gray-400">Ảnh</span>
+                      <span className="text-[10px] font-mono text-gray-400">{t('ops:aiops_life.image_placeholder')}</span>
                     )}
                   </div>
 
@@ -186,12 +193,12 @@ export function TrainingDataStatusCard({
                       <div className="flex items-center gap-1.5 shrink-0 text-[11px] font-mono">
                         {verifiedCount > 0 && (
                           <span className="font-bold text-emerald-600 dark:text-emerald-400">
-                            +{verifiedCount} mẫu
+                            {t('ops:aiops_life.plus_samples', { count: verifiedCount })}
                           </span>
                         )}
                         {shotCount > 0 && (
                           <span className="font-bold text-[#007b8b] dark:text-[#00c4de]">
-                            +{shotCount} shot
+                            {t('ops:aiops_life.plus_shots', { count: shotCount })}
                           </span>
                         )}
                       </div>
@@ -199,9 +206,9 @@ export function TrainingDataStatusCard({
 
                     <div
                       className="text-xs text-gray-700 dark:text-gray-300 truncate"
-                      title={cls.name_vi || cls.name_en}
+                      title={displayName}
                     >
-                      {cls.name_vi || cls.name_en}
+                      {displayName}
                     </div>
 
                     {sourceLabel && (
@@ -222,12 +229,12 @@ export function TrainingDataStatusCard({
         <div className="text-[11px] text-gray-500">
           {newClasses.length > 0 ? (
             changedCount > 0 ? (
-              <span>{changedCount} class thay đổi số lượng mẫu</span>
+              <span>{t('ops:aiops_life.changed_classes_count', { count: changedCount })}</span>
             ) : null
           ) : changedCount > 0 ? (
-            <span>Phát hiện {changedCount} class thay đổi số lượng mẫu</span>
+            <span>{t('ops:aiops_life.detected_changed_classes_count', { count: changedCount })}</span>
           ) : (
-            <span>Không có biến động class so với phiên bản active</span>
+            <span>{t('ops:aiops_life.no_class_changes_vs_active')}</span>
           )}
         </div>
 
@@ -237,14 +244,14 @@ export function TrainingDataStatusCard({
             onClick={() => setShowDiffModal(true)}
             className="px-3 py-1.5 rounded-lg border border-gray-200 dark:border-white/10 hover:bg-gray-50 dark:hover:bg-white/5 text-gray-800 dark:text-gray-200 font-bold transition-colors cursor-pointer"
           >
-            Xem diff tập mẫu
+            {t('ops:aiops_life.view_sample_diff')}
           </button>
           <button
             type="button"
             onClick={() => setShowCatalogModal(true)}
             className="px-3 py-1.5 rounded-lg border border-gray-200 dark:border-white/10 hover:bg-gray-50 dark:hover:bg-white/5 text-gray-800 dark:text-gray-200 font-bold transition-colors cursor-pointer"
           >
-            Xem catalog
+            {t('ops:aiops_life.view_catalog')}
           </button>
         </div>
       </div>

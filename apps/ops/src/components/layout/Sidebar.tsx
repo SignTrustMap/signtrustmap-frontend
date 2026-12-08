@@ -217,7 +217,7 @@ export function Sidebar() {
       >
         {isCollapsed ? (
           <div
-            title="SignTrustMap Operations Portal"
+            title={t('ops:core.brand_portal_title')}
             className="w-10 h-10 rounded-xl flex items-center justify-center select-none"
           >
             <img
@@ -239,7 +239,7 @@ export function Sidebar() {
                   Sign<span className="text-[#007b8b] dark:text-[#00c4de]">Trust</span>Map
                 </p>
                 <p className="text-[10px] text-gray-400 dark:text-gray-500 font-mono truncate">
-                  Operations Portal
+                  {t('ops:core.operations_portal')}
                 </p>
               </div>
             </div>
@@ -352,7 +352,7 @@ export function Sidebar() {
             aria-expanded={isUserMenuOpen}
             aria-haspopup="menu"
             className="w-10 h-10 rounded-full flex items-center justify-center relative cursor-pointer group select-none hover:ring-2 hover:ring-[#007b8b]/30 dark:hover:ring-[#00c4de]/30 transition-all"
-            title={`${displayName} (${isAdmin ? 'Admin' : 'Staff'})`}
+            title={`${displayName} (${isAdmin ? t('nav.role_admin') : t('nav.role_staff')})`}
           >
             {user?.avatar ? (
               <img

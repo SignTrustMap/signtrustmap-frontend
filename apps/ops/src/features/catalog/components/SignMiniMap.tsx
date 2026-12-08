@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import { useTranslation } from 'react-i18next'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import { Plus, Minus, Crosshair } from '@phosphor-icons/react'
@@ -118,6 +119,7 @@ export function SignMiniMap({
   cardinalDirection,
   heightClassName = 'h-[160px] sm:h-[180px]',
 }: SignMiniMapProps) {
+  const { t } = useTranslation('ops')
   const { isDark } = useTheme()
   const mapContainerRef = useRef<HTMLDivElement>(null)
   const mapInstanceRef = useRef<L.Map | null>(null)
@@ -200,7 +202,7 @@ export function SignMiniMap({
               ? 'bg-[#071317] border-[#00c4de]/50 text-[#00c4de] hover:bg-[#0c1e24]'
               : 'bg-white border-teal-400 text-[#007b8b] hover:bg-gray-50'
           }`}
-          title="Đưa về vị trí biển"
+          title={t('ops:catalog_comp.minimap_recenter_title')}
         >
           <Crosshair size={17} weight="bold" />
         </button>
@@ -218,7 +220,7 @@ export function SignMiniMap({
             className={`w-9 h-8 flex items-center justify-center transition-colors cursor-pointer active:bg-gray-200 dark:active:bg-white/20 ${
               isDark ? 'hover:bg-white/10' : 'hover:bg-gray-100'
             }`}
-            title="Phóng to"
+            title={t('ops:catalog_comp.minimap_zoom_in_title')}
           >
             <Plus size={15} weight="bold" />
           </button>
@@ -231,7 +233,7 @@ export function SignMiniMap({
             className={`w-9 h-8 flex items-center justify-center transition-colors cursor-pointer active:bg-gray-200 dark:active:bg-white/20 ${
               isDark ? 'hover:bg-white/10' : 'hover:bg-gray-100'
             }`}
-            title="Thu nhỏ"
+            title={t('ops:catalog_comp.minimap_zoom_out_title')}
           >
             <Minus size={15} weight="bold" />
           </button>

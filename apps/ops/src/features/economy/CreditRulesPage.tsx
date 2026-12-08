@@ -29,7 +29,6 @@ function formatVnd(amount: string | number): string {
 
 export default function CreditRulesPage({ defaultTab = 'rules' }: { defaultTab?: EconomyTab }) {
   const { t, i18n } = useTranslation('ops')
-  const isEn = i18n.language?.startsWith('en')
   const toast = useToast()
   const [searchParams, setSearchParams] = useSearchParams()
 
@@ -226,9 +225,10 @@ export default function CreditRulesPage({ defaultTab = 'rules' }: { defaultTab?:
     try {
       const res = await economyService.cleanupCustomTopupPackages()
       toast.success(
-        isEn
-          ? `Cleaned ${res?.deleted ?? 0} deleted, ${res?.deactivated ?? 0} deactivated`
-          : `Đã dọn ${res?.deleted ?? 0} gói xóa, ${res?.deactivated ?? 0} gói ẩn`
+        t('ops:economy_i18n.toast_cleaned_packages', {
+          deleted: res?.deleted ?? 0,
+          deactivated: res?.deactivated ?? 0,
+        })
       )
       await fetchAll(true)
     } catch (err: any) {
@@ -250,7 +250,7 @@ export default function CreditRulesPage({ defaultTab = 'rules' }: { defaultTab?:
             className="inline-flex items-center gap-2 px-3.5 py-2 text-xs sm:text-sm font-semibold text-gray-700 dark:text-gray-300 bg-white dark:bg-[#071317] border border-[#E8E4E3] dark:border-white/10 hover:bg-gray-50 dark:hover:bg-white/5 rounded-xl transition-all cursor-pointer disabled:opacity-50"
           >
             <ArrowsClockwise size={16} className={isRefreshing ? 'animate-spin' : ''} />
-            <span>{isEn ? 'Refresh' : 'Làm mới'}</span>
+            <span>{t('ops:economy_i18n.btn_refresh')}</span>
           </button>
         }
       />
@@ -291,7 +291,7 @@ export default function CreditRulesPage({ defaultTab = 'rules' }: { defaultTab?:
                 : 'text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-white hover:bg-white/40 dark:hover:bg-white/5 border border-transparent'
             }`}
           >
-            <span>{isEn ? 'Payment Orders' : 'Đơn thanh toán'}</span>
+            <span>{t('ops:economy_i18n.tab_payment_orders')}</span>
           </button>
 
           <button
@@ -303,7 +303,7 @@ export default function CreditRulesPage({ defaultTab = 'rules' }: { defaultTab?:
                 : 'text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-white hover:bg-white/40 dark:hover:bg-white/5 border border-transparent'
             }`}
           >
-            <span>{isEn ? 'Wallets' : 'Quản lý ví'}</span>
+            <span>{t('ops:economy_i18n.tab_wallets')}</span>
           </button>
         </div>
 
@@ -315,7 +315,9 @@ export default function CreditRulesPage({ defaultTab = 'rules' }: { defaultTab?:
               onClick={() => void handleCleanupCustomPackages()}
               className="inline-flex items-center justify-center rounded-xl border border-neutral-200 dark:border-white/15 bg-white dark:bg-white/5 hover:bg-neutral-50 dark:hover:bg-white/10 px-3 py-2 text-xs font-semibold text-neutral-700 dark:text-neutral-200 transition-colors cursor-pointer disabled:opacity-50"
             >
-              {isCleaningPkgs ? (isEn ? 'Cleaning...' : 'Đang dọn...') : isEn ? 'Clean custom' : 'Dọn gói cũ'}
+              {isCleaningPkgs
+                ? t('ops:economy_i18n.btn_cleaning_custom')
+                : t('ops:economy_i18n.btn_clean_custom')}
             </button>
             <button
               type="button"
@@ -364,9 +366,10 @@ export default function CreditRulesPage({ defaultTab = 'rules' }: { defaultTab?:
                 <tbody className="divide-y divide-gray-100 dark:divide-white/5">
                   {sortedRules.map((rule) => {
                     const isFee = FEE_ACTIVITY_TYPES.has(rule.activityType)
-                    const activityTitle = t(`economy.activities.${rule.activityType}`, {
-                      defaultValue: rule.activityType,
-                    })
+                    const activityKey = `economy.activities.${rule.activityType}`
+                    const activityTitle = i18n.exists(`ops:${activityKey}`)
+                      ? t(activityKey)
+                      : rule.activityType
                     const isToggling = togglingRuleId === rule.id
 
                     return (

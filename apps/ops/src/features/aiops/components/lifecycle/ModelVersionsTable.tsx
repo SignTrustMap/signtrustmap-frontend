@@ -1,5 +1,6 @@
 import { useState, useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { useTranslation } from 'react-i18next'
 import { ModalPortal } from '@/components/common/ModalPortal'
 import { Pagination } from '@/components/common/Pagination'
 import CustomSelect, { type OptionItem } from '@/components/common/CustomSelect'
@@ -7,13 +8,6 @@ import type { ModelVersionItem } from '@/api/services/aiops.service'
 import { ModelEvaluationModal } from './ModelEvaluationModal'
 
 type SortKey = 'newest' | 'oldest' | 'name_asc' | 'name_desc'
-
-const SORT_OPTIONS: OptionItem[] = [
-  { value: 'newest', label: 'Mới nhất' },
-  { value: 'oldest', label: 'Cũ nhất' },
-  { value: 'name_asc', label: 'Tên A - Z' },
-  { value: 'name_desc', label: 'Tên Z - A' },
-]
 
 interface ModelVersionsTableProps {
   modelType: 'CLASSIFIER' | 'DETECTOR'
@@ -32,7 +26,18 @@ export function ModelVersionsTable({
   onSwitch,
   onRefresh,
 }: ModelVersionsTableProps) {
+  const { t, i18n } = useTranslation()
   const navigate = useNavigate()
+
+  const sortOptions: OptionItem[] = useMemo(
+    () => [
+      { value: 'newest', label: t('ops:aiops_life.sort_newest') },
+      { value: 'oldest', label: t('ops:aiops_life.sort_oldest') },
+      { value: 'name_asc', label: t('ops:aiops_life.sort_name_asc') },
+      { value: 'name_desc', label: t('ops:aiops_life.sort_name_desc') },
+    ],
+    [t]
+  )
   const [selectedVersionForEval, setSelectedVersionForEval] = useState<ModelVersionItem | null>(null)
   const [confirmRollbackModal, setConfirmRollbackModal] = useState(false)
   const [confirmSwitchId, setConfirmSwitchId] = useState<number | null>(null)
@@ -108,19 +113,21 @@ export function ModelVersionsTable({
       <div className="px-5 py-3 border-b border-gray-200 dark:border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h4 className="text-sm font-bold font-mono text-gray-900 dark:text-white">
-            {modelType === 'CLASSIFIER' ? 'Danh sách phiên bản classifier' : 'Danh sách phiên bản detector'}
+            {modelType === 'CLASSIFIER'
+              ? t('ops:aiops_life.classifier_versions_title')
+              : t('ops:aiops_life.detector_versions_title')}
           </h4>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
           <CustomSelect
-            options={SORT_OPTIONS}
+            options={sortOptions}
             value={selectedSort}
             onChange={(val) => {
               setSelectedSort(val as SortKey)
               setCurrentPage(1)
             }}
-            prefixLabel="Sắp xếp"
+            prefixLabel={t('ops:aiops_life.sort_prefix')}
             size="sm"
             className="w-44 sm:w-48"
           />
@@ -130,7 +137,7 @@ export function ModelVersionsTable({
             onClick={onRefresh}
             className="px-2.5 py-1.5 rounded-lg border border-gray-200 dark:border-white/10 hover:bg-gray-50 dark:hover:bg-white/5 text-xs font-mono font-bold text-gray-700 dark:text-gray-300 transition-colors cursor-pointer"
           >
-            Làm mới
+            {t('ops:aiops_life.refresh')}
           </button>
 
           {modelType !== 'CLASSIFIER' && (
@@ -144,7 +151,7 @@ export function ModelVersionsTable({
                   : 'bg-gray-100 hover:bg-gray-200 dark:bg-white/10 dark:hover:bg-white/15 text-gray-800 dark:text-gray-200 border border-gray-200 dark:border-white/10'
               }`}
             >
-              Rollback về phiên bản trước
+              {t('ops:aiops_life.rollback_previous_btn')}
             </button>
           )}
         </div>
@@ -153,18 +160,18 @@ export function ModelVersionsTable({
       {/* Table Content */}
       {loading ? (
         <div className="p-12 text-center text-xs font-mono text-gray-400">
-          Đang tải danh sách phiên bản...
+          {t('ops:aiops_life.versions_loading')}
         </div>
       ) : versions.length === 0 ? (
         <div className="p-12 text-center text-xs font-mono text-gray-400">
-          Chưa có phiên bản nào trong hệ thống
+          {t('ops:aiops_life.versions_empty')}
         </div>
       ) : (
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs font-mono">
             <thead className="bg-gray-50 dark:bg-white/5 border-b border-gray-200 dark:border-white/10 text-[11px] text-gray-500 dark:text-gray-400">
               <tr>
-                <th className="py-2.5 px-4 font-semibold w-16">ID</th>
+                <th className="py-2.5 px-4 font-semibold w-16">{t('ops:aiops_life.col_id')}</th>
                 <th
                   onClick={() => {
                     setSelectedSort((prev) => (prev === 'name_asc' ? 'name_desc' : 'name_asc'))
@@ -173,13 +180,13 @@ export function ModelVersionsTable({
                   className="py-2.5 px-4 font-semibold cursor-pointer select-none hover:text-gray-900 dark:hover:text-white transition-colors"
                 >
                   <div className="flex items-center gap-1.5">
-                    <span>Tên phiên bản</span>
+                    <span>{t('ops:aiops_life.col_version_name')}</span>
                     {selectedSort === 'name_asc' && <span className="text-[#007b8b] font-bold">↑</span>}
                     {selectedSort === 'name_desc' && <span className="text-[#007b8b] font-bold">↓</span>}
                   </div>
                 </th>
-                <th className="py-2.5 px-4 font-semibold text-center">Trạng thái</th>
-                <th className="py-2.5 px-4 font-semibold">Ghi chú</th>
+                <th className="py-2.5 px-4 font-semibold text-center">{t('ops:aiops_life.col_status')}</th>
+                <th className="py-2.5 px-4 font-semibold">{t('ops:aiops_life.note_label')}</th>
                 <th
                   onClick={() => {
                     setSelectedSort((prev) => (prev === 'newest' ? 'oldest' : 'newest'))
@@ -188,12 +195,12 @@ export function ModelVersionsTable({
                   className="py-2.5 px-4 font-semibold cursor-pointer select-none hover:text-gray-900 dark:hover:text-white transition-colors"
                 >
                   <div className="flex items-center gap-1.5">
-                    <span>Thời gian tạo</span>
+                    <span>{t('ops:aiops_life.col_created_at')}</span>
                     {selectedSort === 'newest' && <span className="text-[#007b8b] font-bold">↓</span>}
                     {selectedSort === 'oldest' && <span className="text-[#007b8b] font-bold">↑</span>}
                   </div>
                 </th>
-                <th className="py-2.5 px-4 font-semibold text-right">Thao tác</th>
+                <th className="py-2.5 px-4 font-semibold text-right">{t('ops:aiops_life.col_actions')}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100 dark:divide-white/5">
@@ -213,11 +220,11 @@ export function ModelVersionsTable({
                   <td className="py-3 px-4 text-center">
                     {ver.is_active ? (
                       <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
-                        Active
+                        {t('ops:aiops_life.status_active')}
                       </span>
                     ) : (
                       <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-gray-100 text-gray-500 dark:bg-white/5 dark:text-gray-400 border border-gray-200 dark:border-white/10">
-                        Archived
+                        {t('ops:aiops_life.status_archived')}
                       </span>
                     )}
                   </td>
@@ -227,7 +234,9 @@ export function ModelVersionsTable({
                   </td>
 
                   <td className="py-3 px-4 text-gray-400 text-[11px]">
-                    {ver.created_at ? new Date(ver.created_at).toLocaleString('vi-VN') : '-'}
+                    {ver.created_at
+                      ? new Date(ver.created_at).toLocaleString(i18n.language?.startsWith('en') ? 'en-US' : 'vi-VN')
+                      : '-'}
                   </td>
 
                   <td className="py-3 px-4 text-right">
@@ -238,7 +247,7 @@ export function ModelVersionsTable({
                           onClick={() => navigate(`/mlops/classifier/versions/${ver.id}`)}
                           className="px-2.5 py-1 rounded border border-gray-200 dark:border-white/10 hover:bg-gray-100 dark:hover:bg-white/10 text-[11px] font-bold text-gray-700 dark:text-gray-300 transition-colors cursor-pointer"
                         >
-                          So sánh
+                          {t('ops:aiops_life.compare')}
                         </button>
                       )}
 
@@ -247,7 +256,7 @@ export function ModelVersionsTable({
                         onClick={() => setSelectedVersionForEval(ver)}
                         className="px-2.5 py-1 rounded border border-gray-200 dark:border-white/10 hover:bg-gray-100 dark:hover:bg-white/10 text-[11px] font-bold text-gray-700 dark:text-gray-300 transition-colors cursor-pointer"
                       >
-                        Xem evaluation
+                        {t('ops:aiops_life.view_evaluation')}
                       </button>
 
                       {!ver.is_active && (
@@ -257,7 +266,7 @@ export function ModelVersionsTable({
                           disabled={actionLoading}
                           className="px-2.5 py-1 rounded bg-[#007b8b] hover:bg-[#006876] text-white text-[11px] font-bold transition-all shadow-2xs cursor-pointer"
                         >
-                          {modelType === 'CLASSIFIER' ? 'Deploy' : 'Switch'}
+                          {modelType === 'CLASSIFIER' ? t('ops:aiops_life.deploy') : t('ops:aiops_life.switch')}
                         </button>
                       )}
                     </div>
@@ -282,7 +291,7 @@ export function ModelVersionsTable({
               setCurrentPage(1)
             }}
             pageSizeOptions={[5, 10, 20]}
-            itemLabel="phiên bản"
+            itemLabel={t('ops:aiops_life.item_label_version')}
           />
         </div>
       )}
@@ -316,15 +325,15 @@ export function ModelVersionsTable({
             >
               <div>
                 <span className="text-xs font-bold text-gray-400 uppercase tracking-wider block">
-                  Xác nhận rollback
+                  {t('ops:aiops_life.confirm_rollback_label')}
                 </span>
                 <h3 className="text-base font-bold text-gray-900 dark:text-white mt-1">
-                  Rollback về phiên bản trước
+                  {t('ops:aiops_life.rollback_previous_btn')}
                 </h3>
               </div>
 
               <p className="text-xs text-gray-600 dark:text-gray-300 leading-relaxed">
-                Hệ thống sẽ ngay lập tức rollback mô hình active về phiên bản hoạt động liền trước. Thao tác này có hiệu lực tức thì mà không cần khởi động lại máy chủ.
+                {t('ops:aiops_life.confirm_rollback_desc')}
               </p>
 
               <div className="flex items-center justify-end gap-2 pt-2 border-t border-gray-100 dark:border-white/5">
@@ -334,7 +343,7 @@ export function ModelVersionsTable({
                   disabled={actionLoading}
                   className="px-3.5 py-1.5 rounded-lg border border-gray-200 dark:border-white/10 text-xs font-bold text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-white/5 cursor-pointer"
                 >
-                  Hủy bỏ
+                  {t('ops:aiops_life.cancel')}
                 </button>
                 <button
                   type="button"
@@ -342,7 +351,7 @@ export function ModelVersionsTable({
                   disabled={actionLoading}
                   className="px-4 py-1.5 rounded-lg bg-[#007b8b] hover:bg-[#006876] text-white text-xs font-bold transition-all shadow-xs cursor-pointer"
                 >
-                  {actionLoading ? 'Đang chuyển đổi...' : 'Xác nhận rollback'}
+                  {actionLoading ? t('ops:aiops_life.switching') : t('ops:aiops_life.confirm_rollback_label')}
                 </button>
               </div>
             </div>
@@ -365,19 +374,19 @@ export function ModelVersionsTable({
             >
               <div>
                 <span className="text-xs font-bold text-gray-400 uppercase tracking-wider block">
-                  {modelType === 'CLASSIFIER' ? 'Xác nhận deploy' : 'Xác nhận switch'}
+                  {modelType === 'CLASSIFIER' ? t('ops:aiops_life.confirm_deploy_label') : t('ops:aiops_life.confirm_switch_label')}
                 </span>
                 <h3 className="text-base font-bold text-gray-900 dark:text-white mt-1">
                   {modelType === 'CLASSIFIER'
-                    ? `Deploy sang phiên bản ${confirmSwitchId}`
-                    : `Switch sang phiên bản ${confirmSwitchId}`}
+                    ? t('ops:aiops_life.deploy_to_version', { id: confirmSwitchId })
+                    : t('ops:aiops_life.switch_to_version_id', { id: confirmSwitchId })}
                 </h3>
               </div>
 
               <p className="text-xs text-gray-600 dark:text-gray-300 leading-relaxed">
                 {modelType === 'CLASSIFIER'
-                  ? `Bạn có chắc chắn muốn deploy mô hình active sang phiên bản ID ${confirmSwitchId} không?`
-                  : `Bạn có chắc chắn muốn switch mô hình active sang phiên bản ID ${confirmSwitchId} không?`}
+                  ? t('ops:aiops_life.confirm_deploy_desc', { id: confirmSwitchId })
+                  : t('ops:aiops_life.confirm_switch_desc', { id: confirmSwitchId })}
               </p>
 
               <div className="flex items-center justify-end gap-2 pt-2 border-t border-gray-100 dark:border-white/5">
@@ -387,7 +396,7 @@ export function ModelVersionsTable({
                   disabled={actionLoading}
                   className="px-3.5 py-1.5 rounded-lg border border-gray-200 dark:border-white/10 text-xs font-bold text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-white/5 cursor-pointer"
                 >
-                  Hủy bỏ
+                  {t('ops:aiops_life.cancel')}
                 </button>
                 <button
                   type="button"
@@ -396,10 +405,10 @@ export function ModelVersionsTable({
                   className="px-4 py-1.5 rounded-lg bg-[#007b8b] hover:bg-[#006876] text-white text-xs font-bold transition-all shadow-xs cursor-pointer"
                 >
                   {actionLoading
-                    ? 'Đang kích hoạt...'
+                    ? t('ops:aiops_life.activating')
                     : modelType === 'CLASSIFIER'
-                      ? 'Deploy ngay'
-                      : 'Switch ngay'}
+                      ? t('ops:aiops_life.deploy_now')
+                      : t('ops:aiops_life.switch_now')}
                 </button>
               </div>
             </div>

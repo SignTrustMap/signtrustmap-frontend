@@ -57,3 +57,4 @@ validateEnv(
 export const opsPortalUrl = formatUrl(env.opsDomain, env.isDev)
 export const opsLoginUrl = `${opsPortalUrl}/login`
 export const communityPortalUrl = formatUrl(env.publicDomain, env.isDev)
+export const docsExternalUrl = 'https://drive.google.com/file/d/1wbH3oLDYCdra7Av2gD0NjiRkQ2NFwcct/view?usp=drivesdk'

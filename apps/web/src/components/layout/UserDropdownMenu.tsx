@@ -14,7 +14,7 @@ import {
 import { useAuth } from '@/context/AuthContext'
 import { useTheme } from '@/context/ThemeContext'
 import { useTranslation } from 'react-i18next'
-import { opsPortalUrl } from '@/config/env'
+import { opsPortalUrl, docsExternalUrl } from '@/config/env'
 import { Avatar, AvatarImage, AvatarFallback, getInitials } from '@shared/ui'
 
 interface UserDropdownMenuProps {
@@ -135,7 +135,8 @@ export function UserDropdownMenu({ isOpen, onClose }: UserDropdownMenuProps) {
           },
           {
             label: t('nav.docs'),
-            href: '/docs',
+            href: docsExternalUrl,
+            isExternal: true,
             icon: <FileText size={18} weight="duotone" className="text-blue-600 dark:text-blue-400" />,
           },
         ]

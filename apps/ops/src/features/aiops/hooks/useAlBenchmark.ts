@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
+import { useTranslation } from 'react-i18next'
 import { useToast } from '@/context/ToastContext'
 import { API_ENDPOINTS } from '@/api/endpoints'
 import {
@@ -29,7 +30,8 @@ function extractApiErrorMessage(err: any, fallback: string): string {
   return fallback
 }
 
-export function useAlBenchmark(isEn: boolean) {
+export function useAlBenchmark() {
+  const { t } = useTranslation('ops')
   const toast = useToast()
 
   const [initialLoading, setInitialLoading] = useState(true)
@@ -111,12 +113,12 @@ export function useAlBenchmark(isEn: boolean) {
               config: st.results.config ?? null,
               strategies: st.results.strategies ?? {},
             })
-            toast.success(isEn ? 'Benchmark completed' : 'Đã chạy xong benchmark')
+            toast.success(t('ops:aiops_core.benchmark_completed'))
           } else if (st.status === 'FAILED') {
             stopLiveListeners()
             setIsPollingFallback(false)
             setActiveRunId(null)
-            const errMsg = st.error || (isEn ? 'Benchmark failed' : 'Benchmark thất bại')
+            const errMsg = st.error || t('ops:aiops_core.benchmark_failed')
             setLiveError(errMsg)
             toast.error(errMsg)
           }
@@ -128,7 +130,7 @@ export function useAlBenchmark(isEn: boolean) {
       pollOnce()
       pollTimerRef.current = window.setInterval(pollOnce, 2000)
     },
-    [isEn, stopLiveListeners, toast]
+    [stopLiveListeners, t, toast]
   )
 
   const attachToStream = useCallback(
@@ -190,7 +192,7 @@ export function useAlBenchmark(isEn: boolean) {
           if (completedPayload.phases?.length) {
             setLivePhases(completedPayload.phases)
           }
-          toast.success(isEn ? 'Benchmark completed' : 'Đã chạy xong benchmark')
+          toast.success(t('ops:aiops_core.benchmark_completed'))
         },
         onError: (err) => {
           if (!mountedRef.current) return
@@ -200,13 +202,13 @@ export function useAlBenchmark(isEn: boolean) {
           }
           stopLiveListeners()
           setActiveRunId(null)
-          const msg = err.error || (isEn ? 'Benchmark failed' : 'Benchmark thất bại')
+          const msg = err.error || t('ops:aiops_core.benchmark_failed')
           setLiveError(msg)
           toast.error(msg)
         },
       })
     },
-    [isEn, startPollingFallback, stopLiveListeners, toast]
+    [startPollingFallback, stopLiveListeners, t, toast]
   )
 
   const fetchLatest = useCallback(async () => {
@@ -225,7 +227,7 @@ export function useAlBenchmark(isEn: boolean) {
               data.stream_url || API_ENDPOINTS.AIOPS.AL_BENCHMARK_RUN_STREAM(data.active_run_id),
             status_url:
               data.status_url || API_ENDPOINTS.AIOPS.AL_BENCHMARK_RUN_STATUS(data.active_run_id, 0),
-            message: isEn ? 'A benchmark run is in progress' : 'Đang có tiến trình benchmark chạy nền',
+            message: t('ops:aiops_core.benchmark_in_progress'),
           })
         } else {
           setConflictInfo(null)
@@ -240,13 +242,13 @@ export function useAlBenchmark(isEn: boolean) {
       toast.error(
         extractApiErrorMessage(
           err,
-          isEn ? 'Could not load benchmark results' : 'Không thể tải kết quả benchmark'
+          t('ops:aiops_core.benchmark_load_error')
         )
       )
     } finally {
       if (mountedRef.current) setInitialLoading(false)
     }
-  }, [attachToStream, isEn, toast])
+  }, [attachToStream, t, toast])
 
   useEffect(() => {
     fetchLatest()
@@ -267,7 +269,7 @@ export function useAlBenchmark(isEn: boolean) {
           setConflictInfo(null)
           setStatus('COMPLETED')
           setResult(res)
-          toast.success(isEn ? 'Loaded cached results' : 'Đã tải kết quả benchmark')
+          toast.success(t('ops:aiops_core.benchmark_loaded_cached'))
           return
         }
 
@@ -287,7 +289,7 @@ export function useAlBenchmark(isEn: boolean) {
               status_url: detail.status_url || API_ENDPOINTS.AIOPS.AL_BENCHMARK_RUN_STATUS(activeId, 0),
               message:
                 detail.message ||
-                (isEn ? 'Another benchmark run is active' : 'Đang có một tiến trình benchmark khác chạy'),
+                t('ops:aiops_core.benchmark_conflict'),
             }
             setConflictInfo(info)
             toast.warning(info.message)
@@ -297,14 +299,14 @@ export function useAlBenchmark(isEn: boolean) {
         toast.error(
           extractApiErrorMessage(
             err,
-            isEn ? 'Failed to run benchmark' : 'Không thể khởi chạy benchmark'
+            t('ops:aiops_core.benchmark_run_error')
           )
         )
       } finally {
         if (mountedRef.current) setSubmitting(false)
       }
     },
-    [attachToStream, isEn, stopLiveListeners, toast]
+    [attachToStream, stopLiveListeners, t, toast]
   )
 
   return {

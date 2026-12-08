@@ -1,4 +1,5 @@
-import React, { useState, useEffect } from 'react'
+import React, { useState, useEffect, useMemo } from 'react'
+import { useTranslation } from 'react-i18next'
 import { ModalPortal } from '@/components/common/ModalPortal'
 import CustomSelect, { type OptionItem } from '@/components/common/CustomSelect'
 import {
@@ -21,22 +22,6 @@ interface ApproveAndCreateSignTypeModalProps {
   isSubmitting?: boolean
 }
 
-const SHAPE_OPTIONS: OptionItem[] = [
-  { value: 'Circle', label: 'Hình tròn' },
-  { value: 'Triangle', label: 'Hình tam giác đều' },
-  { value: 'Rectangle', label: 'Hình chữ nhật hoặc vuông' },
-  { value: 'Octagon', label: 'Hình bát giác' },
-  { value: 'Diamond', label: 'Hình thoi' },
-]
-
-const COLOR_OPTIONS: OptionItem[] = [
-  { value: 'Red-White', label: 'Đỏ - Trắng' },
-  { value: 'Blue-White', label: 'Xanh dương - Trắng' },
-  { value: 'Yellow-Black', label: 'Vàng - Đen' },
-  { value: 'Green-White', label: 'Xanh lá - Trắng' },
-  { value: 'Black-White', label: 'Đen - Trắng' },
-]
-
 export const ApproveAndCreateSignTypeModal: React.FC<ApproveAndCreateSignTypeModalProps> = ({
   isOpen,
   report,
@@ -45,6 +30,29 @@ export const ApproveAndCreateSignTypeModal: React.FC<ApproveAndCreateSignTypeMod
   onSubmit,
   isSubmitting = false,
 }) => {
+  const { t, i18n } = useTranslation('ops')
+
+  const shapeOptions: OptionItem[] = useMemo(
+    () => [
+      { value: 'Circle', label: t('ops:catalog_comp.shape_circle') },
+      { value: 'Triangle', label: t('ops:catalog_comp.shape_triangle_equilateral') },
+      { value: 'Rectangle', label: t('ops:catalog_comp.shape_rectangle_square') },
+      { value: 'Octagon', label: t('ops:catalog_comp.shape_octagon') },
+      { value: 'Diamond', label: t('ops:catalog_comp.shape_diamond') },
+    ],
+    [t]
+  )
+
+  const colorOptions: OptionItem[] = useMemo(
+    () => [
+      { value: 'Red-White', label: t('ops:catalog_comp.color_red_white') },
+      { value: 'Blue-White', label: t('ops:catalog_comp.color_blue_white') },
+      { value: 'Yellow-Black', label: t('ops:catalog_comp.color_yellow_black') },
+      { value: 'Green-White', label: t('ops:catalog_comp.color_green_white') },
+      { value: 'Black-White', label: t('ops:catalog_comp.color_black_white') },
+    ],
+    [t]
+  )
   const [signCode, setSignCode] = useState('')
   const [nameVi, setNameVi] = useState('')
   const [nameEn, setNameEn] = useState('')
@@ -64,8 +72,8 @@ export const ApproveAndCreateSignTypeModal: React.FC<ApproveAndCreateSignTypeMod
       setNameEn('')
       setDescription(
         report.reporterNote
-          ? `Biển báo giao thông theo phản ánh thực địa: ${report.reporterNote}. Chuẩn quy chuẩn kỹ thuật QCVN 41:2019/BGTVT.`
-          : 'Quy chuẩn kỹ thuật theo QCVN 41:2019/BGTVT.'
+          ? t('ops:catalog_comp.default_desc_with_note', { note: report.reporterNote })
+          : t('ops:catalog_comp.default_desc_no_note')
       )
 
       const rawShape = report.suggestedShape || (report as any).shape || (report as any).suggested_shape
@@ -100,19 +108,21 @@ export const ApproveAndCreateSignTypeModal: React.FC<ApproveAndCreateSignTypeMod
 
       setAiLabelPrompt(
         report.clipPrompt ||
-          `Road traffic sign with shape ${report.suggestedShape || 'circle'}, color scheme ${report.suggestedColorScheme || 'red and white'}, text and pictogram representing ${report.tempLabel}.`
+          t('ops:catalog_comp.default_ai_prompt', {
+            shape: report.suggestedShape || 'circle',
+            color: report.suggestedColorScheme || 'red and white',
+            label: report.tempLabel,
+          })
       )
-      setStaffNotes(
-        `Phê duyệt loại biển mới từ báo cáo #${report.id}. Ban hành phiên bản Catalog mới và giải phóng candidate về hàng đợi thẩm định.`
-      )
+      setStaffNotes(t('ops:catalog_comp.default_staff_notes_approve', { id: report.id }))
     }
-  }, [report, categories])
+  }, [report, categories, t])
 
   if (!isOpen || !report) return null
 
   const categoryOptions: OptionItem[] = categories.map((cat) => ({
     value: String(cat.id),
-    label: `${cat.nameVi} (${cat.code})`,
+    label: `${i18n.language?.startsWith('en') ? cat.nameEn || cat.nameVi : cat.nameVi} (${cat.code})`,
   }))
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -160,14 +170,14 @@ export const ApproveAndCreateSignTypeModal: React.FC<ApproveAndCreateSignTypeMod
               <div>
                 <div className="flex items-center gap-2">
                   <span className="text-xs font-mono font-bold px-2 py-0.5 rounded bg-gray-100 dark:bg-white/10 text-gray-800 dark:text-gray-200 border border-gray-200 dark:border-white/10">
-                    Báo cáo #{report.id}
+                    {t('ops:catalog_comp.report_badge', { id: report.id })}
                   </span>
                   <span className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
-                    Quyền Admin
+                    {t('ops:catalog_comp.admin_role_badge')}
                   </span>
                 </div>
                 <h3 className="text-base sm:text-lg font-bold text-gray-900 dark:text-white mt-0.5">
-                  Phê duyệt &amp; Ban hành Loại Biển mới vào Catalog
+                  {t('ops:catalog_comp.approve_create_modal_title')}
                 </h3>
               </div>
             </div>
@@ -195,7 +205,9 @@ export const ApproveAndCreateSignTypeModal: React.FC<ApproveAndCreateSignTypeMod
                   />
                 </div>
                 <div className="min-w-0">
-                  <span className="text-[10px] font-mono text-gray-500 uppercase block">Bằng chứng hiện trường</span>
+                  <span className="text-[10px] font-mono text-gray-500 uppercase block">
+                    {t('ops:catalog_comp.field_evidence_label')}
+                  </span>
                   <span className="font-bold text-gray-900 dark:text-white truncate block text-xs">
                     {report.tempLabel}
                   </span>
@@ -205,7 +217,7 @@ export const ApproveAndCreateSignTypeModal: React.FC<ApproveAndCreateSignTypeMod
                 </div>
               </div>
               <div className="text-[11px] text-gray-600 dark:text-gray-300 sm:border-l sm:border-gray-200 sm:dark:border-white/10 sm:pl-4">
-                Thao tác này sẽ tự động: <strong>1.</strong> Tạo mới TrafficSignType; <strong>2.</strong> Xuất bản Catalog Version mới; <strong>3.</strong> Giải phóng candidate về hàng đợi thẩm định; <strong>4.</strong> Đồng bộ danh mục client.
+                {t('ops:catalog_comp.approve_create_workflow_hint')}
               </div>
             </div>
 
@@ -213,41 +225,41 @@ export const ApproveAndCreateSignTypeModal: React.FC<ApproveAndCreateSignTypeMod
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div>
                 <label className="block text-gray-700 dark:text-gray-300 font-semibold mb-1">
-                  Mã hiệu biển chuẩn <span className="text-red-500">*</span>
+                  {t('ops:catalog_comp.sign_code_label')} <span className="text-red-500">*</span>
                 </label>
                 <input
                   type="text"
                   required
                   value={signCode}
                   onChange={(e) => setSignCode(e.target.value.toUpperCase())}
-                  placeholder="VD: P.124d, W.205b, T.xxx"
+                  placeholder={t('ops:catalog_comp.sign_code_placeholder')}
                   className="w-full px-3 py-2 bg-gray-50 dark:bg-black/40 border border-gray-200 dark:border-white/10 rounded-xl focus:outline-none focus:ring-1 focus:ring-[#007b8b] font-mono font-bold text-gray-900 dark:text-white"
                 />
               </div>
 
               <div>
                 <label className="block text-gray-700 dark:text-gray-300 font-semibold mb-1">
-                  Tên biển Tiếng Việt <span className="text-red-500">*</span>
+                  {t('ops:catalog_comp.name_vi_label')} <span className="text-red-500">*</span>
                 </label>
                 <input
                   type="text"
                   required
                   value={nameVi}
                   onChange={(e) => setNameVi(e.target.value)}
-                  placeholder="VD: Cấm xe buýt và taxi..."
+                  placeholder={t('ops:catalog_comp.name_vi_placeholder')}
                   className="w-full px-3 py-2 bg-gray-50 dark:bg-black/40 border border-gray-200 dark:border-white/10 rounded-xl focus:outline-none focus:ring-1 focus:ring-[#007b8b] text-gray-900 dark:text-white"
                 />
               </div>
 
               <div>
                 <label className="block text-gray-700 dark:text-gray-300 font-semibold mb-1">
-                  Tên biển Tiếng Anh
+                  {t('ops:catalog_comp.name_en_label')}
                 </label>
                 <input
                   type="text"
                   value={nameEn}
                   onChange={(e) => setNameEn(e.target.value)}
-                  placeholder="VD: No buses and taxis..."
+                  placeholder={t('ops:catalog_comp.name_en_placeholder')}
                   className="w-full px-3 py-2 bg-gray-50 dark:bg-black/40 border border-gray-200 dark:border-white/10 rounded-xl focus:outline-none focus:ring-1 focus:ring-[#007b8b] text-gray-900 dark:text-white"
                 />
               </div>
@@ -257,10 +269,10 @@ export const ApproveAndCreateSignTypeModal: React.FC<ApproveAndCreateSignTypeMod
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div>
                 <label className="block text-gray-700 dark:text-gray-300 font-semibold mb-1">
-                  Nhóm biển <span className="text-red-500">*</span>
+                  {t('ops:catalog_comp.category_label')} <span className="text-red-500">*</span>
                 </label>
                 <CustomSelect
-                  options={categoryOptions.length > 0 ? categoryOptions : [{ value: '1', label: 'Biển báo cấm' }]}
+                  options={categoryOptions.length > 0 ? categoryOptions : [{ value: '1', label: t('ops:catalog_comp.cat_prohibitory') }]}
                   value={selectedCategoryId}
                   onChange={setSelectedCategoryId}
                   size="sm"
@@ -270,10 +282,10 @@ export const ApproveAndCreateSignTypeModal: React.FC<ApproveAndCreateSignTypeMod
 
               <div>
                 <label className="block text-gray-700 dark:text-gray-300 font-semibold mb-1">
-                  Hình dạng biển
+                  {t('ops:catalog_comp.shape_label')}
                 </label>
                 <CustomSelect
-                  options={SHAPE_OPTIONS}
+                  options={shapeOptions}
                   value={shape}
                   onChange={setShape}
                   size="sm"
@@ -283,10 +295,10 @@ export const ApproveAndCreateSignTypeModal: React.FC<ApproveAndCreateSignTypeMod
 
               <div>
                 <label className="block text-gray-700 dark:text-gray-300 font-semibold mb-1">
-                  Hệ màu sắc
+                  {t('ops:catalog_comp.color_scheme_label')}
                 </label>
                 <CustomSelect
-                  options={COLOR_OPTIONS}
+                  options={colorOptions}
                   value={colorScheme}
                   onChange={setColorScheme}
                   size="sm"
@@ -298,13 +310,13 @@ export const ApproveAndCreateSignTypeModal: React.FC<ApproveAndCreateSignTypeMod
             {/* Technical Description */}
             <div>
               <label className="block text-gray-700 dark:text-gray-300 font-semibold mb-1">
-                Mô tả quy chuẩn kỹ thuật
+                {t('ops:catalog_comp.tech_desc_label')}
               </label>
               <textarea
                 rows={2}
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
-                placeholder="Mô tả ý nghĩa, căn cứ pháp lý và hiệu lực của biển báo..."
+                placeholder={t('ops:catalog_comp.tech_desc_placeholder')}
                 className="w-full px-3 py-2 bg-gray-50 dark:bg-black/40 border border-gray-200 dark:border-white/10 rounded-xl focus:outline-none focus:ring-1 focus:ring-[#007b8b] text-gray-900 dark:text-white"
               />
             </div>
@@ -314,15 +326,17 @@ export const ApproveAndCreateSignTypeModal: React.FC<ApproveAndCreateSignTypeMod
               <div className="flex items-center justify-between mb-1">
                 <label className="text-gray-700 dark:text-gray-300 font-semibold flex items-center gap-1.5">
                   <Sparkle size={14} className="text-[#007b8b] dark:text-[#00c4de]" />
-                  <span>AI CLIP Vision Detection Prompt</span>
+                  <span>{t('ops:catalog_comp.ai_prompt_title')}</span>
                 </label>
-                <span className="text-[10px] text-gray-400 font-mono">Dùng để huấn luyện / sync embeddings nhận diện tự động</span>
+                <span className="text-[10px] text-gray-400 font-mono">
+                  {t('ops:catalog_comp.ai_prompt_hint')}
+                </span>
               </div>
               <textarea
                 rows={2}
                 value={aiLabelPrompt}
                 onChange={(e) => setAiLabelPrompt(e.target.value)}
-                placeholder="VD: Round traffic sign with red border, white background, depicting black truck symbol with red diagonal slash..."
+                placeholder={t('ops:catalog_comp.ai_prompt_placeholder')}
                 className="w-full px-3 py-2 bg-gray-50 dark:bg-black/40 border border-gray-200 dark:border-white/10 rounded-xl focus:outline-none focus:ring-1 focus:ring-[#007b8b] font-mono text-[11px] text-gray-900 dark:text-white"
               />
             </div>
@@ -330,13 +344,13 @@ export const ApproveAndCreateSignTypeModal: React.FC<ApproveAndCreateSignTypeMod
             {/* Staff / Admin Audit Notes */}
             <div>
               <label className="block text-gray-700 dark:text-gray-300 font-semibold mb-1">
-                Ghi chú phê duyệt &amp; Quyết định ban hành
+                {t('ops:catalog_comp.staff_notes_label')}
               </label>
               <textarea
                 rows={2}
                 value={staffNotes}
                 onChange={(e) => setStaffNotes(e.target.value)}
-                placeholder="Nhập ghi chú phê duyệt hoặc căn cứ pháp lý..."
+                placeholder={t('ops:catalog_comp.staff_notes_placeholder')}
                 className="w-full px-3 py-2 bg-gray-50 dark:bg-black/40 border border-gray-200 dark:border-white/10 rounded-xl focus:outline-none focus:ring-1 focus:ring-[#007b8b] text-gray-900 dark:text-white"
               />
             </div>
@@ -353,10 +367,10 @@ export const ApproveAndCreateSignTypeModal: React.FC<ApproveAndCreateSignTypeMod
               <label htmlFor="trigger-reprocess-cb" className="text-xs text-gray-800 dark:text-gray-200 cursor-pointer">
                 <span className="font-bold flex items-center gap-1 text-[#007b8b] dark:text-[#00c4de]">
                   <ArrowsClockwise size={14} weight="bold" />
-                  Tự động quét lại các Candidate chưa nhận diện (Historical Candidates Reprocessing)
+                  {t('ops:catalog_comp.reprocess_checkbox_title')}
                 </span>
                 <span className="text-[11px] text-gray-500 dark:text-gray-400 block mt-0.5">
-                  Kích hoạt quy trình reprocess các candidate trước đây có độ tin cậy thấp hoặc chưa xác định đối chiếu với loại biển mới này (ngưỡng tương đồng 70%).
+                  {t('ops:catalog_comp.reprocess_checkbox_desc')}
                 </span>
               </label>
             </div>
@@ -370,7 +384,7 @@ export const ApproveAndCreateSignTypeModal: React.FC<ApproveAndCreateSignTypeMod
               onClick={onClose}
               className="px-4 py-2 rounded-xl border border-gray-200 dark:border-white/10 hover:bg-gray-100 dark:hover:bg-white/10 text-gray-700 dark:text-gray-300 text-xs font-semibold cursor-pointer disabled:opacity-50"
             >
-              Hủy
+              {t('ops:catalog_comp.btn_cancel')}
             </button>
 
             <button
@@ -382,12 +396,16 @@ export const ApproveAndCreateSignTypeModal: React.FC<ApproveAndCreateSignTypeMod
               {isSubmitting ? (
                 <>
                   <CircleNotch size={16} className="animate-spin" />
-                  <span>Đang ban hành Catalog &amp; đồng bộ...</span>
+                  <span>{t('ops:catalog_comp.btn_publishing_catalog')}</span>
                 </>
               ) : (
                 <>
                   <CheckCircle size={16} weight="bold" />
-                  <span>Xác nhận Phê duyệt &amp; Ban hành ({signCode || 'Biển mới'})</span>
+                  <span>
+                    {t('ops:catalog_comp.btn_confirm_approve_publish', {
+                      code: signCode || t('ops:catalog_comp.new_sign_fallback'),
+                    })}
+                  </span>
                 </>
               )}
             </button>

@@ -1,5 +1,7 @@
 import { useState, useEffect, useCallback, useMemo } from 'react'
 import { Link, useParams, useLocation } from 'react-router-dom'
+import { useTranslation } from 'react-i18next'
+import type { TFunction } from 'i18next'
 import {
   ArrowLeft,
   CircleNotch,
@@ -10,18 +12,18 @@ import { useToast } from '@/context/ToastContext'
 import { userService, type BackendUserItem } from '@/api/services/user.service'
 
 const SYSTEM_ROLES = [
-  { code: 'ADMIN', label: 'Admin' },
-  { code: 'STAFF', label: 'Staff' },
-  { code: 'REVIEWER', label: 'Reviewer' },
-  { code: 'SURVEYOR', label: 'Surveyor' },
-  { code: 'DRIVER', label: 'Driver' },
+  { code: 'ADMIN', labelKey: 'ops:mgmt_i18n.role_admin' },
+  { code: 'STAFF', labelKey: 'ops:mgmt_i18n.role_staff' },
+  { code: 'REVIEWER', labelKey: 'ops:mgmt_i18n.role_reviewer' },
+  { code: 'SURVEYOR', labelKey: 'ops:mgmt_i18n.role_surveyor' },
+  { code: 'DRIVER', labelKey: 'ops:mgmt_i18n.role_driver' },
 ] as const
 
-function formatFullDateTime(dateStr?: string | null): string {
+function formatFullDateTime(dateStr: string | null | undefined, locale: string): string {
   if (!dateStr) return '—'
   const d = new Date(dateStr)
   if (isNaN(d.getTime())) return dateStr
-  return d.toLocaleString('vi-VN', {
+  return d.toLocaleString(locale, {
     day: '2-digit',
     month: '2-digit',
     year: 'numeric',
@@ -30,25 +32,25 @@ function formatFullDateTime(dateStr?: string | null): string {
   })
 }
 
-function getStatusMeta(status: string) {
+function getStatusMeta(status: string, t: TFunction) {
   switch (status?.toUpperCase()) {
     case 'ACTIVE':
       return {
-        label: 'Hoạt động',
+        label: t('ops:mgmt_i18n.user_status_active'),
         badgeClass:
           'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/20',
         dotClass: 'bg-emerald-500',
       }
     case 'SUSPENDED':
       return {
-        label: 'Tạm khóa',
+        label: t('ops:mgmt_i18n.user_status_suspended'),
         badgeClass:
           'bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/20',
         dotClass: 'bg-amber-500',
       }
     case 'BANNED':
       return {
-        label: 'Đã khóa',
+        label: t('ops:mgmt_i18n.user_status_banned'),
         badgeClass:
           'bg-red-500/10 text-red-700 dark:text-red-400 border-red-500/20',
         dotClass: 'bg-red-500',
@@ -100,6 +102,8 @@ function UserAvatar({ url, name }: { url?: string | null; name?: string }) {
 export default function UserDetailPage() {
   const { id } = useParams<{ id: string }>()
   const location = useLocation()
+  const { t, i18n } = useTranslation('ops')
+  const locale = i18n.language?.startsWith('en') ? 'en-US' : 'vi-VN'
   const toast = useToast()
 
   const locationState = location.state as { user?: BackendUserItem; backTo?: string } | null
@@ -130,7 +134,7 @@ export default function UserDetailPage() {
 
   const fetchUser = useCallback(async () => {
     if (!id) {
-      setLoadError('Không tìm thấy mã người dùng')
+      setLoadError(t('ops:mgmt_i18n.user_id_missing'))
       setIsLoading(false)
       return
     }
@@ -142,14 +146,14 @@ export default function UserDetailPage() {
       syncFormState(data)
     } catch (err: any) {
       if (!user) {
-        setLoadError(err?.message || 'Không thể tải thông tin người dùng')
+        setLoadError(err?.message || t('ops:mgmt_i18n.user_load_error'))
       } else {
-        toast.error(err?.message || 'Không thể làm mới thông tin người dùng')
+        toast.error(err?.message || t('ops:mgmt_i18n.user_refresh_error'))
       }
     } finally {
       setIsLoading(false)
     }
-  }, [id, syncFormState, toast, user])
+  }, [id, syncFormState, t, toast, user])
 
   useEffect(() => {
     fetchUser()
@@ -176,7 +180,7 @@ export default function UserDetailPage() {
   const handleSave = async () => {
     if (!user) return
     if (selectedRoles.length === 0) {
-      toast.warning('Người dùng phải có ít nhất 1 vai trò')
+      toast.warning(t('ops:mgmt_i18n.user_min_one_role'))
       return
     }
 
@@ -198,16 +202,16 @@ export default function UserDetailPage() {
       if (selectedStatus !== user.status) {
         await userService.updateStatus(user.id, {
           status: selectedStatus,
-          reason: statusReason.trim() || 'Admin cập nhật trạng thái từ Ops Portal',
+          reason: statusReason.trim() || t('ops:mgmt_i18n.user_status_default_reason'),
         })
       }
 
       const refreshed = await userService.getUserById(user.id)
       setUser(refreshed)
       syncFormState(refreshed)
-      toast.success('Đã lưu thay đổi thành công')
+      toast.success(t('ops:mgmt_i18n.changes_saved_success'))
     } catch (err: any) {
-      toast.error(err?.message || 'Không thể cập nhật thông tin người dùng')
+      toast.error(err?.message || t('ops:mgmt_i18n.user_update_error'))
     } finally {
       setIsSaving(false)
     }
@@ -216,10 +220,10 @@ export default function UserDetailPage() {
   const handleCopyId = () => {
     if (!user?.id) return
     navigator.clipboard.writeText(user.id)
-    toast.success('Đã sao chép mã người dùng')
+    toast.success(t('ops:mgmt_i18n.user_id_copied'))
   }
 
-  const statusMeta = getStatusMeta(user?.status || 'ACTIVE')
+  const statusMeta = getStatusMeta(user?.status || 'ACTIVE', t)
 
   return (
     <div className="p-6 sm:p-8 max-w-7xl mx-auto space-y-6 w-full text-left">
@@ -230,7 +234,7 @@ export default function UserDetailPage() {
           className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border border-[#E8E4E3] dark:border-white/10 bg-white dark:bg-[#0A171C] hover:bg-gray-50 dark:hover:bg-white/5 text-xs font-semibold text-gray-700 dark:text-gray-200 transition-colors shadow-2xs"
         >
           <ArrowLeft size={15} weight="bold" />
-          <span>Quay lại danh sách</span>
+          <span>{t('ops:mgmt_i18n.back_to_list')}</span>
         </Link>
 
         {user && (
@@ -239,7 +243,7 @@ export default function UserDetailPage() {
             disabled={isLoading}
             onClick={fetchUser}
             className="h-9 w-9 flex items-center justify-center rounded-xl border border-[#E8E4E3] dark:border-white/10 bg-white dark:bg-[#0A171C] hover:bg-gray-50 dark:hover:bg-white/5 text-gray-700 dark:text-gray-200 transition-colors cursor-pointer disabled:opacity-50"
-            title="Làm mới"
+            title={t('ops:mgmt_i18n.refresh')}
           >
             <ArrowsClockwise size={16} weight="bold" className={isLoading ? 'animate-spin' : ''} />
           </button>
@@ -249,16 +253,16 @@ export default function UserDetailPage() {
       {isLoading && !user ? (
         <div className="py-16 px-6 text-center space-y-3 rounded-2xl border border-[#E8E4E3] dark:border-white/10 bg-white dark:bg-[#0A171C] shadow-xs">
           <CircleNotch size={28} className="animate-spin text-[#007b8b] dark:text-[#00c4de] mx-auto" />
-          <p className="text-xs text-neutral-500 font-medium">Đang tải thông tin người dùng...</p>
+          <p className="text-xs text-neutral-500 font-medium">{t('ops:mgmt_i18n.loading_user_details')}</p>
         </div>
       ) : loadError || !user ? (
         <div className="py-12 px-6 text-center space-y-3 rounded-2xl border bg-red-50 dark:bg-red-500/10 border-red-200 dark:border-red-500/30 text-gray-900 dark:text-white">
           <div className="w-12 h-12 rounded-full bg-red-100 dark:bg-red-500/20 flex items-center justify-center mx-auto text-red-600 dark:text-red-400">
             <WarningCircle size={28} weight="bold" />
           </div>
-          <h3 className="text-base font-bold">Không tìm thấy người dùng</h3>
+          <h3 className="text-base font-bold">{t('ops:mgmt_i18n.user_not_found')}</h3>
           <p className="text-xs text-gray-600 dark:text-gray-400 max-w-md mx-auto">
-            {loadError || 'Tài khoản không tồn tại hoặc đã bị xóa'}
+            {loadError || t('ops:mgmt_i18n.user_not_found_desc')}
           </p>
           <button
             type="button"
@@ -266,7 +270,7 @@ export default function UserDetailPage() {
             className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold bg-[#007b8b] text-white hover:bg-[#00606d] transition-colors cursor-pointer"
           >
             <ArrowsClockwise size={14} weight="bold" />
-            <span>Thử lại</span>
+            <span>{t('ops:mgmt_i18n.retry')}</span>
           </button>
         </div>
       ) : (
@@ -277,7 +281,7 @@ export default function UserDetailPage() {
             <div className="min-w-0 space-y-1">
               <div className="flex flex-wrap items-center gap-2.5">
                 <h1 className="text-lg sm:text-xl font-bold text-gray-900 dark:text-white truncate">
-                  {user.full_name || 'Chưa đặt tên'}
+                  {user.full_name || t('ops:mgmt_i18n.unnamed_user')}
                 </h1>
                 <span
                   className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold border ${statusMeta.badgeClass}`}
@@ -297,34 +301,34 @@ export default function UserDetailPage() {
             <div className="lg:col-span-5 rounded-2xl border border-[#E8E4E3] dark:border-white/10 bg-white dark:bg-[#0A171C] shadow-xs overflow-hidden">
               <div className="px-5 sm:px-6 py-4 border-b border-gray-100 dark:border-white/10">
                 <h2 className="text-sm font-bold text-gray-900 dark:text-white">
-                  Thông tin tài khoản
+                  {t('ops:mgmt_i18n.account_info_title')}
                 </h2>
               </div>
 
               <dl className="divide-y divide-gray-100 dark:divide-white/5 text-xs px-5 sm:px-6">
                 <div className="py-3.5 flex items-center justify-between gap-4">
-                  <dt className="text-gray-500 dark:text-gray-400 shrink-0">Họ và tên</dt>
+                  <dt className="text-gray-500 dark:text-gray-400 shrink-0">{t('ops:mgmt_i18n.full_name')}</dt>
                   <dd className="font-medium text-gray-900 dark:text-gray-100 text-right truncate">
-                    {user.full_name || 'Chưa đặt tên'}
+                    {user.full_name || t('ops:mgmt_i18n.unnamed_user')}
                   </dd>
                 </div>
 
                 <div className="py-3.5 flex items-center justify-between gap-4">
-                  <dt className="text-gray-500 dark:text-gray-400 shrink-0">Email</dt>
+                  <dt className="text-gray-500 dark:text-gray-400 shrink-0">{t('ops:mgmt_i18n.email')}</dt>
                   <dd className="font-mono text-gray-900 dark:text-gray-100 text-right truncate">
                     {user.email}
                   </dd>
                 </div>
 
                 <div className="py-3.5 flex items-center justify-between gap-4">
-                  <dt className="text-gray-500 dark:text-gray-400 shrink-0">Số điện thoại</dt>
+                  <dt className="text-gray-500 dark:text-gray-400 shrink-0">{t('ops:mgmt_i18n.phone_number')}</dt>
                   <dd className="font-mono text-gray-900 dark:text-gray-100 text-right">
                     {user.phone || '—'}
                   </dd>
                 </div>
 
                 <div className="py-3.5 flex items-start justify-between gap-4">
-                  <dt className="text-gray-500 dark:text-gray-400 shrink-0 pt-0.5">Mã người dùng</dt>
+                  <dt className="text-gray-500 dark:text-gray-400 shrink-0 pt-0.5">{t('ops:mgmt_i18n.user_id_label')}</dt>
                   <dd className="text-right">
                     <button
                       type="button"
@@ -337,17 +341,17 @@ export default function UserDetailPage() {
                 </div>
 
                 <div className="py-3.5 flex items-center justify-between gap-4">
-                  <dt className="text-gray-500 dark:text-gray-400 shrink-0">Ngày tham gia</dt>
+                  <dt className="text-gray-500 dark:text-gray-400 shrink-0">{t('ops:mgmt_i18n.joined_date')}</dt>
                   <dd className="font-mono text-gray-900 dark:text-gray-100 text-right">
-                    {formatFullDateTime(user.created_at)}
+                    {formatFullDateTime(user.created_at, locale)}
                   </dd>
                 </div>
 
                 {user.updated_at && (
                   <div className="py-3.5 flex items-center justify-between gap-4">
-                    <dt className="text-gray-500 dark:text-gray-400 shrink-0">Cập nhật lần cuối</dt>
+                    <dt className="text-gray-500 dark:text-gray-400 shrink-0">{t('ops:mgmt_i18n.last_updated')}</dt>
                     <dd className="font-mono text-gray-900 dark:text-gray-100 text-right">
-                      {formatFullDateTime(user.updated_at)}
+                      {formatFullDateTime(user.updated_at, locale)}
                     </dd>
                   </div>
                 )}
@@ -358,7 +362,7 @@ export default function UserDetailPage() {
             <div className="lg:col-span-7 rounded-2xl border border-[#E8E4E3] dark:border-white/10 bg-white dark:bg-[#0A171C] shadow-xs overflow-hidden">
               <div className="px-5 sm:px-6 py-4 border-b border-gray-100 dark:border-white/10">
                 <h2 className="text-sm font-bold text-gray-900 dark:text-white">
-                  Vai trò và trạng thái
+                  {t('ops:mgmt_i18n.roles_and_status_title')}
                 </h2>
               </div>
 
@@ -366,7 +370,7 @@ export default function UserDetailPage() {
                 {/* Roles */}
                 <div className="space-y-2.5">
                   <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300">
-                    Vai trò
+                    {t('ops:mgmt_i18n.roles_label')}
                   </label>
                   <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2">
                     {SYSTEM_ROLES.map((r) => {
@@ -382,7 +386,7 @@ export default function UserDetailPage() {
                               : 'bg-white dark:bg-white/[0.02] border-gray-200 dark:border-white/10 text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-white/5'
                           }`}
                         >
-                          {r.label}
+                          {t(r.labelKey)}
                         </button>
                       )
                     })}
@@ -392,7 +396,7 @@ export default function UserDetailPage() {
                 {/* Status */}
                 <div className="space-y-2.5">
                   <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300">
-                    Trạng thái tài khoản
+                    {t('ops:mgmt_i18n.account_status_label')}
                   </label>
                   <div className="grid grid-cols-3 gap-2">
                     <button
@@ -404,7 +408,7 @@ export default function UserDetailPage() {
                           : 'bg-white dark:bg-white/[0.02] border-gray-200 dark:border-white/10 text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-white/5'
                       }`}
                     >
-                      Hoạt động
+                      {t('ops:mgmt_i18n.user_status_active')}
                     </button>
                     <button
                       type="button"
@@ -415,7 +419,7 @@ export default function UserDetailPage() {
                           : 'bg-white dark:bg-white/[0.02] border-gray-200 dark:border-white/10 text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-white/5'
                       }`}
                     >
-                      Tạm khóa
+                      {t('ops:mgmt_i18n.user_status_suspended')}
                     </button>
                     <button
                       type="button"
@@ -426,7 +430,7 @@ export default function UserDetailPage() {
                           : 'bg-white dark:bg-white/[0.02] border-gray-200 dark:border-white/10 text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-white/5'
                       }`}
                     >
-                      Khóa tài khoản
+                      {t('ops:mgmt_i18n.ban_account_btn')}
                     </button>
                   </div>
 
@@ -434,13 +438,13 @@ export default function UserDetailPage() {
                     (selectedStatus === 'SUSPENDED' || selectedStatus === 'BANNED') && (
                       <div className="space-y-1.5 pt-2">
                         <label className="block text-xs font-medium text-gray-600 dark:text-gray-400">
-                          Lý do thay đổi trạng thái
+                          {t('ops:mgmt_i18n.status_change_reason_label')}
                         </label>
                         <input
                           type="text"
                           value={statusReason}
                           onChange={(e) => setStatusReason(e.target.value)}
-                          placeholder="Nhập lý do..."
+                          placeholder={t('ops:mgmt_i18n.enter_reason_placeholder')}
                           className="w-full px-3.5 py-2 rounded-xl border border-gray-200 dark:border-white/15 bg-white dark:bg-white/5 text-xs text-gray-900 dark:text-white placeholder-gray-400 focus:outline-hidden focus:ring-2 focus:ring-[#007b8b]/30 focus:border-[#007b8b]"
                         />
                       </div>
@@ -455,7 +459,7 @@ export default function UserDetailPage() {
                     onClick={() => syncFormState(user)}
                     className="px-4 py-2 rounded-xl border border-gray-200 dark:border-white/15 text-xs font-semibold text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-white/5 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                   >
-                    Hoàn tác
+                    {t('ops:mgmt_i18n.revert')}
                   </button>
                   <button
                     type="button"
@@ -464,7 +468,7 @@ export default function UserDetailPage() {
                     className="inline-flex items-center gap-2 px-5 py-2 rounded-xl bg-[#007b8b] hover:bg-[#00606d] text-white text-xs font-semibold shadow-xs transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                   >
                     {isSaving && <CircleNotch size={14} className="animate-spin" />}
-                    <span>{isSaving ? 'Đang lưu...' : 'Lưu thay đổi'}</span>
+                    <span>{isSaving ? t('ops:mgmt_i18n.saving') : t('ops:mgmt_i18n.save_changes')}</span>
                   </button>
                 </div>
               </div>
@@ -475,7 +479,7 @@ export default function UserDetailPage() {
             <div className="rounded-2xl border border-[#E8E4E3] dark:border-white/10 bg-white dark:bg-[#0A171C] shadow-xs overflow-hidden">
               <div className="px-5 sm:px-6 py-4 border-b border-gray-100 dark:border-white/10">
                 <h2 className="text-sm font-bold text-gray-900 dark:text-white">
-                  Chỉ số uy tín và hoạt động
+                  {t('ops:mgmt_i18n.reliability_activity_metrics')}
                 </h2>
               </div>
 
@@ -487,15 +491,17 @@ export default function UserDetailPage() {
                 {user.statistics.reviews && (
                   <div className="space-y-2.5">
                     <div className="flex items-center justify-between text-xs font-semibold text-gray-800 dark:text-gray-200">
-                      <span>Reviewer</span>
+                      <span>{t('ops:mgmt_i18n.role_reviewer')}</span>
                       <span className="font-mono text-gray-500 dark:text-gray-400">
-                        {user.statistics.reviews.total || 0} lượt duyệt
+                        {t('ops:mgmt_i18n.reviews_count_label', {
+                          count: user.statistics.reviews.total || 0,
+                        })}
                       </span>
                     </div>
 
                     <dl className="rounded-xl border border-gray-200/80 dark:border-white/10 bg-gray-50/50 dark:bg-white/[0.02] divide-y divide-gray-200/60 dark:divide-white/5 text-xs px-4">
                       <div className="py-3 flex items-center justify-between gap-4">
-                        <dt className="text-gray-500 dark:text-gray-400">Độ tin cậy</dt>
+                        <dt className="text-gray-500 dark:text-gray-400">{t('ops:mgmt_i18n.reliability_score')}</dt>
                         <dd
                           className={`font-mono font-bold ${
                             Number(user.statistics.reviews.reliabilityScore || 0) < 60
@@ -510,14 +516,14 @@ export default function UserDetailPage() {
                       </div>
 
                       <div className="py-3 flex items-center justify-between gap-4">
-                        <dt className="text-gray-500 dark:text-gray-400">Tỷ lệ chính xác</dt>
+                        <dt className="text-gray-500 dark:text-gray-400">{t('ops:mgmt_i18n.accuracy_rate')}</dt>
                         <dd className="font-mono font-bold text-gray-900 dark:text-gray-100">
                           {user.statistics.reviews.accuracyRate ?? '—'}%
                         </dd>
                       </div>
 
                       <div className="py-3 flex items-center justify-between gap-4">
-                        <dt className="text-gray-500 dark:text-gray-400">Lỗi liên tiếp</dt>
+                        <dt className="text-gray-500 dark:text-gray-400">{t('ops:mgmt_i18n.consecutive_errors')}</dt>
                         <dd
                           className={`font-mono font-bold ${
                             Number(user.statistics.reviews.consecutiveErrors || 0) > 0
@@ -530,7 +536,7 @@ export default function UserDetailPage() {
                       </div>
 
                       <div className="py-3 flex items-center justify-between gap-4">
-                        <dt className="text-gray-500 dark:text-gray-400">Gắn cờ vi phạm</dt>
+                        <dt className="text-gray-500 dark:text-gray-400">{t('ops:mgmt_i18n.flagged_count')}</dt>
                         <dd
                           className={`font-mono font-bold ${
                             Number(user.statistics.reviews.flagged || 0) > 0
@@ -548,15 +554,17 @@ export default function UserDetailPage() {
                 {user.statistics.surveys && (
                   <div className="space-y-2.5">
                     <div className="flex items-center justify-between text-xs font-semibold text-gray-800 dark:text-gray-200">
-                      <span>Surveyor</span>
+                      <span>{t('ops:mgmt_i18n.role_surveyor')}</span>
                       <span className="font-mono text-gray-500 dark:text-gray-400">
-                        {user.statistics.surveys.total || 0} lượt khảo sát
+                        {t('ops:mgmt_i18n.surveys_count_label', {
+                          count: user.statistics.surveys.total || 0,
+                        })}
                       </span>
                     </div>
 
                     <dl className="rounded-xl border border-gray-200/80 dark:border-white/10 bg-gray-50/50 dark:bg-white/[0.02] divide-y divide-gray-200/60 dark:divide-white/5 text-xs px-4">
                       <div className="py-3 flex items-center justify-between gap-4">
-                        <dt className="text-gray-500 dark:text-gray-400">Tỷ lệ chấp thuận</dt>
+                        <dt className="text-gray-500 dark:text-gray-400">{t('ops:mgmt_i18n.acceptance_rate')}</dt>
                         <dd
                           className={`font-mono font-bold ${
                             Number(user.statistics.surveys.acceptanceRate || 0) < 60
@@ -571,14 +579,14 @@ export default function UserDetailPage() {
                       </div>
 
                       <div className="py-3 flex items-center justify-between gap-4">
-                        <dt className="text-gray-500 dark:text-gray-400">Khảo sát hợp lệ</dt>
+                        <dt className="text-gray-500 dark:text-gray-400">{t('ops:mgmt_i18n.accepted_surveys_label')}</dt>
                         <dd className="font-mono font-bold text-emerald-600 dark:text-emerald-400">
                           {user.statistics.surveys.accepted ?? 0}
                         </dd>
                       </div>
 
                       <div className="py-3 flex items-center justify-between gap-4">
-                        <dt className="text-gray-500 dark:text-gray-400">Bị từ chối</dt>
+                        <dt className="text-gray-500 dark:text-gray-400">{t('ops:mgmt_i18n.rejected_surveys_label')}</dt>
                         <dd
                           className={`font-mono font-bold ${
                             Number(user.statistics.surveys.rejected || 0) > 0
@@ -591,7 +599,7 @@ export default function UserDetailPage() {
                       </div>
 
                       <div className="py-3 flex items-center justify-between gap-4">
-                        <dt className="text-gray-500 dark:text-gray-400">Biển đã lên bản đồ</dt>
+                        <dt className="text-gray-500 dark:text-gray-400">{t('ops:mgmt_i18n.verified_signs_on_map')}</dt>
                         <dd className="font-mono font-bold text-[#007b8b] dark:text-[#00c4de]">
                           {user.statistics.surveys.candidatesVerified ?? 0}
                         </dd>

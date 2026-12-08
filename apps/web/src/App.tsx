@@ -19,7 +19,6 @@ const ProductMap = lazy(() => import('@/features/product/ProductMapPage'))
 const ProductApp = lazy(() => import('@/features/product/ProductAppPage'))
 const Login = lazy(() => import('@/features/auth/LoginPage'))
 const Signup = lazy(() => import('@/features/auth/SignupPage'))
-const Docs = lazy(() => import('@/features/docs/DocsPage'))
 const AboutPage = lazy(() => import('@/features/about/AboutPage'))
 const SurveyStudioPage = lazy(() => import('@/features/survey/SurveyStudioPage'))
 const SurveyHistoryPage = lazy(() => import('@/features/survey/SurveyHistoryPage'))
@@ -170,7 +169,6 @@ function AppLayout() {
             <Route path="/" element={<Home />} />
             <Route path="/product/map" element={<ProductMap />} />
             <Route path="/product/app" element={<ProductApp />} />
-            <Route path="/docs" element={<Docs />} />
             <Route path="/catalog" element={<CatalogPage />} />
             <Route path="/catalog/:id" element={<CatalogSignDetailPage />} />
             <Route path="/about" element={<AboutPage />} />

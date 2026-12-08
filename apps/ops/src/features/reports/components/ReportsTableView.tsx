@@ -35,7 +35,6 @@ export function ReportsTableView({
   onResetFilter,
 }: ReportsTableViewProps) {
   const { t, i18n } = useTranslation('ops')
-  const isEn = i18n.language?.startsWith('en')
 
   const paginatedReports = reports.slice((currentPage - 1) * pageSize, currentPage * pageSize)
 
@@ -68,7 +67,7 @@ export function ReportsTableView({
             {paginatedReports.length === 0 ? (
               <TableEmptyRow
                 colSpan={isCollapsed ? 9 : 7}
-                isEn={Boolean(isEn)}
+                isEn={Boolean(i18n.language?.startsWith('en'))}
                 hasFilter={hasFilter}
                 onReset={onResetFilter}
               />

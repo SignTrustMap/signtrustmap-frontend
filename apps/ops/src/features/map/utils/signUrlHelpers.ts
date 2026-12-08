@@ -1,4 +1,5 @@
 import type { RouteSign, VerifiedMapSign } from '@shared/types'
+import i18n from '@/i18n'
 
 const S3_BASE = (
   import.meta.env.VITE_STORAGE_URL ||
@@ -130,7 +131,10 @@ export function toRouteSign(sign: VerifiedMapSign): RouteSign {
   const signCode = sign.signType?.signCode ?? ''
   const nameEn = sign.signType?.nameEn ?? ''
   const nameVi = sign.signType?.nameVi ?? ''
-  const name = nameVi || nameEn || signCode || 'Biển báo giao thông'
+  const name =
+    (i18n.language?.startsWith('en') ? nameEn || nameVi : nameVi || nameEn) ||
+    signCode ||
+    i18n.t('ops:map_svc.traffic_sign_default')
   const repKey = sign.signType?.representativeImageKey?.trim()
   const imageUrl = repKey
     ? (/^https?:\/\//i.test(repKey) ? repKey : resolveImageUrl(repKey, signCode))

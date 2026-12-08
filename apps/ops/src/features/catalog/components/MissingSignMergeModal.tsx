@@ -49,7 +49,6 @@ export function MissingSignMergeModal({
   onSubmit,
 }: MissingSignMergeModalProps) {
   const { t, i18n } = useTranslation('ops')
-  const isEn = i18n.language?.startsWith('en')
 
   const [search, setSearch] = useState('')
   const [debouncedSearch, setDebouncedSearch] = useState('')
@@ -155,7 +154,7 @@ export function MissingSignMergeModal({
 
     const allOption = {
       value: 'all',
-      label: t('catalog.cat_all', isEn ? 'All Categories' : 'Tất cả'),
+      label: t('ops:catalog_comp.cat_all'),
       count: statusScoped.length,
     }
 
@@ -168,7 +167,7 @@ export function MissingSignMergeModal({
         return {
           id: cat.id,
           value: String(cat.id),
-          label: isEn ? cat.nameEn || cat.nameVi : cat.nameVi,
+          label: i18n.language?.startsWith('en') ? cat.nameEn || cat.nameVi : cat.nameVi,
           count: catCount,
         }
       })
@@ -176,7 +175,7 @@ export function MissingSignMergeModal({
       .map(({ value, label, count }) => ({ value, label, count }))
 
     return [allOption, ...catOptions]
-  }, [categories, signTypes, statusFilter, selectedCatId, isEn, t])
+  }, [categories, signTypes, statusFilter, selectedCatId, i18n.language, t])
 
   // Filtered & sorted signs
   const filteredSigns = useMemo(() => {
@@ -207,13 +206,14 @@ export function MissingSignMergeModal({
 
     return [...list].sort((a, b) => {
       if (sortBy === 'name') {
-        const nameA = isEn ? a.nameEn || a.nameVi : a.nameVi || a.nameEn
-        const nameB = isEn ? b.nameEn || b.nameVi : b.nameVi || b.nameEn
+        const isEnglish = i18n.language?.startsWith('en')
+        const nameA = isEnglish ? a.nameEn || a.nameVi : a.nameVi || a.nameEn
+        const nameB = isEnglish ? b.nameEn || b.nameVi : b.nameVi || b.nameEn
         return nameA.localeCompare(nameB)
       }
       return a.signCode.localeCompare(b.signCode, undefined, { numeric: true, sensitivity: 'base' })
     })
-  }, [signTypes, statusFilter, selectedCatId, debouncedSearch, sortBy, isEn])
+  }, [signTypes, statusFilter, selectedCatId, debouncedSearch, sortBy, i18n.language])
 
   const handleSelectSign = (sign: CatalogSignTypeItem) => {
     if (multiSelect) {
@@ -268,10 +268,10 @@ export function MissingSignMergeModal({
           <div className="px-5 py-4 sm:px-6 border-b border-gray-200 dark:border-white/10 flex items-center justify-between shrink-0">
             <div className="flex items-center gap-2.5 flex-wrap min-w-0">
               <h3 className="font-extrabold text-base sm:text-lg text-gray-900 dark:text-white">
-                {isEn ? 'Select Sign Type' : 'Chọn đúng loại biển từ Danh mục'}
+                {t('ops:catalog_comp.merge_modal_title')}
               </h3>
               <span className="text-[11px] font-mono font-bold px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
-                {signTypes.length} {isEn ? 'signs' : 'biển báo'}
+                {t('ops:catalog_comp.signs_count_label', { count: signTypes.length })}
               </span>
             </div>
 
@@ -296,10 +296,7 @@ export function MissingSignMergeModal({
                   type="text"
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
-                  placeholder={t(
-                    'catalog.search_placeholder',
-                    isEn ? 'Search by code or sign name...' : 'Tìm theo mã hiệu hoặc tên biển...'
-                  )}
+                  placeholder={t('ops:catalog_comp.search_sign_placeholder')}
                   className="w-full pl-10 pr-9 py-2 text-xs sm:text-sm font-medium rounded-xl border bg-white dark:bg-black/50 border-gray-300 dark:border-white/15 text-gray-900 dark:text-white placeholder:text-gray-400 dark:placeholder:text-gray-500 outline-none focus:border-[#007b8b] dark:focus:border-[#00c4de] focus:ring-2 focus:ring-[#007b8b]/20 dark:focus:ring-[#00c4de]/20 transition-all"
                 />
                 {search && (
@@ -332,12 +329,12 @@ export function MissingSignMergeModal({
                   onChange={(val) => setStatusFilter(val as 'active' | 'inactive' | 'all')}
                   options={[
                     ...(statusCounts.active > 0 || statusFilter === 'active'
-                      ? [{ value: 'active', label: t('catalog.status_active', isEn ? 'Active' : 'Hoạt động'), count: statusCounts.active }]
+                      ? [{ value: 'active', label: t('ops:catalog_comp.status_active'), count: statusCounts.active }]
                       : []),
                     ...(statusCounts.inactive > 0 || statusFilter === 'inactive'
-                      ? [{ value: 'inactive', label: t('catalog.status_inactive', isEn ? 'Inactive' : 'Không hoạt động'), count: statusCounts.inactive }]
+                      ? [{ value: 'inactive', label: t('ops:catalog_comp.status_inactive'), count: statusCounts.inactive }]
                       : []),
-                    { value: 'all', label: t('catalog.status_all', isEn ? 'All' : 'Tất cả'), count: statusCounts.all },
+                    { value: 'all', label: t('ops:catalog_comp.status_all'), count: statusCounts.all },
                   ]}
                   className="w-full sm:w-40 shrink-0"
                 />
@@ -349,8 +346,8 @@ export function MissingSignMergeModal({
                   value={sortBy}
                   onChange={(val) => setSortBy(val as 'code' | 'name')}
                   options={[
-                    { value: 'code', label: t('catalog.sort_code', isEn ? 'Sign code' : 'Mã biển') },
-                    { value: 'name', label: t('catalog.sort_name', isEn ? 'Sign name' : 'Tên biển') },
+                    { value: 'code', label: t('ops:catalog_comp.sort_code') },
+                    { value: 'name', label: t('ops:catalog_comp.sort_name') },
                   ]}
                   className="w-full sm:w-32 shrink-0"
                 />
@@ -364,19 +361,17 @@ export function MissingSignMergeModal({
               <div className="h-64 flex flex-col items-center justify-center gap-3">
                 <CircleNotch size={32} className="animate-spin text-[#007b8b] dark:text-[#00c4de]" />
                 <p className="text-xs text-gray-500 font-medium">
-                  {t(
-                    'reviewer.catalog_loading',
-                    isEn ? 'Loading QCVN 41 traffic sign catalog...' : 'Đang tải toàn bộ danh mục biển báo QCVN 41...'
-                  )}
+                  {t('ops:catalog_comp.catalog_loading')}
                 </p>
               </div>
             ) : filteredSigns.length > 0 ? (
               <div className="space-y-1.5">
                 {filteredSigns.map((sign) => {
-                  const categoryName = isEn
+                  const isEnglish = i18n.language?.startsWith('en')
+                  const categoryName = isEnglish
                     ? sign.category?.nameEn || sign.category?.nameVi || ''
                     : sign.category?.nameVi || ''
-                  const displayName = isEn ? sign.nameEn || sign.nameVi : sign.nameVi
+                  const displayName = isEnglish ? sign.nameEn || sign.nameVi : sign.nameVi
                   const isSelected = multiSelect
                     ? selectedIds.includes(sign.id)
                     : selectedSign?.id === sign.id
@@ -436,10 +431,8 @@ export function MissingSignMergeModal({
                           {isSelected && <Check size={13} weight="bold" />}
                           <span>
                             {isSelected
-                              ? isEn
-                                ? 'Selected'
-                                : 'Đã chọn'
-                              : t('reviewer.btn_select_approve', isEn ? 'Select' : 'Chọn mã này')}
+                              ? t('ops:catalog_comp.btn_selected')
+                              : t('ops:catalog_comp.btn_select_code')}
                           </span>
                         </span>
                       </div>
@@ -451,13 +444,13 @@ export function MissingSignMergeModal({
               <div className="py-16 text-center space-y-3">
                 <CircleNotch size={24} className="animate-spin text-[#007b8b] dark:text-[#00c4de] mx-auto" />
                 <p className="text-xs text-gray-500">
-                  {isEn ? 'Searching signs...' : 'Đang tìm kiếm biển báo...'}
+                  {t('ops:catalog_comp.searching_signs')}
                 </p>
               </div>
             ) : (
               <div className="py-16 text-center space-y-2">
                 <p className="text-sm font-bold text-gray-800 dark:text-gray-200">
-                  {isEn ? 'No matching signs found' : 'Không tìm thấy biển báo phù hợp'}
+                  {t('ops:catalog_comp.no_matching_signs')}
                 </p>
                 {(search || selectedCatId !== 'all' || statusFilter !== 'active') && (
                   <button
@@ -471,7 +464,7 @@ export function MissingSignMergeModal({
                     }}
                     className="text-xs font-bold text-[#007b8b] dark:text-[#00c4de] hover:underline cursor-pointer pt-1"
                   >
-                    {isEn ? 'Clear filters' : 'Xóa bộ lọc tìm kiếm'}
+                    {t('ops:catalog_comp.btn_clear_filters')}
                   </button>
                 )}
               </div>
@@ -483,7 +476,7 @@ export function MissingSignMergeModal({
             {multiSelect ? (
               <div className="flex items-center gap-2.5">
                 <span className="text-xs font-semibold text-gray-700 dark:text-gray-300">
-                  {isEn ? `Selected ${selectedIds.length} signs` : `Đã chọn ${selectedIds.length} biển`}
+                  {t('ops:catalog_comp.selected_signs_count', { count: selectedIds.length })}
                 </span>
                 {filteredSigns.length > 0 && (
                   <button
@@ -500,25 +493,21 @@ export function MissingSignMergeModal({
                     className="px-2.5 py-1 rounded-lg border border-gray-200 dark:border-white/15 bg-white dark:bg-white/5 hover:bg-gray-100 dark:hover:bg-white/10 text-[11px] font-semibold text-gray-700 dark:text-gray-300 transition-colors cursor-pointer"
                   >
                     {filteredSigns.every((s) => selectedIds.includes(s.id))
-                      ? isEn
-                        ? 'Deselect all'
-                        : 'Bỏ chọn tất cả'
-                      : isEn
-                        ? 'Select all'
-                        : 'Chọn tất cả'}
+                      ? t('ops:catalog_comp.btn_deselect_all')
+                      : t('ops:catalog_comp.btn_select_all')}
                   </button>
                 )}
               </div>
             ) : !pickerMode ? (
               <div className="flex items-center gap-2 flex-1 min-w-[240px] max-w-md">
                 <span className="text-[11px] font-bold text-gray-700 dark:text-gray-300 shrink-0">
-                  Ghi chú:
+                  {t('ops:catalog_comp.note_colon_label')}
                 </span>
                 <input
                   type="text"
                   value={note}
                   onChange={(e) => setNote(e.target.value)}
-                  placeholder="Nhập ghi chú gộp biển..."
+                  placeholder={t('ops:catalog_comp.merge_note_placeholder')}
                   className="w-full px-3 py-1.5 text-xs rounded-xl border bg-white dark:bg-black/50 border-gray-300 dark:border-white/15 text-gray-900 dark:text-white placeholder:text-gray-400 outline-none focus:border-[#007b8b] dark:focus:border-[#00c4de] transition-colors"
                 />
               </div>
@@ -537,20 +526,16 @@ export function MissingSignMergeModal({
               {isSubmitting ? (
                 <span className="inline-flex items-center gap-1.5">
                   <CircleNotch size={14} className="animate-spin" />
-                  <span>Đang xử lý...</span>
+                  <span>{t('ops:catalog_comp.btn_processing')}</span>
                 </span>
               ) : (
                 <span>
                   {confirmLabel ||
                     (multiSelect
-                      ? isEn
-                        ? `Select ${selectedIds.length} signs`
-                        : `Chọn ${selectedIds.length} biển`
+                      ? t('ops:catalog_comp.btn_select_count_signs', { count: selectedIds.length })
                       : pickerMode
-                        ? isEn
-                          ? 'Select sign'
-                          : 'Chọn biển này'
-                        : 'Gộp Catalog')}
+                        ? t('ops:catalog_comp.btn_select_sign')
+                        : t('ops:catalog_comp.btn_merge_catalog'))}
                 </span>
               )}
             </button>
