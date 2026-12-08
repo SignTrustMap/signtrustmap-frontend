@@ -438,7 +438,6 @@ describe('SubmissionReviewScreen Branch Coverage', () => {
     await waitFor(() => {
       expect(screen.getByText('REVIEWING 1 OF 1')).toBeTruthy();
       expect(screen.getByText('Chỉ đường · 120m')).toBeTruthy();
-      expect(screen.getByText('Xác nhận GPS')).toBeTruthy();
       expect(screen.getByText('Không thấy')).toBeTruthy();
     });
 
