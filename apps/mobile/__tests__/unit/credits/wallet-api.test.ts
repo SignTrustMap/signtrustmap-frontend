@@ -5,6 +5,7 @@ import {
   postTopUp,
   postTopUpCustom,
   getPaymentMethods,
+  AVAILABLE_PAYMENT_GATEWAYS,
   DEFAULT_TOP_UP_PACKAGES,
 } from '@/api/wallet/wallet';
 import * as apiClient from '@/api/api-client';
@@ -108,6 +109,14 @@ describe('Wallet API Module', () => {
     });
   });
 
+  describe('AVAILABLE_PAYMENT_GATEWAYS', () => {
+    it('includes MOMO, VNPAY, and VIETQR without MOCK', () => {
+      const ids = AVAILABLE_PAYMENT_GATEWAYS.map((g) => g.id);
+      expect(ids).toEqual(['MOMO', 'VNPAY', 'VIETQR']);
+      expect(ids).not.toContain('MOCK');
+    });
+  });
+
   describe('postTopUp & postTopUpCustom', () => {
     it('creates top-up order with packageId and gateway', async () => {
       const mockOrder = { paymentOrder: { orderCode: 'ORD-123' }, payUrl: 'https://momo.vn/pay' };
@@ -124,6 +133,25 @@ describe('Wallet API Module', () => {
       expect(res).toEqual(mockOrder);
     });
 
+    it('creates top-up order with VNPAY gateway', async () => {
+      const mockOrder = {
+        paymentOrder: { orderCode: 'STM-VNPAY-123', gateway: 'VNPAY' },
+        payUrl: 'https://sandbox.vnpayment.vn/paymentv2/vpcpay.html?vnp_TxnRef=STM-VNPAY-123',
+        paymentUrl: 'https://sandbox.vnpayment.vn/paymentv2/vpcpay.html?vnp_TxnRef=STM-VNPAY-123',
+      };
+      (apiClient.jsonApiRequest as jest.Mock).mockResolvedValueOnce(mockOrder);
+
+      const res = await postTopUp(1, mockToken, 'VNPAY');
+
+      expect(apiClient.jsonApiRequest).toHaveBeenCalledWith(
+        '/wallet/top-up',
+        { packageId: 1, gateway: 'VNPAY' },
+        mockToken,
+        undefined,
+      );
+      expect(res).toEqual(mockOrder);
+    });
+
     it('creates custom amount top-up order with VIETQR gateway', async () => {
       const mockOrder = { paymentOrder: { orderCode: 'ORD-CUSTOM' }, qrCodeUrl: 'https://vietqr.net/qr.png' };
       (apiClient.jsonApiRequest as jest.Mock).mockResolvedValueOnce(mockOrder);
@@ -133,6 +161,24 @@ describe('Wallet API Module', () => {
       expect(apiClient.jsonApiRequest).toHaveBeenCalledWith(
         '/wallet/top-up/custom',
         { amount: 75000, gateway: 'VIETQR' },
+        mockToken,
+        undefined,
+      );
+      expect(res).toEqual(mockOrder);
+    });
+
+    it('creates custom amount top-up order with VNPAY gateway', async () => {
+      const mockOrder = {
+        paymentOrder: { orderCode: 'STM-CUSTOM-VNPAY-123', gateway: 'VNPAY' },
+        payUrl: 'https://sandbox.vnpayment.vn/paymentv2/vpcpay.html?vnp_TxnRef=STM-CUSTOM-VNPAY-123',
+      };
+      (apiClient.jsonApiRequest as jest.Mock).mockResolvedValueOnce(mockOrder);
+
+      const res = await postTopUpCustom(100, mockToken, 'VNPAY');
+
+      expect(apiClient.jsonApiRequest).toHaveBeenCalledWith(
+        '/wallet/top-up/custom',
+        { amount: 100, gateway: 'VNPAY' },
         mockToken,
         undefined,
       );

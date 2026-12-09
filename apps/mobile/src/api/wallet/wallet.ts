@@ -63,8 +63,10 @@ export function formatVnd(value: number | string | undefined | null): string {
   return `${Math.round(num).toLocaleString('vi-VN')} ₫`;
 }
 
+export type PaymentGatewayId = 'MOMO' | 'VNPAY' | 'VIETQR';
+
 export type PaymentGatewayOption = {
-  id: 'MOMO' | 'VIETQR';
+  id: PaymentGatewayId;
   name: string;
   detail: string;
   iconSymbol: string;
@@ -78,6 +80,12 @@ export const AVAILABLE_PAYMENT_GATEWAYS: PaymentGatewayOption[] = [
     detail: 'Thanh toán trực tiếp qua MoMo hoặc quét mã MoMo QR',
     iconSymbol: '',
     badge: 'Phổ biến',
+  },
+  {
+    id: 'VNPAY',
+    name: 'Cổng thanh toán VNPay',
+    detail: 'Thanh toán qua VNPAY-QR, thẻ ATM nội địa hoặc thẻ quốc tế',
+    iconSymbol: '',
   },
   {
     id: 'VIETQR',
@@ -112,13 +120,22 @@ export type TopUpOrderResponse = {
     createdAt: string;
   };
   payUrl?: string;
+  paymentUrl?: string;
   deeplink?: string;
   qrCodeUrl?: string;
+  bankInfo?: {
+    bankId: string;
+    accountNo: string;
+    accountName: string;
+    amount: number;
+    transferContent: string;
+  };
   orderId?: string;
   requestId?: string;
   amount?: number;
+  gateway?: string;
   resultCode?: number;
-  message: string;
+  message?: string;
 };
 
 // ─── API calls ────────────────────────────────────────────────────────────────
@@ -163,12 +180,17 @@ export async function getTopUpPackages(
 export function postTopUp(
   packageId: number,
   accessToken: string,
-  gateway = 'MOMO',
+  gateway: PaymentGatewayId | string = 'MOMO',
   signal?: AbortSignal,
+  idempotencyKey?: string,
 ) {
   return jsonApiRequest<TopUpOrderResponse>(
     `${API_PATHS.WALLET}/top-up`,
-    { packageId, gateway },
+    {
+      packageId,
+      gateway,
+      ...(idempotencyKey ? { idempotencyKey } : {}),
+    },
     accessToken,
     signal,
   );
@@ -177,12 +199,17 @@ export function postTopUp(
 export function postTopUpCustom(
   amount: number,
   accessToken: string,
-  gateway = 'MOMO',
+  gateway: PaymentGatewayId | string = 'MOMO',
   signal?: AbortSignal,
+  idempotencyKey?: string,
 ) {
   return jsonApiRequest<TopUpOrderResponse>(
     `${API_PATHS.WALLET}/top-up/custom`,
-    { amount, gateway },
+    {
+      amount,
+      gateway,
+      ...(idempotencyKey ? { idempotencyKey } : {}),
+    },
     accessToken,
     signal,
   );
