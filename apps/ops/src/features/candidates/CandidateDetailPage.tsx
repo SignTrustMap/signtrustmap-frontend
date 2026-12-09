@@ -28,6 +28,7 @@ import { TaskHistoryTimelineModal } from '@/features/audit/components/TaskHistor
 import { TrafficSignGraphic } from '@/features/catalog/components/TrafficSignGraphic'
 import { SignMiniMap } from '@/features/catalog/components/SignMiniMap'
 import { candidatesService, type CandidateDetailResponse } from '@/api/services/candidates.service'
+import { catalogService, type CatalogSignTypeItem } from '@/api/services/catalog.service'
 import type { UserProfileSummary } from '@/api/services/user.service'
 import { resolveImageUrl } from '@/features/map/utils/signUrlHelpers'
 
@@ -116,6 +117,7 @@ export default function CandidateDetailPage() {
 
   const [isLoading, setIsLoading] = useState<boolean>(true)
   const [data, setData] = useState<CandidateDetailResponse | null>(null)
+  const [catalogSign, setCatalogSign] = useState<CatalogSignTypeItem | null>(null)
   const [loadError, setLoadError] = useState<string | null>(null)
 
   const [copiedId, setCopiedId] = useState<boolean>(false)
@@ -151,6 +153,26 @@ export default function CandidateDetailPage() {
   useEffect(() => {
     fetchCandidateDetail()
   }, [fetchCandidateDetail])
+
+  const signTypeId = data?.candidate?.selectedSignType?.id ?? data?.candidate?.predictedSignType?.id
+  useEffect(() => {
+    if (!signTypeId) {
+      setCatalogSign(null)
+      return
+    }
+    let active = true
+    catalogService
+      .getSignTypeById(signTypeId)
+      .then((res) => {
+        if (active) setCatalogSign(res)
+      })
+      .catch(() => {
+        if (active) setCatalogSign(null)
+      })
+    return () => {
+      active = false
+    }
+  }, [signTypeId])
 
   useEffect(() => {
     if (!lightboxUrl) return
@@ -205,7 +227,22 @@ export default function CandidateDetailPage() {
     (i18n.language?.startsWith('en')
       ? signType?.nameEn || signType?.nameVi
       : signType?.nameVi || signType?.nameEn) || (signCode !== '—' ? signCode : '—')
-  const signGraphicEntry = signCode !== '—' ? { code: signCode, nameVi: signName } : null
+  const signGraphicEntry =
+    signCode !== '—'
+      ? {
+          code: signCode,
+          nameVi: signName,
+          shape: catalogSign?.shape || signType?.shape || undefined,
+          color: catalogSign?.colorScheme || signType?.color || undefined,
+          imageUrl:
+            catalogSign?.representativeImageKey ||
+            (catalogSign as any)?.imageUrl ||
+            (catalogSign as any)?.representativeImageUrl ||
+            (signType as any)?.representativeImageKey ||
+            (signType as any)?.imageUrl ||
+            undefined,
+        }
+      : null
 
   const isWaitingForGps = candidate.status === 'WAITING_FOR_GPS'
   const gpsVotesCount = candidate.votesCount ?? data?.voteCount ?? 0

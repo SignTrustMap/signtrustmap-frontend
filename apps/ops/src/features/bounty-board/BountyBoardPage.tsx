@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { ArrowsClockwise, CircleNotch } from '@phosphor-icons/react'
@@ -19,6 +19,7 @@ import {
   type BountyTargetType,
 } from '@/api/services/bounty-board.service'
 import { BOUNTY_BOARD_RETURN_STORAGE_KEY } from './BountyQuestDetailPage'
+import { catalogService, type CatalogSignTypeItem } from '@/api/services/catalog.service'
 
 type SortKey =
   | 'newest'
@@ -89,6 +90,32 @@ export default function BountyBoardPage() {
   const [debouncedSearch, setDebouncedSearch] = useState('')
   const [currentPage, setCurrentPage] = useUrlPage()
   const [pageSize, setPageSize] = usePersistedPageSize('ops:bounty-board')
+  const [catalogSigns, setCatalogSigns] = useState<CatalogSignTypeItem[]>([])
+
+  useEffect(() => {
+    let active = true
+    catalogService
+      .getAllSignTypes()
+      .then((res) => {
+        if (active && Array.isArray(res?.items)) {
+          setCatalogSigns(res.items)
+        }
+      })
+      .catch(() => {})
+    return () => {
+      active = false
+    }
+  }, [])
+
+  const catalogByCode = useMemo(() => {
+    const map = new Map<string, CatalogSignTypeItem>()
+    for (const cs of catalogSigns) {
+      if (cs.signCode) {
+        map.set(cs.signCode.toLowerCase(), cs)
+      }
+    }
+    return map
+  }, [catalogSigns])
 
   useEffect(() => {
     if (searchQuery === debouncedSearch) return
@@ -398,7 +425,23 @@ export default function BountyBoardPage() {
                   const signName = i18n.language?.startsWith('en')
                     ? (item.signType?.nameEn || item.signType?.nameVi || item.title)
                     : (item.signType?.nameVi || item.signType?.nameEn || item.title)
-                  const signEntry = signCode !== '—' ? { code: signCode, nameVi: signName } : null
+                  const catalogMatch = signCode !== '—' ? catalogByCode.get(signCode.toLowerCase()) : undefined
+                  const signEntry =
+                    signCode !== '—'
+                      ? {
+                          code: signCode,
+                          nameVi: signName,
+                          shape: catalogMatch?.shape || undefined,
+                          color: catalogMatch?.colorScheme || undefined,
+                          imageUrl:
+                            catalogMatch?.representativeImageKey ||
+                            (catalogMatch as any)?.imageUrl ||
+                            (catalogMatch as any)?.representativeImageUrl ||
+                            (item.signType as any)?.representativeImageKey ||
+                            (item.signType as any)?.imageUrl ||
+                            undefined,
+                        }
+                      : null
                   const statusDisplay = getStatusDisplay(item.targetStatus, t)
                   const locationText =
                     item.latitude != null && item.longitude != null

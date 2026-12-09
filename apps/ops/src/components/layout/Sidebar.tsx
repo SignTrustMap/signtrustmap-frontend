@@ -17,6 +17,7 @@ import {
   ShieldWarning,
   CaretUp,
   Gear,
+  BoundingBox,
 } from '@phosphor-icons/react'
 import { UserDropdownMenu } from './UserDropdownMenu'
 import { ProfileModal } from './ProfileModal'
@@ -158,6 +159,11 @@ export function Sidebar() {
           icon: <CheckSquare size={18} weight="duotone" />,
           label: t('nav.tasks'),
           href: '/revalidation-tasks',
+        },
+        {
+          icon: <BoundingBox size={18} weight="duotone" />,
+          label: t('nav.manual_annotations'),
+          href: '/manual-annotations',
         },
       ],
     },

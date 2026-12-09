@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
 import { Pagination } from '@/components/common/Pagination'
+import { STANDARD_PAGE_SIZE_OPTIONS } from '@shared/ui'
 import { TableEmptyRow } from '@/components/common/ListEmptyState'
 import { UserIdentityButton } from '@/components/common/UserProfileDetailModal'
 import type { UserProfileSummary } from '@/api/services/user.service'
@@ -231,7 +232,7 @@ export function MissingSignsTableView({
           pageSize={pageSize}
           onPageChange={onPageChange}
           onPageSizeChange={onPageSizeChange}
-          pageSizeOptions={[10, 20, 50]}
+          pageSizeOptions={STANDARD_PAGE_SIZE_OPTIONS}
         />
       </div>
     </div>

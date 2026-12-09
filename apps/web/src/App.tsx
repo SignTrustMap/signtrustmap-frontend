@@ -155,13 +155,24 @@ function OpsRouteRedirectHandler() {
 }
 
 function AppLayout() {
+  const { pathname } = useLocation()
+  const isFullscreenMap = pathname === '/product/map'
+
   return (
-    <div className="flex flex-col min-h-[100dvh] w-full relative transition-colors">
-      <div className="sticky top-0 z-[1100] w-full">
+    <div
+      className={`flex flex-col w-full relative transition-colors ${
+        isFullscreenMap ? 'h-[100dvh] overflow-hidden' : 'min-h-[100dvh]'
+      }`}
+    >
+      <div className="sticky top-0 z-[1100] w-full shrink-0">
           <AnnouncementBar />
           <Navbar />
         </div>
-      <main className="flex-1 w-full flex flex-col">
+      <main
+        className={`flex-1 w-full flex flex-col ${
+          isFullscreenMap ? 'min-h-0 overflow-hidden' : ''
+        }`}
+      >
         <ErrorBoundary variant="full-page">
           <Suspense fallback={<PageLoadingFallback />}>
             <Routes>
@@ -295,8 +306,8 @@ function AppLayout() {
         </Suspense>
       </ErrorBoundary>
     </main>
-      <Footer />
-      <ScrollToTop />
+      {!isFullscreenMap && <Footer />}
+      {!isFullscreenMap && <ScrollToTop />}
     </div>
   )
 }

@@ -9,16 +9,11 @@ import {
   Copy,
   Check,
   Compass,
-  Buildings,
-  FirstAid,
-  GraduationCap,
-  Storefront,
-  ForkKnife,
   Crosshair,
   CircleNotch,
 } from '@phosphor-icons/react'
 import { calculateHaversineDistance, formatDistance } from '@shared/map'
-import { detectCategory, type PlaceCategoryType } from '../utils/productMapHelpers'
+import { detectCategory } from '../utils/productMapHelpers'
 
 interface PlaceDetailCardProps {
   place: ApiPlace
@@ -28,23 +23,6 @@ interface PlaceDetailCardProps {
   onCenterMap?: () => void
   isLoadingRoute?: boolean
   isDark: boolean
-}
-
-function getCategoryIcon(type: PlaceCategoryType) {
-  switch (type) {
-    case 'mall':
-      return Storefront
-    case 'hospital':
-      return FirstAid
-    case 'education':
-      return GraduationCap
-    case 'dining':
-      return ForkKnife
-    case 'building':
-      return Buildings
-    default:
-      return MapPin
-  }
 }
 
 export function PlaceDetailCard({
@@ -60,7 +38,7 @@ export function PlaceDetailCard({
   const [copied, setCopied] = useState(false)
 
   const category = detectCategory(place.title, place.address, t)
-  const CategoryIcon = getCategoryIcon(category.type)
+  const CategoryIcon = MapPin
 
   // Calculate approximate distance from current GPS using @shared/map
   let distanceText: string | null = null

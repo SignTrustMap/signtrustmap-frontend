@@ -495,7 +495,7 @@ export default function AuditLogsPage() {
               setPageSize(newSize)
               setCurrentPage(1)
             }}
-            pageSizeOptions={[10, 20, 50]}
+            pageSizeOptions={STANDARD_PAGE_SIZE_OPTIONS}
           />
         </div>
       </div>

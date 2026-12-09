@@ -2,7 +2,7 @@ import { useTranslation } from 'react-i18next'
 import { AnimatePresence } from 'motion/react'
 import { useTheme } from '@/context/ThemeContext'
 import { useAuth } from '@/context/AuthContext'
-import { ErrorBoundary, PageHeader } from '@shared/ui'
+import { ErrorBoundary } from '@shared/ui'
 import {
   ProductMapFloatingControls,
   GuestCtaBanner,
@@ -36,56 +36,46 @@ export default function ProductMap() {
     isLoadingRoute,
     activeRoute,
     routeSigns,
+    hiddenRouteCategories,
+    setHiddenRouteCategories,
+    originName,
     vehicleMode,
     previewCropUrl,
     setPreviewCropUrl,
+    savedRoutes,
+    activeSavedRouteId,
+    isSavingRoute,
+    fetchSavedRoutes,
     handleSelectDestination,
+    handleSelectSavedRoute,
+    handleSaveCurrentRoute,
+    handleDeleteSavedRoute,
     handleRequestDirections,
     handleClosePlaceDetail,
-    handleBackToPlaceDetail,
     handleChangeVehicleMode,
     handleClearRoute,
+    handleToggleRouteCategory,
     handleRecenter,
     handleCenterOnUser,
     handleZoomIn,
     handleZoomOut,
     handleFocusSign,
     handleFocusStep,
-  } = useProductMap({ isDark, t })
+  } = useProductMap({ isDark, t, isAuthenticated })
 
   return (
     <div
-      className={`w-full min-h-[calc(100vh-80px)] py-6 sm:py-8 transition-colors ${
+      className={`w-full flex-1 min-h-0 relative isolate flex flex-col overflow-hidden transition-colors ${
         isDark ? 'bg-[#030708] text-gray-100' : 'bg-[#F8F7F7] text-gray-900'
       }`}
     >
-      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 space-y-6">
-        {/* Page Header */}
-        <PageHeader
-          title={t('map_page.title')}
-          subtitle={
-            isAuthenticated
-              ? t('map_page.subtitle_auth')
-              : t('map_page.subtitle_guest')
-          }
-          bordered
-        />
-
-        {/* Interactive Map Box */}
-        <div
-          className={`w-full rounded-2xl border overflow-hidden h-[calc(100vh-230px)] min-h-[620px] relative isolate flex flex-col transition-colors ${
-            isDark
-              ? 'bg-[#071317] border-white/10 shadow-lg shadow-black/40'
-              : 'bg-white border-[#E8E4E3] shadow-xs'
-          }`}
-        >
-          <ErrorBoundary
-            variant="card"
-            title={t('map_page.error_boundary_title')}
-            description={t('map_page.error_boundary_desc')}
-          >
-            {/* Leaflet Canvas */}
-            <div ref={mapContainerRef} className="w-full h-full z-0" />
+      <ErrorBoundary
+        variant="card"
+        title={t('map_page.error_boundary_title')}
+        description={t('map_page.error_boundary_desc')}
+      >
+        {/* Leaflet Canvas */}
+        <div ref={mapContainerRef} className="w-full flex-1 h-full z-0" />
 
             {/* TOP-LEFT: Floating Destination Search Bar (FOR AUTHENTICATED USERS) */}
             {isAuthenticated && (
@@ -94,6 +84,10 @@ export default function ProductMap() {
                   selectedDestination={selectedDestination}
                   onSelectDestination={handleSelectDestination}
                   onClearDestination={handleClearRoute}
+                  savedRoutes={savedRoutes}
+                  onSelectSavedRoute={handleSelectSavedRoute}
+                  onDeleteSavedRoute={handleDeleteSavedRoute}
+                  onRefreshSavedRoutes={fetchSavedRoutes}
                   isDark={isDark}
                 />
               </div>
@@ -135,20 +129,30 @@ export default function ProductMap() {
                   key={`route-${selectedDestination.id || selectedDestination.title}`}
                   route={activeRoute}
                   destination={selectedDestination}
+                  originName={originName}
                   routeSigns={routeSigns}
                   vehicleMode={vehicleMode}
                   onChangeVehicleMode={handleChangeVehicleMode}
                   onClearRoute={handleClearRoute}
-                  onBackToPlace={handleBackToPlaceDetail}
                   onFocusSign={handleFocusSign}
                   onFocusStep={handleFocusStep}
+                  hiddenCategories={hiddenRouteCategories}
+                  onToggleCategory={handleToggleRouteCategory}
+                  onSetHiddenCategories={setHiddenRouteCategories}
+                  canSaveRoute={isAuthenticated}
+                  isRouteSaved={Boolean(activeSavedRouteId)}
+                  isSavingRoute={isSavingRoute}
+                  onSaveRoute={handleSaveCurrentRoute}
+                  onUnsaveRoute={
+                    activeSavedRouteId
+                      ? () => handleDeleteSavedRoute(activeSavedRouteId)
+                      : undefined
+                  }
                   isDark={isDark}
                 />
               )}
             </AnimatePresence>
-          </ErrorBoundary>
-        </div>
-      </div>
+      </ErrorBoundary>
 
       {/* Lightbox Modal for Real Camera Crop Images */}
       <CropImagePreviewModal

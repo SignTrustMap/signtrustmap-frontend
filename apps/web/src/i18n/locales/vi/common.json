@@ -30,7 +30,7 @@
     "about": "Về chúng tôi",
     "login": "Đăng nhập",
     "signup": "Đăng ký",
-    "map": "Bản đồ Biển báo GIS",
+    "map": "Bản đồ Biển báo",
     "driver_workspace": "Dẫn đường & Lộ trình",
     "catalog": "Danh mục Biển báo Giao thông",
     "survey_studio": "Khảo sát Thực địa",
@@ -39,7 +39,7 @@
     "review_queue": "Trung tâm Thẩm định",
     "wallet": "Ví Credits & Phần thưởng",
     "mobile_product": "Sản phẩm",
-    "mobile_map": "🗺️ Bản Đồ Biển Báo GIS",
+    "mobile_map": "🗺️ Bản Đồ Biển Báo",
     "mobile_app": "📱 Ứng Dụng Khảo Sát & Dẫn Đường",
     "close_menu": "Đóng menu",
     "open_menu": "Mở menu"
@@ -85,7 +85,7 @@
       "project": "Dự án"
     },
     "links": {
-      "gis_map": "Bản đồ biển báo GIS",
+      "gis_map": "Bản đồ biển báo",
       "mobile_app": "Ứng dụng khảo sát & dẫn đường",
       "ai_pipeline": "Pipeline AI YOLO12 & CLIP",
       "qcvn_catalog": "Danh mục chuẩn QCVN 41:2019",
@@ -912,7 +912,7 @@
     "role_reviewer_desc": "Đánh giá độ chính xác của ảnh khảo sát, gán nhãn và kiến nghị biển loại mới.",
     "role_reviewer_badge": "Quyền Thẩm định & Kiến nghị",
     "role_ops_title": "Operations (Cán bộ Vận hành & Quản trị)",
-    "role_ops_desc": "Sàng lọc đề xuất, ban hành danh mục chính thức, quản lý mô hình AI và trích xuất GIS.",
+    "role_ops_desc": "Sàng lọc đề xuất, ban hành danh mục chính thức, quản lý mô hình AI và trích xuất dữ liệu.",
     "role_ops_badge": "Cổng Quản trị SignTrust Ops"
   },
   "pagination": {

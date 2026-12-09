@@ -5,7 +5,8 @@
 
 import type { CardinalDirection } from './signs'
 
-export type VehicleModeId = 'DRIVING' | 'BIKE'
+export type VehicleModeId = 'DRIVING' | 'MOTORCYCLE' | 'CYCLING' | 'WALKING' | 'BIKE'
+export type VehicleType = 'CAR' | 'MOTORCYCLE' | 'BICYCLE' | 'PEDESTRIAN'
 
 export interface VehicleMode {
   id: VehicleModeId

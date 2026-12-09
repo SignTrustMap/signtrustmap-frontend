@@ -274,7 +274,7 @@ export default function StaffDirectoryPage() {
         </div>
 
         {/* Footer pagination */}
-        <div className="px-6 py-4">
+        <div className="px-6 py-4 border-t border-gray-100 dark:border-white/5">
           <Pagination
             currentPage={currentPage}
             totalItems={filteredUsers.length}

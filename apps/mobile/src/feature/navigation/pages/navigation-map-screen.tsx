@@ -1370,6 +1370,7 @@ export function NavigationMapScreen() {
                   {
                     isPresent,
                     reportType: isPresent ? undefined : 'MISSING',
+                    navigationSessionId: navigationSession?.sessionId,
                     latitude: lat,
                     longitude: lon,
                     note: isPresent
@@ -1397,8 +1398,8 @@ export function NavigationMapScreen() {
                   message: isPresent
                     ? 'Đã ghi nhận xác nhận biển báo thành công!'
                     : res?.revalidationTaskId
-                      ? 'Đã ghi nhận báo cáo! Nhiệm vụ tái thẩm định ưu tiên cao đã được tạo.'
-                      : 'Đã ghi nhận báo cáo không thấy biển báo!',
+                      ? 'Đã ghi nhận báo cáo! Đủ đồng thuận tài xế, nhiệm vụ tái thẩm định đã được tạo.'
+                      : 'Đã ghi nhận báo cáo sai lệch biển báo!',
                 });
               } catch (e: any) {
                 console.warn('[Navigation] Confirm sign error:', e?.message);

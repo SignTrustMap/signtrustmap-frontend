@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useMemo } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
@@ -16,6 +16,7 @@ import {
 } from '@/components/common/UserProfileDetailModal'
 import { CircleNotch, ArrowsClockwise } from '@phosphor-icons/react'
 import { TrafficSignGraphic } from '@/features/catalog/components/TrafficSignGraphic'
+import { catalogService, type CatalogSignTypeItem } from '@/api/services/catalog.service'
 import {
   candidatesService,
   type CandidateListResponse,
@@ -109,10 +110,36 @@ export default function CandidatesListPage() {
   // Pagination
   const [currentPage, setCurrentPage] = useUrlPage()
   const [pageSize, setPageSize] = usePersistedPageSize('ops:candidates')
+  const [catalogSigns, setCatalogSigns] = useState<CatalogSignTypeItem[]>([])
   const [inspectingUser, setInspectingUser] = useState<{
     id: string
     summary?: UserProfileSummary | null
   } | null>(null)
+
+  useEffect(() => {
+    let active = true
+    catalogService
+      .getAllSignTypes()
+      .then((res) => {
+        if (active && Array.isArray(res?.items)) {
+          setCatalogSigns(res.items)
+        }
+      })
+      .catch(() => {})
+    return () => {
+      active = false
+    }
+  }, [])
+
+  const catalogByCode = useMemo(() => {
+    const map = new Map<string, CatalogSignTypeItem>()
+    for (const cs of catalogSigns) {
+      if (cs.signCode) {
+        map.set(cs.signCode.toLowerCase(), cs)
+      }
+    }
+    return map
+  }, [catalogSigns])
 
   const openCandidateDetail = useCallback(
     (id: string) => {
@@ -441,7 +468,21 @@ export default function CandidatesListPage() {
                     c.requiredGpsVerifications,
                     t,
                   )
-                  const signEntry = c.signCode !== '—' ? { code: c.signCode, nameVi: c.signName } : null
+                  const catalogMatch = c.signCode !== '—' ? catalogByCode.get(c.signCode.toLowerCase()) : undefined
+                  const signEntry =
+                    c.signCode !== '—'
+                      ? {
+                          code: c.signCode,
+                          nameVi: c.signName,
+                          shape: catalogMatch?.shape || undefined,
+                          color: catalogMatch?.colorScheme || undefined,
+                          imageUrl:
+                            catalogMatch?.representativeImageKey ||
+                            (catalogMatch as any)?.imageUrl ||
+                            (catalogMatch as any)?.representativeImageUrl ||
+                            undefined,
+                        }
+                      : null
 
                   return (
                     <tr

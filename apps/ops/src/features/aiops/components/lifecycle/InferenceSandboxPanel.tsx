@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useToast } from '@/context/ToastContext'
-import { Image as ImageIcon } from '@phosphor-icons/react'
+import { ArrowsClockwise, Image as ImageIcon, WarningCircle } from '@phosphor-icons/react'
 import CustomSelect, { type OptionItem } from '@/components/common/CustomSelect'
 import { FullScreenDropzone } from '@/components/common/FullScreenDropzone'
 import {
@@ -55,7 +55,6 @@ export function InferenceSandboxPanel({
   const [previewUrl, setPreviewUrl] = useState<string | null>(null)
   const [isDragging, setIsDragging] = useState<boolean>(false)
   const [detectConf, setDetectConf] = useState<number>(0.35)
-  const [fallbackFullImage, setFallbackFullImage] = useState<boolean>(false)
   const [isRunning, setIsRunning] = useState<boolean>(false)
 
   const [activeResult, setActiveResult] = useState<InferenceTestResponse | null>(null)
@@ -65,6 +64,7 @@ export function InferenceSandboxPanel({
   const [historyItems, setHistoryItems] = useState<InferenceTestResponse[]>([])
   const [historyTotal, setHistoryTotal] = useState<number>(0)
   const [historyLoading, setHistoryLoading] = useState<boolean>(false)
+  const [historyError, setHistoryError] = useState<string | null>(null)
   const [filterBySelectedVersion, setFilterBySelectedVersion] = useState<boolean>(false)
   const [deletingId, setDeletingId] = useState<number | null>(null)
 
@@ -76,6 +76,7 @@ export function InferenceSandboxPanel({
 
   const fetchHistory = useCallback(async () => {
     setHistoryLoading(true)
+    setHistoryError(null)
     try {
       const versionFilter =
         filterBySelectedVersion && selectedVersionId
@@ -90,10 +91,15 @@ export function InferenceSandboxPanel({
       setHistoryTotal(res?.total ?? 0)
     } catch (err: any) {
       console.warn('Could not load inference test history:', err)
+      setHistoryError(
+        err?.response?.data?.detail ||
+          err?.message ||
+          t('ops:aiops_life.sandbox_history_load_error')
+      )
     } finally {
       setHistoryLoading(false)
     }
-  }, [filterBySelectedVersion, selectedVersionId])
+  }, [filterBySelectedVersion, selectedVersionId, t])
 
   useEffect(() => {
     fetchHistory()
@@ -147,7 +153,6 @@ export function InferenceSandboxPanel({
         formData.append('classifier_version_id', selectedVersionId)
       }
       formData.append('detect_conf', String(detectConf))
-      formData.append('fallback_full_image', String(fallbackFullImage))
 
       const res = await AiopsService.runInferenceTest(formData)
       setActiveResult(res)
@@ -348,24 +353,6 @@ export function InferenceSandboxPanel({
               className="w-full accent-[#007b8b] cursor-pointer"
             />
           </div>
-
-          {/* Fallback toggle */}
-          <label className="flex items-start gap-2.5 p-3 rounded-lg border border-gray-200 dark:border-white/10 bg-gray-50/50 dark:bg-[#061115] cursor-pointer">
-            <input
-              type="checkbox"
-              checked={fallbackFullImage}
-              onChange={(e) => setFallbackFullImage(e.target.checked)}
-              className="mt-0.5 accent-[#007b8b] cursor-pointer"
-            />
-            <div className="space-y-0.5">
-              <span className="text-xs font-mono font-bold text-gray-900 dark:text-white block">
-                {t('ops:aiops_life.sandbox_full_image_fallback')}
-              </span>
-              <span className="text-[11px] text-gray-500 dark:text-gray-400 block">
-                {t('ops:aiops_life.sandbox_full_image_fallback_desc')}
-              </span>
-            </div>
-          </label>
 
           {/* Run Button */}
           <button
@@ -654,6 +641,26 @@ export function InferenceSandboxPanel({
         {historyLoading ? (
           <div className="py-8 text-center text-xs font-mono text-gray-400">
             {t('ops:aiops_life.sandbox_history_loading')}
+          </div>
+        ) : historyError ? (
+          <div className="py-10 px-6 text-center space-y-3 rounded-2xl border bg-red-50 dark:bg-red-500/10 border-red-200 dark:border-red-500/30 text-gray-900 dark:text-white">
+            <div className="w-14 h-14 rounded-full bg-red-100 dark:bg-red-500/20 flex items-center justify-center mx-auto text-red-600 dark:text-red-400">
+              <WarningCircle size={32} weight="bold" />
+            </div>
+            <h3 className="text-base font-extrabold">
+              {t('ops:aiops_life.sandbox_history_load_error_title')}
+            </h3>
+            <p className="text-xs text-gray-600 dark:text-gray-400 max-w-md mx-auto leading-relaxed">
+              {historyError}
+            </p>
+            <button
+              type="button"
+              onClick={fetchHistory}
+              className="inline-flex items-center gap-2 px-5 py-2 rounded-xl text-xs font-bold bg-[#007b8b] text-white dark:bg-[#00c4de] dark:text-black hover:opacity-90 transition-opacity cursor-pointer shadow-md mt-2"
+            >
+              <ArrowsClockwise size={15} weight="bold" />
+              <span>{t('ops:aiops_life.retry')}</span>
+            </button>
           </div>
         ) : historyItems.length === 0 ? (
           <div className="py-8 text-center text-xs font-mono text-gray-400 border border-dashed border-gray-200 dark:border-white/10 rounded-lg">

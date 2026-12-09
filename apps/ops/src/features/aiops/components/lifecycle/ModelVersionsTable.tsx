@@ -1,6 +1,7 @@
 import { useState, useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
+import { ArrowsClockwise, WarningCircle } from '@phosphor-icons/react'
 import { ModalPortal } from '@/components/common/ModalPortal'
 import { Pagination } from '@/components/common/Pagination'
 import CustomSelect, { type OptionItem } from '@/components/common/CustomSelect'
@@ -13,6 +14,7 @@ interface ModelVersionsTableProps {
   modelType: 'CLASSIFIER' | 'DETECTOR'
   versions: ModelVersionItem[]
   loading: boolean
+  error?: string | null
   onRollback: () => Promise<void>
   onSwitch: (versionId: number) => Promise<void>
   onRefresh: () => void
@@ -22,6 +24,7 @@ export function ModelVersionsTable({
   modelType,
   versions,
   loading,
+  error,
   onRollback,
   onSwitch,
   onRefresh,
@@ -161,6 +164,26 @@ export function ModelVersionsTable({
       {loading ? (
         <div className="p-12 text-center text-xs font-mono text-gray-400">
           {t('ops:aiops_life.versions_loading')}
+        </div>
+      ) : error ? (
+        <div className="m-4 py-10 px-6 text-center space-y-3 rounded-2xl border bg-red-50 dark:bg-red-500/10 border-red-200 dark:border-red-500/30 text-gray-900 dark:text-white">
+          <div className="w-14 h-14 rounded-full bg-red-100 dark:bg-red-500/20 flex items-center justify-center mx-auto text-red-600 dark:text-red-400">
+            <WarningCircle size={32} weight="bold" />
+          </div>
+          <h3 className="text-base font-extrabold">
+            {t('ops:aiops_life.versions_load_error_title')}
+          </h3>
+          <p className="text-xs text-gray-600 dark:text-gray-400 max-w-md mx-auto leading-relaxed">
+            {error}
+          </p>
+          <button
+            type="button"
+            onClick={onRefresh}
+            className="inline-flex items-center gap-2 px-5 py-2 rounded-xl text-xs font-bold bg-[#007b8b] text-white dark:bg-[#00c4de] dark:text-black hover:opacity-90 transition-opacity cursor-pointer shadow-md mt-2"
+          >
+            <ArrowsClockwise size={15} weight="bold" />
+            <span>{t('ops:aiops_life.retry')}</span>
+          </button>
         </div>
       ) : versions.length === 0 ? (
         <div className="p-12 text-center text-xs font-mono text-gray-400">

@@ -8,13 +8,31 @@ import type {
   RouteSign,
   VehicleMode,
   VehicleModeId,
+  VehicleType,
   VerifiedMapSign,
 } from '@shared/types'
 import { toRouteSign } from '@/features/product/utils/signUrlHelpers'
 
+export function resolveRoutingModeAndType(mode: VehicleModeId = 'DRIVING'): {
+  vehicleMode: 'DRIVING' | 'MOTORCYCLE' | 'CYCLING' | 'WALKING'
+  vehicleType: VehicleType
+} {
+  const upper = (mode || 'DRIVING').toUpperCase()
+  if (upper === 'MOTORCYCLE' || upper === 'BIKE') {
+    return { vehicleMode: 'MOTORCYCLE', vehicleType: 'MOTORCYCLE' }
+  }
+  if (upper === 'CYCLING') {
+    return { vehicleMode: 'CYCLING', vehicleType: 'BICYCLE' }
+  }
+  if (upper === 'WALKING') {
+    return { vehicleMode: 'WALKING', vehicleType: 'PEDESTRIAN' }
+  }
+  return { vehicleMode: 'DRIVING', vehicleType: 'CAR' }
+}
+
 export const navigationService = {
   /**
-   * Fetch available vehicle modes (Driving, Bike).
+   * Fetch available vehicle modes (Driving, Motorcycle, Cycling, Walking).
    */
   getVehicleModes: async (): Promise<VehicleMode[]> => {
     try {
@@ -26,12 +44,16 @@ export const navigationService = {
       }
       return [
         { id: 'DRIVING', label: 'Ô tô' },
-        { id: 'BIKE', label: 'Xe máy' },
+        { id: 'MOTORCYCLE', label: 'Xe máy' },
+        { id: 'CYCLING', label: 'Xe đạp' },
+        { id: 'WALKING', label: 'Đi bộ' },
       ]
     } catch {
       return [
         { id: 'DRIVING', label: 'Ô tô' },
-        { id: 'BIKE', label: 'Xe máy' },
+        { id: 'MOTORCYCLE', label: 'Xe máy' },
+        { id: 'CYCLING', label: 'Xe đạp' },
+        { id: 'WALKING', label: 'Đi bộ' },
       ]
     }
   },
@@ -42,15 +64,17 @@ export const navigationService = {
   getDirections: async (
     origin: [longitude: number, latitude: number],
     destination: [longitude: number, latitude: number],
-    vehicleMode?: VehicleModeId
+    vehicleMode: VehicleModeId = 'DRIVING'
   ): Promise<NavigationRoute> => {
-    const mappedMode = vehicleMode === 'BIKE' ? 'CYCLING' : 'DRIVING'
+    const { vehicleMode: resolvedMode, vehicleType: resolvedType } =
+      resolveRoutingModeAndType(vehicleMode)
     const payload = {
       originLatitude: origin[1],
       originLongitude: origin[0],
       destinationLatitude: destination[1],
       destinationLongitude: destination[0],
-      vehicleMode: mappedMode,
+      vehicleMode: resolvedMode,
+      vehicleType: resolvedType,
       maxAlternatives: 0,
     }
 
@@ -93,13 +117,17 @@ export const navigationService = {
   /**
    * Fetch verified traffic signs situated along a planned route geometry corridor.
    */
-  getSignsAlongRoute: async (geometry: RoutePointDto[]): Promise<RouteSign[]> => {
+  getSignsAlongRoute: async (
+    geometry: RoutePointDto[],
+    vehicleMode: VehicleModeId = 'DRIVING'
+  ): Promise<RouteSign[]> => {
     if (!geometry || geometry.length < 2) return []
 
     try {
+      const { vehicleType } = resolveRoutingModeAndType(vehicleMode)
       const response = await apiClient.post<any, { signs: { sign: VerifiedMapSign }[] }>(
         API_ENDPOINTS.NAVIGATION.SIGNS_ALONG_ROUTE,
-        { geometry }
+        { geometry, vehicleType }
       )
 
       if (Array.isArray(response?.signs)) {

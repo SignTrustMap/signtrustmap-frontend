@@ -440,8 +440,8 @@ export function MissingSignInspectionModal({
       </div>
 
           {/* ─── MODAL BODY ───────────────────────────────────────────── */}
-          <div className="p-4 sm:p-5 overflow-y-auto text-xs sm:text-sm flex-1">
-            <div className="grid grid-cols-1 md:grid-cols-12 gap-5 items-start">
+          <div className="p-4 sm:p-6 overflow-y-auto text-xs sm:text-sm flex-1">
+            <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-start">
               {/* ─── LEFT COLUMN: EVIDENCE PHOTO + MINI MAP (5 cols) ───── */}
               <div className="md:col-span-5 flex flex-col gap-2.5 md:sticky md:top-0">
                 {/* 1. Evidence Photo Container */}
@@ -527,10 +527,10 @@ export function MissingSignInspectionModal({
               </div>
 
               {/* ─── RIGHT COLUMN: SPECS & DECISION (7 cols) ─────────────── */}
-              <div className="md:col-span-7 flex flex-col gap-3">
+              <div className="md:col-span-7 flex flex-col gap-4">
                 {/* Proposed Sign Title */}
                 <div>
-                  <h3 className="text-base font-bold text-gray-900 dark:text-white leading-tight">
+                  <h3 className="text-base sm:text-lg font-bold text-gray-900 dark:text-white leading-tight">
                     {report.tempLabel}
                   </h3>
                 </div>
@@ -539,7 +539,7 @@ export function MissingSignInspectionModal({
                 <div className="rounded-xl border border-gray-200/80 dark:border-white/10 bg-gray-50/50 dark:bg-white/[0.02] divide-y divide-gray-200/60 dark:divide-white/5 text-xs">
                   {/* Mã đối tượng */}
                   {report.id && (
-                    <div className="flex items-center justify-between py-1.5 px-3 text-gray-500 dark:text-gray-400 text-[11px] font-mono">
+                    <div className="flex items-center justify-between py-2.5 px-3.5 text-gray-500 dark:text-gray-400 text-[11px] font-mono">
                       <span className="flex items-center gap-1.5 text-gray-500 dark:text-gray-400 shrink-0">
                         <Tag size={12} className="text-gray-400 shrink-0" />
                         <span>{t('ops:catalog_comp.target_id_label')}</span>
@@ -565,7 +565,7 @@ export function MissingSignInspectionModal({
                   )}
 
                   {/* Vị trí GPS */}
-                  <div className="flex items-center justify-between py-1.5 px-3 text-gray-500 dark:text-gray-400 text-[11px] font-mono">
+                  <div className="flex items-center justify-between py-2.5 px-3.5 text-gray-500 dark:text-gray-400 text-[11px] font-mono">
                     <span className="flex items-center gap-1.5 text-gray-500 dark:text-gray-400 shrink-0">
                       <MapPin size={12} className="text-gray-400 shrink-0" />
                       <span>{t('ops:catalog_comp.location_label')}</span>
@@ -578,7 +578,7 @@ export function MissingSignInspectionModal({
                   </div>
 
                   {/* Reporter & Submitted Date */}
-                  <div className="flex items-center justify-between py-1.5 px-3 text-gray-500 dark:text-gray-400 text-[11px] font-mono">
+                  <div className="flex items-center justify-between py-2.5 px-3.5 text-gray-500 dark:text-gray-400 text-[11px] font-mono">
                     <div className="flex items-center gap-1 min-w-0">
                       <User size={12} className="text-gray-400 shrink-0" />
                       {report.reporterId ? (
@@ -606,7 +606,7 @@ export function MissingSignInspectionModal({
 
                   {/* Staff Reviewer */}
                   {report.reviewedBy && (
-                    <div className="flex items-center justify-between py-1.5 px-3 text-gray-500 dark:text-gray-400 text-[11px] font-mono">
+                    <div className="flex items-center justify-between py-2.5 px-3.5 text-gray-500 dark:text-gray-400 text-[11px] font-mono">
                       <div className="flex items-center gap-1 min-w-0">
                         <User size={12} className="text-[#007b8b] dark:text-[#00c4de] shrink-0" />
                         <UserIdentityButton
@@ -626,7 +626,7 @@ export function MissingSignInspectionModal({
 
                   {/* Assigned Surveyor / Recapture Request */}
                   {(recaptureDetails || (report.status === 'Incomplete' && isLoadingRecapture) || (report as any)?.assignedSurveyor) && (
-                    <div className="flex items-center justify-between py-1.5 px-3 text-gray-500 dark:text-gray-400 text-[11px] font-mono">
+                    <div className="flex items-center justify-between py-2.5 px-3.5 text-gray-500 dark:text-gray-400 text-[11px] font-mono">
                       <div className="flex items-center gap-1 min-w-0">
                         <Camera size={12} className="text-amber-600 dark:text-amber-400 shrink-0" />
                         {(recaptureDetails?.surveyorId || recaptureDetails?.assignedSurveyor?.id || (report as any)?.assignedSurveyor?.id) ? (
@@ -671,14 +671,14 @@ export function MissingSignInspectionModal({
 
                 {/* Description & Staff Notes - Symmetrical, clean presentation */}
                 {(report.reporterNote || (report.staffNotes && !isResolvedOrClosed)) && (
-                  <div className="space-y-2">
+                  <div className="space-y-3.5">
                     {report.reporterNote && (
                       <div>
-                        <span className="text-[10px] font-semibold text-gray-500 dark:text-gray-400 flex items-center gap-1 mb-1">
-                          <ChatText size={12} className="text-gray-400 shrink-0" />
+                        <span className="text-[11px] font-semibold text-gray-500 dark:text-gray-400 flex items-center gap-1.5 mb-1.5">
+                          <ChatText size={13} className="text-gray-400 shrink-0" />
                           <span>{t('ops:catalog_comp.reporter_note_label')}</span>
                         </span>
-                        <div className="px-2.5 py-1.5 rounded-lg border border-gray-200/80 dark:border-white/10 bg-gray-50/70 dark:bg-white/[0.02] text-gray-800 dark:text-gray-200 text-xs leading-relaxed">
+                        <div className="px-3.5 py-2.5 rounded-xl border border-gray-200/80 dark:border-white/10 bg-gray-50/70 dark:bg-white/[0.02] text-gray-800 dark:text-gray-200 text-xs leading-relaxed">
                           {report.reporterNote}
                         </div>
                       </div>
@@ -686,11 +686,11 @@ export function MissingSignInspectionModal({
 
                     {report.staffNotes && !isResolvedOrClosed && (
                       <div>
-                        <span className="text-[10px] font-semibold text-gray-500 dark:text-gray-400 flex items-center gap-1 mb-1">
-                          <ChatText size={12} className="text-gray-400 shrink-0" />
+                        <span className="text-[11px] font-semibold text-gray-500 dark:text-gray-400 flex items-center gap-1.5 mb-1.5">
+                          <ChatText size={13} className="text-gray-400 shrink-0" />
                           <span>{t('ops:catalog_comp.staff_note_label')}</span>
                         </span>
-                        <div className="px-2.5 py-1.5 rounded-lg border border-gray-200/80 dark:border-white/10 bg-gray-50/70 dark:bg-white/[0.02] text-gray-800 dark:text-gray-200 text-xs leading-relaxed">
+                        <div className="px-3.5 py-2.5 rounded-xl border border-gray-200/80 dark:border-white/10 bg-gray-50/70 dark:bg-white/[0.02] text-gray-800 dark:text-gray-200 text-xs leading-relaxed">
                           {report.staffNotes}
                         </div>
                       </div>
@@ -700,7 +700,7 @@ export function MissingSignInspectionModal({
 
                 {/* Adjudication / Action Decision Form (Open reports handled by Staff) */}
                 {report.status === 'Open' && (
-                  <div className="p-2.5 sm:p-3 rounded-xl border border-gray-200 dark:border-white/10 bg-gray-50/50 dark:bg-white/[0.02] space-y-2">
+                  <div className="p-3.5 sm:p-4 rounded-xl border border-gray-200 dark:border-white/10 bg-gray-50/50 dark:bg-white/[0.02] space-y-3">
                     <div className="flex items-center gap-1.5 text-xs font-bold text-gray-900 dark:text-white">
                       <ShieldCheck size={15} weight="bold" className="text-[#007b8b] dark:text-[#00c4de]" />
                       <span>{t('ops:catalog_comp.decision_section_title')}</span>
@@ -832,20 +832,20 @@ export function MissingSignInspectionModal({
                 {/* Resolved / Closed State View */}
                 {isResolvedOrClosed && (
                   <div>
-                    <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
+                    <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
                       <div className="flex items-center gap-1.5 min-w-0">
-                        <DecisionIcon size={13} weight="fill" className={`${decisionConfig.iconClass} shrink-0`} />
-                        <span className="text-[10px] font-semibold text-gray-500 dark:text-gray-400">
+                        <DecisionIcon size={14} weight="fill" className={`${decisionConfig.iconClass} shrink-0`} />
+                        <span className="text-[11px] font-semibold text-gray-500 dark:text-gray-400">
                           {t('ops:catalog_comp.processing_result_label')}
                         </span>
-                        <span className={`text-[10px] font-bold ${decisionConfig.badgeClass}`}>
+                        <span className={`text-[11px] font-bold ${decisionConfig.badgeClass}`}>
                           {decisionConfig.label}
                         </span>
                       </div>
                       {(report.status === 'Incomplete'
                         ? recaptureDetails?.createdAt
                         : (report.resolvedAt || report.updatedAt)) && (
-                          <span className="font-mono text-[10px] text-gray-500 dark:text-gray-400 shrink-0">
+                          <span className="font-mono text-[11px] text-gray-500 dark:text-gray-400 shrink-0">
                             {formatDate(
                               report.status === 'Incomplete'
                                 ? recaptureDetails?.createdAt
@@ -855,7 +855,7 @@ export function MissingSignInspectionModal({
                         )}
                     </div>
 
-                    <div className="px-2.5 py-1.5 rounded-lg border border-gray-200/80 dark:border-white/10 bg-gray-50/70 dark:bg-white/[0.02] text-gray-800 dark:text-gray-200 text-xs leading-relaxed">
+                    <div className="px-3.5 py-2.5 rounded-xl border border-gray-200/80 dark:border-white/10 bg-gray-50/70 dark:bg-white/[0.02] text-gray-800 dark:text-gray-200 text-xs leading-relaxed">
                       {report.status === 'Incomplete' && isLoadingRecapture ? (
                         <div className="py-0.5 animate-pulse">
                           <div className="h-3.5 bg-gray-200 dark:bg-white/10 rounded w-2/3" />

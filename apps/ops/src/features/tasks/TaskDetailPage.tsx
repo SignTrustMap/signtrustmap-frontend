@@ -296,6 +296,11 @@ export default function TaskDetailPage() {
         nameVi: found.nameVi,
         shape: (found.shape as any) || 'Circle',
         color: (found.category as any) || 'Red-White',
+        imageUrl:
+          found.representativeImageKey ||
+          (found as any).imageUrl ||
+          (found as any).representativeImageUrl ||
+          undefined,
       };
     }
     return {
@@ -489,12 +494,22 @@ export default function TaskDetailPage() {
                     <Tag size={12} className="text-gray-400 shrink-0" />
                     <span>{t('ops:tasks_i18n.label_sign')}</span>
                   </span>
-                  <span className="font-sans text-xs font-semibold text-gray-900 dark:text-white text-right">
-                    <span className="font-mono font-bold text-[#007b8b] dark:text-[#00c4de] mr-1.5">
-                      {task.signCode}
+                  <div className="flex items-center gap-2 min-w-0 font-sans text-xs">
+                    {catalogEntry && (
+                      <div className="w-5 h-5 shrink-0">
+                        <TrafficSignGraphic
+                          sign={catalogEntry}
+                          className="w-full h-full object-contain"
+                        />
+                      </div>
+                    )}
+                    <span className="font-semibold text-gray-900 dark:text-white truncate">
+                      <span className="font-mono font-bold text-[#007b8b] dark:text-[#00c4de] mr-1.5">
+                        {task.signCode}
+                      </span>
+                      {task.signName}
                     </span>
-                    {task.signName}
-                  </span>
+                  </div>
                 </div>
 
                 <div className="flex items-center justify-between gap-4 py-2 px-3 text-gray-500 dark:text-gray-400">

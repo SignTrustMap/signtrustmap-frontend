@@ -30,7 +30,7 @@
     "about": "About",
     "login": "Sign In",
     "signup": "Sign Up",
-    "map": "GIS Sign Map",
+    "map": "Traffic Sign Map",
     "driver_workspace": "Driver & Route Workspace",
     "catalog": "Traffic Sign Catalog",
     "survey_studio": "Survey Studio",
@@ -39,7 +39,7 @@
     "review_queue": "Reviewer Hub",
     "wallet": "Wallet & Rewards",
     "mobile_product": "Product",
-    "mobile_map": "🗺️ GIS Traffic Sign Map",
+    "mobile_map": "🗺️ Traffic Sign Map",
     "mobile_app": "📱 Survey & Navigation App",
     "close_menu": "Close menu",
     "open_menu": "Open menu"
@@ -85,7 +85,7 @@
       "project": "Project"
     },
     "links": {
-      "gis_map": "GIS Sign Map",
+      "gis_map": "Traffic Sign Map",
       "mobile_app": "Survey & Navigation App",
       "ai_pipeline": "AI Pipeline (YOLO12 + CLIP)",
       "qcvn_catalog": "Standardized Catalog",
@@ -910,7 +910,7 @@
     "role_reviewer_desc": "Verify survey photo accuracy, annotate labels, and recommend novel sign catalog additions.",
     "role_reviewer_badge": "Verification & Proposal Access",
     "role_ops_title": "Operations (Staff & Admin)",
-    "role_ops_desc": "Curate sign catalogs, supervise AI pipelines, and manage GIS export governance.",
+    "role_ops_desc": "Curate sign catalogs, supervise AI pipelines, and manage spatial data governance.",
     "role_ops_badge": "SignTrust Ops Portal Access"
   },
   "pagination": {

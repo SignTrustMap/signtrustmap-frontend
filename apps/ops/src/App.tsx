@@ -40,6 +40,8 @@ const BountyBoardPage = lazy(() => import('@/features/bounty-board/BountyBoardPa
 const BountyQuestDetailPage = lazy(() => import('@/features/bounty-board/BountyQuestDetailPage'))
 const CandidatesListPage = lazy(() => import('@/features/candidates/CandidatesListPage'))
 const CandidateDetailPage = lazy(() => import('@/features/candidates/CandidateDetailPage'))
+const ManualAnnotationsPage = lazy(() => import('@/features/manual-annotations/ManualAnnotationsPage'))
+const ManualAnnotationDetailPage = lazy(() => import('@/features/manual-annotations/ManualAnnotationDetailPage'))
 const MapPage = lazy(() => import('@/features/map/MapPage'))
 const TasksPage = lazy(() => import('@/features/tasks/TasksPage'))
 const TaskDetailPage = lazy(() => import('@/features/tasks/TaskDetailPage'))
@@ -293,6 +295,22 @@ function ProtectedLayout() {
             element={
               <StaffGuard>
                 <TaskDetailPage />
+              </StaffGuard>
+            }
+          />
+          <Route
+            path="/manual-annotations"
+            element={
+              <StaffGuard>
+                <ManualAnnotationsPage />
+              </StaffGuard>
+            }
+          />
+          <Route
+            path="/manual-annotations/:id"
+            element={
+              <StaffGuard>
+                <ManualAnnotationDetailPage />
               </StaffGuard>
             }
           />

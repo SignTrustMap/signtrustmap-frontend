@@ -29,6 +29,8 @@ export function ModelLifecycleTab() {
   const [classifierVersions, setClassifierVersions] = useState<ModelVersionItem[]>([])
   const [detectorVersions, setDetectorVersions] = useState<ModelVersionItem[]>([])
   const [versionsLoading, setVersionsLoading] = useState(false)
+  const [classifierVersionsError, setClassifierVersionsError] = useState<string | null>(null)
+  const [detectorVersionsError, setDetectorVersionsError] = useState<string | null>(null)
 
   // 1. Fetch Training Data Status & Class Diff
   const fetchStatusAndDiff = useCallback(async () => {
@@ -71,12 +73,15 @@ export function ModelLifecycleTab() {
   // 2. Fetch Classifier Versions
   const fetchClassifierVersions = useCallback(async () => {
     setVersionsLoading(true)
+    setClassifierVersionsError(null)
     try {
       const data = await AiopsService.getClassifierVersions()
       setClassifierVersions(data)
     } catch (err: any) {
       console.warn('Could not fetch classifier versions:', err)
-      toast.error(err?.response?.data?.detail || t('ops:aiops_life.classifier_versions_load_error'))
+      const msg = err?.response?.data?.detail || t('ops:aiops_life.classifier_versions_load_error')
+      setClassifierVersionsError(msg)
+      toast.error(msg)
     } finally {
       setVersionsLoading(false)
     }
@@ -85,12 +90,15 @@ export function ModelLifecycleTab() {
   // 3. Fetch Detector Versions
   const fetchDetectorVersions = useCallback(async () => {
     setVersionsLoading(true)
+    setDetectorVersionsError(null)
     try {
       const data = await AiopsService.getDetectorVersions()
       setDetectorVersions(data)
     } catch (err: any) {
       console.warn('Could not fetch detector versions:', err)
-      toast.error(err?.response?.data?.detail || t('ops:aiops_life.detector_versions_load_error'))
+      const msg = err?.response?.data?.detail || t('ops:aiops_life.detector_versions_load_error')
+      setDetectorVersionsError(msg)
+      toast.error(msg)
     } finally {
       setVersionsLoading(false)
     }
@@ -251,6 +259,7 @@ export function ModelLifecycleTab() {
             modelType="CLASSIFIER"
             versions={classifierVersions}
             loading={versionsLoading}
+            error={classifierVersionsError}
             onRollback={handleRollbackClassifier}
             onSwitch={handleSwitchClassifier}
             onRefresh={fetchClassifierVersions}
@@ -266,6 +275,7 @@ export function ModelLifecycleTab() {
             modelType="DETECTOR"
             versions={detectorVersions}
             loading={versionsLoading}
+            error={detectorVersionsError}
             onRollback={handleRollbackDetector}
             onSwitch={handleSwitchDetector}
             onRefresh={fetchDetectorVersions}

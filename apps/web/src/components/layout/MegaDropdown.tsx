@@ -25,7 +25,7 @@ export function MegaDropdown({ onClose }: MegaDropdownProps) {
 
   const categories = [
     { id: 'explore', label: t('mega.categories.explore'), icon: <Compass size={18} /> },
-    { id: 'apps', label: t('mega.categories.apps'), icon: <DeviceMobile size={18} /> },
+    { id: 'apps', label: t('mega.categories.apps'), icon: <BookOpen size={18} /> },
     { id: 'developer', label: t('mega.categories.developer'), icon: <Code size={18} /> },
   ]
 
@@ -45,7 +45,7 @@ export function MegaDropdown({ onClose }: MegaDropdownProps) {
       href: docsExternalUrl,
       external: true,
       badge: t('mega.items.ai_pipeline_badge'),
-      category: 'explore',
+      category: 'apps',
     },
     {
       icon: <DeviceMobile size={26} weight="duotone" className="text-[#00c4de]" />,
@@ -53,7 +53,7 @@ export function MegaDropdown({ onClose }: MegaDropdownProps) {
       description: t('mega.items.mobile_app_desc'),
       href: '/product/app',
       badge: t('mega.items.mobile_app_badge'),
-      category: 'apps',
+      category: 'explore',
     },
     {
       icon: <BookOpen size={26} weight="duotone" className="text-[#00c4de]" />,

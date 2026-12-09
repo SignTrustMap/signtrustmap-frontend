@@ -1,6 +1,6 @@
 {
   "hero": {
-    "badge_ai": "Nền tảng Crowd-AI & GIS",
+    "badge_ai": "Nền tảng Crowd-AI & Bản đồ",
     "badge_standard": "Chuẩn QCVN 41:2019/BGTVT",
     "title": "SignTrustMap",
     "subtitle": "Nền tảng kết hợp AI và cộng đồng để xây dựng cơ sở dữ liệu biển báo giao thông tin cậy.",
@@ -36,7 +36,7 @@
     }
   },
   "map_preview": {
-    "eyebrow": "// BẢN ĐỒ GIS TƯƠNG TÁC",
+    "eyebrow": "// BẢN ĐỒ BIỂN BÁO TƯƠNG TÁC",
     "title": "Tra cứu & phân loại biển báo chuẩn QCVN 41",
     "subtitle": "Bản đồ tương tác trực quan hỗ trợ tìm kiếm, lọc phân cụm, xem lịch sử cập nhật và hình ảnh chụp thực tế.",
     "feature_1": "Phân loại 5 nhóm: Biển cấm, Biển hiệu lệnh, Biển cảnh báo, Biển chỉ dẫn, Biển phụ",

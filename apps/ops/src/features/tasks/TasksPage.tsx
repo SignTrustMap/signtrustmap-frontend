@@ -14,6 +14,7 @@ import {
   CircleNotch,
 } from '@phosphor-icons/react';
 import { TrafficSignGraphic } from '@/features/catalog/components/TrafficSignGraphic';
+import { catalogService, type CatalogSignTypeItem } from '@/api/services/catalog.service';
 import {
   revalidationService,
   type RevalidationTasksSummary,
@@ -41,6 +42,32 @@ export default function TasksPage() {
   const [currentPage, setCurrentPage] = useUrlPage();
   const [pageSize, setPageSize] = usePersistedPageSize('ops:tasks');
   const isFirstFilterRun = useRef(true);
+  const [catalogSigns, setCatalogSigns] = useState<CatalogSignTypeItem[]>([]);
+
+  useEffect(() => {
+    let active = true;
+    catalogService
+      .getAllSignTypes()
+      .then((res) => {
+        if (active && Array.isArray(res?.items)) {
+          setCatalogSigns(res.items);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const catalogByCode = useMemo(() => {
+    const map = new Map<string, CatalogSignTypeItem>();
+    for (const cs of catalogSigns) {
+      if (cs.signCode) {
+        map.set(cs.signCode.toLowerCase(), cs);
+      }
+    }
+    return map;
+  }, [catalogSigns]);
 
   // Fetch tasks from live NestJS backend (/api/v1/revalidation/tasks)
   const fetchTasks = useCallback(async (force = false) => {
@@ -293,7 +320,18 @@ export default function TasksPage() {
                 />
               ) : (
                 filteredTasks.map((task) => {
-                  const catalogEntry = { code: task.signCode, nameVi: task.signName };
+                  const catalogMatch = task.signCode ? catalogByCode.get(task.signCode.toLowerCase()) : undefined;
+                  const catalogEntry = {
+                    code: task.signCode,
+                    nameVi: task.signName,
+                    shape: catalogMatch?.shape || undefined,
+                    color: catalogMatch?.colorScheme || undefined,
+                    imageUrl:
+                      catalogMatch?.representativeImageKey ||
+                      (catalogMatch as any)?.imageUrl ||
+                      (catalogMatch as any)?.representativeImageUrl ||
+                      undefined,
+                  };
                   let statusText = t('ops:tasks_i18n.status_needs_check');
                   let statusClass = 'text-amber-700 dark:text-amber-400';
                   if (task.status === 'COMPLETED') {

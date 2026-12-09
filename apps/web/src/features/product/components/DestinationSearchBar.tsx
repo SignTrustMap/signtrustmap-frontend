@@ -3,6 +3,7 @@ import { AnimatePresence } from 'motion/react'
 import { useTranslation } from 'react-i18next'
 import { MagnifyingGlass, X, NavigationArrow } from '@phosphor-icons/react'
 import type { ApiPlace } from '@shared/types'
+import type { SavedRouteItem } from '@/api/services/saved-routes.service'
 import { placesService } from '@/api/services/places.service'
 import { PlaceSearchDropdown } from './PlaceSearchDropdown'
 
@@ -10,6 +11,10 @@ interface DestinationSearchBarProps {
   onSelectDestination: (place: ApiPlace) => void
   selectedDestination: ApiPlace | null
   onClearDestination: () => void
+  savedRoutes?: SavedRouteItem[]
+  onSelectSavedRoute?: (route: SavedRouteItem) => void
+  onDeleteSavedRoute?: (id: string) => void
+  onRefreshSavedRoutes?: () => void
   isDark: boolean
 }
 
@@ -17,6 +22,10 @@ export function DestinationSearchBar({
   onSelectDestination,
   selectedDestination,
   onClearDestination,
+  savedRoutes = [],
+  onSelectSavedRoute,
+  onDeleteSavedRoute,
+  onRefreshSavedRoutes,
   isDark,
 }: DestinationSearchBarProps) {
   const { t } = useTranslation('product')
@@ -161,6 +170,12 @@ export function DestinationSearchBar({
     placesService.saveRecentSearch(place)
   }
 
+  const handleSelectSavedRoute = (route: SavedRouteItem) => {
+    setQuery(route.destinationName || route.title)
+    setIsOpen(false)
+    onSelectSavedRoute?.(route)
+  }
+
   const handleDeleteRecent = async (id: string) => {
     setRecentSearches((prev) => prev.filter((p) => p.id !== id))
     try {
@@ -214,6 +229,7 @@ export function DestinationSearchBar({
           onFocus={(e) => {
             isInputFocusedRef.current = true
             loadUserPlaces()
+            onRefreshSavedRoutes?.()
             // If already viewing an active destination/route, do not show the recommend dropdown
             // until the user actually modifies or deletes the text!
             if (selectedDestination) {
@@ -249,11 +265,14 @@ export function DestinationSearchBar({
         {isOpen && (
           <PlaceSearchDropdown
             query={query}
+            savedRoutes={savedRoutes}
             savedPlaces={savedPlaces}
             recentSearches={recentSearches}
             searchResults={searchResults}
             isSearching={isSearching}
             onSelectPlace={handleSelectPlace}
+            onSelectSavedRoute={handleSelectSavedRoute}
+            onDeleteSavedRoute={onDeleteSavedRoute}
             onDeleteRecent={handleDeleteRecent}
             onClearAllRecent={handleClearAllRecent}
             isDark={isDark}
