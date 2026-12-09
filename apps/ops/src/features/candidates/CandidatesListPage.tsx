@@ -1,6 +1,7 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useMemo } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
+import type { TFunction } from 'i18next'
 import CustomSelect, { type OptionItem } from '@/components/common/CustomSelect'
 import { Pagination } from '@/components/common/Pagination'
 import { usePersistedPageSize, STANDARD_PAGE_SIZE_OPTIONS } from '@shared/ui'
@@ -15,6 +16,7 @@ import {
 } from '@/components/common/UserProfileDetailModal'
 import { CircleNotch, ArrowsClockwise } from '@phosphor-icons/react'
 import { TrafficSignGraphic } from '@/features/catalog/components/TrafficSignGraphic'
+import { catalogService, type CatalogSignTypeItem } from '@/api/services/catalog.service'
 import {
   candidatesService,
   type CandidateListResponse,
@@ -40,16 +42,21 @@ export interface CandidateTableItem {
 
 function getStatusDisplay(
   status: string,
-  _statusTagVi?: string,
-  votesCount?: number,
-  requiredGpsVerifications?: number | null,
+  _statusTagVi: string | undefined,
+  votesCount: number | undefined,
+  requiredGpsVerifications: number | null | undefined,
+  t: TFunction,
 ) {
   if (status === 'WAITING_FOR_GPS') {
     const requiredTotal = requiredGpsVerifications ?? 3
-    const progressSuffix =
-      typeof votesCount === 'number' ? ` · ${votesCount}/${requiredTotal}` : ''
     return {
-      label: `Chờ GPS${progressSuffix}`,
+      label:
+        typeof votesCount === 'number'
+          ? t('ops:mgmt_i18n.candidate_status_waiting_gps_progress', {
+              count: votesCount,
+              required: requiredTotal,
+            })
+          : t('ops:mgmt_i18n.candidate_status_waiting_gps'),
       textClass: 'text-violet-700 dark:text-violet-400',
     }
   }
@@ -58,28 +65,28 @@ function getStatusDisplay(
     case 'VERIFIED':
     case 'RESOLVED':
       return {
-        label: 'Đã duyệt',
+        label: t('ops:mgmt_i18n.candidate_status_verified'),
         textClass: 'text-emerald-700 dark:text-emerald-400',
       }
     case 'IN_CONSENSUS':
       return {
-        label: 'Đang xem xét',
+        label: t('ops:mgmt_i18n.candidate_status_in_consensus'),
         textClass: 'text-[#007b8b] dark:text-[#00c4de]',
       }
     case 'REJECTED':
       return {
-        label: 'Từ chối',
+        label: t('ops:mgmt_i18n.candidate_status_rejected'),
         textClass: 'text-red-700 dark:text-red-400',
       }
     case 'RECAPTURE_REQUESTED':
       return {
-        label: 'Chụp lại',
+        label: t('ops:mgmt_i18n.candidate_status_recapture'),
         textClass: 'text-amber-700 dark:text-amber-400',
       }
     case 'PENDING_REVIEW':
     default:
       return {
-        label: 'Chờ duyệt',
+        label: t('ops:mgmt_i18n.candidate_status_pending'),
         textClass: 'text-amber-700 dark:text-amber-400',
       }
   }
@@ -88,8 +95,7 @@ function getStatusDisplay(
 export default function CandidatesListPage() {
   const navigate = useNavigate()
   const location = useLocation()
-  const { i18n } = useTranslation('ops')
-  const isEn = i18n.language?.startsWith('en')
+  const { t, i18n } = useTranslation('ops')
   const [candidates, setCandidates] = useState<CandidateTableItem[]>([])
   const [totalCount, setTotalCount] = useState<number>(0)
   const [statusCounts, setStatusCounts] = useState<CandidateListResponse['counts'] | null>(null)
@@ -104,10 +110,36 @@ export default function CandidatesListPage() {
   // Pagination
   const [currentPage, setCurrentPage] = useUrlPage()
   const [pageSize, setPageSize] = usePersistedPageSize('ops:candidates')
+  const [catalogSigns, setCatalogSigns] = useState<CatalogSignTypeItem[]>([])
   const [inspectingUser, setInspectingUser] = useState<{
     id: string
     summary?: UserProfileSummary | null
   } | null>(null)
+
+  useEffect(() => {
+    let active = true
+    catalogService
+      .getAllSignTypes()
+      .then((res) => {
+        if (active && Array.isArray(res?.items)) {
+          setCatalogSigns(res.items)
+        }
+      })
+      .catch(() => {})
+    return () => {
+      active = false
+    }
+  }, [])
+
+  const catalogByCode = useMemo(() => {
+    const map = new Map<string, CatalogSignTypeItem>()
+    for (const cs of catalogSigns) {
+      if (cs.signCode) {
+        map.set(cs.signCode.toLowerCase(), cs)
+      }
+    }
+    return map
+  }, [catalogSigns])
 
   const openCandidateDetail = useCallback(
     (id: string) => {
@@ -175,8 +207,9 @@ export default function CandidatesListPage() {
           item.candidate?.predictedSignType
         const signCode = resolvedSignType?.signCode || item.signCode || '—'
         const signName =
-          resolvedSignType?.nameVi ||
-          resolvedSignType?.nameEn ||
+          (i18n.language?.startsWith('en')
+            ? resolvedSignType?.nameEn || resolvedSignType?.nameVi
+            : resolvedSignType?.nameVi || resolvedSignType?.nameEn) ||
           item.signName ||
           (signCode !== '—' ? signCode : '—')
 
@@ -328,22 +361,22 @@ export default function CandidatesListPage() {
   }, [loadCandidates])
 
   const statusOptions: OptionItem[] = [
-    { value: 'all', label: 'Tất cả trạng thái', count: statusCounts?.ALL },
-    { value: 'PENDING_REVIEW', label: 'Chờ duyệt', count: statusCounts?.PENDING_REVIEW },
-    { value: 'IN_CONSENSUS', label: 'Đang xem xét', count: statusCounts?.IN_CONSENSUS },
+    { value: 'all', label: t('ops:mgmt_i18n.all_statuses'), count: statusCounts?.ALL },
+    { value: 'PENDING_REVIEW', label: t('ops:mgmt_i18n.candidate_status_pending'), count: statusCounts?.PENDING_REVIEW },
+    { value: 'IN_CONSENSUS', label: t('ops:mgmt_i18n.candidate_status_in_consensus'), count: statusCounts?.IN_CONSENSUS },
     {
       value: 'WAITING_FOR_GPS',
-      label: 'Chờ GPS',
+      label: t('ops:mgmt_i18n.candidate_status_waiting_gps'),
       count: (statusCounts as { WAITING_FOR_GPS?: number } | null)?.WAITING_FOR_GPS,
     },
-    { value: 'RESOLVED', label: 'Đã duyệt', count: statusCounts?.RESOLVED },
+    { value: 'RESOLVED', label: t('ops:mgmt_i18n.candidate_status_verified'), count: statusCounts?.RESOLVED },
   ]
 
   return (
     <div className="p-6 sm:p-8 w-full max-w-[1680px] mx-auto space-y-6 animate-in fade-in duration-200">
       {/* Header */}
       <PageHeader
-        title={isEn ? 'Sign Moderation' : 'Kiểm duyệt biển báo'}
+        title={t('ops:mgmt_i18n.sign_moderation_title')}
         actions={
           <button
             type="button"
@@ -352,7 +385,7 @@ export default function CandidatesListPage() {
             className="inline-flex items-center gap-2 px-3.5 py-2 text-xs sm:text-sm font-semibold text-gray-700 dark:text-gray-300 bg-white dark:bg-[#071317] border border-[#E8E4E3] dark:border-white/10 hover:bg-gray-50 dark:hover:bg-white/5 rounded-xl transition-all cursor-pointer disabled:opacity-50"
           >
             <ArrowsClockwise size={16} className={isLoading ? 'animate-spin' : ''} />
-            <span>{isEn ? 'Refresh' : 'Làm mới'}</span>
+            <span>{t('ops:mgmt_i18n.refresh')}</span>
           </button>
         }
       />
@@ -361,10 +394,10 @@ export default function CandidatesListPage() {
       <DataFilterBar
         searchQuery={searchQuery}
         onSearchChange={setSearchQuery}
-        searchPlaceholder="Tìm mã, mã biển, vị trí, người gửi..."
+        searchPlaceholder={t('ops:mgmt_i18n.candidates_search_placeholder')}
         sortOptions={[
-          { id: 'newest', label: 'Mới nhất' },
-          { id: 'oldest', label: 'Cũ nhất' },
+          { id: 'newest', label: t('ops:mgmt_i18n.sort_newest') },
+          { id: 'oldest', label: t('ops:mgmt_i18n.sort_oldest') },
         ]}
         selectedSort={selectedSort}
         onSelectSort={(val) => {
@@ -390,12 +423,12 @@ export default function CandidatesListPage() {
           <table className="w-full text-left text-xs">
             <thead className="bg-gray-50/80 dark:bg-white/5 text-gray-500 dark:text-gray-400 font-mono border-b border-gray-200 dark:border-white/10">
               <tr>
-                <th className="py-3 px-4 font-semibold whitespace-nowrap">Mã</th>
-                <th className="py-3 px-4 font-semibold min-w-[200px]">Biển báo</th>
-                <th className="py-3 px-4 font-semibold whitespace-nowrap">Vị trí</th>
-                <th className="py-3 px-4 font-semibold whitespace-nowrap">Người gửi</th>
-                <th className="py-3 px-4 font-semibold whitespace-nowrap">Trạng thái</th>
-                <th className="py-3 px-4 font-semibold text-center whitespace-nowrap">Chi tiết</th>
+                <th className="py-3 px-4 font-semibold whitespace-nowrap">{t('ops:mgmt_i18n.col_id')}</th>
+                <th className="py-3 px-4 font-semibold min-w-[200px]">{t('ops:mgmt_i18n.col_sign')}</th>
+                <th className="py-3 px-4 font-semibold whitespace-nowrap">{t('ops:mgmt_i18n.col_location')}</th>
+                <th className="py-3 px-4 font-semibold whitespace-nowrap">{t('ops:mgmt_i18n.col_submitter')}</th>
+                <th className="py-3 px-4 font-semibold whitespace-nowrap">{t('ops:mgmt_i18n.col_status')}</th>
+                <th className="py-3 px-4 font-semibold text-center whitespace-nowrap">{t('ops:mgmt_i18n.col_details')}</th>
               </tr>
             </thead>
             <tbody
@@ -411,7 +444,7 @@ export default function CandidatesListPage() {
                         size={18}
                         className="animate-spin text-[#007b8b] dark:text-[#00c4de]"
                       />
-                      <span>Đang tải danh sách...</span>
+                      <span>{t('ops:mgmt_i18n.loading_list')}</span>
                     </div>
                   </td>
                 </tr>
@@ -433,8 +466,23 @@ export default function CandidatesListPage() {
                     c.statusTagVi,
                     c.votesCount,
                     c.requiredGpsVerifications,
+                    t,
                   )
-                  const signEntry = c.signCode !== '—' ? { code: c.signCode, nameVi: c.signName } : null
+                  const catalogMatch = c.signCode !== '—' ? catalogByCode.get(c.signCode.toLowerCase()) : undefined
+                  const signEntry =
+                    c.signCode !== '—'
+                      ? {
+                          code: c.signCode,
+                          nameVi: c.signName,
+                          shape: catalogMatch?.shape || undefined,
+                          color: catalogMatch?.colorScheme || undefined,
+                          imageUrl:
+                            catalogMatch?.representativeImageKey ||
+                            (catalogMatch as any)?.imageUrl ||
+                            (catalogMatch as any)?.representativeImageUrl ||
+                            undefined,
+                        }
+                      : null
 
                   return (
                     <tr
@@ -513,7 +561,7 @@ export default function CandidatesListPage() {
                           onClick={() => openCandidateDetail(c.id)}
                           className="px-3 py-1 rounded-lg text-xs font-semibold bg-gray-100 hover:bg-[#007b8b] hover:text-white dark:bg-white/10 dark:hover:bg-[#00c4de] dark:hover:text-black transition-all cursor-pointer"
                         >
-                          Chi tiết
+                          {t('ops:mgmt_i18n.details_btn')}
                         </button>
                       </td>
                     </tr>

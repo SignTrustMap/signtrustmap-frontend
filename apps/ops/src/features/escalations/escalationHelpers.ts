@@ -4,6 +4,7 @@ import {
   Camera,
   UserMinus,
 } from '@phosphor-icons/react'
+import i18n from '@/i18n'
 
 /** Format Date string cleanly to HH:mm • DD/MM/YYYY */
 export function formatDate(dateStr?: string | Date): string {
@@ -157,8 +158,7 @@ export function extractCoordinatesFromAny(source: any): ResolvedCoordinates | nu
 }
 
 export interface ActionDecisionConfig {
-  labelVi: string
-  labelEn: string
+  label: string
   icon: typeof CheckCircle
   cardClass: string
   titleClass: string
@@ -172,8 +172,7 @@ export function getDecisionConfig(actionType?: string | null, status?: string): 
 
   if (normAction === 'DISMISS' || normAction === 'REJECT' || normStatus === 'DISMISSED') {
     return {
-      labelVi: 'Bác bỏ',
-      labelEn: 'Dismissed',
+      label: i18n.t('ops:escalations_i18n.decision_dismissed'),
       icon: XCircle,
       cardClass: 'border-red-500/25 bg-red-50/50 dark:bg-red-950/20',
       titleClass: 'text-red-700 dark:text-red-400',
@@ -184,8 +183,7 @@ export function getDecisionConfig(actionType?: string | null, status?: string): 
 
   if (normAction === 'REQUEST_RECAPTURE') {
     return {
-      labelVi: 'Yêu cầu chụp lại',
-      labelEn: 'Recapture Requested',
+      label: i18n.t('ops:escalations_i18n.decision_recapture_requested'),
       icon: Camera,
       cardClass: 'border-amber-500/25 bg-amber-50/50 dark:bg-amber-950/20',
       titleClass: 'text-amber-700 dark:text-amber-400',
@@ -196,8 +194,7 @@ export function getDecisionConfig(actionType?: string | null, status?: string): 
 
   if (normAction === 'BAN_USER') {
     return {
-      labelVi: 'Khóa tài khoản',
-      labelEn: 'User Banned',
+      label: i18n.t('ops:escalations_i18n.decision_user_banned'),
       icon: UserMinus,
       cardClass: 'border-red-600/30 bg-red-100/30 dark:bg-red-950/30',
       titleClass: 'text-red-800 dark:text-red-400',
@@ -207,8 +204,7 @@ export function getDecisionConfig(actionType?: string | null, status?: string): 
   }
 
   return {
-    labelVi: 'Phê chuẩn',
-    labelEn: 'Approved',
+    label: i18n.t('ops:escalations_i18n.decision_approved'),
     icon: CheckCircle,
     cardClass: 'border-emerald-500/25 bg-emerald-50/60 dark:bg-emerald-950/20',
     titleClass: 'text-emerald-700 dark:text-emerald-400',
@@ -217,87 +213,81 @@ export function getDecisionConfig(actionType?: string | null, status?: string): 
   }
 }
 
-export function getCaseType(type?: string): { vi: string; en: string; dot: string } {
+export function getCaseType(type?: string): { label: string; dot: string } {
   const t = (type || '').toUpperCase()
   switch (t) {
     case 'REVIEW_CONFLICT':
-      return { vi: 'Xung đột đánh giá', en: 'Review conflict', dot: 'bg-purple-500' }
+      return { label: i18n.t('ops:escalations_i18n.case_type_review_conflict'), dot: 'bg-purple-500' }
     case 'SUSPICIOUS_GPS':
-      return { vi: 'GPS bất thường', en: 'Suspicious GPS', dot: 'bg-amber-500' }
+      return { label: i18n.t('ops:escalations_i18n.case_type_suspicious_gps'), dot: 'bg-amber-500' }
     case 'SPAM_SUBMISSION':
-      return { vi: 'Nghi vấn spam', en: 'Spam submission', dot: 'bg-red-500' }
+      return { label: i18n.t('ops:escalations_i18n.case_type_spam_submission'), dot: 'bg-red-500' }
     case 'PAYMENT_DISCREPANCY':
-      return { vi: 'Sai lệch thù lao', en: 'Payment discrepancy', dot: 'bg-emerald-500' }
+      return { label: i18n.t('ops:escalations_i18n.case_type_payment_discrepancy'), dot: 'bg-emerald-500' }
     case 'CATALOG_PROPOSAL':
-      return { vi: 'Đề xuất loại biển mới', en: 'Catalog proposal', dot: 'bg-sky-500' }
+      return { label: i18n.t('ops:escalations_i18n.case_type_catalog_proposal'), dot: 'bg-sky-500' }
     default:
-      return { vi: type || 'Khác', en: type || 'Other', dot: 'bg-gray-400' }
+      return { label: type || i18n.t('ops:escalations_i18n.case_type_other'), dot: 'bg-gray-400' }
   }
 }
 
-export function getTargetEntityType(type?: string): { vi: string; en: string } {
+export function getTargetEntityType(type?: string): { label: string } {
   const t = (type || '').toLowerCase()
   switch (t) {
     case 'candidate':
-      return { vi: 'Biển báo ứng viên', en: 'Sign candidate' }
+      return { label: i18n.t('ops:escalations_i18n.target_type_candidate') }
     case 'revalidation_task':
     case 'revalidation':
-      return { vi: 'Nhiệm vụ tái thẩm định', en: 'Revalidation task' }
+      return { label: i18n.t('ops:escalations_i18n.target_type_revalidation') }
     case 'missing_type_report':
     case 'missing_sign_type_report':
     case 'report':
-      return { vi: 'Báo cáo biển chưa có', en: 'Missing sign report' }
+      return { label: i18n.t('ops:escalations_i18n.target_type_missing_report') }
     case 'user':
-      return { vi: 'Người dùng', en: 'User' }
+      return { label: i18n.t('ops:escalations_i18n.target_type_user') }
     default:
-      return { vi: type || 'Đối tượng', en: type || 'Target entity' }
+      return { label: type || i18n.t('ops:escalations_i18n.target_type_other') }
   }
 }
 
-export function getStatus(status?: string): { vi: string; en: string; dot: string; textColor: string } {
+export function getStatus(status?: string): { label: string; dot: string; textColor: string } {
   const s = (status || '').toUpperCase()
   switch (s) {
     case 'PENDING':
     case 'PENDING ADMIN REVIEW':
       return {
-        vi: 'Chờ xử lý',
-        en: 'Pending',
+        label: i18n.t('ops:escalations_i18n.status_pending'),
         dot: 'bg-amber-500',
         textColor: 'text-amber-700 dark:text-amber-400',
       }
     case 'IN_REVIEW':
       return {
-        vi: 'Đang xem xét',
-        en: 'In review',
+        label: i18n.t('ops:escalations_i18n.status_in_review'),
         dot: 'bg-sky-500',
         textColor: 'text-sky-700 dark:text-sky-400',
       }
     case 'RESOLVED':
       return {
-        vi: 'Đã xử lý',
-        en: 'Resolved',
+        label: i18n.t('ops:escalations_i18n.status_resolved'),
         dot: 'bg-emerald-500',
         textColor: 'text-emerald-700 dark:text-emerald-400',
       }
     case 'DISMISSED':
     case 'REJECTED':
       return {
-        vi: 'Đã bác bỏ',
-        en: 'Dismissed',
+        label: i18n.t('ops:escalations_i18n.status_dismissed'),
         dot: 'bg-gray-400',
         textColor: 'text-gray-500 dark:text-gray-400',
       }
     case 'ESCALATED_ADMIN':
       return {
-        vi: 'Chờ Admin xử lý',
-        en: 'Escalated to Admin',
+        label: i18n.t('ops:escalations_i18n.status_escalated_admin'),
         dot: 'bg-purple-500',
         textColor: 'text-purple-700 dark:text-purple-400',
       }
     default:
       return {
-        vi: status || 'Chờ xử lý',
-        en: status || 'Pending',
+        label: status || i18n.t('ops:escalations_i18n.status_pending'),
         dot: 'bg-amber-500',
         textColor: 'text-amber-700 dark:text-amber-400',
       }

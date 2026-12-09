@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
+import { useTranslation } from 'react-i18next'
 import { formatMetricValue } from '@/features/aiops/constants/mlopsLabels'
 
 export interface DonutSegment {
@@ -310,12 +311,13 @@ export function ClassifierVersionsChartCard({
     unavailable: string
   }
 }) {
+  const { t } = useTranslation('ops')
   const [selectedMetric, setSelectedMetric] = useState<ClassifierMetricKey>('top1Accuracy')
 
   const metricTabs: Array<{ key: ClassifierMetricKey; label: string; apiName: string }> = [
-    { key: 'top1Accuracy', label: 'Top-1 accuracy', apiName: 'top1_accuracy' },
-    { key: 'macroF1', label: 'Macro F1', apiName: 'macro_f1' },
-    { key: 'top5Accuracy', label: 'Top-5 accuracy', apiName: 'top5_accuracy' },
+    { key: 'top1Accuracy', label: t('ops:mgmt_i18n.metric_top1_accuracy'), apiName: 'top1_accuracy' },
+    { key: 'macroF1', label: t('ops:mgmt_i18n.metric_macro_f1'), apiName: 'macro_f1' },
+    { key: 'top5Accuracy', label: t('ops:mgmt_i18n.metric_top5_accuracy'), apiName: 'top5_accuracy' },
   ]
 
   const currentTab = metricTabs.find((m) => m.key === selectedMetric) || metricTabs[0]

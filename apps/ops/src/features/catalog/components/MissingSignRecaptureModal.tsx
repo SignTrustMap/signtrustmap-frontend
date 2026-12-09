@@ -53,7 +53,7 @@ export function MissingSignRecaptureModal({
           <div className="flex justify-between items-center border-b border-gray-100 dark:border-white/10 pb-3">
             <h3 className="font-bold text-amber-600 dark:text-amber-400 text-base flex items-center gap-2">
               <Camera size={20} weight="fill" />
-              <span>Yêu cầu Surveyor chụp lại ảnh</span>
+              <span>{t('ops:catalog_comp.recapture_modal_title')}</span>
             </h3>
             <button
               type="button"
@@ -84,12 +84,12 @@ export function MissingSignRecaptureModal({
             {/* Notes for Surveyor */}
             <div>
               <label className="block text-gray-500 dark:text-gray-400 font-mono uppercase text-[11px] mb-1 font-semibold">
-                Ghi chú <span className="text-red-500">*</span>
+                {t('ops:catalog_comp.note_label')} <span className="text-red-500">*</span>
               </label>
               <textarea
                 value={note}
                 onChange={(e) => setNote(e.target.value)}
-                placeholder="Nhập ghi chú..."
+                placeholder={t('ops:catalog_comp.note_placeholder')}
                 rows={3}
                 required
                 className="w-full px-3 py-2 text-xs rounded-xl border border-gray-200 dark:border-white/10 bg-gray-50 dark:bg-black/40 text-gray-900 dark:text-gray-100 placeholder-gray-400 focus:outline-hidden focus:ring-2 focus:ring-amber-500/30"
@@ -99,7 +99,7 @@ export function MissingSignRecaptureModal({
             {/* Auto-assignment hint */}
             <div className="flex items-center gap-1.5 text-[11px] text-amber-700 dark:text-amber-300 bg-amber-500/10 px-3 py-2 rounded-xl">
               <Camera size={14} className="shrink-0 text-amber-600 dark:text-amber-400" />
-              <span>Hệ thống sẽ tự động gán Surveyor ngẫu nhiên đang hoạt động để thực hiện chụp lại.</span>
+              <span>{t('ops:catalog_comp.recapture_auto_assign_hint')}</span>
             </div>
 
             {/* Actions */}
@@ -110,7 +110,7 @@ export function MissingSignRecaptureModal({
                 disabled={isSubmitting}
                 className="px-4 py-2 rounded-xl text-xs font-semibold text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-white/5 cursor-pointer disabled:opacity-50"
               >
-                {t('missing_signs.btn_cancel', 'Hủy')}
+                {t('ops:catalog_comp.btn_cancel')}
               </button>
               <button
                 type="submit"
@@ -120,10 +120,10 @@ export function MissingSignRecaptureModal({
                 {isSubmitting ? (
                   <>
                     <CircleNotch size={14} className="animate-spin" />
-                    <span>Đang gửi...</span>
+                    <span>{t('ops:catalog_comp.btn_sending')}</span>
                   </>
                 ) : (
-                  <span>Gửi yêu cầu chụp lại</span>
+                  <span>{t('ops:catalog_comp.btn_send_recapture')}</span>
                 )}
               </button>
             </div>

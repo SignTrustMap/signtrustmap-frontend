@@ -1,4 +1,5 @@
 import { useState, useMemo } from 'react'
+import { useTranslation } from 'react-i18next'
 import type {
   ClassEvaluationDeltaItem,
   ConfusionDiffItem,
@@ -34,6 +35,7 @@ export function ConfusionDiffHeatmap({
   selectedCell,
   onSelectCell,
 }: ConfusionDiffHeatmapProps) {
+  const { t } = useTranslation()
   const [topN, setTopN] = useState<number>(15)
   const [hoveredCoords, setHoveredCoords] = useState<{ r: number; c: number } | null>(null)
 
@@ -112,7 +114,7 @@ export function ConfusionDiffHeatmap({
       {/* Row 1: Title & Controls (aligned horizontally with Per-Class Delta) */}
       <div className="min-h-[32px] flex flex-wrap items-center justify-between gap-2">
         <h4 className="text-sm font-bold text-gray-900 dark:text-white">
-          Confusion Matrix Diff
+          {t('ops:aiops_life.confusion_matrix_diff_title')}
         </h4>
 
         <div className="inline-flex items-center p-0.5 rounded-lg bg-gray-100 dark:bg-white/5 border border-gray-200/80 dark:border-white/10 text-[11px] font-mono">
@@ -148,7 +150,7 @@ export function ConfusionDiffHeatmap({
         </div>
       ) : axisClasses.length === 0 ? (
         <div className="flex-1 min-h-[260px] flex items-center justify-center p-8 rounded-lg border border-dashed border-gray-200 dark:border-white/10 text-xs font-mono text-gray-400 text-center">
-          Không có dữ liệu
+          {t('ops:aiops_life.no_data')}
         </div>
       ) : (
         <div className="flex-1 flex flex-col space-y-2.5">
@@ -157,11 +159,11 @@ export function ConfusionDiffHeatmap({
             <div className="flex items-center gap-3">
               <span className="inline-flex items-center gap-1.5">
                 <span className="w-2.5 h-2.5 rounded-xs bg-emerald-500 inline-block" />
-                <span>Positive</span>
+                <span>{t('ops:aiops_life.positive')}</span>
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <span className="w-2.5 h-2.5 rounded-xs bg-rose-500 inline-block" />
-                <span>Negative</span>
+                <span>{t('ops:aiops_life.negative')}</span>
               </span>
             </div>
 
@@ -190,7 +192,7 @@ export function ConfusionDiffHeatmap({
               </span>
             ) : (
               <span className="text-gray-400">
-                Top {axisClasses.length} class
+                {t('ops:aiops_life.top_n_classes', { count: axisClasses.length })}
               </span>
             )}
           </div>
@@ -205,7 +207,7 @@ export function ConfusionDiffHeatmap({
               onMouseLeave={() => setHoveredCoords(null)}
             >
               <div className="h-14 flex items-end justify-end pr-2 pb-1 text-[10px] font-mono text-gray-400 whitespace-nowrap">
-                True \ Pred
+                {t('ops:aiops_life.true_pred_axis')}
               </div>
 
               {axisClasses.map((col, cIdx) => {

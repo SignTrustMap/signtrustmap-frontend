@@ -1,4 +1,5 @@
 import { http, type ApiResponse } from '../client'
+import i18n from '@/i18n'
 import { API_ENDPOINTS, AIOPS_BASE_URL, AIOPS_FALLBACK_URL } from '../endpoints'
 import { edgeFetch, getActiveAiopsBaseUrl, isFailoverStatus, markPrimaryDown } from '../edgeClient'
 import type { ModelRetrainingRun } from '@shared/types'
@@ -852,7 +853,12 @@ export const aiopsService = {
         }
 
         if (!response.ok || !response.body) {
-          throw new Error(`Stream HTTP error: ${response.status} ${response.statusText}`)
+          throw new Error(
+            i18n.t('ops:map_svc.stream_http_error', {
+              status: response.status,
+              statusText: response.statusText,
+            })
+          )
         }
 
         const reader = response.body.getReader()
@@ -1319,7 +1325,12 @@ export const aiopsService = {
         })
 
         if (!response.ok || !response.body) {
-          throw new Error(`Stream HTTP error: ${response.status} ${response.statusText}`)
+          throw new Error(
+            i18n.t('ops:map_svc.stream_http_error', {
+              status: response.status,
+              statusText: response.statusText,
+            })
+          )
         }
 
         const reader = response.body.getReader()

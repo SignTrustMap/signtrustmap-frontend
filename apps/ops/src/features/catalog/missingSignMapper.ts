@@ -1,3 +1,4 @@
+import i18n from '@/i18n'
 import {
   normalizeRecaptureRequestSummary,
   type MissingTypeReportItem,
@@ -71,7 +72,7 @@ export function mapBackendReportToMissingSign(r: MissingTypeReportItem | any): M
     r.submitted_by ||
     r.user?.name ||
     r.userName ||
-    (reporterId ? `Reviewer #${reporterId.slice(0, 8)}` : 'Reviewer')
+    (reporterId ? i18n.t('ops:catalog_pages.reviewer_with_id', { id: reporterId.slice(0, 8) }) : i18n.t('ops:catalog_pages.reviewer_default'))
 
   const createdAt = r.createdAt || r.created_at || '2026-10-01'
 
@@ -95,7 +96,7 @@ export function mapBackendReportToMissingSign(r: MissingTypeReportItem | any): M
     r.location ||
     candidate?.location ||
     candidate?.displayLocation ||
-    (lat != null && lng != null ? `${Number(lat).toFixed(5)}°, ${Number(lng).toFixed(5)}°` : 'TP. Hồ Chí Minh, Việt Nam')
+    (lat != null && lng != null ? `${Number(lat).toFixed(5)}°, ${Number(lng).toFixed(5)}°` : i18n.t('ops:catalog_pages.default_location'))
 
   return {
     id: String(r.id),
@@ -107,7 +108,7 @@ export function mapBackendReportToMissingSign(r: MissingTypeReportItem | any): M
       r.suggestedCode ||
       r.suggested_code ||
       r.tempLabel ||
-      'Biển báo mới đề xuất',
+      i18n.t('ops:catalog_pages.default_proposed_sign_label'),
     category,
     reportedBy,
     reporterId,
@@ -130,7 +131,7 @@ export function mapBackendReportToMissingSign(r: MissingTypeReportItem | any): M
       r.reporterNote ||
       r.reporter_note ||
       r.note ||
-      'Báo cáo biển báo chưa có trong danh mục chuẩn QCVN 41:2019',
+      i18n.t('ops:catalog_pages.default_reporter_note'),
     similarCatalogEntries: Array.isArray(r.similarCatalogEntries)
       ? r.similarCatalogEntries
       : Array.isArray(r.similar_catalog_entries)
@@ -141,7 +142,7 @@ export function mapBackendReportToMissingSign(r: MissingTypeReportItem | any): M
       r.suggested_name_en ||
       r.proposedName ||
       r.proposed_name ||
-      'A road traffic sign on street',
+      i18n.t('ops:catalog_pages.default_clip_prompt'),
     candidateId: r.candidateId || r.candidate_id || (candidate?.id ? String(candidate.id) : null),
     proposedCategoryId: proposedCatId,
     suggestedShape:

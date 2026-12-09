@@ -43,7 +43,6 @@ export default function MissingSignDetailPage() {
   const location = useLocation()
   const { t, i18n } = useTranslation('ops')
   const { success, error } = useToast()
-  const isEn = i18n.language?.startsWith('en')
 
   const stateObj = location.state as { report?: MissingSignTypeReport; backTo?: string } | null
   const backUrl = getSavedReturnUrl(stateObj?.backTo)
@@ -68,7 +67,7 @@ export default function MissingSignDetailPage() {
 
   const fetchReportDetail = useCallback(async () => {
     if (!id) {
-      setLoadError(isEn ? 'Report ID not found' : 'Không tìm thấy mã báo cáo')
+      setLoadError(t('ops:catalog_pages.err_report_id_not_found'))
       setIsLoading(false)
       return
     }
@@ -93,19 +92,19 @@ export default function MissingSignDetailPage() {
       }
 
       if (!found) {
-        throw new Error(isEn ? 'New sign report not found' : 'Không tìm thấy báo cáo biển mới')
+        throw new Error(t('ops:catalog_pages.err_missing_report_not_found'))
       }
       setReport(found)
     } catch (err: any) {
       if (!report) {
         setLoadError(
-          err?.message || (isEn ? 'Could not load report details' : 'Không thể tải chi tiết báo cáo')
+          err?.message || t('ops:catalog_pages.err_load_report_detail')
         )
       }
     } finally {
       setIsLoading(false)
     }
-  }, [id, isEn, report])
+  }, [id, report, t])
 
   useEffect(() => {
     fetchReportDetail()
@@ -121,7 +120,7 @@ export default function MissingSignDetailPage() {
             res.items.map((item) => ({
               id: item.id,
               code: item.signCode,
-              codeTitle: `${item.signCode} - ${item.nameVi}`,
+              codeTitle: `${item.signCode} - ${i18n.language?.startsWith('en') ? (item.nameEn || item.nameVi) : (item.nameVi || item.nameEn)}`,
               category: 'Other',
             }))
           )
@@ -148,7 +147,7 @@ export default function MissingSignDetailPage() {
         ? noteOverride.trim()
         : mergeNote.trim()
           ? mergeNote.trim()
-          : `Đã gộp vào biển ${code} trong Catalog chuẩn.`
+          : t('ops:catalog_pages.default_merge_note', { code })
     try {
       await catalogService.updateMissingReport(updatedId, {
         actionType: 'MERGE',
@@ -160,7 +159,7 @@ export default function MissingSignDetailPage() {
       navigate(backUrl)
     } catch (err: any) {
       console.error('Failed to merge missing report:', err)
-      error(err?.message || 'Không thể gộp báo cáo trên máy chủ')
+      error(err?.message || t('ops:catalog_pages.err_merge_report'))
     } finally {
       setIsMergeModalOpen(false)
       setMergeNote('')
@@ -172,7 +171,7 @@ export default function MissingSignDetailPage() {
     const updatedId = report.id
     const note = typeof noteOverride === 'string' && noteOverride.trim() ? noteOverride.trim() : (escalateNote || '').trim()
     if (!note) {
-      error('Vui lòng nhập ghi chú thông tin sơ bộ về biển lạ khi chuyển lên Admin!')
+      error(t('ops:catalog_pages.err_escalate_note_required'))
       return
     }
     try {
@@ -185,7 +184,7 @@ export default function MissingSignDetailPage() {
       navigate(backUrl)
     } catch (err: any) {
       console.error('Failed to escalate missing report:', err)
-      error(err?.message || 'Không thể chuyển tiếp báo cáo lên quản trị viên')
+      error(err?.message || t('ops:catalog_pages.err_escalate_report'))
     } finally {
       setIsEscalateModalOpen(false)
       setEscalateNote('')
@@ -207,7 +206,7 @@ export default function MissingSignDetailPage() {
       navigate(backUrl)
     } catch (err: any) {
       console.error('Failed to reject report:', err)
-      error(err?.message || 'Không thể từ chối báo cáo trên máy chủ')
+      error(err?.message || t('ops:catalog_pages.err_reject_report'))
     } finally {
       setIsRejectModalOpen(false)
     }
@@ -241,16 +240,16 @@ export default function MissingSignDetailPage() {
         (rec?.surveyorId ? `#${rec.surveyorId.slice(0, 8)}` : null)
 
       if (surveyorName) {
-        success(`Đã phân công cho Surveyor ${surveyorName} chụp lại biển cho báo cáo #${reportId.slice(0, 8)}`)
+        success(t('ops:catalog_pages.toast_recapture_assigned_named', { name: surveyorName, id: reportId.slice(0, 8) }))
       } else {
-        success(`Đã phân bổ Surveyor thực địa chụp lại biển cho báo cáo #${reportId.slice(0, 8)}`)
+        success(t('ops:catalog_pages.toast_recapture_assigned', { id: reportId.slice(0, 8) }))
       }
       setIsRecaptureModalOpen(false)
       window.dispatchEvent(new CustomEvent('stm:refresh-badges'))
       navigate(backUrl)
     } catch (err: any) {
       console.error('Failed to request recapture:', err)
-      error(err?.message || 'Không thể gửi yêu cầu chụp lại cho máy chủ')
+      error(err?.message || t('ops:catalog_pages.err_recapture_request'))
     } finally {
       setIsSubmittingRecapture(false)
     }
@@ -262,16 +261,16 @@ export default function MissingSignDetailPage() {
         <div className="bg-white dark:bg-[#0A171C] border border-[#E8E4E3] dark:border-white/10 rounded-2xl shadow-xs py-20 px-6 text-center space-y-3">
           <CircleNotch size={28} className="animate-spin text-[#007b8b] dark:text-[#00c4de] mx-auto" />
           <p className="text-xs text-neutral-500 font-medium">
-            {isEn ? 'Loading report details...' : 'Đang tải chi tiết báo cáo...'}
+            {t('ops:catalog_pages.loading_report_detail')}
           </p>
         </div>
       ) : loadError || !report ? (
         <div className="bg-white dark:bg-[#0A171C] border border-[#E8E4E3] dark:border-white/10 rounded-2xl shadow-xs py-14 px-6 text-center space-y-3">
           <h3 className="text-base font-extrabold text-gray-900 dark:text-white">
-            {isEn ? 'Unable to load report details' : 'Không thể tải chi tiết báo cáo'}
+            {t('ops:catalog_pages.err_load_report_detail')}
           </h3>
           <p className="text-xs text-gray-600 dark:text-gray-400 max-w-md mx-auto">
-            {loadError || (isEn ? 'Report not found.' : 'Không tìm thấy báo cáo.')}
+            {loadError || t('ops:catalog_pages.report_not_found')}
           </p>
           <div className="flex items-center justify-center gap-2.5 pt-2">
             <button
@@ -279,14 +278,14 @@ export default function MissingSignDetailPage() {
               onClick={() => navigate(backUrl)}
               className="px-4 py-2 rounded-xl text-xs font-semibold bg-white dark:bg-white/10 border border-gray-200 dark:border-white/15 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-white/15 cursor-pointer"
             >
-              {isEn ? 'Back to list' : 'Quay lại danh sách'}
+              {t('ops:catalog_pages.back_to_list')}
             </button>
             <button
               type="button"
               onClick={fetchReportDetail}
               className="px-4 py-2 rounded-xl text-xs font-bold bg-[#007b8b] hover:bg-[#00606d] text-white cursor-pointer"
             >
-              {isEn ? 'Retry' : 'Thử lại'}
+              {t('ops:catalog_pages.retry')}
             </button>
           </div>
         </div>

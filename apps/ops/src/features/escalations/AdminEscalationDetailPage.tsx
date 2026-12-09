@@ -60,9 +60,8 @@ export default function AdminEscalationDetailPage() {
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
   const location = useLocation()
-  const { i18n } = useTranslation('ops')
+  const { t, i18n } = useTranslation('ops')
   const { success, warning, error } = useToast()
-  const isEn = i18n.language?.startsWith('en')
 
   const stateObj = location.state as { item?: ModerationCaseItem; backTo?: string } | null
   const backUrl = getSavedReturnUrl(stateObj?.backTo)
@@ -99,7 +98,7 @@ export default function AdminEscalationDetailPage() {
 
   const loadDetail = useCallback(async () => {
     if (!id) {
-      setLoadError(isEn ? 'Case ID not found' : 'Không tìm thấy mã ca')
+      setLoadError(t('ops:escalations_i18n.case_id_not_found'))
       setIsLoadingDetail(false)
       return
     }
@@ -120,7 +119,7 @@ export default function AdminEscalationDetailPage() {
       const detailRes = await escalationService.getCaseById(id)
       const activeDetail = detailRes || stateObj?.item || null
       if (!activeDetail) {
-        throw new Error(isEn ? 'Escalation case not found' : 'Không tìm thấy ca chuyển tiếp')
+        throw new Error(t('ops:escalations_i18n.case_not_found'))
       }
 
       setSelectedCase(activeDetail)
@@ -143,14 +142,14 @@ export default function AdminEscalationDetailPage() {
     } catch (err: any) {
       if (!stateObj?.item) {
         setLoadError(
-          err?.message || (isEn ? 'Could not load escalation case' : 'Không thể tải hồ sơ ca chuyển tiếp')
+          err?.message || t('ops:escalations_i18n.load_case_error')
         )
       }
     } finally {
       setIsLoadingDetail(false)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [id, isEn])
+  }, [id, t])
 
   useEffect(() => {
     loadDetail()
@@ -267,7 +266,7 @@ export default function AdminEscalationDetailPage() {
         }
       }
       if (cand.predictedSignType) {
-        signName = isEn
+        signName = i18n.language?.startsWith('en')
           ? cand.predictedSignType.nameEn || cand.predictedSignType.name_en || cand.predictedSignType.nameVi || cand.predictedSignType.name_vi
           : cand.predictedSignType.nameVi || cand.predictedSignType.name_vi || cand.predictedSignType.nameEn || cand.predictedSignType.name_en
       }
@@ -296,7 +295,7 @@ export default function AdminEscalationDetailPage() {
         }
       }
       if (raw.name_en || raw.name_vi) {
-        signName = isEn
+        signName = i18n.language?.startsWith('en')
           ? raw.name_en || raw.name_vi
           : raw.name_vi || raw.name_en
       }
@@ -409,9 +408,7 @@ export default function AdminEscalationDetailPage() {
       const syncNote =
         decisionNotes.trim() ||
         rawStaffNote ||
-        (isEn
-          ? `Synced escalation case with finalized report (${reportRawStatus}).`
-          : `Đồng bộ đóng ca theo báo cáo đã xử lý (${reportRawStatus}).`)
+        t('ops:escalations_i18n.sync_default_note', { status: reportRawStatus })
       setIsSubmitting(true)
       try {
         await escalationService.resolveCase(selectedCase.id, {
@@ -425,17 +422,13 @@ export default function AdminEscalationDetailPage() {
           targetSignTypeId: reportMergedSignTypeId,
           reportId: reportId || undefined,
         })
-        success(
-          isEn
-            ? `Case #${selectedCase.id.slice(0, 8)} synced and closed!`
-            : `Đã đồng bộ và đóng ca #${selectedCase.id.slice(0, 8)}!`
-        )
+        success(t('ops:escalations_i18n.sync_case_success', { id: selectedCase.id.slice(0, 8) }))
         window.dispatchEvent(new CustomEvent('stm:refresh-badges'))
         navigate(backUrl)
       } catch (err: any) {
         const msg = extractApiErrorMessage(err)
         console.error('Failed to sync escalation case:', msg || err)
-        error(msg || (isEn ? 'Failed to sync escalation case' : 'Không thể đồng bộ đóng ca trên máy chủ'))
+        error(msg || t('ops:escalations_i18n.sync_case_error'))
       } finally {
         setIsSubmitting(false)
       }
@@ -443,16 +436,12 @@ export default function AdminEscalationDetailPage() {
     }
 
     if (isCatProposal && isReportIncomplete) {
-      warning(
-        isEn
-          ? 'This report is awaiting field recapture and cannot be adjudicated yet.'
-          : 'Báo cáo này đang chờ Surveyor chụp lại ảnh (INCOMPLETE), chưa thể xử lý.'
-      )
+      warning(t('ops:escalations_i18n.report_incomplete_warning'))
       return
     }
 
     if (!decisionNotes.trim()) {
-      warning(isEn ? 'Please provide notes!' : 'Vui lòng nhập ghi chú xử lý!')
+      warning(t('ops:escalations_i18n.provide_notes_warning'))
       return
     }
 
@@ -471,7 +460,7 @@ export default function AdminEscalationDetailPage() {
         else mappedAction = 'REJECT'
 
         if (mappedAction === 'BAN_USER' && !banTarget) {
-          warning(isEn ? 'Please choose which user to ban!' : 'Vui lòng chọn đối tượng cần khóa tài khoản!')
+          warning(t('ops:escalations_i18n.choose_ban_user_warning'))
           setIsSubmitting(false)
           return
         }
@@ -488,14 +477,13 @@ export default function AdminEscalationDetailPage() {
           assignedSurveyor?.fullName ||
           (rec?.surveyorId ? `#${rec.surveyorId.slice(0, 8)}` : null)
 
+        const banRoleLabel = banTarget === 'SURVEYOR' ? 'Surveyor' : banTarget === 'REVIEWER' ? 'Reviewer' : 'Staff'
         const actionSuccessMsg = {
-          REJECT: isEn ? `Report #${reportId.slice(0, 8)} rejected successfully!` : `Đã từ chối báo cáo #${reportId.slice(0, 8)}!`,
+          REJECT: t('ops:escalations_i18n.report_rejected_success', { id: reportId.slice(0, 8) }),
           REQUEST_RECAPTURE: surveyorName
-            ? (isEn ? `Recapture task assigned to Surveyor ${surveyorName}!` : `Đã phân công cho Surveyor ${surveyorName} chụp lại thực địa!`)
-            : (isEn ? 'Field recapture task assigned to a random surveyor!' : 'Đã giao nhiệm vụ chụp lại thực địa cho một surveyor ngẫu nhiên!'),
-          BAN_USER: isEn
-            ? `User ${banTarget === 'SURVEYOR' ? 'Surveyor' : banTarget === 'REVIEWER' ? 'Reviewer' : 'Staff'} has been banned successfully!`
-            : `Đã khóa tài khoản ${banTarget === 'SURVEYOR' ? 'Surveyor' : banTarget === 'REVIEWER' ? 'Reviewer' : 'Staff'}!`,
+            ? t('ops:escalations_i18n.recapture_assigned_surveyor', { name: surveyorName })
+            : t('ops:escalations_i18n.recapture_assigned_random'),
+          BAN_USER: t('ops:escalations_i18n.ban_user_success', { role: banRoleLabel }),
         }[mappedAction]
 
         success(actionSuccessMsg)
@@ -516,22 +504,18 @@ export default function AdminEscalationDetailPage() {
           (res?.surveyorId ? `#${res.surveyorId.slice(0, 8)}` : null)
         success(
           surveyorName
-            ? (isEn ? `Recapture task assigned to Surveyor ${surveyorName}!` : `Đã phân công cho Surveyor ${surveyorName} chụp lại thực địa!`)
-            : (isEn ? `Case #${selectedCase.id.slice(0, 8)} resolved with recapture request!` : `Đã yêu cầu chụp lại cho ca #${selectedCase.id.slice(0, 8)}!`)
+            ? t('ops:escalations_i18n.recapture_assigned_surveyor', { name: surveyorName })
+            : t('ops:escalations_i18n.case_recapture_success', { id: selectedCase.id.slice(0, 8) })
         )
       } else {
-        success(
-          isEn
-            ? `Case #${selectedCase.id.slice(0, 8)} resolved successfully!`
-            : `Đã xử lý ca #${selectedCase.id.slice(0, 8)} thành công!`
-        )
+        success(t('ops:escalations_i18n.case_resolved_success', { id: selectedCase.id.slice(0, 8) }))
       }
       window.dispatchEvent(new CustomEvent('stm:refresh-badges'))
       navigate(backUrl)
     } catch (err: any) {
       const msg = extractApiErrorMessage(err)
       console.error('Failed to resolve moderation case:', msg || err)
-      error(msg || (isEn ? 'Failed to resolve case' : 'Không thể giải quyết vụ việc trên máy chủ'))
+      error(msg || t('ops:escalations_i18n.resolve_case_error'))
     } finally {
       setIsSubmitting(false)
     }
@@ -558,19 +542,19 @@ export default function AdminEscalationDetailPage() {
               }}
               className="px-2.5 py-1 rounded-lg border border-gray-200 dark:border-white/10 hover:bg-gray-50 dark:hover:bg-white/5 text-xs font-bold text-gray-700 dark:text-gray-300 transition-colors cursor-pointer"
             >
-              ← {isEn ? 'Back' : 'Quay lại'}
+              ← {t('ops:escalations_i18n.back')}
             </button>
 
             {modalStep === 'CATALOG_PROPOSAL' ? (
               <div className="flex flex-wrap items-center gap-2 min-w-0">
                 <h1 className="text-base sm:text-lg font-extrabold text-gray-900 dark:text-white truncate">
-                  {isEn ? 'Create Traffic Sign' : 'Tạo biển báo mới'}
+                  {t('ops:escalations_i18n.create_traffic_sign')}
                 </h1>
                 {targetEntityId && (
                   <>
                     <span className="text-gray-300 dark:text-gray-600">•</span>
                     <span className="text-xs text-gray-500 dark:text-gray-400 font-mono">
-                      {isEn ? 'Target' : 'Đối tượng'} #{targetEntityId.slice(0, 8)}
+                      {t('ops:escalations_i18n.target_label')} #{targetEntityId.slice(0, 8)}
                     </span>
                   </>
                 )}
@@ -579,12 +563,8 @@ export default function AdminEscalationDetailPage() {
               <div className="flex flex-wrap items-center gap-2 min-w-0">
                 <h1 className="text-base sm:text-lg font-extrabold text-gray-900 dark:text-white truncate">
                   {selectedCase
-                    ? isEn
-                      ? getCaseType(selectedCase.caseType || selectedCase.case_type).en
-                      : getCaseType(selectedCase.caseType || selectedCase.case_type).vi
-                    : isEn
-                      ? 'Escalation Details'
-                      : 'Chi tiết ca chuyển tiếp'}
+                    ? getCaseType(selectedCase.caseType || selectedCase.case_type).label
+                    : t('ops:escalations_i18n.escalation_details')}
                 </h1>
                 {selectedCase && (
                   <>
@@ -597,12 +577,8 @@ export default function AdminEscalationDetailPage() {
                       }`}
                     >
                       {decisionActionType === 'DISMISS'
-                        ? isEn
-                          ? 'Dismissed'
-                          : 'Đã bác bỏ'
-                        : isEn
-                          ? getStatus(selectedCase.status).en
-                          : getStatus(selectedCase.status).vi}
+                        ? t('ops:escalations_i18n.status_dismissed')
+                        : getStatus(selectedCase.status).label}
                     </span>
                   </>
                 )}
@@ -617,7 +593,7 @@ export default function AdminEscalationDetailPage() {
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-gray-200 dark:border-white/10 bg-white dark:bg-white/5 hover:bg-gray-50 dark:hover:bg-white/10 text-[#007b8b] dark:text-[#00c4de] text-xs font-semibold transition-colors cursor-pointer shrink-0"
             >
               <Clock size={14} weight="bold" />
-              <span>{isEn ? 'View history' : 'Xem lịch sử'}</span>
+              <span>{t('ops:escalations_i18n.view_history')}</span>
             </button>
           )}
         </div>
@@ -626,7 +602,7 @@ export default function AdminEscalationDetailPage() {
         {loadError && !selectedCase ? (
           <div className="py-12 px-6 text-center space-y-3">
             <h3 className="text-base font-extrabold text-gray-900 dark:text-white">
-              {isEn ? 'Unable to load escalation case' : 'Không thể tải hồ sơ ca chuyển tiếp'}
+              {t('ops:escalations_i18n.unable_to_load_case')}
             </h3>
             <p className="text-xs text-gray-600 dark:text-gray-400 max-w-md mx-auto">
               {loadError}
@@ -637,14 +613,14 @@ export default function AdminEscalationDetailPage() {
                 onClick={() => navigate(backUrl)}
                 className="px-4 py-2 rounded-xl text-xs font-semibold bg-white dark:bg-white/10 border border-gray-200 dark:border-white/15 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-white/15 cursor-pointer"
               >
-                {isEn ? 'Back to escalations' : 'Quay lại danh sách'}
+                {t('ops:escalations_i18n.back_to_escalations')}
               </button>
               <button
                 type="button"
                 onClick={loadDetail}
                 className="px-4 py-2 rounded-xl text-xs font-bold bg-[#007b8b] hover:bg-[#00606d] text-white cursor-pointer"
               >
-                {isEn ? 'Retry' : 'Thử lại'}
+                {t('ops:escalations_i18n.retry')}
               </button>
             </div>
           </div>
@@ -652,7 +628,7 @@ export default function AdminEscalationDetailPage() {
           <div className="py-16 flex flex-col items-center justify-center gap-3 text-gray-400">
             <CircleNotch size={24} className="animate-spin text-[#007b8b] dark:text-[#00c4de]" />
             <span className="text-xs font-medium">
-              {isEn ? 'Loading escalation dossier...' : 'Đang tải hồ sơ vụ việc...'}
+              {t('ops:escalations_i18n.loading_dossier')}
             </span>
           </div>
         ) : modalStep === 'CATALOG_PROPOSAL' ? (
@@ -663,7 +639,7 @@ export default function AdminEscalationDetailPage() {
             initialNotes={decisionNotes}
             candidateCropUrl={cropUrl}
             candidateFrameUrl={frameUrl}
-            isEn={isEn}
+            isEn={i18n.language?.startsWith('en')}
             onBack={() => setModalStep('DETAIL')}
             onSuccess={() => {
               window.dispatchEvent(new CustomEvent('stm:refresh-badges'))
@@ -677,7 +653,7 @@ export default function AdminEscalationDetailPage() {
                 <div className="py-16 flex flex-col items-center justify-center gap-3 text-gray-400">
                   <CircleNotch size={24} className="animate-spin text-[#007b8b] dark:text-[#00c4de]" />
                   <span className="text-xs font-medium">
-                    {isEn ? 'Loading dossier & target evidence from server...' : 'Đang tải hồ sơ vụ việc & đối tượng từ máy chủ...'}
+                    {t('ops:escalations_i18n.loading_dossier_and_evidence')}
                   </span>
                 </div>
               ) : (
@@ -688,14 +664,14 @@ export default function AdminEscalationDetailPage() {
                       {!imgLoadError && activeImageUrl ? (
                         <img
                           src={activeImageUrl}
-                          alt={signName || 'Bằng chứng thực địa'}
+                          alt={signName || t('ops:escalations_i18n.field_evidence_alt')}
                           onError={() => setImgLoadError(true)}
                           className="w-full h-full object-contain sm:object-cover transition-transform duration-200 group-hover:scale-102"
                         />
                       ) : (
                         <div className="w-full h-full flex flex-col items-center justify-center p-4 text-center text-gray-400 space-y-1">
                           <ImageIcon size={32} weight="light" className="opacity-50" />
-                          <p className="text-xs text-gray-400">{isEn ? 'No image attached' : 'Không có ảnh đính kèm'}</p>
+                          <p className="text-xs text-gray-400">{t('ops:escalations_i18n.no_image_attached')}</p>
                         </div>
                       )}
 
@@ -715,7 +691,7 @@ export default function AdminEscalationDetailPage() {
                               : 'text-gray-600 hover:text-gray-900 hover:bg-gray-100 dark:text-gray-300 dark:hover:text-white dark:hover:bg-white/10'
                               }`}
                           >
-                            {isEn ? 'Crop' : 'Ảnh cắt'}
+                            {t('ops:escalations_i18n.image_tab_crop')}
                           </button>
                           <button
                             type="button"
@@ -728,7 +704,7 @@ export default function AdminEscalationDetailPage() {
                               : 'text-gray-600 hover:text-gray-900 hover:bg-gray-100 dark:text-gray-300 dark:hover:text-white dark:hover:bg-white/10'
                               }`}
                           >
-                            {isEn ? 'Context' : 'Toàn cảnh'}
+                            {t('ops:escalations_i18n.image_tab_context')}
                           </button>
                         </div>
                       )}
@@ -739,10 +715,10 @@ export default function AdminEscalationDetailPage() {
                           target="_blank"
                           rel="noopener noreferrer"
                           className="absolute bottom-2 right-2 inline-flex items-center gap-1 px-2 py-0.5 rounded bg-black/75 hover:bg-black/90 backdrop-blur-xs text-white text-[10px] font-mono transition-colors"
-                          title={isEn ? 'Open original image in new tab' : 'Xem ảnh gốc trong tab mới'}
+                          title={t('ops:escalations_i18n.open_original_image')}
                         >
                           <ArrowSquareOut size={12} />
-                          <span>{isEn ? 'Original' : 'Ảnh gốc'}</span>
+                          <span>{t('ops:escalations_i18n.original_image')}</span>
                         </a>
                       )}
                     </div>
@@ -751,7 +727,7 @@ export default function AdminEscalationDetailPage() {
                       <SignMiniMap
                         lat={lat!}
                         lng={lng!}
-                        title={signName || (isEn ? 'Field location' : 'Vị trí thực địa')}
+                        title={signName || t('ops:escalations_i18n.field_location')}
                         direction={selectedCase?.trafficDirection}
                         cardinalDirection={selectedCase?.cardinalDirection}
                         heightClassName="w-full h-[180px] sm:h-[200px]"
@@ -759,7 +735,7 @@ export default function AdminEscalationDetailPage() {
                     ) : (
                       <div className="flex flex-col items-center justify-center p-3 rounded-xl border border-dashed border-gray-200 dark:border-white/10 text-center text-gray-400 text-xs min-h-[140px]">
                         <MapPin size={16} className="mx-auto mb-1 opacity-50" />
-                        <span>{isEn ? 'No GPS coordinates available' : 'Không có toạ độ định vị GPS'}</span>
+                        <span>{t('ops:escalations_i18n.no_gps_coordinates')}</span>
                       </div>
                     )}
                   </div>
@@ -767,14 +743,14 @@ export default function AdminEscalationDetailPage() {
                   {/* Right Column: Specs & Verdict Form (7 cols) */}
                   <div className="md:col-span-7 flex flex-col gap-3.5">
                     <h3 className="text-base font-bold text-gray-900 dark:text-white leading-tight">
-                      {signName || (isEn ? 'Catalog Proposal' : 'Đề xuất biển mới')}
+                      {signName || t('ops:escalations_i18n.catalog_proposal_heading')}
                     </h3>
 
                     <div className="rounded-xl border border-gray-200/80 dark:border-white/10 bg-gray-50/50 dark:bg-white/[0.02] divide-y divide-gray-200/60 dark:divide-white/5 text-xs">
                       <div className="flex items-center justify-between py-2 px-3 text-gray-500 dark:text-gray-400 text-[11px] font-mono">
                         <span className="flex items-center gap-1.5 text-gray-500 dark:text-gray-400 shrink-0">
                           <Hash size={12} className="text-[#007b8b] dark:text-[#00c4de] shrink-0" />
-                          <span>{isEn ? 'Case ID:' : 'Mã ca:'}</span>
+                          <span>{t('ops:escalations_i18n.case_id_label')}</span>
                         </span>
                         <div className="flex items-center gap-1.5 min-w-0 font-mono">
                           <span className="font-semibold text-[#007b8b] dark:text-[#00c4de] select-all truncate">
@@ -788,7 +764,7 @@ export default function AdminEscalationDetailPage() {
                               setTimeout(() => setCopiedCaseId(false), 2000)
                             }}
                             className="p-0.5 rounded text-gray-400 hover:text-[#007b8b] dark:hover:text-[#00c4de] cursor-pointer shrink-0 transition-colors"
-                            title={isEn ? 'Copy full case UUID' : 'Sao chép UUID ca'}
+                            title={t('ops:escalations_i18n.copy_case_uuid')}
                           >
                             {copiedCaseId ? <Check size={12} className="text-emerald-500" /> : <Copy size={12} />}
                           </button>
@@ -799,7 +775,7 @@ export default function AdminEscalationDetailPage() {
                         <div className="flex items-center justify-between py-2 px-3 text-gray-500 dark:text-gray-400 text-[11px] font-mono">
                           <span className="flex items-center gap-1.5 text-gray-500 dark:text-gray-400 shrink-0">
                             <Tag size={12} className="text-gray-400 shrink-0" />
-                            <span>{isEn ? 'Target ID:' : 'Mã đối tượng:'}</span>
+                            <span>{t('ops:escalations_i18n.target_id_label')}</span>
                           </span>
                           <div className="flex items-center gap-1.5 min-w-0 font-mono">
                             <span className="text-gray-700 dark:text-gray-300 select-all truncate">
@@ -813,7 +789,7 @@ export default function AdminEscalationDetailPage() {
                                 setTimeout(() => setCopiedTargetId(false), 2000)
                               }}
                               className="p-0.5 rounded text-gray-400 hover:text-gray-700 dark:hover:text-white cursor-pointer shrink-0 transition-colors"
-                              title={isEn ? 'Copy full target UUID' : 'Sao chép UUID đối tượng'}
+                              title={t('ops:escalations_i18n.copy_target_uuid')}
                             >
                               {copiedTargetId ? <Check size={12} className="text-emerald-500" /> : <Copy size={12} />}
                             </button>
@@ -824,7 +800,7 @@ export default function AdminEscalationDetailPage() {
                       <div className="flex items-center justify-between py-2 px-3 text-gray-500 dark:text-gray-400 text-[11px] font-mono">
                         <span className="flex items-center gap-1.5 text-gray-500 dark:text-gray-400 shrink-0">
                           <MapPin size={12} className="text-gray-400 shrink-0" />
-                          <span>{isEn ? 'Location:' : 'Vị trí:'}</span>
+                          <span>{t('ops:escalations_i18n.location_label')}</span>
                         </span>
                         <span className="text-gray-700 dark:text-gray-300 select-all truncate">
                           {hasValidMapLocation
@@ -840,15 +816,15 @@ export default function AdminEscalationDetailPage() {
                             <UserIdentityButton
                               userId={reporterId}
                               initialUser={reporterSummary}
-                              prefix={isEn ? 'Reporter' : 'Người báo cáo'}
-                              isEn={isEn}
+                              prefix={t('ops:escalations_i18n.reporter_prefix')}
+                              isEn={i18n.language?.startsWith('en')}
                               onOpenProfile={handleOpenUserProfile}
                             />
                           ) : (
                             <span className="truncate">
-                              <span>{isEn ? 'Reporter:' : 'Người báo cáo:'}</span>{' '}
+                              <span>{t('ops:escalations_i18n.reporter_label')}</span>{' '}
                               <span className="text-gray-700 dark:text-gray-200">
-                                {isEn ? 'Anonymous' : 'Hệ thống'}
+                                {t('ops:escalations_i18n.reporter_anonymous')}
                               </span>
                             </span>
                           )}
@@ -867,7 +843,7 @@ export default function AdminEscalationDetailPage() {
                               userId={staffReviewerId}
                               initialUser={staffSummary}
                               prefix="Staff"
-                              isEn={isEn}
+                              isEn={i18n.language?.startsWith('en')}
                               onOpenProfile={handleOpenUserProfile}
                             />
                           </div>
@@ -887,14 +863,14 @@ export default function AdminEscalationDetailPage() {
                                 userId={recaptureRequest?.surveyorId || recaptureRequest?.assignedSurveyor?.id || (activeCase as any)?.involvedUsers?.surveyor?.id}
                                 initialUser={recaptureRequest?.assignedSurveyor || (activeCase as any)?.involvedUsers?.surveyor}
                                 prefix="Surveyor"
-                                isEn={isEn}
+                                isEn={i18n.language?.startsWith('en')}
                                 onOpenProfile={handleOpenUserProfile}
                               />
                             ) : (
                               <span className="truncate">
                                 <span>Surveyor:</span>{' '}
                                 <span className="text-amber-700 dark:text-amber-400">
-                                  {isEn ? 'Assigning' : 'Đang phân công'}
+                                  {t('ops:escalations_i18n.surveyor_assigning')}
                                 </span>
                               </span>
                             )}
@@ -907,12 +883,8 @@ export default function AdminEscalationDetailPage() {
                                 }`}
                             >
                               {recaptureRequest?.completedAt
-                                ? isEn
-                                  ? 'Done'
-                                  : 'Đã chụp'
-                                : isEn
-                                  ? 'Pending'
-                                  : 'Chờ chụp'}
+                                ? t('ops:escalations_i18n.recapture_done')
+                                : t('ops:escalations_i18n.recapture_pending')}
                             </span>
                             {recaptureRequest?.completedAt && (
                               <>
@@ -931,7 +903,7 @@ export default function AdminEscalationDetailPage() {
                           <div>
                             <span className="text-[10px] font-semibold text-gray-500 dark:text-gray-400 flex items-center gap-1 mb-1">
                               <ChatText size={12} className="text-gray-400 shrink-0" />
-                              <span>{isEn ? 'Reporter Description:' : 'Mô tả từ người gửi:'}</span>
+                              <span>{t('ops:escalations_i18n.reporter_description_label')}</span>
                             </span>
                             <div className="px-3 py-2 rounded-lg border border-gray-200/80 dark:border-white/10 bg-gray-50/70 dark:bg-white/[0.02] text-gray-800 dark:text-gray-200 text-xs leading-relaxed">
                               {description}
@@ -943,7 +915,7 @@ export default function AdminEscalationDetailPage() {
                           <div>
                             <span className="text-[10px] font-semibold text-gray-500 dark:text-gray-400 flex items-center gap-1 mb-1">
                               <ChatText size={12} className="text-gray-400 shrink-0" />
-                              <span>{isEn ? 'Staff Note:' : 'Ghi chú của Staff:'}</span>
+                              <span>{t('ops:escalations_i18n.staff_note_label')}</span>
                             </span>
                             <div className="px-3 py-2 rounded-lg border border-gray-200/80 dark:border-white/10 bg-gray-50/70 dark:bg-white/[0.02] text-gray-800 dark:text-gray-200 text-xs leading-relaxed">
                               {effectiveStaffNotes}
@@ -959,10 +931,10 @@ export default function AdminEscalationDetailPage() {
                           <div className="flex items-center gap-1.5 min-w-0">
                             <DecisionIcon size={13} weight="fill" className={`${decisionConfig.iconClass} shrink-0`} />
                             <span className="text-[10px] font-semibold text-gray-500 dark:text-gray-400">
-                              {isEn ? 'Resolution Result:' : 'Kết quả xử lý:'}
+                              {t('ops:escalations_i18n.resolution_result_label')}
                             </span>
                             <span className={`text-[10px] font-bold ${decisionConfig.badgeClass}`}>
-                              {isEn ? decisionConfig.labelEn : decisionConfig.labelVi}
+                              {decisionConfig.label}
                             </span>
                           </div>
                           {(resolutionAction?.performedAt || latestAction?.performedAt || selectedCase.resolvedAt || selectedCase.resolved_at) && (
@@ -979,7 +951,7 @@ export default function AdminEscalationDetailPage() {
                           )
                             .replace(/\s*\[ASSIGNED_SURVEYORS:[^\]]*\]/g, '')
                             .trim() ||
-                            (isEn ? 'Case resolved under Administrator authority.' : 'Ca đã được giải quyết theo thẩm quyền Quản trị viên.')}
+                            t('ops:escalations_i18n.default_resolution_note')}
                         </div>
                       </div>
                     )}
@@ -992,23 +964,31 @@ export default function AdminEscalationDetailPage() {
                             <div className="flex items-center gap-1.5 text-xs font-bold text-amber-800 dark:text-amber-300">
                               <ShieldCheck size={15} weight="bold" className="shrink-0" />
                               <span>
-                                {isEn ? 'Report Already Finalized' : 'Báo cáo đã được xử lý trước đó'}
+                                {t('ops:escalations_i18n.report_already_finalized')}
                               </span>
                             </div>
                             <p className="text-xs text-amber-900/90 dark:text-amber-200/90 leading-relaxed">
-                              {isEn
-                                ? `Linked report status is ${reportRawStatus}${reportMergedSignTypeId ? ` (Sign type #${reportMergedSignTypeId})` : ''}, but this escalation case remained open. Sync to close the case without recreating the sign.`
-                                : `Báo cáo nguồn đang ở trạng thái ${reportRawStatus === 'APPROVED' ? 'Đã phê duyệt' : reportRawStatus === 'MERGED' ? 'Đã gộp' : 'Đã từ chối'}${reportMergedSignTypeId ? ` (Loại biển #${reportMergedSignTypeId})` : ''}, nhưng ca chuyển tiếp chưa được đóng. Bấm "Đồng bộ & Đóng ca" để hoàn tất ca này.`}
+                              {t('ops:escalations_i18n.report_finalized_sync_desc', {
+                                status:
+                                  reportRawStatus === 'APPROVED'
+                                    ? t('ops:escalations_i18n.report_status_approved')
+                                    : reportRawStatus === 'MERGED'
+                                      ? t('ops:escalations_i18n.report_status_merged')
+                                      : t('ops:escalations_i18n.report_status_rejected'),
+                                signTypeSuffix: reportMergedSignTypeId
+                                  ? t('ops:escalations_i18n.sign_type_suffix', { id: reportMergedSignTypeId })
+                                  : '',
+                              })}
                             </p>
                             <div className="space-y-1">
                               <label className="text-[11px] font-bold text-gray-700 dark:text-gray-300 block">
-                                {isEn ? 'Closing note optional:' : 'Ghi chú đóng ca:'}
+                                {t('ops:escalations_i18n.closing_note_label')}
                               </label>
                               <textarea
                                 rows={2}
                                 value={decisionNotes}
                                 onChange={(e) => setDecisionNotes(e.target.value)}
-                                placeholder={isEn ? 'Optional closing note...' : 'Nhập ghi chú đóng ca hoặc để trống để dùng mặc định...'}
+                                placeholder={t('ops:escalations_i18n.closing_note_placeholder')}
                                 className="w-full p-2.5 rounded-lg border border-gray-300 dark:border-white/15 bg-white dark:bg-black/50 text-gray-900 dark:text-white placeholder:text-gray-400 outline-none focus:border-[#007b8b] dark:focus:border-[#00c4de] focus:ring-1 focus:ring-[#007b8b]/20 text-xs resize-none"
                               />
                             </div>
@@ -1018,20 +998,18 @@ export default function AdminEscalationDetailPage() {
                             <div className="flex items-center gap-1.5 text-xs font-bold text-amber-800 dark:text-amber-300">
                               <Clock size={15} weight="bold" className="shrink-0" />
                               <span>
-                                {isEn ? 'Awaiting Field Recapture' : 'Đang chờ chụp lại ảnh thực địa'}
+                                {t('ops:escalations_i18n.awaiting_field_recapture')}
                               </span>
                             </div>
                             <p className="text-xs text-amber-900/90 dark:text-amber-200/90 leading-relaxed">
-                              {isEn
-                                ? 'This report is currently INCOMPLETE while waiting for a Surveyor to submit recapture evidence. Actions are disabled until recapture completes.'
-                                : 'Báo cáo đang ở trạng thái INCOMPLETE - chờ Surveyor chụp lại ảnh thực địa. Vui lòng đợi hoàn tất chụp lại trước khi tạo biển mới.'}
+                              {t('ops:escalations_i18n.awaiting_field_recapture_desc')}
                             </p>
                           </div>
                         ) : (
                           <div className="p-3 sm:p-3.5 rounded-xl border border-gray-200 dark:border-white/10 bg-gray-50/50 dark:bg-white/[0.02] space-y-2.5">
                             <div className="flex items-center gap-1.5 text-xs font-bold text-gray-900 dark:text-white">
                               <ShieldCheck size={15} weight="bold" className="text-[#007b8b] dark:text-[#00c4de]" />
-                              <span>{isEn ? 'Action Decision' : 'Quyết định xử lý'}</span>
+                              <span>{t('ops:escalations_i18n.action_decision')}</span>
                             </div>
 
                             <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
@@ -1043,7 +1021,7 @@ export default function AdminEscalationDetailPage() {
                                   : 'bg-white dark:bg-black/30 border-gray-200 dark:border-white/10 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-white/5'
                                   }`}
                               >
-                                {isEn ? 'Approve' : 'Phê chuẩn'}
+                                {t('ops:escalations_i18n.action_approve')}
                               </button>
 
                               <button
@@ -1054,7 +1032,7 @@ export default function AdminEscalationDetailPage() {
                                   : 'bg-white dark:bg-black/30 border-gray-200 dark:border-white/10 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-white/5'
                                   }`}
                               >
-                                {isEn ? 'Dismiss' : 'Bác bỏ'}
+                                {t('ops:escalations_i18n.action_dismiss')}
                               </button>
 
                               <button
@@ -1065,7 +1043,7 @@ export default function AdminEscalationDetailPage() {
                                   : 'bg-white dark:bg-black/30 border-gray-200 dark:border-white/10 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-white/5'
                                   }`}
                               >
-                                {isEn ? 'Recapture' : 'Yêu cầu chụp lại'}
+                                {t('ops:escalations_i18n.action_recapture')}
                               </button>
 
                               <button
@@ -1076,14 +1054,14 @@ export default function AdminEscalationDetailPage() {
                                   : 'bg-white dark:bg-black/30 border-gray-200 dark:border-white/10 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-white/5'
                                   }`}
                               >
-                                {isEn ? 'Ban user' : 'Khóa tài khoản'}
+                                {t('ops:escalations_i18n.action_ban_user')}
                               </button>
                             </div>
 
                             {actionType === 'BAN_USER' && (
                               <div className="p-3 rounded-xl border border-gray-200/90 dark:border-white/10 bg-gray-50/60 dark:bg-white/[0.02] space-y-2">
                                 <div className="text-[11px] font-bold text-gray-800 dark:text-gray-200">
-                                  <span>{isEn ? 'Select User to Ban' : 'Chọn đối tượng cần khóa tài khoản'} <span className="text-red-500">*</span></span>
+                                  <span>{t('ops:escalations_i18n.select_user_to_ban')} <span className="text-red-500">*</span></span>
                                 </div>
 
                                 <div className="flex flex-col gap-2">
@@ -1093,8 +1071,7 @@ export default function AdminEscalationDetailPage() {
                                         ? [
                                           {
                                             key: 'SURVEYOR' as const,
-                                            roleTitleVi: 'Surveyor',
-                                            roleTitleEn: 'Surveyor',
+                                            roleTitle: 'Surveyor',
                                             userId: surveyorUserId,
                                             userName: (resolvedSurveyorName && resolvedSurveyorName !== '[object Object]')
                                               ? resolvedSurveyorName
@@ -1108,8 +1085,7 @@ export default function AdminEscalationDetailPage() {
                                         ? [
                                           {
                                             key: 'REVIEWER' as const,
-                                            roleTitleVi: 'Reviewer',
-                                            roleTitleEn: 'Reviewer',
+                                            roleTitle: 'Reviewer',
                                             userId: reviewerUserId,
                                             userName: (resolvedReporterName && resolvedReporterName !== '[object Object]')
                                               ? resolvedReporterName
@@ -1123,8 +1099,7 @@ export default function AdminEscalationDetailPage() {
                                         ? [
                                           {
                                             key: 'STAFF' as const,
-                                            roleTitleVi: 'Staff',
-                                            roleTitleEn: 'Staff',
+                                            roleTitle: 'Staff',
                                             userId: staffUserId,
                                             userName: (resolvedStaffName && resolvedStaffName !== '[object Object]')
                                               ? resolvedStaffName
@@ -1139,7 +1114,7 @@ export default function AdminEscalationDetailPage() {
                                     if (candidates.length === 0) {
                                       return (
                                         <div className="p-3 text-center text-xs text-gray-500">
-                                          {isEn ? 'No users found to ban' : 'Không tìm thấy người dùng phù hợp để khóa tài khoản'}
+                                          {t('ops:escalations_i18n.no_users_to_ban')}
                                         </div>
                                       )
                                     }
@@ -1166,7 +1141,7 @@ export default function AdminEscalationDetailPage() {
                                             </div>
 
                                             <span className="text-xs font-bold text-gray-900 dark:text-white">
-                                              {isEn ? item.roleTitleEn : item.roleTitleVi}
+                                              {item.roleTitle}
                                             </span>
                                           </div>
 
@@ -1178,11 +1153,7 @@ export default function AdminEscalationDetailPage() {
                                                 handleOpenUserProfile(item.userId!, item.profile || item.summary)
                                               }}
                                               className="text-xs font-mono text-gray-600 dark:text-gray-300 hover:text-[#007b8b] dark:hover:text-[#00c4de] hover:underline cursor-pointer truncate max-w-[220px] text-right transition-colors"
-                                              title={
-                                                isEn
-                                                  ? `UUID: ${item.userId} - Click to view details`
-                                                  : `UUID: ${item.userId} - Bấm để xem thông tin người dùng`
-                                              }
+                                              title={t('ops:escalations_i18n.user_uuid_tooltip', { id: item.userId })}
                                             >
                                               {item.userName}
                                             </button>
@@ -1197,7 +1168,7 @@ export default function AdminEscalationDetailPage() {
 
                             <div className="space-y-1">
                               <label className="text-[11px] font-bold text-gray-700 dark:text-gray-300 block">
-                                {isEn ? 'Notes: ' : 'Ghi chú: '}
+                                {t('ops:escalations_i18n.notes_label')}
                                 <span className="text-red-500">*</span>
                               </label>
                               <textarea
@@ -1205,7 +1176,7 @@ export default function AdminEscalationDetailPage() {
                                 maxLength={500}
                                 value={decisionNotes}
                                 onChange={(e) => setDecisionNotes(e.target.value)}
-                                placeholder={isEn ? 'Enter notes...' : 'Nhập ghi chú...'}
+                                placeholder={t('ops:escalations_i18n.notes_placeholder')}
                                 className="w-full p-2.5 rounded-lg border border-gray-300 dark:border-white/15 bg-white dark:bg-black/50 text-gray-900 dark:text-white placeholder:text-gray-400 outline-none focus:border-[#007b8b] dark:focus:border-[#00c4de] focus:ring-1 focus:ring-[#007b8b]/20 text-xs resize-none"
                               />
                             </div>
@@ -1234,12 +1205,12 @@ export default function AdminEscalationDetailPage() {
                     {isSubmitting ? (
                       <span className="inline-flex items-center gap-1.5">
                         <CircleNotch size={14} className="animate-spin" />
-                        <span>{isEn ? 'Updating...' : 'Đang cập nhật...'}</span>
+                        <span>{t('ops:escalations_i18n.updating')}</span>
                       </span>
                     ) : isReportAlreadyFinalized ? (
-                      <span>{isEn ? 'Sync & Close Case' : 'Đồng bộ & Đóng ca'}</span>
+                      <span>{t('ops:escalations_i18n.sync_and_close_case')}</span>
                     ) : (
-                      <span>{isEn ? 'Update' : 'Cập nhật'}</span>
+                      <span>{t('ops:escalations_i18n.update')}</span>
                     )}
                   </button>
                 </div>
@@ -1251,13 +1222,13 @@ export default function AdminEscalationDetailPage() {
       <UserProfileDetailModal
         userId={inspectingUser?.id || null}
         initialSummary={inspectingUser?.summary}
-        isEn={isEn}
+        isEn={i18n.language?.startsWith('en')}
         onClose={() => setInspectingUser(null)}
       />
 
       <TaskHistoryTimelineModal
         taskId={timelineTaskId}
-        isEn={isEn}
+        isEn={i18n.language?.startsWith('en')}
         onClose={() => setTimelineTaskId(null)}
       />
     </div>

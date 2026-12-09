@@ -1,5 +1,6 @@
 import L from 'leaflet'
 import type { TFunction } from 'i18next'
+import i18n from '@/i18n'
 import type { RouteSign, SignItem } from '@shared/types'
 
 export { setupLeafletDefaultIcons } from '@shared/map'
@@ -355,7 +356,7 @@ export function createRouteSignMarker({
             white-space: nowrap;
           "
         >
-          Chỉnh độ mới
+          ${i18n.t('ops:map_svc.demo_adjust_freshness')}
         </button>
         <button
           type="button"
@@ -373,7 +374,7 @@ export function createRouteSignMarker({
             white-space: nowrap;
           "
         >
-          Xóa biển báo
+          ${i18n.t('ops:map_svc.demo_delete_sign')}
         </button>
       </div>
     `

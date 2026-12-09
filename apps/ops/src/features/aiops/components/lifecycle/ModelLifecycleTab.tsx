@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from 'react'
+import { useTranslation } from 'react-i18next'
 import { useToast } from '@/context/ToastContext'
 import {
   AiopsService,
@@ -14,6 +15,7 @@ import { InferenceSandboxPanel } from './InferenceSandboxPanel'
 import { BackboneVersionsPanel } from './BackboneVersionsPanel'
 
 export function ModelLifecycleTab() {
+  const { t } = useTranslation()
   const toast = useToast()
   const [subTab, setSubTab] = useState<'classifier' | 'detector' | 'backbone' | 'sandbox'>('classifier')
   const [backboneCount, setBackboneCount] = useState<number | null>(null)
@@ -27,6 +29,8 @@ export function ModelLifecycleTab() {
   const [classifierVersions, setClassifierVersions] = useState<ModelVersionItem[]>([])
   const [detectorVersions, setDetectorVersions] = useState<ModelVersionItem[]>([])
   const [versionsLoading, setVersionsLoading] = useState(false)
+  const [classifierVersionsError, setClassifierVersionsError] = useState<string | null>(null)
+  const [detectorVersionsError, setDetectorVersionsError] = useState<string | null>(null)
 
   // 1. Fetch Training Data Status & Class Diff
   const fetchStatusAndDiff = useCallback(async () => {
@@ -51,45 +55,54 @@ export function ModelLifecycleTab() {
     try {
       const syncRes = await AiopsService.syncTrainingData()
       toast.success(
-        `Đã đồng bộ ${syncRes.total_verified} mẫu verified và ${syncRes.total_catalog_support_classes} class support shot`
+        t('ops:aiops_life.sync_training_data_success', {
+          verified: syncRes.total_verified,
+          supportClasses: syncRes.total_catalog_support_classes,
+        })
       )
     } catch (err: any) {
       toast.error(
         err?.response?.data?.detail ||
           err?.message ||
-          'Không thể đồng bộ dữ liệu từ Backend về máy chủ AI'
+          t('ops:aiops_life.sync_training_data_error')
       )
     }
     await fetchStatusAndDiff()
-  }, [fetchStatusAndDiff, toast])
+  }, [fetchStatusAndDiff, t, toast])
 
   // 2. Fetch Classifier Versions
   const fetchClassifierVersions = useCallback(async () => {
     setVersionsLoading(true)
+    setClassifierVersionsError(null)
     try {
       const data = await AiopsService.getClassifierVersions()
       setClassifierVersions(data)
     } catch (err: any) {
       console.warn('Could not fetch classifier versions:', err)
-      toast.error(err?.response?.data?.detail || 'Không thể tải danh sách phiên bản phân loại')
+      const msg = err?.response?.data?.detail || t('ops:aiops_life.classifier_versions_load_error')
+      setClassifierVersionsError(msg)
+      toast.error(msg)
     } finally {
       setVersionsLoading(false)
     }
-  }, [toast])
+  }, [t, toast])
 
   // 3. Fetch Detector Versions
   const fetchDetectorVersions = useCallback(async () => {
     setVersionsLoading(true)
+    setDetectorVersionsError(null)
     try {
       const data = await AiopsService.getDetectorVersions()
       setDetectorVersions(data)
     } catch (err: any) {
       console.warn('Could not fetch detector versions:', err)
-      toast.error(err?.response?.data?.detail || 'Không thể tải danh sách phiên bản nhận diện')
+      const msg = err?.response?.data?.detail || t('ops:aiops_life.detector_versions_load_error')
+      setDetectorVersionsError(msg)
+      toast.error(msg)
     } finally {
       setVersionsLoading(false)
     }
-  }, [toast])
+  }, [t, toast])
 
   // Initial Load
   useEffect(() => {
@@ -103,7 +116,7 @@ export function ModelLifecycleTab() {
 
   // Rebuild Success Handler
   const handleRebuildSuccess = (res: ClassifierRebuildResponse) => {
-    toast.success(`Mô hình ${res.new_model.version_tag} đã được tạo và kiểm thử thành công`)
+    toast.success(t('ops:aiops_life.rebuild_success_toast', { tag: res.new_model.version_tag }))
     fetchClassifierVersions()
     fetchStatusAndDiff()
   }
@@ -112,11 +125,11 @@ export function ModelLifecycleTab() {
   const handleRollbackClassifier = async () => {
     try {
       const res = await AiopsService.rollbackClassifier()
-      toast.success(res.message || `Đã quay về phiên bản ${res.version_tag}`)
+      toast.success(res.message || t('ops:aiops_life.rollback_success_toast', { tag: res.version_tag }))
       fetchClassifierVersions()
       fetchStatusAndDiff()
     } catch (err: any) {
-      toast.error(err?.response?.data?.detail || err?.message || 'Không thể hoàn tác phiên bản phân loại')
+      toast.error(err?.response?.data?.detail || err?.message || t('ops:aiops_life.classifier_rollback_error'))
       throw err
     }
   }
@@ -125,11 +138,11 @@ export function ModelLifecycleTab() {
   const handleSwitchClassifier = async (versionId: number) => {
     try {
       const res = await AiopsService.switchClassifier(versionId)
-      toast.success(res.message || `Đã chuyển đổi sang phiên bản ${res.version_tag}`)
+      toast.success(res.message || t('ops:aiops_life.switch_success_toast', { tag: res.version_tag }))
       fetchClassifierVersions()
       fetchStatusAndDiff()
     } catch (err: any) {
-      toast.error(err?.response?.data?.detail || err?.message || 'Không thể chuyển đổi phiên bản phân loại')
+      toast.error(err?.response?.data?.detail || err?.message || t('ops:aiops_life.classifier_switch_error'))
       throw err
     }
   }
@@ -138,10 +151,10 @@ export function ModelLifecycleTab() {
   const handleRollbackDetector = async () => {
     try {
       const res = await AiopsService.rollbackDetector()
-      toast.success(res.message || `Đã quay về phiên bản ${res.version_tag}`)
+      toast.success(res.message || t('ops:aiops_life.rollback_success_toast', { tag: res.version_tag }))
       fetchDetectorVersions()
     } catch (err: any) {
-      toast.error(err?.response?.data?.detail || err?.message || 'Không thể hoàn tác phiên bản nhận diện')
+      toast.error(err?.response?.data?.detail || err?.message || t('ops:aiops_life.detector_rollback_error'))
       throw err
     }
   }
@@ -150,10 +163,10 @@ export function ModelLifecycleTab() {
   const handleSwitchDetector = async (versionId: number) => {
     try {
       const res = await AiopsService.switchDetector(versionId)
-      toast.success(res.message || `Đã chuyển đổi sang phiên bản ${res.version_tag}`)
+      toast.success(res.message || t('ops:aiops_life.switch_success_toast', { tag: res.version_tag }))
       fetchDetectorVersions()
     } catch (err: any) {
-      toast.error(err?.response?.data?.detail || err?.message || 'Không thể chuyển đổi phiên bản nhận diện')
+      toast.error(err?.response?.data?.detail || err?.message || t('ops:aiops_life.detector_switch_error'))
       throw err
     }
   }
@@ -172,7 +185,7 @@ export function ModelLifecycleTab() {
                 : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white'
             }`}
           >
-            <span>Mô hình classifier</span>
+            <span>{t('ops:aiops_life.subtab_classifier')}</span>
             <span className="text-[10px] opacity-75 font-mono">{classifierVersions.length}</span>
           </button>
           <button
@@ -184,7 +197,7 @@ export function ModelLifecycleTab() {
                 : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white'
             }`}
           >
-            <span>Mô hình detector</span>
+            <span>{t('ops:aiops_life.subtab_detector')}</span>
             <span className="text-[10px] opacity-75 font-mono">{detectorVersions.length}</span>
           </button>
           <button
@@ -196,7 +209,7 @@ export function ModelLifecycleTab() {
                 : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white'
             }`}
           >
-            <span>Backbone</span>
+            <span>{t('ops:aiops_life.subtab_backbone')}</span>
             {backboneCount !== null && (
               <span className="text-[10px] opacity-75 font-mono">{backboneCount}</span>
             )}
@@ -210,13 +223,13 @@ export function ModelLifecycleTab() {
                 : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white'
             }`}
           >
-            <span>Test Sandbox</span>
+            <span>{t('ops:aiops_life.subtab_sandbox')}</span>
           </button>
         </div>
 
         {subTab === 'detector' && (
           <div className="text-[11px] font-mono text-gray-500">
-            Mô hình detector được huấn luyện offline và đồng bộ trọng số engine
+            {t('ops:aiops_life.detector_offline_notice')}
           </div>
         )}
       </div>
@@ -246,6 +259,7 @@ export function ModelLifecycleTab() {
             modelType="CLASSIFIER"
             versions={classifierVersions}
             loading={versionsLoading}
+            error={classifierVersionsError}
             onRollback={handleRollbackClassifier}
             onSwitch={handleSwitchClassifier}
             onRefresh={fetchClassifierVersions}
@@ -261,6 +275,7 @@ export function ModelLifecycleTab() {
             modelType="DETECTOR"
             versions={detectorVersions}
             loading={versionsLoading}
+            error={detectorVersionsError}
             onRollback={handleRollbackDetector}
             onSwitch={handleSwitchDetector}
             onRefresh={fetchDetectorVersions}

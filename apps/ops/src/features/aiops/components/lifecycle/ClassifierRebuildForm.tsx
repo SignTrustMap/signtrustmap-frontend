@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo, useRef } from 'react'
+import { useTranslation } from 'react-i18next'
 import {
   AiopsService,
   type ClassifierRebuildRequest,
@@ -63,6 +64,7 @@ export function ClassifierRebuildForm({
   isEligible,
   onRebuildSuccess,
 }: ClassifierRebuildFormProps) {
+  const { t } = useTranslation()
   const baseVersionTag = useMemo(
     () => getLatestClassifierBaseTag(versions, activeVersionTag),
     [versions, activeVersionTag]
@@ -71,7 +73,7 @@ export function ClassifierRebuildForm({
 
   const [versionTag, setVersionTag] = useState('')
   const hasUserEditedTagRef = useRef(false)
-  const [note, setNote] = useState('Cập nhật mẫu xác thực mới')
+  const [note, setNote] = useState(() => t('ops:aiops_life.default_rebuild_note'))
   const [force, setForce] = useState(false)
   const [params, setParams] = useState<Record<string, any>>({})
   const [isSubmitting, setIsSubmitting] = useState(false)
@@ -105,12 +107,12 @@ export function ClassifierRebuildForm({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!versionTag.trim()) {
-      setErrorMsg('Vui lòng nhập tên phiên bản')
+      setErrorMsg(t('ops:aiops_life.err_version_tag_required'))
       return
     }
 
     if (!isEligible && !force) {
-      setErrorMsg('Số lượng mẫu mới chưa đạt ngưỡng tối thiểu. Đánh dấu vào tùy chọn bắt buộc để tiếp tục.')
+      setErrorMsg(t('ops:aiops_life.err_threshold_not_met'))
       return
     }
 
@@ -129,7 +131,7 @@ export function ClassifierRebuildForm({
       hasUserEditedTagRef.current = false
       onRebuildSuccess(result)
     } catch (err: any) {
-      const detail = err?.response?.data?.detail || err?.message || 'Không thể thực hiện cập nhật mô hình'
+      const detail = err?.response?.data?.detail || err?.message || t('ops:aiops_life.err_rebuild_failed')
       setErrorMsg(detail)
     } finally {
       setIsSubmitting(false)
@@ -142,7 +144,7 @@ export function ClassifierRebuildForm({
     <div className="p-5 rounded-xl border bg-white dark:bg-[#0A171C] border-[#E8E4E3] dark:border-white/10 shadow-xs space-y-4 text-left">
       <div>
         <h4 className="text-sm font-bold font-mono text-gray-900 dark:text-white">
-          Build classifier
+          {t('ops:aiops_life.build_classifier_title')}
         </h4>
       </div>
 
@@ -157,7 +159,7 @@ export function ClassifierRebuildForm({
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs font-mono">
           <div>
             <label className="block text-[11px] font-bold text-gray-600 dark:text-gray-400 mb-1">
-              Version tag
+              {t('ops:aiops_life.label_version_tag')}
             </label>
             <input
               type="text"
@@ -166,7 +168,9 @@ export function ClassifierRebuildForm({
                 hasUserEditedTagRef.current = true
                 setVersionTag(e.target.value)
               }}
-              placeholder={`ví dụ: ${suggestedTag || 'classifier-v2.4'}`}
+              placeholder={t('ops:aiops_life.placeholder_version_tag', {
+                tag: suggestedTag || 'classifier-v2.4',
+              })}
               disabled={isSubmitting}
               className="w-full px-3 py-2 rounded-lg border border-gray-200 dark:border-white/10 bg-gray-50/50 dark:bg-[#061115] text-gray-900 dark:text-white placeholder:text-gray-400 focus:outline-none focus:border-[#007b8b] font-bold"
             />
@@ -174,13 +178,13 @@ export function ClassifierRebuildForm({
 
           <div>
             <label className="block text-[11px] font-bold text-gray-600 dark:text-gray-400 mb-1">
-              Ghi chú cập nhật
+              {t('ops:aiops_life.label_update_note')}
             </label>
             <input
               type="text"
               value={note}
               onChange={(e) => setNote(e.target.value)}
-              placeholder="Nhập ghi chú cho phiên bản này..."
+              placeholder={t('ops:aiops_life.placeholder_update_note')}
               disabled={isSubmitting}
               className="w-full px-3 py-2 rounded-lg border border-gray-200 dark:border-white/10 bg-gray-50/50 dark:bg-[#061115] text-gray-900 dark:text-white placeholder:text-gray-400 focus:outline-none focus:border-[#007b8b]"
             />
@@ -191,7 +195,7 @@ export function ClassifierRebuildForm({
         {paramKeys.length > 0 && (
           <div className="pt-2 border-t border-gray-100 dark:border-white/5">
             <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-gray-400 block mb-2">
-              Hyperparameters mặc định
+              {t('ops:aiops_life.default_hyperparams')}
             </span>
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
               {paramKeys.map((key) => {
@@ -226,7 +230,7 @@ export function ClassifierRebuildForm({
               disabled={isSubmitting}
               className="rounded border-gray-300 dark:border-gray-700 text-[#007b8b] focus:ring-0"
             />
-            <span>Bắt buộc rebuild</span>
+            <span>{t('ops:aiops_life.force_rebuild')}</span>
           </label>
 
           <button
@@ -241,7 +245,7 @@ export function ClassifierRebuildForm({
             {isSubmitting && (
               <span className="w-3.5 h-3.5 border-2 border-white/20 border-t-white rounded-full animate-spin shrink-0" />
             )}
-            <span>{isSubmitting ? 'Build classifier...' : 'Build classifier'}</span>
+            <span>{isSubmitting ? t('ops:aiops_life.building_classifier') : t('ops:aiops_life.build_classifier_btn')}</span>
           </button>
         </div>
       </form>

@@ -1,3 +1,4 @@
+import i18n from '@/i18n'
 import type { SystemParameterItem } from '@/api/services/system.service'
 import type { SystemConfigGroupName, SystemConfigResponse } from '@/api/services/aiops.service'
 
@@ -30,10 +31,10 @@ export function mapAiConfigToParameters(config: SystemConfigResponse): SystemPar
       items.push({
         key,
         value: rawValue === undefined || rawValue === null ? '' : String(rawValue),
-        description: `AI runtime config ${group}.${field}`,
+        description: i18n.t('ops:settings_i18n.ai_runtime_config_desc', { group, field }),
         category: 'AIOPS',
         domain: 'AIOPS',
-        domainLabel: 'AI Operations & Models',
+        domainLabel: i18n.t('ops:settings_i18n.ai_domain_label'),
         dataType,
         requiresRestart: false,
       })
@@ -56,15 +57,14 @@ export function parseAiEdgeParamKey(
 export function parseTypedAiValue(
   rawValue: string,
   dataType: string | undefined
-): { ok: true; value: string | number | boolean } | { ok: false; errorEn: string; errorVi: string } {
+): { ok: true; value: string | number | boolean } | { ok: false; error: string } {
   const type = (dataType || 'STRING').toUpperCase()
   if (type === 'BOOLEAN') {
     const lower = rawValue.trim().toLowerCase()
     if (lower !== 'true' && lower !== 'false') {
       return {
         ok: false,
-        errorEn: 'Value must be true or false.',
-        errorVi: 'Giá trị phải là true hoặc false.',
+        error: i18n.t('ops:settings_i18n.err_ai_bool_invalid'),
       }
     }
     return { ok: true, value: lower === 'true' }
@@ -75,8 +75,7 @@ export function parseTypedAiValue(
     if (!Number.isFinite(parsed) || !Number.isInteger(parsed)) {
       return {
         ok: false,
-        errorEn: 'Value must be a valid integer.',
-        errorVi: 'Giá trị phải là số nguyên hợp lệ.',
+        error: i18n.t('ops:settings_i18n.err_ai_int_invalid'),
       }
     }
     return { ok: true, value: parsed }
@@ -87,8 +86,7 @@ export function parseTypedAiValue(
     if (!Number.isFinite(parsed)) {
       return {
         ok: false,
-        errorEn: 'Value must be a valid number.',
-        errorVi: 'Giá trị phải là số hợp lệ.',
+        error: i18n.t('ops:settings_i18n.err_ai_number_invalid'),
       }
     }
     return { ok: true, value: parsed }

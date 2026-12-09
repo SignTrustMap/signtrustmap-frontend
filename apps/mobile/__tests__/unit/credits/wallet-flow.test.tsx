@@ -184,6 +184,7 @@ describe('Wallet & Credits Flow Unit Test Suite', () => {
       expect(getByText('Chọn gói nạp')).toBeTruthy();
       expect(getByTestId('icon-arrow-left').props.color).toBe('#0F172A');
       expect(getByTestId('gateway-logo-MOMO')).toBeTruthy();
+      expect(getByTestId('gateway-logo-VNPAY')).toBeTruthy();
       expect(getByTestId('gateway-logo-VIETQR')).toBeTruthy();
       expect(getByLabelText(/Gói.*1000 Credits/)).toBeTruthy();
       expect(getByLabelText(/Gói.*500 Credits/)).toBeTruthy();

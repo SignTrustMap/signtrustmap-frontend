@@ -28,6 +28,7 @@
     "candidates": "Sign Moderation",
     "map": "Traffic Signs Map",
     "tasks": "Revalidation Tasks",
+    "manual_annotations": "Manual Annotations",
     "bounty_board": "Bounty Board",
     "map_catalog_section": "Map & Catalog",
     "operations_system_section": "System Operations",

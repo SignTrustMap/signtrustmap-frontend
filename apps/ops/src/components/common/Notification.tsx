@@ -67,7 +67,7 @@ export function Notification({
             onClose()
           }}
           className="shrink-0 p-1 rounded-lg text-gray-400 group-hover:text-gray-700 dark:group-hover:text-white hover:bg-black/5 dark:hover:bg-white/10 transition-colors cursor-pointer"
-          title="Dismiss"
+          title={t('ops:core.dismiss')}
         >
           <X size={14} weight="bold" />
         </button>

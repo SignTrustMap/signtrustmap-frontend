@@ -1,6 +1,8 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react'
-import { CircleNotch, Trash, PushPin, Plus, X } from '@phosphor-icons/react'
+import { useTranslation } from 'react-i18next'
+import { CircleNotch, PushPin, Plus, X, Check } from '@phosphor-icons/react'
 import { ModalPortal } from '@/components/common/ModalPortal'
+import { FullScreenDropzone } from '@/components/common/FullScreenDropzone'
 import { useToast } from '@/context/ToastContext'
 import { catalogService } from '@/api/services/catalog.service'
 import { resolveImageUrl } from '@/features/map/utils/signUrlHelpers'
@@ -50,12 +52,12 @@ export const CatalogSupportShotsSection: React.FC<CatalogSupportShotsSectionProp
   numericId,
   isAdmin,
 }) => {
+  const { t } = useTranslation('ops')
   const toast = useToast()
 
   const [supportShots, setSupportShots] = useState<SupportShotItem[]>([])
   const [isLoadingShots, setIsLoadingShots] = useState(false)
 
-  const [previewShot, setPreviewShot] = useState<SupportShotItem | null>(null)
   const [isAddShotOpen, setIsAddShotOpen] = useState(false)
   const [addStep, setAddStep] = useState<'select' | 'configure'>('select')
   const [shotSourceTab, setShotSourceTab] = useState<'file' | 'url'>('file')
@@ -67,8 +69,10 @@ export const CatalogSupportShotsSection: React.FC<CatalogSupportShotsSectionProp
   const [uploadProgress, setUploadProgress] = useState<{ completed: number; total: number } | null>(null)
   const [batchSummary, setBatchSummary] = useState<BatchUploadResultItem[] | null>(null)
 
-  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null)
-  const [isDeletingShot, setIsDeletingShot] = useState(false)
+  const [selectedShotIds, setSelectedShotIds] = useState<string[]>([])
+  const [isBatchDeleteOpen, setIsBatchDeleteOpen] = useState(false)
+  const [isBatchDeleting, setIsBatchDeleting] = useState(false)
+  const [deleteProgress, setDeleteProgress] = useState<{ completed: number; total: number } | null>(null)
 
   const shotFileInputRef = useRef<HTMLInputElement | null>(null)
   const activeObjectUrlsRef = useRef<Set<string>>(new Set())
@@ -133,10 +137,12 @@ export const CatalogSupportShotsSection: React.FC<CatalogSupportShotsSectionProp
     try {
       const nextPinned = !shot.isPinned
       await catalogService.togglePinSupportShot(numericId, shot.id, nextPinned)
-      toast.success(nextPinned ? 'Đã ghim cố định ảnh mẫu' : 'Đã bỏ ghim ảnh mẫu')
+      toast.success(
+        nextPinned ? t('ops:catalog_comp.toast_shot_pinned') : t('ops:catalog_comp.toast_shot_unpinned')
+      )
       fetchSupportShots()
     } catch (err: any) {
-      toast.error(err?.message || 'Không thể cập nhật trạng thái ghim')
+      toast.error(err?.message || t('ops:catalog_comp.err_toggle_pin_failed'))
     }
   }
 
@@ -176,8 +182,6 @@ export const CatalogSupportShotsSection: React.FC<CatalogSupportShotsSectionProp
   }, [revokeUrl])
 
   const handleOpenAddShot = () => {
-    setPreviewShot(null)
-    setConfirmDeleteId(null)
     handleClearAddModalState()
     setUploadProgress(null)
     setAddStep('select')
@@ -195,11 +199,11 @@ export const CatalogSupportShotsSection: React.FC<CatalogSupportShotsSectionProp
   }, [isShotSubmitting, handleClearAddModalState])
 
   useEffect(() => {
-    if (!isAddShotOpen && !previewShot && !batchSummary) return
+    if (!isAddShotOpen && !batchSummary && !isBatchDeleteOpen) return
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        if (previewShot) {
-          setPreviewShot(null)
+        if (isBatchDeleteOpen && !isBatchDeleting) {
+          setIsBatchDeleteOpen(false)
         } else if (batchSummary) {
           handleCloseBatchSummary()
         } else if (isAddShotOpen) {
@@ -209,7 +213,7 @@ export const CatalogSupportShotsSection: React.FC<CatalogSupportShotsSectionProp
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [isAddShotOpen, previewShot, batchSummary, handleCloseAddShot, handleCloseBatchSummary])
+  }, [isAddShotOpen, batchSummary, isBatchDeleteOpen, isBatchDeleting, handleCloseAddShot, handleCloseBatchSummary])
 
   const processShotFiles = (fileList: FileList | File[]) => {
     const incoming = Array.from(fileList)
@@ -245,10 +249,10 @@ export const CatalogSupportShotsSection: React.FC<CatalogSupportShotsSectionProp
     }
 
     if (hasInvalidType) {
-      toast.error('Vui lòng chọn tệp ảnh JPG, PNG, WEBP hoặc HEIC')
+      toast.error(t('ops:catalog_comp.err_invalid_shot_type'))
     }
     if (hasOversize) {
-      toast.error('Dung lượng tệp vượt quá giới hạn tối đa 50MB')
+      toast.error(t('ops:catalog_comp.err_oversize_shot'))
     }
     if (validItems.length === 0) return
 
@@ -258,7 +262,7 @@ export const CatalogSupportShotsSection: React.FC<CatalogSupportShotsSectionProp
       const rejected = validItems.slice(allowedNewCount)
       rejected.forEach((item) => revokeUrl(item.previewUrl))
       if (rejected.length > 0) {
-        toast.error(`Chỉ có thể thêm tối đa ${remainingSlots} ảnh mẫu`)
+        toast.error(t('ops:catalog_comp.err_max_shots_limit', { max: remainingSlots }))
       }
       const next = [...prev, ...accepted]
       if (accepted.length > 0 && !activeStagedId) {
@@ -322,11 +326,11 @@ export const CatalogSupportShotsSection: React.FC<CatalogSupportShotsSectionProp
 
     const combined = [...fileItems, ...urlItems]
     if (combined.length === 0) {
-      toast.error('Vui lòng chọn tệp ảnh hoặc nhập đường dẫn URL')
+      toast.error(t('ops:catalog_comp.err_select_file_or_url'))
       return
     }
     if (combined.length > remainingSlots) {
-      toast.error(`Chỉ có thể thêm tối đa ${remainingSlots} ảnh mẫu`)
+      toast.error(t('ops:catalog_comp.err_max_shots_limit', { max: remainingSlots }))
       return
     }
 
@@ -382,7 +386,7 @@ export const CatalogSupportShotsSection: React.FC<CatalogSupportShotsSectionProp
           })
         }
         setUploadProgress({ completed: 1, total: 1 })
-        toast.success('Đã thêm ảnh mẫu mới thành công')
+        toast.success(t('ops:catalog_comp.toast_shot_added'))
         handleClearAddModalState()
         setUploadProgress(null)
         setIsAddShotOpen(false)
@@ -424,7 +428,7 @@ export const CatalogSupportShotsSection: React.FC<CatalogSupportShotsSectionProp
             fileName: item.label,
             previewUrl: item.previewUrl,
             status: 'error',
-            errorMessage: err?.message || 'Tải lên thất bại',
+            errorMessage: err?.message || t('ops:catalog_comp.err_upload_failed'),
           })
         }
         setUploadProgress({ completed: i + 1, total: itemsToUpload.length })
@@ -439,95 +443,173 @@ export const CatalogSupportShotsSection: React.FC<CatalogSupportShotsSectionProp
       setBatchSummary(results)
       fetchSupportShots()
     } catch (err: any) {
-      toast.error(err?.message || 'Không thể lưu ảnh mẫu')
+      toast.error(err?.message || t('ops:catalog_comp.err_save_shots_failed'))
     } finally {
       setIsShotSubmitting(false)
     }
   }
 
-  const handleConfirmDeleteShot = async (shotId: string) => {
-    if (Number.isNaN(numericId)) return
-    setIsDeletingShot(true)
-    try {
-      await catalogService.deleteSupportShot(numericId, shotId)
-      toast.success('Đã xóa ảnh mẫu thành công')
-      setConfirmDeleteId(null)
-      if (previewShot?.id === shotId) setPreviewShot(null)
-      fetchSupportShots()
-    } catch (err: any) {
-      toast.error(err?.message || 'Không thể xóa ảnh mẫu')
-    } finally {
-      setIsDeletingShot(false)
+  const toggleSelectShot = (shotId: string) => {
+    setSelectedShotIds((prev) =>
+      prev.includes(shotId) ? prev.filter((id) => id !== shotId) : [...prev, shotId]
+    )
+  }
+
+  const handleConfirmBatchDelete = async () => {
+    if (Number.isNaN(numericId) || selectedShotIds.length === 0) return
+    const idsToDelete = [...selectedShotIds]
+    setIsBatchDeleting(true)
+    setDeleteProgress({ completed: 0, total: idsToDelete.length })
+
+    let successCount = 0
+    let failCount = 0
+    for (let i = 0; i < idsToDelete.length; i++) {
+      try {
+        await catalogService.deleteSupportShot(numericId, idsToDelete[i])
+        successCount += 1
+      } catch {
+        failCount += 1
+      }
+      setDeleteProgress({ completed: i + 1, total: idsToDelete.length })
     }
+
+    setIsBatchDeleting(false)
+    setDeleteProgress(null)
+    setIsBatchDeleteOpen(false)
+    setSelectedShotIds([])
+
+    if (failCount === 0) {
+      toast.success(t('ops:catalog_comp.toast_deleted_shots_success', { count: successCount }))
+    } else if (successCount > 0) {
+      toast.error(
+        t('ops:catalog_comp.toast_deleted_shots_partial', {
+          success: successCount,
+          fail: failCount,
+        })
+      )
+    } else {
+      toast.error(t('ops:catalog_comp.err_delete_shots_failed'))
+    }
+    fetchSupportShots()
   }
 
   return (
     <div className="px-5 sm:px-6 py-5 sm:py-6 border-t border-gray-100 dark:border-white/10 flex flex-col gap-4 text-xs text-gray-800 dark:text-gray-200 text-left">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2.5">
           <h2 className="text-sm font-bold text-gray-900 dark:text-white">
-            Ảnh thực tế nhận diện AI
+            {t('ops:catalog_comp.support_shots_title')}
           </h2>
           <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#007b8b]/10 text-[#007b8b] dark:bg-[#00c4de]/15 dark:text-[#00c4de]">
-            {supportShots.length} trên 16 ảnh
+            {t('ops:catalog_comp.shots_count_of_16', { count: supportShots.length })}
           </span>
         </div>
+
+        {isAdmin && supportShots.length > 0 && (
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() =>
+                setSelectedShotIds(
+                  selectedShotIds.length === supportShots.length
+                    ? []
+                    : supportShots.map((s) => s.id)
+                )
+              }
+              className="px-3 py-1.5 rounded-xl border border-gray-200 dark:border-white/15 bg-white dark:bg-white/5 hover:bg-gray-50 dark:hover:bg-white/10 text-xs font-semibold text-gray-700 dark:text-gray-300 transition-colors cursor-pointer"
+            >
+              {selectedShotIds.length === supportShots.length
+                ? t('ops:catalog_comp.btn_deselect_all')
+                : t('ops:catalog_comp.btn_select_all')}
+            </button>
+            <button
+              type="button"
+              disabled={selectedShotIds.length === 0}
+              onClick={() => setIsBatchDeleteOpen(true)}
+              className="px-3.5 py-1.5 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              {selectedShotIds.length > 0
+                ? t('ops:catalog_comp.btn_delete_n_images', { count: selectedShotIds.length })
+                : t('ops:catalog_comp.btn_delete')}
+            </button>
+          </div>
+        )}
       </div>
 
-      {/* Preview support shot modal */}
-      {previewShot && (
+      {/* Batch delete confirmation & progress modal */}
+      {isAdmin && isBatchDeleteOpen && (
         <ModalPortal>
           <div
-            className="fixed inset-0 z-[110] flex items-center justify-center bg-black/65 backdrop-blur-xs p-4"
-            onClick={() => setPreviewShot(null)}
+            className="fixed inset-0 z-[110] flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in"
+            onClick={(e) => {
+              if (e.target === e.currentTarget && !isBatchDeleting) {
+                setIsBatchDeleteOpen(false)
+              }
+            }}
           >
-            <div
-              className="w-full max-w-3xl rounded-2xl border border-gray-200 dark:border-white/15 bg-white dark:bg-[#0A171C] shadow-2xl overflow-hidden flex flex-col"
-              onClick={(e) => e.stopPropagation()}
-            >
-              <div className="px-5 py-3.5 flex items-center justify-between border-b border-gray-200 dark:border-white/10">
-                <div className="flex items-center gap-2">
-                  <span className="font-bold text-sm text-gray-900 dark:text-white">
-                    Chi tiết ảnh mẫu
-                  </span>
-                  <span
-                    className={`px-2 py-0.5 rounded text-[10px] font-bold text-white ${
-                      previewShot.role === 'ANCHOR' ? 'bg-blue-600' : 'bg-purple-600'
-                    }`}
-                  >
-                    {previewShot.role === 'ANCHOR' ? 'Mẫu chuẩn' : 'Biến thể'}
-                  </span>
-                  {previewShot.isPinned && (
-                    <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-500 text-white">
-                      Đã ghim
-                    </span>
-                  )}
-                </div>
+            <div className="bg-white dark:bg-[#0A171C] border border-gray-200 dark:border-white/15 rounded-2xl p-5 sm:p-6 max-w-md w-full shadow-2xl space-y-4 text-xs text-gray-800 dark:text-gray-200 text-left">
+              <div className="flex items-center justify-between border-b border-gray-100 dark:border-white/10 pb-3">
+                <h4 className="text-sm sm:text-base font-bold text-gray-900 dark:text-white">
+                  {t('ops:catalog_comp.batch_delete_shots_title')}
+                </h4>
                 <button
                   type="button"
-                  onClick={() => setPreviewShot(null)}
-                  className="p-1.5 rounded-lg text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-white/10 transition-colors cursor-pointer"
-                  aria-label="Đóng"
+                  disabled={isBatchDeleting}
+                  onClick={() => setIsBatchDeleteOpen(false)}
+                  className="p-1.5 rounded-lg text-gray-400 hover:text-gray-600 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-white/10 transition-colors cursor-pointer disabled:opacity-50"
+                  aria-label={t('ops:catalog_comp.btn_close')}
                 >
-                  <X size={16} weight="bold" />
+                  <X size={18} weight="bold" />
                 </button>
               </div>
 
-              <div className="p-4 sm:p-5 bg-gray-50/70 dark:bg-black/30 flex items-center justify-center">
-                <div className="w-full max-h-[70vh] bg-white dark:bg-black/40 rounded-xl overflow-hidden flex items-center justify-center p-3 border border-gray-200 dark:border-white/10">
-                  <img
-                    src={previewShot.imageUrl}
-                    alt="Chi tiết ảnh mẫu"
-                    className="max-h-[62vh] w-auto max-w-full object-contain rounded-lg"
-                  />
-                </div>
-              </div>
+              <p className="text-xs sm:text-sm text-gray-600 dark:text-gray-300">
+                {t('ops:catalog_comp.batch_delete_shots_confirm', { count: selectedShotIds.length })}
+              </p>
 
-              {previewShot.sharpness !== null && previewShot.sharpness !== undefined && (
-                <div className="px-5 py-2.5 border-t border-gray-200 dark:border-white/10 text-[11px] text-gray-500 dark:text-gray-400">
-                  Độ nét {Math.round(previewShot.sharpness)} phần trăm
+              {deleteProgress && (
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between text-[11px] font-semibold text-gray-700 dark:text-gray-300">
+                    <span>
+                      {t('ops:catalog_comp.deleting_progress', {
+                        completed: deleteProgress.completed,
+                        total: deleteProgress.total,
+                      })}
+                    </span>
+                    <span>
+                      {Math.round((deleteProgress.completed / deleteProgress.total) * 100)}%
+                    </span>
+                  </div>
+                  <div className="h-2 w-full rounded-full bg-gray-200 dark:bg-white/10 overflow-hidden">
+                    <div
+                      className="h-full rounded-full bg-red-600 transition-all duration-200"
+                      style={{
+                        width: `${Math.round((deleteProgress.completed / deleteProgress.total) * 100)}%`,
+                      }}
+                    />
+                  </div>
                 </div>
               )}
+
+              <div className="flex items-center justify-end gap-2.5 pt-2">
+                <button
+                  type="button"
+                  disabled={isBatchDeleting}
+                  onClick={() => setIsBatchDeleteOpen(false)}
+                  className="px-4 py-2 rounded-xl bg-gray-100 dark:bg-white/10 hover:bg-gray-200 dark:hover:bg-white/15 text-gray-700 dark:text-gray-300 font-semibold cursor-pointer transition-colors disabled:opacity-50"
+                >
+                  {t('ops:catalog_comp.btn_cancel')}
+                </button>
+                <button
+                  type="button"
+                  disabled={isBatchDeleting}
+                  onClick={handleConfirmBatchDelete}
+                  className="px-5 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white font-bold cursor-pointer disabled:opacity-50 flex items-center gap-1.5 shadow-xs transition-colors"
+                >
+                  {isBatchDeleting && <CircleNotch size={14} className="animate-spin" />}
+                  <span>{t('ops:catalog_comp.btn_confirm_delete')}</span>
+                </button>
+              </div>
             </div>
           </div>
         </ModalPortal>
@@ -546,14 +628,18 @@ export const CatalogSupportShotsSection: React.FC<CatalogSupportShotsSectionProp
               <div className="flex items-center justify-between border-b border-gray-100 dark:border-white/10 pb-3">
                 <div className="flex items-center gap-3">
                   <h4 className="text-sm sm:text-base font-bold text-gray-900 dark:text-white">
-                    Kết quả tải ảnh
+                    {t('ops:catalog_comp.upload_summary_title')}
                   </h4>
                   <span className="text-xs font-semibold text-emerald-700 dark:text-emerald-400">
-                    Thành công {batchSummary.filter((i) => i.status === 'success').length} ảnh
+                    {t('ops:catalog_comp.upload_summary_success', {
+                      count: batchSummary.filter((i) => i.status === 'success').length,
+                    })}
                   </span>
                   {batchSummary.some((i) => i.status === 'error') && (
                     <span className="text-xs font-semibold text-red-600 dark:text-red-400">
-                      Thất bại {batchSummary.filter((i) => i.status === 'error').length} ảnh
+                      {t('ops:catalog_comp.upload_summary_fail', {
+                        count: batchSummary.filter((i) => i.status === 'error').length,
+                      })}
                     </span>
                   )}
                 </div>
@@ -561,7 +647,7 @@ export const CatalogSupportShotsSection: React.FC<CatalogSupportShotsSectionProp
                   type="button"
                   onClick={handleCloseBatchSummary}
                   className="p-1.5 rounded-lg text-gray-400 hover:text-gray-600 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-white/10 transition-colors cursor-pointer"
-                  aria-label="Đóng"
+                  aria-label={t('ops:catalog_comp.btn_close')}
                 >
                   <X size={18} weight="bold" />
                 </button>
@@ -573,12 +659,9 @@ export const CatalogSupportShotsSection: React.FC<CatalogSupportShotsSectionProp
                   return (
                     <div
                       key={item.id}
-                      onClick={() => {
-                        if (isSuccess && item.shot) setPreviewShot(item.shot)
-                      }}
-                      className={`group rounded-xl border overflow-hidden flex flex-col justify-between bg-white dark:bg-black/30 transition-all ${
+                      className={`rounded-xl border overflow-hidden flex flex-col justify-between bg-white dark:bg-black/30 transition-all ${
                         isSuccess
-                          ? 'border-gray-200 dark:border-white/10 hover:border-[#007b8b] dark:hover:border-[#00c4de] cursor-pointer'
+                          ? 'border-gray-200 dark:border-white/10'
                           : 'border-red-200 dark:border-red-900/50'
                       }`}
                     >
@@ -597,7 +680,9 @@ export const CatalogSupportShotsSection: React.FC<CatalogSupportShotsSectionProp
                                 item.shot.role === 'ANCHOR' ? 'bg-blue-600' : 'bg-purple-600'
                               }`}
                             >
-                              {item.shot.role === 'ANCHOR' ? 'Mẫu chuẩn' : 'Biến thể'}
+                              {item.shot.role === 'ANCHOR'
+                                ? t('ops:catalog_comp.role_anchor')
+                                : t('ops:catalog_comp.role_medoid')}
                             </span>
                           </div>
                         )}
@@ -614,22 +699,14 @@ export const CatalogSupportShotsSection: React.FC<CatalogSupportShotsSectionProp
                               : 'text-red-600 dark:text-red-400'
                           }`}
                         >
-                          {isSuccess ? 'Thành công' : item.errorMessage || 'Thất bại'}
+                          {isSuccess
+                            ? t('ops:catalog_comp.status_success')
+                            : item.errorMessage || t('ops:catalog_comp.status_failed')}
                         </div>
                       </div>
                     </div>
                   )
                 })}
-              </div>
-
-              <div className="flex justify-end pt-2 border-t border-gray-100 dark:border-white/10">
-                <button
-                  type="button"
-                  onClick={handleCloseBatchSummary}
-                  className="px-5 py-2 rounded-xl bg-[#007b8b] hover:bg-[#00606d] text-white font-bold cursor-pointer transition-colors"
-                >
-                  Đóng
-                </button>
               </div>
             </div>
           </div>
@@ -652,14 +729,14 @@ export const CatalogSupportShotsSection: React.FC<CatalogSupportShotsSectionProp
             >
               <div className="flex items-center justify-between border-b border-gray-100 dark:border-white/10 pb-3">
                 <h4 className="text-sm sm:text-base font-bold text-gray-900 dark:text-white">
-                  Thêm ảnh mẫu mới
+                  {t('ops:catalog_comp.add_shot_modal_title')}
                 </h4>
                 <button
                   type="button"
                   disabled={isShotSubmitting}
                   onClick={handleCloseAddShot}
                   className="p-1.5 rounded-lg text-gray-400 hover:text-gray-600 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-white/10 transition-colors cursor-pointer disabled:opacity-50"
-                  aria-label="Đóng"
+                  aria-label={t('ops:catalog_comp.btn_close')}
                 >
                   <X size={18} weight="bold" />
                 </button>
@@ -686,7 +763,7 @@ export const CatalogSupportShotsSection: React.FC<CatalogSupportShotsSectionProp
                           : 'text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white'
                       }`}
                     >
-                      Tải tệp từ máy
+                      {t('ops:catalog_comp.tab_upload_file')}
                     </button>
                     <button
                       type="button"
@@ -697,7 +774,7 @@ export const CatalogSupportShotsSection: React.FC<CatalogSupportShotsSectionProp
                           : 'text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white'
                       }`}
                     >
-                      Đường dẫn URL
+                      {t('ops:catalog_comp.tab_url_path')}
                     </button>
                   </div>
 
@@ -718,11 +795,11 @@ export const CatalogSupportShotsSection: React.FC<CatalogSupportShotsSectionProp
                         >
                           <span className="text-sm font-bold text-gray-800 dark:text-gray-200">
                             {isDraggingOver
-                              ? 'Thả ảnh vào đây để chọn'
-                              : 'Kéo thả ảnh hoặc nhấn để chọn tệp'}
+                              ? t('ops:catalog_comp.dropzone_drop_here')
+                              : t('ops:catalog_comp.dropzone_drag_or_click')}
                           </span>
                           <span className="text-xs text-gray-500 dark:text-gray-400 mt-1">
-                            Hỗ trợ JPG, PNG, WEBP tối đa {remainingSlots} ảnh
+                            {t('ops:catalog_comp.dropzone_formats_hint', { max: remainingSlots })}
                           </span>
                         </div>
 
@@ -730,16 +807,16 @@ export const CatalogSupportShotsSection: React.FC<CatalogSupportShotsSectionProp
                           <div className="space-y-1.5">
                             <div className="flex items-center justify-between text-[11px] font-semibold text-gray-600 dark:text-gray-400">
                               <span>
-                                Đã chọn{' '}
-                                {stagedItems.filter((item) => item.sourceType === 'file').length}{' '}
-                                tệp
+                                {t('ops:catalog_comp.selected_files_count', {
+                                  count: stagedItems.filter((item) => item.sourceType === 'file').length,
+                                })}
                               </span>
                               <button
                                 type="button"
                                 onClick={handleClearAddModalState}
                                 className="text-red-600 dark:text-red-400 hover:underline cursor-pointer"
                               >
-                                Xóa tất cả
+                                {t('ops:catalog_comp.btn_remove_all')}
                               </button>
                             </div>
                             <div className="max-h-40 overflow-y-auto divide-y divide-gray-100 dark:divide-white/10 rounded-xl border border-gray-200 dark:border-white/10 bg-gray-50/50 dark:bg-black/20">
@@ -757,7 +834,7 @@ export const CatalogSupportShotsSection: React.FC<CatalogSupportShotsSectionProp
                                       type="button"
                                       onClick={() => handleRemoveStagedItem(item.id)}
                                       className="p-1 rounded text-gray-400 hover:text-red-600 dark:hover:text-red-400 transition-colors cursor-pointer shrink-0"
-                                      aria-label="Gỡ tệp"
+                                      aria-label={t('ops:catalog_comp.aria_remove_file')}
                                     >
                                       <X size={14} weight="bold" />
                                     </button>
@@ -791,7 +868,7 @@ export const CatalogSupportShotsSection: React.FC<CatalogSupportShotsSectionProp
                                     setUrlInputs((prev) => prev.filter((_, i) => i !== idx))
                                   }
                                   className="p-2 rounded-xl border border-gray-200 dark:border-white/15 text-gray-400 hover:text-red-600 dark:hover:text-red-400 hover:bg-gray-50 dark:hover:bg-white/5 transition-colors cursor-pointer"
-                                  aria-label="Xóa đường dẫn"
+                                  aria-label={t('ops:catalog_comp.aria_remove_url')}
                                 >
                                   <X size={14} weight="bold" />
                                 </button>
@@ -811,7 +888,7 @@ export const CatalogSupportShotsSection: React.FC<CatalogSupportShotsSectionProp
                           className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-gray-200 dark:border-white/15 bg-white dark:bg-white/5 hover:bg-gray-50 dark:hover:bg-white/10 text-xs font-semibold text-[#007b8b] dark:text-[#00c4de] transition-colors cursor-pointer disabled:opacity-50"
                         >
                           <Plus size={14} weight="bold" />
-                          <span>Thêm đường dẫn</span>
+                          <span>{t('ops:catalog_comp.btn_add_url')}</span>
                         </button>
                       </div>
                     )}
@@ -823,7 +900,7 @@ export const CatalogSupportShotsSection: React.FC<CatalogSupportShotsSectionProp
                       onClick={handleCloseAddShot}
                       className="px-4 py-2 rounded-xl bg-gray-100 dark:bg-white/10 hover:bg-gray-200 dark:hover:bg-white/15 text-gray-700 dark:text-gray-300 font-semibold cursor-pointer transition-colors"
                     >
-                      Hủy
+                      {t('ops:catalog_comp.btn_cancel')}
                     </button>
                     <button
                       type="button"
@@ -834,7 +911,7 @@ export const CatalogSupportShotsSection: React.FC<CatalogSupportShotsSectionProp
                       onClick={handleNextStep}
                       className="px-5 py-2 rounded-xl bg-[#007b8b] hover:bg-[#00606d] text-white font-bold cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
                     >
-                      Tiếp theo
+                      {t('ops:catalog_comp.btn_next')}
                     </button>
                   </div>
                 </>
@@ -844,7 +921,7 @@ export const CatalogSupportShotsSection: React.FC<CatalogSupportShotsSectionProp
                     {/* Left: loaded image thumbnails */}
                     <div className="md:col-span-7 space-y-2">
                       <div className="text-[11px] font-semibold text-gray-600 dark:text-gray-400">
-                        Bấm vào từng ảnh để cài đặt
+                        {t('ops:catalog_comp.click_image_to_configure')}
                       </div>
                       <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 max-h-[340px] overflow-y-auto pr-1">
                         {stagedItems.map((item) => {
@@ -862,7 +939,7 @@ export const CatalogSupportShotsSection: React.FC<CatalogSupportShotsSectionProp
                               <div className="relative h-24 bg-gray-50 dark:bg-white/[0.03] flex items-center justify-center p-1.5">
                                 {item.loadError ? (
                                   <span className="text-[11px] text-red-500 text-center px-2">
-                                    Không tải được ảnh
+                                    {t('ops:catalog_comp.err_load_image_failed')}
                                   </span>
                                 ) : (
                                   <img
@@ -878,13 +955,15 @@ export const CatalogSupportShotsSection: React.FC<CatalogSupportShotsSectionProp
                                       item.role === 'ANCHOR' ? 'bg-blue-600' : 'bg-purple-600'
                                     }`}
                                   >
-                                    {item.role === 'ANCHOR' ? 'Mẫu chuẩn' : 'Biến thể'}
+                                    {item.role === 'ANCHOR'
+                                      ? t('ops:catalog_comp.role_anchor')
+                                      : t('ops:catalog_comp.role_medoid')}
                                   </span>
                                 </div>
                                 {item.isPinned && (
                                   <div className="absolute bottom-1.5 left-1.5 pointer-events-none">
                                     <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-amber-500 text-white">
-                                      Đã ghim
+                                      {t('ops:catalog_comp.badge_pinned')}
                                     </span>
                                   </div>
                                 )}
@@ -896,7 +975,7 @@ export const CatalogSupportShotsSection: React.FC<CatalogSupportShotsSectionProp
                                       handleRemoveStagedItem(item.id)
                                     }}
                                     className="absolute top-1 right-1 p-0.5 rounded-full bg-black/60 hover:bg-black/80 text-white transition-colors cursor-pointer"
-                                    aria-label="Gỡ ảnh"
+                                    aria-label={t('ops:catalog_comp.aria_remove_image')}
                                   >
                                     <X size={11} weight="bold" />
                                   </button>
@@ -914,7 +993,9 @@ export const CatalogSupportShotsSection: React.FC<CatalogSupportShotsSectionProp
                         <>
                           <div className="rounded-xl border border-gray-200 dark:border-white/10 bg-gray-50 dark:bg-black/30 h-40 flex items-center justify-center p-2 overflow-hidden">
                             {activeStagedItem.loadError ? (
-                              <span className="text-xs text-red-500">Không tải được ảnh</span>
+                              <span className="text-xs text-red-500">
+                                {t('ops:catalog_comp.err_load_image_failed')}
+                              </span>
                             ) : (
                               <img
                                 src={activeStagedItem.previewUrl}
@@ -926,7 +1007,7 @@ export const CatalogSupportShotsSection: React.FC<CatalogSupportShotsSectionProp
 
                           <div className="space-y-1.5">
                             <label className="text-[11px] font-bold text-gray-700 dark:text-gray-300 block">
-                              Phân loại vai trò
+                              {t('ops:catalog_comp.role_classification_label')}
                             </label>
                             <div className="grid grid-cols-2 gap-2">
                               <button
@@ -941,7 +1022,7 @@ export const CatalogSupportShotsSection: React.FC<CatalogSupportShotsSectionProp
                                     : 'border-gray-200 dark:border-white/10 bg-white dark:bg-black/20 text-gray-700 dark:text-gray-300 hover:border-gray-300'
                                 }`}
                               >
-                                <div className="text-xs">Biến thể</div>
+                                <div className="text-xs">{t('ops:catalog_comp.role_medoid')}</div>
                               </button>
 
                               <button
@@ -956,7 +1037,7 @@ export const CatalogSupportShotsSection: React.FC<CatalogSupportShotsSectionProp
                                     : 'border-gray-200 dark:border-white/10 bg-white dark:bg-black/20 text-gray-700 dark:text-gray-300 hover:border-gray-300'
                                 }`}
                               >
-                                <div className="text-xs">Mẫu chuẩn</div>
+                                <div className="text-xs">{t('ops:catalog_comp.role_anchor')}</div>
                               </button>
                             </div>
                           </div>
@@ -978,7 +1059,7 @@ export const CatalogSupportShotsSection: React.FC<CatalogSupportShotsSectionProp
                               className="w-4 h-4 rounded border-gray-300 text-[#007b8b] focus:ring-[#007b8b] cursor-pointer"
                             />
                             <span className="text-xs font-semibold text-gray-800 dark:text-gray-200">
-                              Ghim cố định ảnh mẫu
+                              {t('ops:catalog_comp.pin_shot_checkbox_label')}
                             </span>
                           </label>
                         </>
@@ -990,7 +1071,10 @@ export const CatalogSupportShotsSection: React.FC<CatalogSupportShotsSectionProp
                     <div className="space-y-1.5 pt-1">
                       <div className="flex items-center justify-between text-[11px] font-semibold text-gray-700 dark:text-gray-300">
                         <span>
-                          Đang tải lên {uploadProgress.completed} trên {uploadProgress.total} ảnh
+                          {t('ops:catalog_comp.uploading_progress', {
+                            completed: uploadProgress.completed,
+                            total: uploadProgress.total,
+                          })}
                         </span>
                         <span>
                           {Math.round((uploadProgress.completed / uploadProgress.total) * 100)}%
@@ -1016,7 +1100,7 @@ export const CatalogSupportShotsSection: React.FC<CatalogSupportShotsSectionProp
                       onClick={() => setAddStep('select')}
                       className="px-4 py-2 rounded-xl border border-gray-200 dark:border-white/15 bg-white dark:bg-white/5 hover:bg-gray-50 dark:hover:bg-white/10 text-gray-700 dark:text-gray-300 font-semibold cursor-pointer transition-colors disabled:opacity-50"
                     >
-                      Quay lại
+                      {t('ops:catalog_comp.btn_back')}
                     </button>
 
                     <div className="flex items-center gap-2.5">
@@ -1026,7 +1110,7 @@ export const CatalogSupportShotsSection: React.FC<CatalogSupportShotsSectionProp
                         onClick={handleCloseAddShot}
                         className="px-4 py-2 rounded-xl bg-gray-100 dark:bg-white/10 hover:bg-gray-200 dark:hover:bg-white/15 text-gray-700 dark:text-gray-300 font-semibold cursor-pointer transition-colors disabled:opacity-50"
                       >
-                        Hủy
+                        {t('ops:catalog_comp.btn_cancel')}
                       </button>
                       <button
                         type="button"
@@ -1037,8 +1121,8 @@ export const CatalogSupportShotsSection: React.FC<CatalogSupportShotsSectionProp
                         {isShotSubmitting && <CircleNotch size={14} className="animate-spin" />}
                         <span>
                           {stagedItems.length > 1
-                            ? `Lưu ${stagedItems.length} ảnh`
-                            : 'Lưu ảnh'}
+                            ? t('ops:catalog_comp.btn_save_n_images', { count: stagedItems.length })
+                            : t('ops:catalog_comp.btn_save_image')}
                         </span>
                       </button>
                     </div>
@@ -1051,112 +1135,112 @@ export const CatalogSupportShotsSection: React.FC<CatalogSupportShotsSectionProp
       )}
 
       {/* Support shots grid */}
+      <FullScreenDropzone
+        enabled={isAdmin && isAddShotOpen && !isShotSubmitting}
+        onDropFiles={(files) => {
+          if (addStep === 'select' && shotSourceTab === 'url') {
+            setShotSourceTab('file')
+          }
+          processShotFiles(files)
+        }}
+      />
       <div className="relative">
         {isLoadingShots ? (
           <div className="flex items-center justify-center py-8 gap-2 text-gray-500 text-xs">
             <CircleNotch size={16} className="animate-spin text-[#007b8b]" />
-            <span>Đang tải danh sách ảnh mẫu</span>
+            <span>{t('ops:catalog_comp.loading_shots')}</span>
           </div>
         ) : supportShots.length === 0 && !isAdmin ? (
           <div className="py-6 px-4 rounded-xl border border-dashed border-gray-200 dark:border-white/10 text-center text-gray-400 dark:text-gray-500 text-xs">
-            Chưa có ảnh thực tế nào được lưu
+            {t('ops:catalog_comp.no_shots_saved')}
           </div>
         ) : (
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3 py-1 select-none">
             {supportShots.map((shot, idx) => {
-              const isConfirmingDelete = confirmDeleteId === shot.id
+              const isSelected = selectedShotIds.includes(shot.id)
               return (
                 <div
                   key={shot.id || idx}
-                  className="group relative w-full rounded-xl border border-gray-200 dark:border-white/10 bg-white dark:bg-black/30 overflow-hidden flex flex-col justify-between shadow-2xs hover:shadow-md hover:border-gray-300 dark:hover:border-white/25 transition-all"
+                  onClick={() => {
+                    if (isAdmin) toggleSelectShot(shot.id)
+                  }}
+                  className={`group relative w-full rounded-xl border bg-white dark:bg-black/30 overflow-hidden flex flex-col justify-between shadow-2xs transition-all ${
+                    isAdmin ? 'cursor-pointer' : ''
+                  } ${
+                    isSelected
+                      ? 'border-[#007b8b] ring-2 ring-[#007b8b]/20 dark:border-[#00c4de] dark:ring-[#00c4de]/25'
+                      : 'border-gray-200 dark:border-white/10 hover:shadow-md hover:border-gray-300 dark:hover:border-white/25'
+                  }`}
                 >
-                  <div
-                    onClick={() => setPreviewShot((prev) => (prev?.id === shot.id ? null : shot))}
-                    className="relative w-full h-28 bg-gray-50 dark:bg-white/[0.03] overflow-hidden cursor-pointer flex items-center justify-center p-1.5"
-                    title="Bấm để xem ảnh lớn"
-                  >
+                  <div className="relative w-full h-28 bg-gray-50 dark:bg-white/[0.03] overflow-hidden flex items-center justify-center p-1.5">
                     <img
                       src={shot.imageUrl}
-                      alt="Ảnh mẫu thực tế"
+                      alt={t('ops:catalog_comp.support_shot_alt')}
                       className="w-full h-full object-contain transition-transform duration-200 group-hover:scale-105"
                       onError={(e) => {
                         ;(e.target as HTMLElement).style.display = 'none'
                       }}
                     />
 
-                    <div className="absolute top-1.5 left-1.5 pointer-events-none">
+                    <div className="absolute top-1.5 left-1.5 flex items-center gap-1 pointer-events-none">
                       <span
                         className={`px-1.5 py-0.5 rounded text-[9px] font-bold text-white shadow-2xs ${
                           shot.role === 'ANCHOR' ? 'bg-blue-600' : 'bg-purple-600'
                         }`}
                       >
-                        {shot.role === 'ANCHOR' ? 'Mẫu chuẩn' : 'Biến thể'}
+                        {shot.role === 'ANCHOR'
+                          ? t('ops:catalog_comp.role_anchor')
+                          : t('ops:catalog_comp.role_medoid')}
                       </span>
+                      {shot.isPinned && (
+                        <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-amber-500 text-white shadow-2xs">
+                          {t('ops:catalog_comp.badge_pinned')}
+                        </span>
+                      )}
                     </div>
 
-                    {shot.isPinned && (
-                      <div className="absolute top-1.5 right-1.5 pointer-events-none">
-                        <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-amber-500 text-white shadow-2xs">
-                          Đã ghim
+                    {isAdmin && isSelected && (
+                      <div className="absolute top-1.5 right-1.5 w-5 h-5 rounded-md flex items-center justify-center bg-[#007b8b] dark:bg-[#00c4de] text-white shadow-xs pointer-events-none">
+                        <Check size={12} weight="bold" />
+                      </div>
+                    )}
+                  </div>
+
+                  {(shot.sharpness !== null && shot.sharpness !== undefined) || isAdmin ? (
+                    <div className="p-2 border-t border-gray-100 dark:border-white/5 flex items-center justify-between gap-2 bg-gray-50/50 dark:bg-white/[0.02]">
+                      {shot.sharpness !== null && shot.sharpness !== undefined ? (
+                        <span className="text-[10px] text-gray-500 dark:text-gray-400 truncate">
+                          {t('ops:catalog_comp.sharpness_percent', {
+                            value: Math.round(shot.sharpness),
+                          })}
                         </span>
-                      </div>
-                    )}
-                  </div>
-
-                  <div className="p-2 border-t border-gray-100 dark:border-white/5 flex flex-col gap-1.5 bg-gray-50/50 dark:bg-white/[0.02]">
-                    {shot.sharpness !== null && shot.sharpness !== undefined && (
-                      <div className="text-[10px] text-gray-500 dark:text-gray-400 truncate">
-                        Độ nét {Math.round(shot.sharpness)} phần trăm
-                      </div>
-                    )}
-
-                    {isAdmin &&
-                      (isConfirmingDelete ? (
-                        <div className="flex items-center justify-between gap-1 pt-0.5">
-                          <button
-                            type="button"
-                            disabled={isDeletingShot}
-                            onClick={() => setConfirmDeleteId(null)}
-                            className="flex-1 py-1 rounded text-[10px] font-semibold bg-gray-100 dark:bg-white/10 hover:bg-gray-200 dark:hover:bg-white/15 text-gray-700 dark:text-gray-300 cursor-pointer"
-                          >
-                            Hủy
-                          </button>
-                          <button
-                            type="button"
-                            disabled={isDeletingShot}
-                            onClick={() => handleConfirmDeleteShot(shot.id)}
-                            className="flex-1 py-1 rounded text-[10px] font-bold bg-red-600 hover:bg-red-700 text-white cursor-pointer disabled:opacity-50 flex items-center justify-center gap-1"
-                          >
-                            {isDeletingShot && <CircleNotch size={10} className="animate-spin" />}
-                            <span>Xóa</span>
-                          </button>
-                        </div>
                       ) : (
-                        <div className="flex items-center justify-between gap-1 pt-0.5">
-                          <button
-                            type="button"
-                            onClick={() => handleTogglePin(shot)}
-                            className={`p-1 rounded transition-colors cursor-pointer ${
-                              shot.isPinned
-                                ? 'text-amber-500 hover:bg-amber-50 dark:hover:bg-amber-950/40'
-                                : 'text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-white/10'
-                            }`}
-                            title={shot.isPinned ? 'Bỏ ghim ảnh' : 'Ghim cố định ảnh'}
-                          >
-                            <PushPin size={13} weight={shot.isPinned ? 'fill' : 'bold'} />
-                          </button>
+                        <span />
+                      )}
 
-                          <button
-                            type="button"
-                            onClick={() => setConfirmDeleteId(shot.id)}
-                            className="p-1 rounded text-red-500 hover:text-red-700 hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors cursor-pointer"
-                            title="Xóa ảnh này"
-                          >
-                            <Trash size={13} weight="bold" />
-                          </button>
-                        </div>
-                      ))}
-                  </div>
+                      {isAdmin && (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation()
+                            handleTogglePin(shot)
+                          }}
+                          className={`p-1 rounded transition-colors cursor-pointer shrink-0 ${
+                            shot.isPinned
+                              ? 'text-amber-500 hover:bg-amber-50 dark:hover:bg-amber-950/40'
+                              : 'text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-white/10'
+                          }`}
+                          title={
+                            shot.isPinned
+                              ? t('ops:catalog_comp.tooltip_unpin_shot')
+                              : t('ops:catalog_comp.tooltip_pin_shot')
+                          }
+                        >
+                          <PushPin size={13} weight={shot.isPinned ? 'fill' : 'bold'} />
+                        </button>
+                      )}
+                    </div>
+                  ) : null}
                 </div>
               )
             })}
@@ -1168,8 +1252,10 @@ export const CatalogSupportShotsSection: React.FC<CatalogSupportShotsSectionProp
                 className="w-full min-h-[160px] rounded-xl border-2 border-dashed border-gray-200 dark:border-white/15 hover:border-[#007b8b] dark:hover:border-[#00c4de] bg-gray-50/40 dark:bg-white/[0.01] hover:bg-[#007b8b]/5 dark:hover:bg-[#00c4de]/5 flex flex-col items-center justify-center gap-1.5 text-gray-400 hover:text-[#007b8b] dark:hover:text-[#00c4de] transition-all cursor-pointer"
               >
                 <Plus size={20} weight="bold" />
-                <span className="text-[11px] font-bold">Thêm ảnh</span>
-                <span className="text-[9px] text-gray-400 dark:text-gray-500">Tối đa 16 ảnh</span>
+                <span className="text-[11px] font-bold">{t('ops:catalog_comp.btn_add_image')}</span>
+                <span className="text-[9px] text-gray-400 dark:text-gray-500">
+                  {t('ops:catalog_comp.max_16_images_hint')}
+                </span>
               </button>
             )}
           </div>

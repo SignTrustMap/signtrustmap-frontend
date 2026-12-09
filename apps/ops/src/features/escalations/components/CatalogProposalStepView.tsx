@@ -1,4 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react'
+import { useTranslation } from 'react-i18next'
+import i18n from '@/i18n'
 import { useToast } from '@/context/ToastContext'
 import { extractApiErrorMessage } from '@/api/client'
 import CustomSelect from '@/components/common/CustomSelect'
@@ -11,7 +13,7 @@ import {
   type VehicleType,
 } from '@/api/services/catalog.service'
 import { escalationService } from '@/api/services/escalation.service'
-import { resolveImageUrl, normalizeSignCodeCase } from '@/features/map/utils/signUrlHelpers'
+import { normalizeSignCodeCase } from '@/features/map/utils/signUrlHelpers'
 
 export interface CatalogProposalStepViewProps {
   caseId: string
@@ -93,7 +95,7 @@ export interface CategoryVisualSpec {
   standardColor: string
 }
 
-export function getCategoryVisualSpec(category?: SignCategoryItem, isEn = false): CategoryVisualSpec {
+export function getCategoryVisualSpec(category?: SignCategoryItem, _isEn = false): CategoryVisualSpec {
   if (!category) {
     return {
       shape: '',
@@ -109,8 +111,8 @@ export function getCategoryVisualSpec(category?: SignCategoryItem, isEn = false)
   // 1. Biển tốc độ tối đa: Hình tròn, Viền đỏ, nền trắng
   if (code.includes('SPEED') || name.includes('tốc độ')) {
     return {
-      shape: isEn ? 'Circle' : 'Hình tròn',
-      color: isEn ? 'Red border, white background' : 'Viền đỏ, nền trắng',
+      shape: i18n.t('ops:escalations_i18n.shape_circle'),
+      color: i18n.t('ops:escalations_i18n.color_red_white'),
       standardShape: 'Circle',
       standardColor: 'Red - White',
     }
@@ -125,8 +127,8 @@ export function getCategoryVisualSpec(category?: SignCategoryItem, isEn = false)
     name.includes('công trường')
   ) {
     return {
-      shape: isEn ? 'Unspecified' : 'Không quy định',
-      color: isEn ? 'Yellow background' : 'Nền màu vàng',
+      shape: i18n.t('ops:escalations_i18n.shape_unspecified'),
+      color: i18n.t('ops:escalations_i18n.color_yellow_bg'),
       standardShape: 'Any',
       standardColor: 'Yellow',
     }
@@ -135,8 +137,8 @@ export function getCategoryVisualSpec(category?: SignCategoryItem, isEn = false)
   // 3. Biển báo cấm: hình tròn, Viền đỏ, nền màu trắng
   if (code === 'P' || code.includes('PROHIBIT') || code.includes('CAM') || name.includes('cấm')) {
     return {
-      shape: isEn ? 'Circle' : 'Hình tròn',
-      color: isEn ? 'Red border, white background' : 'Viền đỏ, nền màu trắng',
+      shape: i18n.t('ops:escalations_i18n.shape_circle'),
+      color: i18n.t('ops:escalations_i18n.color_red_white'),
       standardShape: 'Circle',
       standardColor: 'Red - White',
     }
@@ -151,8 +153,8 @@ export function getCategoryVisualSpec(category?: SignCategoryItem, isEn = false)
     name.includes('cảnh báo')
   ) {
     return {
-      shape: isEn ? 'Equilateral triangle' : 'Hình tam giác đều',
-      color: isEn ? 'Red border, yellow background' : 'Viền đỏ, nền màu vàng',
+      shape: i18n.t('ops:escalations_i18n.shape_triangle'),
+      color: i18n.t('ops:escalations_i18n.color_red_yellow'),
       standardShape: 'Triangle',
       standardColor: 'Red - Yellow',
     }
@@ -167,8 +169,8 @@ export function getCategoryVisualSpec(category?: SignCategoryItem, isEn = false)
     name.includes('hiệu lệnh')
   ) {
     return {
-      shape: isEn ? 'Circle' : 'Hình tròn',
-      color: isEn ? 'Blue background' : 'Nền màu xanh lam',
+      shape: i18n.t('ops:escalations_i18n.shape_circle'),
+      color: i18n.t('ops:escalations_i18n.color_blue_bg'),
       standardShape: 'Circle',
       standardColor: 'Blue',
     }
@@ -185,8 +187,8 @@ export function getCategoryVisualSpec(category?: SignCategoryItem, isEn = false)
     name.includes('cao tốc')
   ) {
     return {
-      shape: isEn ? 'Rectangle / Square' : 'Hình chữ nhật/hình vuông',
-      color: isEn ? 'Blue background' : 'Nền màu xanh lam',
+      shape: i18n.t('ops:escalations_i18n.shape_rectangle_square'),
+      color: i18n.t('ops:escalations_i18n.color_blue_bg'),
       standardShape: 'Rectangle',
       standardColor: 'Blue',
     }
@@ -195,8 +197,8 @@ export function getCategoryVisualSpec(category?: SignCategoryItem, isEn = false)
   // 7. Biển phụ: Hình chữ nhật, Viền đen, nền màu trắng
   if (code === 'S' || code.includes('SUPPLE') || code.includes('PHU') || name.includes('phụ')) {
     return {
-      shape: isEn ? 'Rectangle' : 'Hình chữ nhật',
-      color: isEn ? 'Black border, white background' : 'Viền đen, nền màu trắng',
+      shape: i18n.t('ops:escalations_i18n.shape_rectangle'),
+      color: i18n.t('ops:escalations_i18n.color_black_white'),
       standardShape: 'Rectangle',
       standardColor: 'Black - White',
     }
@@ -204,8 +206,8 @@ export function getCategoryVisualSpec(category?: SignCategoryItem, isEn = false)
 
   // Fallback
   return {
-    shape: isEn ? 'Circle' : 'Hình tròn',
-    color: isEn ? 'Standard' : 'Theo quy chuẩn',
+    shape: i18n.t('ops:escalations_i18n.shape_circle'),
+    color: i18n.t('ops:escalations_i18n.color_standard'),
     standardShape: 'Circle',
     standardColor: 'Standard',
   }
@@ -220,11 +222,11 @@ export function CatalogProposalStepView({
   reportId,
   targetData,
   initialNotes = '',
-  candidateCropUrl,
-  isEn = false,
+  isEn: _isEn = false,
   onBack,
   onSuccess,
 }: CatalogProposalStepViewProps) {
+  const { t, i18n: i18nInstance } = useTranslation('ops')
   const { success, error, warning } = useToast()
 
   // Form Fields (Split into uneditable category prefix + numeric input)
@@ -244,6 +246,7 @@ export function CatalogProposalStepView({
   // Image Upload State
   const [selectedFile, setSelectedFile] = useState<File | null>(null)
   const [previewUrl, setPreviewUrl] = useState<string | null>(null)
+  const [isDraggingFile, setIsDraggingFile] = useState(false)
   const fileInputRef = useRef<HTMLInputElement | null>(null)
 
   // Submitting State
@@ -257,8 +260,6 @@ export function CatalogProposalStepView({
   // Extract raw report data for pre-fill
   const raw = targetData?.data || targetData || {}
   const rawCandidate = raw.candidate || raw
-  const effectiveCropUrl =
-    candidateCropUrl || resolveImageUrl(rawCandidate.signCropUrl || raw.sampleImageUrl)
 
   // Load categories and pre-fill form on mount
   useEffect(() => {
@@ -350,7 +351,7 @@ export function CatalogProposalStepView({
     setStaffNotes(
       initialNotes ||
         raw.staffNotes ||
-        `Phê duyệt loại biển mới theo đề xuất của ca #${caseId.slice(0, 8)}.`
+        t('ops:escalations_i18n.catalog_default_staff_note', { id: caseId.slice(0, 8) })
     )
 
     // Reset file upload
@@ -363,37 +364,54 @@ export function CatalogProposalStepView({
   }, [caseId, initialNotes])
 
 
-  // Handle file selection (SVG or PNG, max 20MB)
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0]
+  // Handle file selection (SVG, PNG, JPG, WebP, HEIF, max 20MB)
+  const processSelectedFile = (file?: File | null) => {
     if (!file) return
 
     // Validate size (20MB)
     if (file.size > 20 * 1024 * 1024) {
-      warning(
-        isEn
-          ? 'File size exceeds maximum limit of 20MB!'
-          : 'Dung lượng file vượt quá giới hạn tối đa 20MB!'
-      )
+      warning(t('ops:escalations_i18n.file_size_exceeded'))
       return
     }
 
-    // Validate type (JPEG, PNG, WebP, HEIF)
-    const validMimes = ['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/heif']
-    const validExts = ['.jpg', '.jpeg', '.png', '.webp', '.heic', '.heif']
+    // Validate type (SVG, JPEG, PNG, WebP, HEIF)
+    const validMimes = ['image/svg+xml', 'image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/heif']
+    const validExts = ['.svg', '.jpg', '.jpeg', '.png', '.webp', '.heic', '.heif']
     const hasValidExt = validExts.some((ext) => file.name.toLowerCase().endsWith(ext))
-    if (!validMimes.includes(file.type) && !hasValidExt) {
-      warning(
-        isEn
-          ? 'Representative image must be JPEG, PNG, WebP, or HEIF!'
-          : 'Chỉ chấp nhận file ảnh định dạng PNG, JPG, WebP hoặc HEIF!'
-      )
+    const normalizedMime = file.type.split(';')[0].trim().toLowerCase()
+    if (!validMimes.includes(normalizedMime) && !hasValidExt) {
+      warning(t('ops:escalations_i18n.file_invalid_type'))
       return
     }
 
     setSelectedFile(file)
     if (previewUrl) URL.revokeObjectURL(previewUrl)
     setPreviewUrl(URL.createObjectURL(file))
+  }
+
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    processSelectedFile(e.target.files?.[0])
+  }
+
+  const handleDragOver = (e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault()
+    e.stopPropagation()
+    if (!isDraggingFile) setIsDraggingFile(true)
+  }
+
+  const handleDragLeave = (e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault()
+    e.stopPropagation()
+    if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+      setIsDraggingFile(false)
+    }
+  }
+
+  const handleDrop = (e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault()
+    e.stopPropagation()
+    setIsDraggingFile(false)
+    processSelectedFile(e.dataTransfer.files?.[0])
   }
 
   // Remove chosen file (fallback to candidate crop)
@@ -420,45 +438,33 @@ export function CatalogProposalStepView({
     const cleanStaffNotes = staffNotes.trim()
 
     if (!codeNumber.trim()) {
-      warning(isEn ? 'Please enter the sign number!' : 'Vui lòng nhập số hiệu biển!')
+      warning(t('ops:escalations_i18n.warn_enter_sign_number'))
       return
     }
 
     if (existingSignCodes.some((c) => normalizeSignCodeCase(c) === fullCode)) {
-      warning(
-        isEn
-          ? `Sign code "${fullCode}" already exists in the catalog! Please choose another number or merge into existing catalog sign.`
-          : `Mã biển "${fullCode}" đã bị trùng trong danh mục! Vui lòng chọn số khác hoặc chuyển sang chức năng Gộp Catalog.`
-      )
+      warning(t('ops:escalations_i18n.warn_duplicate_sign_code', { code: fullCode }))
       return
     }
 
     if (!cleanNameVi) {
-      warning(isEn ? 'Please enter the Vietnamese name!' : 'Vui lòng nhập tên tiếng Việt!')
+      warning(t('ops:escalations_i18n.warn_enter_vi_name'))
       return
     }
     if (!categoryId) {
-      warning(isEn ? 'Please select a category!' : 'Vui lòng chọn nhóm biển!')
+      warning(t('ops:escalations_i18n.warn_select_category'))
       return
     }
     if (allowedVehicles.length === 0) {
-      warning(
-        isEn
-          ? 'Please select at least one applicable vehicle type!'
-          : 'Vui lòng chọn ít nhất một loại phương tiện áp dụng!'
-      )
+      warning(t('ops:escalations_i18n.warn_select_vehicles'))
       return
     }
     if (!selectedFile) {
-      warning(
-        isEn
-          ? 'Representative image file (PNG, JPG, WebP) is required to approve and create a new sign!'
-          : 'Bắt buộc phải tải lên file ảnh đại diện quy chuẩn (PNG, JPG, WebP) để tạo biển mới!'
-      )
+      warning(t('ops:escalations_i18n.warn_upload_image_required'))
       return
     }
     if (!cleanStaffNotes) {
-      warning(isEn ? 'Please enter review notes!' : 'Vui lòng nhập ghi chú phê duyệt!')
+      warning(t('ops:escalations_i18n.warn_enter_review_notes'))
       return
     }
 
@@ -503,11 +509,7 @@ export function CatalogProposalStepView({
         }
       }
 
-      success(
-        isEn
-          ? `Sign type ${fullCode} created and queued for GPS verification.`
-          : `Đã tạo biển ${fullCode} và đưa lên Bounty Board chờ xác thực GPS.`
-      )
+      success(t('ops:escalations_i18n.catalog_create_success', { code: fullCode }))
 
       onSuccess()
     } catch (err: any) {
@@ -515,15 +517,9 @@ export function CatalogProposalStepView({
       const formattedMessage = extractApiErrorMessage(err)
       console.error('Failed to approve and create sign type:', formattedMessage || err)
       if (status === 409 || formattedMessage.toLowerCase().includes('already exists') || formattedMessage.toLowerCase().includes('trùng')) {
-        error(
-          isEn
-            ? `Sign code "${fullCode}" already exists in the catalog! Please choose another code.`
-            : `Mã biển "${fullCode}" đã tồn tại trong Catalog! Vui lòng chọn mã khác.`
-        )
+        error(t('ops:escalations_i18n.catalog_duplicate_error', { code: fullCode }))
       } else {
-        const errorMsg =
-          formattedMessage ||
-          (isEn ? 'Failed to create sign type. Escalation case status remains unchanged.' : 'Không thể tạo biển mới. Ca chuyển tiếp vẫn được giữ nguyên trạng thái!')
+        const errorMsg = formattedMessage || t('ops:escalations_i18n.catalog_create_error')
         error(errorMsg)
       }
     } finally {
@@ -586,7 +582,7 @@ export function CatalogProposalStepView({
 
   const categoryOptions = categories.map((c) => ({
     value: String(c.id),
-    label: isEn ? (c.nameEn || c.nameVi) : c.nameVi,
+    label: i18nInstance.language?.startsWith('en') ? (c.nameEn || c.nameVi) : (c.nameVi || c.nameEn),
   }))
 
   return (
@@ -598,41 +594,45 @@ export function CatalogProposalStepView({
           <div className="md:col-span-5 flex flex-col h-full">
             <div className="p-3.5 rounded-xl border border-gray-200 dark:border-white/10 bg-gray-50/60 dark:bg-white/[0.02] flex flex-col h-full justify-between gap-3 shadow-2xs">
               <div className="text-[11px] font-bold text-gray-900 dark:text-white shrink-0">
-                {isEn ? 'Sign Representative Image' : 'Ảnh đại diện biển báo'} <span className="text-red-500">*</span>
+                {t('ops:escalations_i18n.sign_representative_image')} <span className="text-red-500">*</span>
               </div>
 
               {/* Khung ảnh: flex-1 tự co giãn đồng bộ chiều cao với cột phải */}
-              <div className="relative flex-1 min-h-[220px] rounded-xl border border-gray-200 dark:border-white/10 bg-white dark:bg-black/40 overflow-hidden flex items-center justify-center shadow-xs">
+              <div
+                onClick={() => fileInputRef.current?.click()}
+                onDragEnter={handleDragOver}
+                onDragOver={handleDragOver}
+                onDragLeave={handleDragLeave}
+                onDrop={handleDrop}
+                className={`relative flex-1 min-h-[220px] rounded-xl overflow-hidden flex items-center justify-center shadow-xs transition-all cursor-pointer ${
+                  isDraggingFile
+                    ? 'border-2 border-dashed border-[#007b8b] dark:border-[#00c4de] bg-[#007b8b]/5 dark:bg-[#00c4de]/10'
+                    : previewUrl
+                      ? 'border border-gray-200 dark:border-white/10 bg-white dark:bg-black/40'
+                      : 'border border-dashed border-gray-300 dark:border-white/15 bg-white dark:bg-black/40 hover:border-[#007b8b]/60 dark:hover:border-[#00c4de]/60'
+                }`}
+              >
                 {previewUrl ? (
                   <img
                     src={previewUrl}
-                    alt="Uploaded sign preview"
-                    className="w-full h-full object-contain p-2"
-                  />
-                ) : effectiveCropUrl ? (
-                  <img
-                    src={effectiveCropUrl}
-                    alt="Candidate crop"
-                    className="w-full h-full object-contain sm:object-cover"
+                    alt={t('ops:escalations_i18n.uploaded_sign_preview_alt')}
+                    className="w-full h-full object-contain p-2 pointer-events-none"
                   />
                 ) : (
-                  <span className="text-gray-400 text-[11px] text-center p-2">
-                    {isEn ? 'No photo' : 'Chưa có ảnh'}
+                  <span className="text-gray-400 dark:text-gray-500 text-[11px] text-center p-4 leading-relaxed pointer-events-none">
+                    {isDraggingFile
+                      ? t('ops:escalations_i18n.drop_image_here')
+                      : t('ops:escalations_i18n.drag_drop_or_select')}
                   </span>
                 )}
 
-                {/* Badge text góc trên */}
-                <div className="absolute top-2 left-2">
-                  {previewUrl ? (
+                {previewUrl && (
+                  <div className="absolute top-2 left-2 pointer-events-none">
                     <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-600 text-white shadow-xs">
-                      PNG / JPG
+                      {t('ops:escalations_i18n.uploaded_image_badge')}
                     </span>
-                  ) : (
-                    <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-gray-800/80 text-white backdrop-blur-xs">
-                      {isEn ? 'Field crop' : 'Ảnh hiện trường'}
-                    </span>
-                  )}
-                </div>
+                  </div>
+                )}
               </div>
 
               {/* Hidden file input */}
@@ -640,7 +640,7 @@ export function CatalogProposalStepView({
                 type="file"
                 ref={fileInputRef}
                 onChange={handleFileChange}
-                accept="image/png,image/jpeg,image/webp,image/heic,image/heif,.png,.jpg,.jpeg,.webp"
+                accept=".svg,image/svg+xml,image/png,image/jpeg,image/webp,image/heic,image/heif,.png,.jpg,.jpeg,.webp,.heic,.heif"
                 className="hidden"
               />
 
@@ -653,12 +653,8 @@ export function CatalogProposalStepView({
                     className="flex-1 px-3 py-1.5 rounded-lg border border-gray-300 dark:border-white/15 bg-white dark:bg-black/30 hover:bg-gray-100 dark:hover:bg-white/5 text-[11px] font-semibold text-gray-800 dark:text-gray-200 transition-colors cursor-pointer text-center shadow-2xs"
                   >
                     {previewUrl
-                      ? isEn
-                        ? 'Change image'
-                        : 'Đổi ảnh khác'
-                      : isEn
-                      ? 'Upload image (PNG/JPG) *'
-                      : 'Tải ảnh PNG / JPG *'}
+                      ? t('ops:escalations_i18n.change_image')
+                      : t('ops:escalations_i18n.upload_image_required')}
                   </button>
 
                   {previewUrl && (
@@ -667,15 +663,13 @@ export function CatalogProposalStepView({
                       onClick={handleRemoveFile}
                       className="px-3 py-1.5 rounded-lg border border-red-300 dark:border-red-800/60 bg-red-50 dark:bg-red-950/30 hover:bg-red-100/90 dark:hover:bg-red-900/40 hover:border-red-400 text-[11px] font-semibold text-red-600 dark:text-red-400 transition-colors cursor-pointer text-center shrink-0 shadow-2xs"
                     >
-                      {isEn ? 'Remove' : 'Gỡ ảnh'}
+                      {t('ops:escalations_i18n.remove_image')}
                     </button>
                   )}
                 </div>
 
                 <p className="text-[11px] text-gray-500 dark:text-gray-400 leading-normal">
-                  {isEn
-                    ? 'Supports PNG, JPEG, WebP, max 20MB. File upload is required for catalog creation.'
-                    : 'Hỗ trợ định dạng PNG, JPG, WebP, tối đa 20MB. Bắt buộc phải tải file ảnh chuẩn để tạo biển mới.'}
+                  {t('ops:escalations_i18n.image_upload_hint')}
                 </p>
               </div>
             </div>
@@ -687,7 +681,7 @@ export function CatalogProposalStepView({
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 shrink-0">
               <div className="space-y-1">
                 <label className="text-[11px] font-bold text-gray-700 dark:text-gray-300 block">
-                  {isEn ? 'Category' : 'Nhóm biển'} <span className="text-red-500">*</span>
+                  {t('ops:escalations_i18n.category_label')} <span className="text-red-500">*</span>
                 </label>
                 <CustomSelect
                   value={categoryId ? String(categoryId) : ''}
@@ -702,7 +696,7 @@ export function CatalogProposalStepView({
                     }
                   }}
                   options={categoryOptions}
-                  placeholder={isLoadingCategories ? (isEn ? 'Loading...' : 'Đang tải...') : (isEn ? 'Select category' : 'Chọn nhóm biển')}
+                  placeholder={isLoadingCategories ? t('ops:escalations_i18n.loading_short') : t('ops:escalations_i18n.select_category')}
                   className="w-full text-xs"
                 />
               </div>
@@ -710,16 +704,16 @@ export function CatalogProposalStepView({
               <div className="space-y-1">
                 <div className="flex items-center justify-between">
                   <label className="text-[11px] font-bold text-gray-700 dark:text-gray-300 block">
-                    {isEn ? 'Sign code' : 'Mã biển'} <span className="text-red-500">*</span>
+                    {t('ops:escalations_i18n.sign_code_label')} <span className="text-red-500">*</span>
                   </label>
                   {isCheckingApi ? (
                     <span className="text-[10px] font-mono text-gray-400 flex items-center gap-1">
                       <CircleNotch size={11} className="animate-spin text-[#007b8b] dark:text-[#00c4de]" />
-                      <span>{isEn ? 'Checking...' : 'Đang kiểm tra...'}</span>
+                      <span>{t('ops:escalations_i18n.checking')}</span>
                     </span>
                   ) : isDuplicateCode ? (
                     <span className="text-[10px] font-mono text-red-500 font-bold">
-                      {isEn ? 'Already exists' : 'Đã tồn tại'}
+                      {t('ops:escalations_i18n.already_exists')}
                     </span>
                   ) : null}
                 </div>
@@ -732,7 +726,7 @@ export function CatalogProposalStepView({
                       readOnly
                       tabIndex={-1}
                       value={codePrefix}
-                      title={isEn ? 'Prefix (assigned by category)' : 'Tiền tố (tự động gán theo nhóm biển)'}
+                      title={t('ops:escalations_i18n.prefix_tooltip')}
                       className={`w-16 sm:w-20 px-2.5 py-2 rounded-lg border text-center font-mono font-bold text-xs select-none outline-none transition-colors cursor-not-allowed ${
                         hasInputNumber
                           ? isDuplicateCode
@@ -751,7 +745,7 @@ export function CatalogProposalStepView({
                       onChange={(e) => {
                         setCodeNumber(e.target.value)
                       }}
-                      placeholder="127a hoặc 130"
+                      placeholder={t('ops:escalations_i18n.sign_number_placeholder')}
                       className={`w-full px-3 py-2 rounded-lg border bg-white dark:bg-black/50 text-gray-900 dark:text-white font-mono text-xs placeholder:text-gray-400 outline-none transition-colors ${
                         hasInputNumber
                           ? isDuplicateCode
@@ -769,27 +763,27 @@ export function CatalogProposalStepView({
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 shrink-0">
               <div className="space-y-1">
                 <label className="text-[11px] font-bold text-gray-700 dark:text-gray-300 block">
-                  {isEn ? 'Vietnamese name' : 'Tên tiếng Việt'} <span className="text-red-500">*</span>
+                  {t('ops:escalations_i18n.vietnamese_name_label')} <span className="text-red-500">*</span>
                 </label>
                 <input
                   type="text"
                   required
                   value={nameVi}
                   onChange={(e) => setNameVi(e.target.value)}
-                  placeholder="Cấm dừng xe và đỗ xe"
+                  placeholder={t('ops:escalations_i18n.vietnamese_name_placeholder')}
                   className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-white/15 bg-white dark:bg-black/50 text-gray-900 dark:text-white text-xs placeholder:text-gray-400 outline-none focus:border-[#007b8b] dark:focus:border-[#00c4de] focus:ring-1 focus:ring-[#007b8b]/20"
                 />
               </div>
 
               <div className="space-y-1">
                 <label className="text-[11px] font-bold text-gray-700 dark:text-gray-300 block">
-                  {isEn ? 'English name' : 'Tên tiếng Anh'}
+                  {t('ops:escalations_i18n.english_name_label')}
                 </label>
                 <input
                   type="text"
                   value={nameEn}
                   onChange={(e) => setNameEn(e.target.value)}
-                  placeholder="No Stopping and Parking"
+                  placeholder={t('ops:escalations_i18n.english_name_placeholder')}
                   className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-white/15 bg-white dark:bg-black/50 text-gray-900 dark:text-white text-xs placeholder:text-gray-400 outline-none focus:border-[#007b8b] dark:focus:border-[#00c4de] focus:ring-1 focus:ring-[#007b8b]/20"
                 />
               </div>
@@ -799,7 +793,7 @@ export function CatalogProposalStepView({
             <div className="space-y-1.5 shrink-0">
               <div className="flex items-center justify-between">
                 <label className="text-[11px] font-bold text-gray-700 dark:text-gray-300 block">
-                  {isEn ? 'Applicable Vehicles' : 'Phương tiện áp dụng'} <span className="text-red-500">*</span>
+                  {t('ops:escalations_i18n.applicable_vehicles_label')} <span className="text-red-500">*</span>
                 </label>
                 <div className="flex items-center gap-2">
                   <button
@@ -807,7 +801,7 @@ export function CatalogProposalStepView({
                     onClick={() => setAllowedVehicles(VEHICLE_TYPE_OPTIONS.map((v) => v.value))}
                     className="text-[10px] text-[#007b8b] dark:text-[#00c4de] hover:underline cursor-pointer font-medium"
                   >
-                    {isEn ? 'Select all' : 'Chọn tất cả'}
+                    {t('ops:escalations_i18n.select_all')}
                   </button>
                   <span className="text-gray-300 dark:text-white/20">•</span>
                   <button
@@ -815,7 +809,7 @@ export function CatalogProposalStepView({
                     onClick={() => setAllowedVehicles([])}
                     className="text-[10px] text-gray-500 hover:text-gray-700 dark:hover:text-gray-300 hover:underline cursor-pointer font-medium"
                   >
-                    {isEn ? 'Clear' : 'Bỏ chọn'}
+                    {t('ops:escalations_i18n.clear')}
                   </button>
                 </div>
               </div>
@@ -840,7 +834,7 @@ export function CatalogProposalStepView({
                           : 'bg-white dark:bg-black/30 border-gray-200 dark:border-white/10 text-gray-600 dark:text-gray-400 hover:border-gray-300'
                       }`}
                     >
-                      <span className="truncate">{isEn ? v.labelEn : v.labelVi}</span>
+                      <span className="truncate">{t(`ops:escalations_i18n.vehicle_${v.value.toLowerCase()}`)}</span>
                     </button>
                   )
                 })}
@@ -850,11 +844,11 @@ export function CatalogProposalStepView({
               <div className="min-h-[16px] flex items-center">
                 {allowedVehicles.length === 0 ? (
                   <p className="text-[10px] text-red-500 font-medium animate-in fade-in">
-                    {isEn ? 'Please select at least 1 applicable vehicle type.' : 'Vui lòng chọn ít nhất 1 loại phương tiện áp dụng.'}
+                    {t('ops:escalations_i18n.vehicle_required_hint')}
                   </p>
                 ) : (
                   <p className="text-[10px] text-gray-400 dark:text-gray-500">
-                    {isEn ? 'Select vehicles affected by this sign.' : 'Các loại phương tiện tuân thủ theo quy định của biển báo.'}
+                    {t('ops:escalations_i18n.vehicle_select_hint')}
                   </p>
                 )}
               </div>
@@ -865,7 +859,7 @@ export function CatalogProposalStepView({
               <div className="space-y-1 shrink-0">
                 <span className="text-[10px] font-semibold text-gray-500 dark:text-gray-400 flex items-center gap-1">
                   <ChatText size={12} className="text-gray-400 shrink-0" />
-                  <span>{isEn ? 'Reporter Description:' : 'Mô tả từ người gửi:'}</span>
+                  <span>{t('ops:escalations_i18n.reporter_description_label')}</span>
                 </span>
                 <div className="px-2.5 py-1.5 rounded-lg border border-gray-200/80 dark:border-white/10 bg-gray-50/70 dark:bg-white/[0.02] text-gray-800 dark:text-gray-200 text-xs leading-relaxed max-h-[64px] overflow-y-auto">
                   {description}
@@ -876,14 +870,14 @@ export function CatalogProposalStepView({
             {/* Hàng 5: Ghi chú phê duyệt * (Kích thước chuẩn, vừa vặn không bị kéo dãn bất thường) */}
             <div className="space-y-1 shrink-0">
               <label className="text-[11px] font-bold text-gray-700 dark:text-gray-300 block shrink-0">
-                {isEn ? 'Review notes' : 'Ghi chú phê duyệt'} <span className="text-red-500">*</span>
+                {t('ops:escalations_i18n.review_notes_label')} <span className="text-red-500">*</span>
               </label>
               <textarea
                 rows={3}
                 required
                 value={staffNotes}
                 onChange={(e) => setStaffNotes(e.target.value)}
-                placeholder={isEn ? 'Enter review notes...' : 'Nhập ghi chú xử lý lưu vào lịch sử...'}
+                placeholder={t('ops:escalations_i18n.review_notes_placeholder')}
                 className="w-full h-20 p-2.5 rounded-lg border border-gray-300 dark:border-white/15 bg-white dark:bg-black/50 text-gray-900 dark:text-white placeholder:text-gray-400 text-xs resize-none outline-none focus:border-[#007b8b] dark:focus:border-[#00c4de] focus:ring-1 focus:ring-[#007b8b]/20 transition-colors"
               />
             </div>
@@ -899,7 +893,7 @@ export function CatalogProposalStepView({
           disabled={isSubmitting}
           className="px-4 py-2 rounded-xl text-xs font-semibold text-gray-700 dark:text-gray-300 hover:bg-gray-200/60 dark:hover:bg-white/5 transition-colors cursor-pointer"
         >
-          {isEn ? 'Back' : 'Quay lại'}
+          {t('ops:escalations_i18n.back')}
         </button>
 
         <button
@@ -915,10 +909,10 @@ export function CatalogProposalStepView({
           {isSubmitting ? (
             <span className="inline-flex items-center gap-1.5">
               <CircleNotch size={14} className="animate-spin" />
-              <span>{isEn ? 'Processing...' : 'Đang xử lý...'}</span>
+              <span>{t('ops:escalations_i18n.processing')}</span>
             </span>
           ) : (
-            <span>{isEn ? 'Approve & Create' : 'Tạo biển & Duyệt'}</span>
+            <span>{t('ops:escalations_i18n.approve_and_create')}</span>
           )}
         </button>
       </div>

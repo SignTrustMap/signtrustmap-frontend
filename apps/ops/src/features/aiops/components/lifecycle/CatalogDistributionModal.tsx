@@ -1,4 +1,5 @@
 import { useState, useMemo, useEffect } from 'react'
+import { useTranslation } from 'react-i18next'
 import { ModalPortal } from '@/components/common/ModalPortal'
 import { Pagination } from '@/components/common/Pagination'
 import {
@@ -11,21 +12,22 @@ interface CatalogDistributionModalProps {
   onClose: () => void
 }
 
-const CATEGORY_LABELS: Record<string, string> = {
-  ALL: 'Tất cả',
-  PROHIBITORY: 'Biển cấm',
-  MANDATORY: 'Hiệu lệnh',
-  SPEED_LIMIT: 'Tốc độ',
-  WARNING: 'Nguy hiểm',
-  INFORMATION: 'Chỉ dẫn',
-  TEMPORARY: 'Tạm thời',
-}
-
-function getCategoryLabel(cat: string): string {
-  return CATEGORY_LABELS[cat] || cat
+const CATEGORY_LABEL_KEYS: Record<string, string> = {
+  ALL: 'ops:aiops_life.cat_all',
+  PROHIBITORY: 'ops:aiops_life.cat_prohibitory',
+  MANDATORY: 'ops:aiops_life.cat_mandatory',
+  SPEED_LIMIT: 'ops:aiops_life.cat_speed_limit',
+  WARNING: 'ops:aiops_life.cat_warning',
+  INFORMATION: 'ops:aiops_life.cat_information',
+  TEMPORARY: 'ops:aiops_life.cat_temporary',
 }
 
 export function CatalogDistributionModal({ onClose }: CatalogDistributionModalProps) {
+  const { t, i18n } = useTranslation()
+  const getCategoryLabel = (cat: string): string => {
+    const key = CATEGORY_LABEL_KEYS[cat]
+    return key ? t(key) : cat
+  }
   const [data, setData] = useState<ClassDistributionResponse | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -44,10 +46,10 @@ export function CatalogDistributionModal({ onClose }: CatalogDistributionModalPr
         setLoading(false)
       })
       .catch((err) => {
-        setError(err?.message || 'Không thể tải danh mục phân phối biển báo')
+        setError(err?.message || t('ops:aiops_life.catalog_load_error'))
         setLoading(false)
       })
-  }, [])
+  }, [t])
 
   const rawList: CatalogSignDistributionItem[] = useMemo(() => data?.distribution || [], [data])
 
@@ -128,18 +130,21 @@ export function CatalogDistributionModal({ onClose }: CatalogDistributionModalPr
           <div className="px-5 py-3.5 border-b border-gray-200 dark:border-white/10 shrink-0 flex items-center justify-between gap-3">
             <div className="flex items-center gap-2.5 min-w-0">
               <h3 className="text-base font-bold text-gray-900 dark:text-white truncate">
-                Phân phối mẫu Catalog
+                {t('ops:aiops_life.catalog_dist_title')}
               </h3>
               {data && (
                 <span className="px-2 py-0.5 rounded-md text-xs font-mono font-bold bg-[#007b8b]/10 text-[#007b8b] dark:text-[#00c4de] border border-[#007b8b]/20 shrink-0">
-                  {data.classes_with_verified_signs} / {data.total_catalog_classes} có mẫu
+                  {t('ops:aiops_life.catalog_classes_with_samples', {
+                    count: data.classes_with_verified_signs,
+                    total: data.total_catalog_classes,
+                  })}
                 </span>
               )}
             </div>
 
             <button
               type="button"
-              aria-label="Đóng"
+              aria-label={t('ops:aiops_life.close')}
               onClick={onClose}
               className="w-7 h-7 shrink-0 rounded-lg text-base font-bold text-gray-400 hover:text-gray-800 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-white/10 flex items-center justify-center transition-colors cursor-pointer"
             >
@@ -177,14 +182,14 @@ export function CatalogDistributionModal({ onClose }: CatalogDistributionModalPr
                     onChange={(e) => handleVerifiedToggle(e.target.checked)}
                     className="rounded border-gray-300 dark:border-gray-700 accent-[#007b8b] cursor-pointer"
                   />
-                  <span>Đã có mẫu</span>
+                  <span>{t('ops:aiops_life.has_samples_only')}</span>
                 </label>
 
                 <input
                   type="text"
                   value={searchQuery}
                   onChange={(e) => handleSearchChange(e.target.value)}
-                  placeholder="Tìm mã hoặc tên biển..."
+                  placeholder={t('ops:aiops_life.search_sign_placeholder')}
                   className="w-full sm:w-56 px-3 py-1.5 rounded-lg border border-gray-200 dark:border-white/10 bg-white dark:bg-[#061115] text-xs text-gray-900 dark:text-white placeholder:text-gray-400 focus:outline-none focus:border-[#007b8b]"
                 />
               </div>
@@ -195,7 +200,7 @@ export function CatalogDistributionModal({ onClose }: CatalogDistributionModalPr
           <div className="overflow-y-auto flex-1">
             {loading ? (
               <div className="p-12 text-center text-xs font-mono text-gray-400">
-                Đang tải danh mục biển báo...
+                {t('ops:aiops_life.catalog_loading')}
               </div>
             ) : error ? (
               <div className="m-5 p-4 rounded-lg bg-rose-500/10 border border-rose-500/25 text-xs font-mono text-rose-600 dark:text-rose-400">
@@ -203,16 +208,16 @@ export function CatalogDistributionModal({ onClose }: CatalogDistributionModalPr
               </div>
             ) : filteredList.length === 0 ? (
               <div className="p-12 text-center text-xs text-gray-400 border border-gray-200 dark:border-white/10 rounded-lg m-5">
-                Không tìm thấy biển báo phù hợp
+                {t('ops:aiops_life.catalog_empty')}
               </div>
             ) : (
               <table className="w-full text-left text-xs">
                 {/* Header dính để khi cuộn không mất tiêu đề cột */}
                 <thead className="sticky top-0 bg-gray-50 dark:bg-[#061115] border-b border-gray-200 dark:border-white/10 text-[11px] text-gray-500 dark:text-gray-400 font-mono z-10 shadow-2xs">
                   <tr>
-                    <th className="py-2.5 px-4 font-semibold w-28">Mã biển</th>
-                    <th className="py-2.5 px-4 font-semibold">Tên biển</th>
-                    <th className="py-2.5 px-4 font-semibold w-32">Danh mục</th>
+                    <th className="py-2.5 px-4 font-semibold w-28">{t('ops:aiops_life.col_sign_code')}</th>
+                    <th className="py-2.5 px-4 font-semibold">{t('ops:aiops_life.col_sign_name')}</th>
+                    <th className="py-2.5 px-4 font-semibold w-32">{t('ops:aiops_life.col_category')}</th>
                     <th className="py-2.5 px-4 font-semibold text-right w-40">
                       <button
                         type="button"
@@ -222,7 +227,7 @@ export function CatalogDistributionModal({ onClose }: CatalogDistributionModalPr
                         }}
                         className="inline-flex items-center gap-1 hover:text-gray-900 dark:hover:text-white cursor-pointer"
                       >
-                        <span>Mẫu verified</span>
+                        <span>{t('ops:aiops_life.col_verified_samples')}</span>
                         <span>{sortDesc ? '↓' : '↑'}</span>
                       </button>
                     </th>
@@ -244,7 +249,9 @@ export function CatalogDistributionModal({ onClose }: CatalogDistributionModalPr
 
                         {/* 2. Tên biển */}
                         <td className="py-2.5 px-4 text-gray-800 dark:text-gray-200 font-medium">
-                          {item.name_vi || item.name_en || '-'}
+                          {i18n.language?.startsWith('en')
+                            ? item.name_en || item.name_vi || '-'
+                            : item.name_vi || item.name_en || '-'}
                         </td>
 
                         {/* 3. Danh mục */}
@@ -296,7 +303,7 @@ export function CatalogDistributionModal({ onClose }: CatalogDistributionModalPr
                     setCurrentPage(1)
                   }}
                   pageSizeOptions={[15, 25, 50, 100]}
-                  itemLabel="biển"
+                  itemLabel={t('ops:aiops_life.item_label_sign')}
                 />
               )}
             </div>
@@ -305,7 +312,7 @@ export function CatalogDistributionModal({ onClose }: CatalogDistributionModalPr
               onClick={onClose}
               className="px-4 py-1.5 text-xs font-bold font-mono border border-gray-200 dark:border-white/10 hover:bg-gray-100 dark:hover:bg-white/5 text-gray-700 dark:text-gray-300 rounded-lg transition-colors cursor-pointer shrink-0 self-end sm:self-center"
             >
-              Đóng
+              {t('ops:aiops_life.close')}
             </button>
           </div>
         </div>

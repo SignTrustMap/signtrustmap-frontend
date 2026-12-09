@@ -19,7 +19,6 @@ const ProductMap = lazy(() => import('@/features/product/ProductMapPage'))
 const ProductApp = lazy(() => import('@/features/product/ProductAppPage'))
 const Login = lazy(() => import('@/features/auth/LoginPage'))
 const Signup = lazy(() => import('@/features/auth/SignupPage'))
-const Docs = lazy(() => import('@/features/docs/DocsPage'))
 const AboutPage = lazy(() => import('@/features/about/AboutPage'))
 const SurveyStudioPage = lazy(() => import('@/features/survey/SurveyStudioPage'))
 const SurveyHistoryPage = lazy(() => import('@/features/survey/SurveyHistoryPage'))
@@ -156,13 +155,24 @@ function OpsRouteRedirectHandler() {
 }
 
 function AppLayout() {
+  const { pathname } = useLocation()
+  const isFullscreenMap = pathname === '/product/map'
+
   return (
-    <div className="flex flex-col min-h-[100dvh] w-full relative transition-colors">
-      <div className="sticky top-0 z-[1100] w-full">
+    <div
+      className={`flex flex-col w-full relative transition-colors ${
+        isFullscreenMap ? 'h-[100dvh] overflow-hidden' : 'min-h-[100dvh]'
+      }`}
+    >
+      <div className="sticky top-0 z-[1100] w-full shrink-0">
           <AnnouncementBar />
           <Navbar />
         </div>
-      <main className="flex-1 w-full flex flex-col">
+      <main
+        className={`flex-1 w-full flex flex-col ${
+          isFullscreenMap ? 'min-h-0 overflow-hidden' : ''
+        }`}
+      >
         <ErrorBoundary variant="full-page">
           <Suspense fallback={<PageLoadingFallback />}>
             <Routes>
@@ -170,7 +180,6 @@ function AppLayout() {
             <Route path="/" element={<Home />} />
             <Route path="/product/map" element={<ProductMap />} />
             <Route path="/product/app" element={<ProductApp />} />
-            <Route path="/docs" element={<Docs />} />
             <Route path="/catalog" element={<CatalogPage />} />
             <Route path="/catalog/:id" element={<CatalogSignDetailPage />} />
             <Route path="/about" element={<AboutPage />} />
@@ -297,8 +306,8 @@ function AppLayout() {
         </Suspense>
       </ErrorBoundary>
     </main>
-      <Footer />
-      <ScrollToTop />
+      {!isFullscreenMap && <Footer />}
+      {!isFullscreenMap && <ScrollToTop />}
     </div>
   )
 }

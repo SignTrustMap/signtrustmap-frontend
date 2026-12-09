@@ -7,6 +7,7 @@ import {
 } from '@phosphor-icons/react'
 import type { SignReportItem } from '@/data'
 import { Pagination } from '@/components/common/Pagination'
+import { STANDARD_PAGE_SIZE_OPTIONS } from '@shared/ui'
 import { TableEmptyRow } from '@/components/common/ListEmptyState'
 import { TrafficSignGraphic } from '@/features/catalog/components/TrafficSignGraphic'
 import { IssueTypeBadge, PriorityBadge, ReportStatusBadge } from './ReportsBadges'
@@ -35,7 +36,6 @@ export function ReportsTableView({
   onResetFilter,
 }: ReportsTableViewProps) {
   const { t, i18n } = useTranslation('ops')
-  const isEn = i18n.language?.startsWith('en')
 
   const paginatedReports = reports.slice((currentPage - 1) * pageSize, currentPage * pageSize)
 
@@ -68,7 +68,7 @@ export function ReportsTableView({
             {paginatedReports.length === 0 ? (
               <TableEmptyRow
                 colSpan={isCollapsed ? 9 : 7}
-                isEn={Boolean(isEn)}
+                isEn={Boolean(i18n.language?.startsWith('en'))}
                 hasFilter={hasFilter}
                 onReset={onResetFilter}
               />
@@ -202,7 +202,7 @@ export function ReportsTableView({
       </div>
 
       {/* Footer pagination */}
-      <div className="px-4 py-3 border-t border-gray-200/80 dark:border-white/10">
+      <div className="px-6 py-4 border-t border-gray-100 dark:border-white/5">
         <Pagination
           currentPage={currentPage}
           totalItems={reports.length}
@@ -212,7 +212,7 @@ export function ReportsTableView({
             onPageSizeChange(newSize)
             onPageChange(1)
           }}
-          pageSizeOptions={[10, 20, 50]}
+          pageSizeOptions={STANDARD_PAGE_SIZE_OPTIONS}
         />
       </div>
     </div>

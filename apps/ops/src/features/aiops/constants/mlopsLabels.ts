@@ -1,3 +1,5 @@
+import i18n from '@/i18n'
+
 /**
  * Label mapping dictionaries for MLOps dynamic metric and hyperparameter rendering.
  * Strictly adheres to rules:
@@ -7,42 +9,44 @@
  * - No parenthetical explanations in labels
  */
 
-export const METRIC_LABELS: Record<string, string> = {
+const METRIC_LABEL_KEYS: Record<string, string> = {
   // Classifier metrics
-  top1_accuracy: 'Top-1 accuracy',
-  top5_accuracy: 'Top-5 accuracy',
-  macro_f1: 'Macro F1',
-  eval_latency_ms: 'Latency ms',
-  latency_ms: 'Latency ms',
+  top1_accuracy: 'ops:aiops_core.metric_top1_accuracy',
+  top5_accuracy: 'ops:aiops_core.metric_top5_accuracy',
+  macro_f1: 'ops:aiops_core.metric_macro_f1',
+  eval_latency_ms: 'ops:aiops_core.metric_eval_latency_ms',
+  latency_ms: 'ops:aiops_core.metric_latency_ms',
 
   // Detector metrics
-  map50: 'mAP 50',
-  map50_95: 'mAP 50-95',
-  precision: 'Precision',
-  recall: 'Recall',
-  fps: 'FPS',
+  map50: 'ops:aiops_core.metric_map50',
+  map50_95: 'ops:aiops_core.metric_map50_95',
+  precision: 'ops:aiops_core.metric_precision',
+  recall: 'ops:aiops_core.metric_recall',
+  fps: 'ops:aiops_core.metric_fps',
 }
 
-export const PARAM_LABELS: Record<string, string> = {
-  alpha: 'Hệ số alpha TIMO',
-  beta: 'Hệ số beta văn bản',
-  shots_per_class: 'Số shot tối đa mỗi class',
-  num_anchors: 'Số anchor mỗi class',
-  num_medoids: 'Số medoid tối đa',
-  min_sharpness: 'Ngưỡng độ nét tối thiểu',
-  sample_limit: 'Giới hạn số mẫu nạp',
-  epochs: 'Số epochs',
-  batch_size: 'Batch size',
-  imgsz: 'Kích thước ảnh imgsz',
+const PARAM_LABEL_KEYS: Record<string, string> = {
+  alpha: 'ops:aiops_core.param_alpha',
+  beta: 'ops:aiops_core.param_beta',
+  shots_per_class: 'ops:aiops_core.param_shots_per_class',
+  num_anchors: 'ops:aiops_core.param_num_anchors',
+  num_medoids: 'ops:aiops_core.param_num_medoids',
+  min_sharpness: 'ops:aiops_core.param_min_sharpness',
+  sample_limit: 'ops:aiops_core.param_sample_limit',
+  epochs: 'ops:aiops_core.param_epochs',
+  batch_size: 'ops:aiops_core.param_batch_size',
+  imgsz: 'ops:aiops_core.param_imgsz',
 }
 
 export function getMetricDisplayLabel(metricName: string): string {
-  if (METRIC_LABELS[metricName]) return METRIC_LABELS[metricName]
+  const key = METRIC_LABEL_KEYS[metricName]
+  if (key) return i18n.t(key)
   return metricName.replace(/_/g, ' ')
 }
 
 export function getParamDisplayLabel(paramKey: string): string {
-  if (PARAM_LABELS[paramKey]) return PARAM_LABELS[paramKey]
+  const key = PARAM_LABEL_KEYS[paramKey]
+  if (key) return i18n.t(key)
   return paramKey.replace(/_/g, ' ')
 }
 

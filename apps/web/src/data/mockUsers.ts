@@ -17,6 +17,7 @@ export type UserRole =
 export interface DemoUserAccount {
   id: string
   role: UserRole
+  roles?: string[]
   label: string
   icon: string
   email: string

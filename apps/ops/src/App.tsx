@@ -40,19 +40,21 @@ const BountyBoardPage = lazy(() => import('@/features/bounty-board/BountyBoardPa
 const BountyQuestDetailPage = lazy(() => import('@/features/bounty-board/BountyQuestDetailPage'))
 const CandidatesListPage = lazy(() => import('@/features/candidates/CandidatesListPage'))
 const CandidateDetailPage = lazy(() => import('@/features/candidates/CandidateDetailPage'))
+const ManualAnnotationsPage = lazy(() => import('@/features/manual-annotations/ManualAnnotationsPage'))
+const ManualAnnotationDetailPage = lazy(() => import('@/features/manual-annotations/ManualAnnotationDetailPage'))
 const MapPage = lazy(() => import('@/features/map/MapPage'))
 const TasksPage = lazy(() => import('@/features/tasks/TasksPage'))
 const TaskDetailPage = lazy(() => import('@/features/tasks/TaskDetailPage'))
 const ReportsPage = lazy(() => import('@/features/reports/ReportsPage'))
 
 function PageLoadingFallback() {
-  const { t } = useTranslation('common')
+  const { t } = useTranslation()
   return (
     <div className="flex items-center justify-center min-h-[50vh] w-full">
       <div className="flex flex-col items-center gap-3">
         <div className="w-8 h-8 rounded-full border-2 border-[#00c4de]/20 border-t-[#00c4de] animate-spin" />
         <span className="text-xs text-gray-400 dark:text-gray-500 font-mono tracking-wider">
-          {t('common.loading_page', 'Đang tải trang...')}
+          {t('ops:core.loading_page')}
         </span>
       </div>
     </div>
@@ -293,6 +295,22 @@ function ProtectedLayout() {
             element={
               <StaffGuard>
                 <TaskDetailPage />
+              </StaffGuard>
+            }
+          />
+          <Route
+            path="/manual-annotations"
+            element={
+              <StaffGuard>
+                <ManualAnnotationsPage />
+              </StaffGuard>
+            }
+          />
+          <Route
+            path="/manual-annotations/:id"
+            element={
+              <StaffGuard>
+                <ManualAnnotationDetailPage />
               </StaffGuard>
             }
           />

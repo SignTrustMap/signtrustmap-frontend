@@ -1,6 +1,7 @@
 import type { RevalidationTask } from '@/data';
 import type { RevalidationTaskItem } from '@/api/services/revalidation.service';
 import { resolveImageUrl } from '@/features/map/utils/signUrlHelpers';
+import i18n from '@/i18n';
 
 export const TASKS_RETURN_STORAGE_KEY = 'stm_ops_tasks_return';
 
@@ -46,11 +47,11 @@ export function mapBackendTaskToRevalidation(t: RevalidationTaskItem): ExtendedR
 
   const sign = t.sign || {};
   const signCode = t.sign_code || t.signCode || sign.sign_code || sign.signCode || 'P.102';
-  const signName = t.name_vi || t.nameVi || sign.name_vi || sign.nameVi || 'Biển báo giao thông';
+  const signName = t.name_vi || t.nameVi || sign.name_vi || sign.nameVi || i18n.t('ops:tasks_i18n.default_sign_name');
 
   const lat = t.latitude ?? t.location?.lat;
   const lon = t.longitude ?? t.location?.lon;
-  const location = lat && lon ? `${lat.toFixed(5)}, ${lon.toFixed(5)}` : 'Việt Nam';
+  const location = lat && lon ? `${lat.toFixed(5)}, ${lon.toFixed(5)}` : i18n.t('ops:tasks_i18n.default_location');
 
   const origCrop = t.sign_crop_url || t.signCropUrl || sign.sign_crop_url || sign.image_url;
   const origImageUrl = origCrop ? resolveImageUrl(origCrop) : '';

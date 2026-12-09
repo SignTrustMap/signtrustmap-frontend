@@ -1,6 +1,6 @@
 {
   "hero": {
-    "badge_ai": "Crowd-AI & GIS Platform",
+    "badge_ai": "Crowd-AI & Map Platform",
     "badge_standard": "QCVN 41:2019/BGTVT Standard",
     "title": "SignTrustMap",
     "subtitle": "AI + Community platform for building a reliable and trusted traffic sign database.",
@@ -36,7 +36,7 @@
     }
   },
   "map_preview": {
-    "eyebrow": "// INTERACTIVE GIS MAP",
+    "eyebrow": "// INTERACTIVE SIGN MAP",
     "title": "Search & classify signs by QCVN 41 standard",
     "subtitle": "Access the interactive spatial map with search, cluster filtering, revalidation history, and field evidence images.",
     "feature_1": "5 sign groups: Prohibition (P), Mandatory (R), Warning (W), Informational (I), Supplementary (S)",

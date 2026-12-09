@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ModalPortal } from '@/components/common/ModalPortal'
+import { FullScreenDropzone } from '@/components/common/FullScreenDropzone'
 import CustomSelect from '@/components/common/CustomSelect'
 import {
   X,
@@ -87,7 +88,7 @@ export function MissingSignApproveCreateModal({
     const ext = file.name.split('.').pop()?.toLowerCase() || ''
     const validExts = ['svg', 'png', 'jpg', 'jpeg', 'webp']
     if (!validTypes.includes(file.type) && !validExts.includes(ext)) {
-      setImageError('Chỉ hỗ trợ tệp ảnh SVG, PNG, JPG hoặc WebP')
+      setImageError(t('ops:catalog_comp.err_invalid_image_type'))
       return
     }
     setImageFile(file)
@@ -209,7 +210,7 @@ export function MissingSignApproveCreateModal({
       onClose()
     } catch (err: any) {
       console.error('Failed to approve and create sign type:', err)
-      const msg = err?.message || 'Không thể tạo biển báo mới từ báo cáo này'
+      const msg = err?.message || t('ops:catalog_comp.err_approve_create_failed')
       setImageError(msg)
       toast.error(msg)
     } finally {
@@ -219,6 +220,13 @@ export function MissingSignApproveCreateModal({
 
   return (
     <ModalPortal>
+      <FullScreenDropzone
+        enabled={isOpen && !isSubmitting}
+        onDropFiles={(files) => {
+          setImageMode('upload')
+          processSelectedFile(files?.[0])
+        }}
+      />
       <div
         role="dialog"
         aria-modal="true"
@@ -257,7 +265,7 @@ export function MissingSignApproveCreateModal({
                 <input
                   type="text"
                   required
-                  placeholder="e.g. P.106a"
+                  placeholder={t('ops:catalog_comp.code_example_placeholder')}
                   value={signCode}
                   onChange={(e) => setSignCode(e.target.value)}
                   className="w-full px-3.5 py-2.5 bg-gray-50 dark:bg-[#061115] border border-gray-200 dark:border-white/10 rounded-xl text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500"
@@ -341,7 +349,7 @@ export function MissingSignApproveCreateModal({
                 <input
                   type="text"
                   maxLength={30}
-                  placeholder="VD: Đỏ - Trắng, Xanh - Trắng..."
+                  placeholder={t('ops:catalog_comp.color_example_placeholder')}
                   value={color}
                   onChange={(e) => setColor(e.target.value)}
                   className="w-full px-3.5 py-2.5 bg-gray-50 dark:bg-[#061115] border border-gray-200 dark:border-white/10 rounded-xl text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#007b8b]/30 focus:border-[#007b8b]"
@@ -373,7 +381,7 @@ export function MissingSignApproveCreateModal({
                       }`}
                     >
                       <ImageIcon size={13} weight="bold" />
-                      <span>Ảnh thực địa</span>
+                      <span>{t('ops:catalog_comp.image_mode_crop')}</span>
                     </button>
                   )}
                   <button
@@ -386,7 +394,7 @@ export function MissingSignApproveCreateModal({
                     }`}
                   >
                     <UploadSimple size={13} weight="bold" />
-                    <span>Tải ảnh</span>
+                    <span>{t('ops:catalog_comp.image_mode_upload')}</span>
                   </button>
                   <button
                     type="button"
@@ -398,7 +406,7 @@ export function MissingSignApproveCreateModal({
                     }`}
                   >
                     <LinkIcon size={13} weight="bold" />
-                    <span>URL</span>
+                    <span>{t('ops:catalog_comp.image_mode_url')}</span>
                   </button>
                 </div>
               </div>
@@ -425,7 +433,7 @@ export function MissingSignApproveCreateModal({
                     </span>
                     <input
                       type="file"
-                      accept="image/png,image/jpeg,image/webp"
+                      accept=".svg,image/svg+xml,image/png,image/jpeg,image/webp"
                       onChange={handleFileChange}
                       className="hidden"
                     />
@@ -450,16 +458,19 @@ export function MissingSignApproveCreateModal({
                     <div className="w-12 h-12 rounded-lg bg-gray-50 dark:bg-white/5 border border-gray-200 dark:border-white/10 p-1 flex items-center justify-center shrink-0 overflow-hidden">
                       <img
                         src={imagePreview}
-                        alt="Representative Preview"
+                        alt={t('ops:catalog_comp.representative_preview_alt')}
                         className="w-full h-full object-contain"
                       />
                     </div>
                     <div className="min-w-0">
                       <span className="text-xs font-bold text-gray-800 dark:text-gray-200 truncate block">
-                        {imageFile?.name || (imageMode === 'crop' ? 'Ảnh cắt từ hiện trường' : 'URL Image')}
+                        {imageFile?.name ||
+                          (imageMode === 'crop'
+                            ? t('ops:catalog_comp.cropped_field_image')
+                            : t('ops:catalog_comp.url_image_label'))}
                       </span>
                       <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-medium">
-                        ✓ Ảnh đại diện đã sẵn sàng
+                        ✓ {t('ops:catalog_comp.representative_image_ready')}
                       </span>
                     </div>
                   </div>
@@ -467,7 +478,7 @@ export function MissingSignApproveCreateModal({
                     type="button"
                     onClick={handleClearImage}
                     className="p-1.5 text-gray-400 hover:text-red-500 rounded-lg hover:bg-red-50 dark:hover:bg-red-500/10 transition-colors cursor-pointer"
-                    title="Xóa ảnh"
+                    title={t('ops:catalog_comp.btn_remove_image')}
                   >
                     <Trash size={16} />
                   </button>
@@ -487,7 +498,7 @@ export function MissingSignApproveCreateModal({
               </label>
               <textarea
                 rows={2}
-                placeholder="a circular red traffic sign with symbol..."
+                placeholder={t('ops:catalog_comp.ai_prompt_short_placeholder')}
                 value={aiPrompt}
                 onChange={(e) => setAiPrompt(e.target.value)}
                 className="w-full px-3.5 py-2.5 bg-gray-50 dark:bg-[#061115] border border-gray-200 dark:border-white/10 rounded-xl font-mono text-[11px] text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500"

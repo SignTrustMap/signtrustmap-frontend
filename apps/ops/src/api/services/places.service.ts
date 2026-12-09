@@ -1,4 +1,5 @@
 import { apiClient } from '../client'
+import i18n from '@/i18n'
 import { API_ENDPOINTS } from '../endpoints'
 import type {
   ApiPlace,
@@ -79,7 +80,7 @@ export const placesService = {
           addr.suburb,
           addr.city_district,
           addr.city || addr.state,
-          addr.country || 'Việt Nam',
+          addr.country || i18n.t('ops:map_svc.country_vietnam'),
         ].filter(Boolean)
 
         const title = item.name || street || addressParts[0] || item.displayName || trimmed

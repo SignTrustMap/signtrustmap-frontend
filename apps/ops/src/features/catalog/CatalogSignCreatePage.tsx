@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { CircleNotch } from '@phosphor-icons/react'
 import { useToast } from '@/context/ToastContext'
 import CustomSelect from '@/components/common/CustomSelect'
+import { FullScreenDropzone } from '@/components/common/FullScreenDropzone'
 import type { CatalogCategory } from '@/data/catalogData'
 import {
   catalogService,
@@ -85,11 +86,11 @@ export default function CatalogSignCreatePage() {
     const ext = file.name.split('.').pop()?.toLowerCase() || ''
     const validExts = ['svg', 'png', 'jpg', 'jpeg', 'webp']
     if (!validTypes.includes(file.type) && !validExts.includes(ext)) {
-      setImageError('Chỉ hỗ trợ tệp ảnh SVG, PNG, JPG hoặc WebP')
+      setImageError(t('ops:catalog_pages.err_invalid_image_type'))
       return
     }
     if (file.size > 20 * 1024 * 1024) {
-      setImageError('Dung lượng tệp vượt quá giới hạn tối đa 20MB')
+      setImageError(t('ops:catalog_pages.err_image_too_large'))
       return
     }
     setImageFile(file)
@@ -189,23 +190,23 @@ export default function CatalogSignCreatePage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!codeNumber.trim()) {
-      setCodeError('Vui lòng nhập số hiệu biển')
+      setCodeError(t('ops:catalog_pages.err_missing_code_number'))
       return
     }
 
     if (isDuplicateCode) {
-      setCodeError(`Mã biển "${cleanCode}" đã bị trùng trong danh mục`)
+      setCodeError(t('ops:catalog_pages.err_duplicate_code', { code: cleanCode }))
       return
     }
 
     if (allowedVehicles.length === 0) {
-      toast.error('Vui lòng chọn ít nhất một loại phương tiện áp dụng')
+      toast.error(t('ops:catalog_pages.err_missing_vehicles'))
       return
     }
 
     const hasImage = Boolean(imageFile || imageUrl.trim())
     if (!hasImage) {
-      setImageError('Vui lòng tải ảnh đại diện hoặc nhập liên kết ảnh')
+      setImageError(t('ops:catalog_pages.err_missing_image'))
       return
     }
 
@@ -215,7 +216,7 @@ export default function CatalogSignCreatePage() {
       const categoryId = resolveCategoryId(newCategory, categories)
       const nameVi = newNameVi.trim() || cleanCode
       const nameEn = newNameEn.trim() || nameVi
-      const descriptionVi = 'Mô tả quy chuẩn kỹ thuật theo QCVN 41:2019/BGTVT.'
+      const descriptionVi = t('ops:catalog_pages.default_description')
       const aiPrompt = `road traffic sign for ${cleanCode}`
       const osmMapping = `traffic_sign=VN:${cleanCode}`
 
@@ -256,14 +257,14 @@ export default function CatalogSignCreatePage() {
         prependCatalogCacheEntry(mapBackendSignTypeToEntry(created))
       }
 
-      toast.success(t('catalog.toast_published', 'Tạo biển thành công'))
+      toast.success(t('ops:catalog_pages.toast_published'))
       const detailPath = created?.id
         ? `/catalog/${created.id}`
         : `/catalog/${encodeURIComponent(cleanCode)}`
       navigate(detailPath, { state: { backTo: backUrl } })
     } catch (err: any) {
       console.error('Failed to publish sign to server:', err)
-      const errMsg = err?.response?.data?.message || err?.message || 'Không thể thêm biển báo lên máy chủ'
+      const errMsg = err?.response?.data?.message || err?.message || t('ops:catalog_pages.err_create_failed')
       toast.error(Array.isArray(errMsg) ? errMsg.join(', ') : String(errMsg))
     } finally {
       setIsSubmitting(false)
@@ -272,6 +273,13 @@ export default function CatalogSignCreatePage() {
 
   return (
     <div className="p-4 sm:p-6 max-w-7xl mx-auto w-full text-left">
+      <FullScreenDropzone
+        enabled={!isSubmitting}
+        onDropFiles={(files) => {
+          setShowUrlInput(false)
+          processSelectedFile(files?.[0])
+        }}
+      />
       <div className="bg-white dark:bg-[#0A171C] border border-[#E8E4E3] dark:border-white/10 rounded-2xl shadow-xs overflow-hidden text-xs text-gray-800 dark:text-gray-200 text-left">
         <div className="px-4 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-3 border-b border-gray-100 dark:border-white/10">
           <div className="flex flex-wrap items-center gap-2.5 min-w-0">
@@ -280,11 +288,11 @@ export default function CatalogSignCreatePage() {
               onClick={() => navigate(backUrl)}
               className="px-2.5 py-1 rounded-lg border border-gray-200 dark:border-white/10 hover:bg-gray-50 dark:hover:bg-white/5 text-xs font-bold text-gray-700 dark:text-gray-300 transition-colors cursor-pointer"
             >
-              ← Quay lại
+              ← {t('ops:catalog_pages.back')}
             </button>
 
             <h1 className="text-base sm:text-lg font-extrabold text-gray-900 dark:text-white truncate">
-              Thêm biển báo mới
+              {t('ops:catalog_pages.create_title')}
             </h1>
           </div>
 
@@ -295,7 +303,7 @@ export default function CatalogSignCreatePage() {
               onClick={() => navigate(backUrl)}
               className="px-3.5 py-1.5 rounded-lg text-xs font-semibold text-gray-700 dark:text-gray-300 bg-gray-100 hover:bg-gray-200 dark:bg-white/10 dark:hover:bg-white/15 transition-colors cursor-pointer disabled:opacity-50"
             >
-              Hủy
+              {t('ops:catalog_pages.cancel')}
             </button>
             <button
               type="submit"
@@ -310,7 +318,7 @@ export default function CatalogSignCreatePage() {
               }
               className="px-4 py-1.5 rounded-lg text-xs font-bold bg-[#007b8b] hover:bg-[#00606d] text-white flex items-center justify-center min-w-[110px] shadow-xs transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
             >
-              {isSubmitting ? <CircleNotch size={14} className="animate-spin" /> : 'Thêm biển báo'}
+              {isSubmitting ? <CircleNotch size={14} className="animate-spin" /> : t('ops:catalog_pages.create_submit')}
             </button>
           </div>
         </div>
@@ -319,7 +327,7 @@ export default function CatalogSignCreatePage() {
           <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-start">
             <div className="md:col-span-4 flex flex-col gap-3">
               <div className="text-[11px] font-bold text-gray-700 dark:text-gray-300">
-                Ảnh đại diện biển báo <span className="text-red-500">*</span>
+                {t('ops:catalog_pages.representative_image_label')} <span className="text-red-500">*</span>
               </div>
 
               <div
@@ -337,21 +345,21 @@ export default function CatalogSignCreatePage() {
                 {imagePreview ? (
                   <img
                     src={imagePreview}
-                    alt="Ảnh đại diện"
+                    alt={t('ops:catalog_pages.representative_image_alt')}
                     className="w-full h-full object-contain p-3 pointer-events-none"
                   />
                 ) : (
                   <span className="text-gray-400 dark:text-gray-500 text-[11px] text-center p-4 leading-relaxed pointer-events-none">
                     {isDraggingFile
-                      ? 'Thả ảnh vào đây'
-                      : 'Kéo thả ảnh từ máy vào đây hoặc bấm để chọn'}
+                      ? t('ops:catalog_pages.drop_image_here')
+                      : t('ops:catalog_pages.drag_drop_or_click')}
                   </span>
                 )}
 
                 {imageFile && (
                   <div className="absolute top-2 left-2 pointer-events-none">
                     <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-600 text-white shadow-xs">
-                      Ảnh mới tải lên
+                      {t('ops:catalog_pages.newly_uploaded_image')}
                     </span>
                   </div>
                 )}
@@ -372,7 +380,7 @@ export default function CatalogSignCreatePage() {
                     onClick={() => fileInputRef.current?.click()}
                     className="flex-1 px-3 py-1.5 rounded-lg border border-gray-300 dark:border-white/15 bg-white dark:bg-black/30 hover:bg-gray-100 dark:hover:bg-white/5 text-[11px] font-semibold text-gray-800 dark:text-gray-200 transition-colors cursor-pointer text-center shadow-2xs"
                   >
-                    {imagePreview ? 'Đổi ảnh khác' : 'Tải ảnh từ máy'}
+                    {imagePreview ? t('ops:catalog_pages.change_image') : t('ops:catalog_pages.upload_from_device')}
                   </button>
 
                   {imagePreview && (
@@ -381,21 +389,21 @@ export default function CatalogSignCreatePage() {
                       onClick={handleClearImage}
                       className="px-3 py-1.5 rounded-lg border border-red-300 dark:border-red-800/60 bg-red-50 dark:bg-red-950/30 hover:bg-red-100/90 dark:hover:bg-red-900/40 hover:border-red-400 text-[11px] font-semibold text-red-600 dark:text-red-400 transition-colors cursor-pointer text-center shrink-0 shadow-2xs"
                     >
-                      Gỡ ảnh
+                      {t('ops:catalog_pages.remove_image')}
                     </button>
                   )}
                 </div>
 
                 <div className="flex items-center justify-between">
                   <p className="text-[11px] text-gray-500 dark:text-gray-400 leading-normal">
-                    Hỗ trợ định dạng SVG hoặc PNG, tối đa 20MB
+                    {t('ops:catalog_pages.image_format_hint')}
                   </p>
                   <button
                     type="button"
                     onClick={() => setShowUrlInput((prev) => !prev)}
                     className="text-[11px] text-[#007b8b] dark:text-[#00c4de] hover:underline cursor-pointer shrink-0 ml-1"
                   >
-                    {showUrlInput ? 'Ẩn URL' : 'Dùng URL'}
+                    {showUrlInput ? t('ops:catalog_pages.hide_url') : t('ops:catalog_pages.use_url')}
                   </button>
                 </div>
 
@@ -419,7 +427,7 @@ export default function CatalogSignCreatePage() {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                 <div className="space-y-1">
                   <label className="text-[11px] font-bold text-gray-700 dark:text-gray-300 block">
-                    Nhóm biển <span className="text-red-500">*</span>
+                    {t('ops:catalog_pages.sign_group_label')} <span className="text-red-500">*</span>
                   </label>
                   <CustomSelect
                     value={newCategory}
@@ -430,23 +438,27 @@ export default function CatalogSignCreatePage() {
                     }}
                     className="w-full"
                     buttonClassName="w-full text-xs font-semibold"
-                    options={CATEGORY_OPTIONS}
+                    options={CATEGORY_OPTIONS.map((c) => ({
+                      value: c.value,
+                      id: c.id,
+                      label: t(c.labelKey),
+                    }))}
                   />
                 </div>
 
                 <div className="space-y-1">
                   <div className="flex items-center justify-between">
                     <label className="text-[11px] font-bold text-gray-700 dark:text-gray-300 block">
-                      Mã biển <span className="text-red-500">*</span>
+                      {t('ops:catalog_pages.sign_code_label')} <span className="text-red-500">*</span>
                     </label>
                     {isCheckingApi ? (
                       <span className="text-[10px] font-mono text-gray-400 flex items-center gap-1">
                         <CircleNotch size={11} className="animate-spin text-[#007b8b] dark:text-[#00c4de]" />
-                        <span>Đang kiểm tra...</span>
+                        <span>{t('ops:catalog_pages.checking_code')}</span>
                       </span>
                     ) : isDuplicateCode ? (
                       <span className="text-[10px] font-mono text-red-500 font-bold">
-                        Đã tồn tại
+                        {t('ops:catalog_pages.code_already_exists')}
                       </span>
                     ) : null}
                   </div>
@@ -458,7 +470,7 @@ export default function CatalogSignCreatePage() {
                         readOnly
                         tabIndex={-1}
                         value={codePrefix}
-                        title="Tiền tố tự động gán theo nhóm biển"
+                        title={t('ops:catalog_pages.prefix_auto_title')}
                         className={`w-16 sm:w-20 px-2.5 py-2 rounded-lg border text-center font-mono font-bold text-xs select-none outline-none transition-colors cursor-not-allowed ${
                           hasInputNumber
                             ? isDuplicateCode
@@ -478,7 +490,7 @@ export default function CatalogSignCreatePage() {
                           setCodeNumber(e.target.value)
                           if (codeError) setCodeError('')
                         }}
-                        placeholder="127a hoặc 130"
+                        placeholder={t('ops:catalog_pages.code_number_placeholder')}
                         className={`w-full px-3 py-2 rounded-lg border bg-white dark:bg-black/50 text-gray-900 dark:text-white font-mono text-xs placeholder:text-gray-400 outline-none transition-colors ${
                           hasInputNumber
                             ? isDuplicateCode
@@ -498,27 +510,27 @@ export default function CatalogSignCreatePage() {
 
               <div className="space-y-1">
                 <label className="text-[11px] font-bold text-gray-700 dark:text-gray-300 block">
-                  Tên tiếng Việt <span className="text-red-500">*</span>
+                  {t('ops:catalog_pages.name_vi_label')} <span className="text-red-500">*</span>
                 </label>
                 <input
                   type="text"
                   required
                   value={newNameVi}
                   onChange={(e) => setNewNameVi(e.target.value)}
-                  placeholder="Cấm dừng xe và đỗ xe"
+                  placeholder={t('ops:catalog_pages.name_vi_placeholder')}
                   className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-white/15 bg-white dark:bg-black/50 text-gray-900 dark:text-white text-xs placeholder:text-gray-400 outline-none focus:border-[#007b8b] dark:focus:border-[#00c4de] focus:ring-1 focus:ring-[#007b8b]/20"
                 />
               </div>
 
               <div className="space-y-1">
                 <label className="text-[11px] font-bold text-gray-700 dark:text-gray-300 block">
-                  Tên tiếng Anh
+                  {t('ops:catalog_pages.name_en_label')}
                 </label>
                 <input
                   type="text"
                   value={newNameEn}
                   onChange={(e) => setNewNameEn(e.target.value)}
-                  placeholder="No Stopping and Parking"
+                  placeholder={t('ops:catalog_pages.name_en_placeholder')}
                   className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-white/15 bg-white dark:bg-black/50 text-gray-900 dark:text-white text-xs placeholder:text-gray-400 outline-none focus:border-[#007b8b] dark:focus:border-[#00c4de] focus:ring-1 focus:ring-[#007b8b]/20"
                 />
               </div>
@@ -526,7 +538,7 @@ export default function CatalogSignCreatePage() {
               <div className="space-y-1.5 shrink-0">
                 <div className="flex items-center justify-between">
                   <label className="text-[11px] font-bold text-gray-700 dark:text-gray-300 block">
-                    Phương tiện áp dụng <span className="text-red-500">*</span>
+                    {t('ops:catalog_pages.applicable_vehicles_label')} <span className="text-red-500">*</span>
                   </label>
                   <div className="flex items-center gap-2">
                     <button
@@ -534,7 +546,7 @@ export default function CatalogSignCreatePage() {
                       onClick={() => setAllowedVehicles(VEHICLE_OPTIONS.map((v) => v.value))}
                       className="text-[10px] text-[#007b8b] dark:text-[#00c4de] hover:underline cursor-pointer font-medium"
                     >
-                      Chọn tất cả
+                      {t('ops:catalog_pages.select_all')}
                     </button>
                     <span className="text-gray-300 dark:text-white/20">•</span>
                     <button
@@ -542,7 +554,7 @@ export default function CatalogSignCreatePage() {
                       onClick={() => setAllowedVehicles([])}
                       className="text-[10px] text-gray-500 hover:text-gray-700 dark:hover:text-gray-300 hover:underline cursor-pointer font-medium"
                     >
-                      Bỏ chọn
+                      {t('ops:catalog_pages.deselect_all')}
                     </button>
                   </div>
                 </div>
@@ -567,7 +579,7 @@ export default function CatalogSignCreatePage() {
                             : 'bg-white dark:bg-black/30 border-gray-200 dark:border-white/10 text-gray-600 dark:text-gray-400 hover:border-gray-300'
                         }`}
                       >
-                        <span className="truncate">{v.labelVi}</span>
+                        <span className="truncate">{t(v.labelKey)}</span>
                       </button>
                     )
                   })}
@@ -576,11 +588,11 @@ export default function CatalogSignCreatePage() {
                 <div className="min-h-[16px] flex items-center">
                   {allowedVehicles.length === 0 ? (
                     <p className="text-[10px] text-red-500 font-medium">
-                      Vui lòng chọn ít nhất 1 loại phương tiện áp dụng
+                      {t('ops:catalog_pages.err_min_one_vehicle')}
                     </p>
                   ) : (
                     <p className="text-[10px] text-gray-400 dark:text-gray-500">
-                      Các loại phương tiện tuân thủ theo quy định của biển báo
+                      {t('ops:catalog_pages.applicable_vehicles_hint')}
                     </p>
                   )}
                 </div>

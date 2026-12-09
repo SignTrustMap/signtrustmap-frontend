@@ -4,6 +4,11 @@ import '@maplibre/maplibre-gl-leaflet'
 import { setWorkerUrl, type StyleSpecification } from 'maplibre-gl'
 import maplibreWorkerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
 import type { TileProviderConfig, TileProviderType } from '../types'
+import {
+  buildVnIslandsGeoJsonSource,
+  buildVnIslandsLabelLayers,
+  buildVnIslandsSurfaceLayers,
+} from './vnIslandsOverlay'
 
 setWorkerUrl(maplibreWorkerUrl)
 
@@ -110,14 +115,15 @@ export function buildVectorTileStyle(
       protomaps: {
         type: 'vector',
         tiles: [VECTOR_TILE_URL],
-        bounds: [102.13999938964844, 8.180000305175781, 109.45999145507812, 23.389999389648438],
         minzoom: 0,
         maxzoom: 14, // Must match osm.pmtiles maxzoom so z15-19 overzooms instead of 404ing
         attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
       },
+      'vn-islands': buildVnIslandsGeoJsonSource(),
     },
     layers: [
-      { id: 'bg', type: 'background', paint: { 'background-color': palette.bg } },
+      // Use ocean color for background so East Sea / Hoàng Sa / Trường Sa render seamlessly beyond clipped PMTiles bounds.
+      { id: 'bg', type: 'background', paint: { 'background-color': palette.water } },
       { id: 'earth', type: 'fill', source: 'protomaps', 'source-layer': 'earth', paint: { 'fill-color': palette.earth } },
       {
         id: 'landcover',
@@ -147,6 +153,7 @@ export function buildVectorTileStyle(
         paint: { 'fill-color': palette.landuse, 'fill-opacity': 0.6 },
       },
       { id: 'water', type: 'fill', source: 'protomaps', 'source-layer': 'water', paint: { 'fill-color': palette.water } },
+      ...buildVnIslandsSurfaceLayers(palette),
       {
         id: 'water-line',
         type: 'line',
@@ -242,6 +249,7 @@ export function buildVectorTileStyle(
           'text-halo-width': 2,
         },
       },
+      ...buildVnIslandsLabelLayers(palette),
     ],
   }
 }

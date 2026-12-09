@@ -15,15 +15,11 @@ import {
 } from '@/features/map/components'
 import { useProductMap } from '@/features/map/hooks/useProductMap'
 
-interface DemoSignsMapSectionProps {
-  isEn: boolean
-}
-
 const PRESERVED_FRESHNESS_FALLBACK = 1
 
-export function DemoSignsMapSection({ isEn }: DemoSignsMapSectionProps) {
+export function DemoSignsMapSection() {
   const { isDark } = useTheme()
-  const { t } = useTranslation('product')
+  const { t } = useTranslation(['product', 'ops'])
   const toast = useToast()
 
   const [freshnessTarget, setFreshnessTarget] = useState<RouteSign | null>(null)
@@ -109,7 +105,7 @@ export function DemoSignsMapSection({ isEn }: DemoSignsMapSectionProps) {
     if (!freshnessTarget) return
     const clampedScore = Math.min(1, Math.max(0, Number(freshnessValue)))
     if (!Number.isFinite(clampedScore)) {
-      toast.error(isEn ? 'Please enter a valid number from 0 to 1' : 'Vui lòng nhập giá trị hợp lệ từ 0 đến 1')
+      toast.error(t('ops:settings_i18n.err_freshness_range'))
       return
     }
 
@@ -120,16 +116,16 @@ export function DemoSignsMapSection({ isEn }: DemoSignsMapSectionProps) {
         reason: freshnessReason.trim() || undefined,
       })
       toast.success(
-        isEn
-          ? `Updated freshness of ${freshnessTarget.signCode || 'sign'} to ${clampedScore}`
-          : `Đã cập nhật độ mới của biển ${freshnessTarget.signCode || ''} thành ${clampedScore}`.trim()
+        t('ops:settings_i18n.toast_freshness_updated', {
+          code: freshnessTarget.signCode || t('ops:settings_i18n.sign_fallback'),
+          score: clampedScore,
+        })
       )
       setFreshnessTarget(null)
       refreshViewportSigns()
     } catch (err: any) {
       toast.error(
-        extractApiErrorMessage(err) ||
-          (isEn ? 'Failed to update sign freshness' : 'Không thể cập nhật độ mới của biển báo')
+        extractApiErrorMessage(err) || t('ops:settings_i18n.err_freshness_update_failed')
       )
     } finally {
       setIsUpdatingFreshness(false)
@@ -143,15 +139,14 @@ export function DemoSignsMapSection({ isEn }: DemoSignsMapSectionProps) {
       await signsService.deleteVerifiedSign(deleteTarget.id)
       removeSignById(deleteTarget.id)
       toast.success(
-        isEn
-          ? `Deleted ${deleteTarget.signCode || 'sign'} from the map`
-          : `Đã xóa biển ${deleteTarget.signCode || ''} khỏi bản đồ`.trim()
+        t('ops:settings_i18n.toast_sign_deleted', {
+          code: deleteTarget.signCode || t('ops:settings_i18n.sign_fallback'),
+        })
       )
       setDeleteTarget(null)
     } catch (err: any) {
       toast.error(
-        extractApiErrorMessage(err) ||
-          (isEn ? 'Failed to delete sign' : 'Không thể xóa biển báo')
+        extractApiErrorMessage(err) || t('ops:settings_i18n.err_sign_delete_failed')
       )
     } finally {
       setIsDeletingSign(false)
@@ -170,7 +165,7 @@ export function DemoSignsMapSection({ isEn }: DemoSignsMapSectionProps) {
     <section className="bg-white dark:bg-[#0A171C] rounded-2xl border border-[#E8E4E3] dark:border-white/10 p-6 shadow-xs space-y-4">
       <div>
         <h2 className="text-base font-bold text-gray-900 dark:text-white">
-          {isEn ? 'Manage Signs on Map' : 'Quản lý biển báo trên bản đồ'}
+          {t('ops:settings_i18n.demo_map_title')}
         </h2>
       </div>
 
@@ -216,12 +211,13 @@ export function DemoSignsMapSection({ isEn }: DemoSignsMapSectionProps) {
             >
               <div className="px-5 py-4 border-b border-gray-200 dark:border-white/10 flex items-center justify-between">
                 <h3 className="text-sm font-bold text-gray-900 dark:text-white">
-                  {isEn ? 'Adjust Sign Freshness' : 'Chỉnh độ mới biển báo'}
+                  {t('ops:settings_i18n.adjust_freshness_title')}
                 </h3>
                 <button
                   type="button"
                   disabled={isUpdatingFreshness}
                   onClick={() => setFreshnessTarget(null)}
+                  aria-label={t('ops:settings_i18n.btn_close')}
                   className="p-1.5 rounded-lg text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-white/10 transition-colors cursor-pointer disabled:opacity-50"
                 >
                   <X size={16} weight="bold" />
@@ -233,7 +229,7 @@ export function DemoSignsMapSection({ isEn }: DemoSignsMapSectionProps) {
                   <div className="flex items-center justify-between py-2 px-3 text-gray-500 dark:text-gray-400 text-[11px] font-mono">
                     <span className="flex items-center gap-1.5 text-gray-500 dark:text-gray-400 shrink-0">
                       <Hash size={12} className="text-[#007b8b] dark:text-[#00c4de] shrink-0" />
-                      <span>{isEn ? 'Sign ID:' : 'ID biển:'}</span>
+                      <span>{t('ops:settings_i18n.lbl_sign_id')}</span>
                     </span>
                     <div className="flex items-center gap-1.5 min-w-0 font-mono">
                       <span className="font-semibold text-[#007b8b] dark:text-[#00c4de] select-all truncate">
@@ -247,7 +243,7 @@ export function DemoSignsMapSection({ isEn }: DemoSignsMapSectionProps) {
                           setTimeout(() => setCopiedSignId(false), 2000)
                         }}
                         className="p-0.5 rounded text-gray-400 hover:text-[#007b8b] dark:hover:text-[#00c4de] cursor-pointer shrink-0 transition-colors"
-                        title={isEn ? 'Copy sign ID' : 'Sao chép ID biển'}
+                        title={t('ops:settings_i18n.copy_sign_id')}
                       >
                         {copiedSignId ? <Check size={12} className="text-emerald-500" /> : <Copy size={12} />}
                       </button>
@@ -257,7 +253,7 @@ export function DemoSignsMapSection({ isEn }: DemoSignsMapSectionProps) {
                   <div className="flex items-center justify-between py-2 px-3 text-gray-500 dark:text-gray-400 text-[11px] font-mono">
                     <span className="flex items-center gap-1.5 text-gray-500 dark:text-gray-400 shrink-0">
                       <Tag size={12} className="text-gray-400 shrink-0" />
-                      <span>{isEn ? 'Sign code:' : 'Mã biển:'}</span>
+                      <span>{t('ops:settings_i18n.lbl_sign_code')}</span>
                     </span>
                     <span className="text-gray-700 dark:text-gray-300 font-semibold select-all truncate">
                       {freshnessTarget.signCode || '—'}
@@ -267,17 +263,17 @@ export function DemoSignsMapSection({ isEn }: DemoSignsMapSectionProps) {
                   <div className="flex items-center justify-between py-2 px-3 text-gray-500 dark:text-gray-400 text-[11px] font-mono gap-3">
                     <span className="flex items-center gap-1.5 text-gray-500 dark:text-gray-400 shrink-0">
                       <Signpost size={12} className="text-gray-400 shrink-0" />
-                      <span>{isEn ? 'Sign name:' : 'Tên biển:'}</span>
+                      <span>{t('ops:settings_i18n.lbl_sign_name')}</span>
                     </span>
                     <span className="text-gray-700 dark:text-gray-300 text-right truncate">
-                      {freshnessTarget.name || (isEn ? 'Traffic sign' : 'Biển báo giao thông')}
+                      {freshnessTarget.name || t('ops:settings_i18n.traffic_sign_fallback')}
                     </span>
                   </div>
 
                   <div className="flex items-center justify-between py-2 px-3 text-gray-500 dark:text-gray-400 text-[11px] font-mono gap-3">
                     <span className="flex items-center gap-1.5 text-gray-500 dark:text-gray-400 shrink-0">
                       <MapPin size={12} className="text-gray-400 shrink-0" />
-                      <span>{isEn ? 'Location:' : 'Vị trí:'}</span>
+                      <span>{t('ops:settings_i18n.lbl_location')}</span>
                     </span>
                     <span className="text-gray-700 dark:text-gray-300 select-all truncate">
                       {freshnessLocationText}
@@ -288,7 +284,7 @@ export function DemoSignsMapSection({ isEn }: DemoSignsMapSectionProps) {
                 <div className="space-y-2">
                   <div className="flex items-center justify-between">
                     <label className="font-bold text-gray-700 dark:text-gray-200">
-                      {isEn ? 'Sign freshness' : 'Độ tươi của biển'}
+                      {t('ops:settings_i18n.lbl_sign_freshness')}
                     </label>
                   </div>
 
@@ -330,14 +326,14 @@ export function DemoSignsMapSection({ isEn }: DemoSignsMapSectionProps) {
 
                 <div className="space-y-1.5">
                   <label className="block font-bold text-gray-700 dark:text-gray-200">
-                    {isEn ? 'Reason' : 'Lý do chỉnh sửa'}
+                    {t('ops:settings_i18n.lbl_edit_reason')}
                   </label>
                   <input
                     type="text"
                     value={freshnessReason}
                     onChange={(e) => setFreshnessReason(e.target.value)}
                     disabled={isUpdatingFreshness || isLoadingCurrentFreshness}
-                    placeholder={isEn ? 'Optional note' : 'Không bắt buộc'}
+                    placeholder={t('ops:settings_i18n.placeholder_optional_note')}
                     className="w-full px-3 py-2 rounded-xl border border-gray-200 dark:border-white/15 bg-gray-50 dark:bg-black/30 text-gray-900 dark:text-white placeholder:text-gray-400 outline-none focus:border-[#007b8b] dark:focus:border-[#00c4de] disabled:opacity-60 disabled:cursor-not-allowed"
                   />
                 </div>
@@ -350,7 +346,7 @@ export function DemoSignsMapSection({ isEn }: DemoSignsMapSectionProps) {
                   onClick={handleResetFreshness}
                   className="px-4 py-2 rounded-xl border border-gray-200 dark:border-white/15 bg-white dark:bg-white/5 hover:bg-gray-50 dark:hover:bg-white/10 text-xs font-semibold text-gray-700 dark:text-gray-200 transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
                 >
-                  {isEn ? 'Reset' : 'Đặt lại'}
+                  {t('ops:settings_i18n.btn_reset')}
                 </button>
                 <button
                   type="button"
@@ -359,7 +355,7 @@ export function DemoSignsMapSection({ isEn }: DemoSignsMapSectionProps) {
                   className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#007b8b] hover:bg-[#006876] text-xs font-bold text-white shadow-xs transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
                 >
                   {isUpdatingFreshness && <CircleNotch size={14} className="animate-spin" />}
-                  <span>{isEn ? 'Update' : 'Cập nhật'}</span>
+                  <span>{t('ops:settings_i18n.btn_update')}</span>
                 </button>
               </div>
             </div>
@@ -380,39 +376,26 @@ export function DemoSignsMapSection({ isEn }: DemoSignsMapSectionProps) {
             >
               <div className="px-5 py-4 border-b border-gray-100 dark:border-white/10 flex items-center justify-between gap-3">
                 <h3 className="text-sm font-bold text-gray-900 dark:text-white">
-                  {isEn ? 'Confirm delete' : 'Xác nhận xóa'}
+                  {t('ops:settings_i18n.confirm_delete_title')}
                 </h3>
                 <button
                   type="button"
                   disabled={isDeletingSign}
                   onClick={() => setDeleteTarget(null)}
                   className="p-1.5 rounded-lg text-gray-400 hover:text-gray-700 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-white/10 transition-colors cursor-pointer disabled:opacity-50"
-                  aria-label={isEn ? 'Close' : 'Đóng'}
+                  aria-label={t('ops:settings_i18n.btn_close')}
                 >
                   <X size={16} weight="bold" />
                 </button>
               </div>
 
               <div className="px-5 py-4 text-xs sm:text-sm text-gray-700 dark:text-gray-300">
-                {isEn ? (
-                  <>
-                    Are you sure you want to delete{' '}
-                    <span className="font-mono font-bold text-gray-900 dark:text-white">
-                      {deleteTarget.signCode ? `${deleteTarget.signCode} · ` : ''}
-                      {deleteTarget.name || 'this sign'}
-                    </span>
-                    ?
-                  </>
-                ) : (
-                  <>
-                    Bạn có chắc chắn muốn xóa biển báo{' '}
-                    <span className="font-mono font-bold text-gray-900 dark:text-white">
-                      {deleteTarget.signCode ? `${deleteTarget.signCode} · ` : ''}
-                      {deleteTarget.name || 'này'}
-                    </span>{' '}
-                    không?
-                  </>
-                )}
+                {t('ops:settings_i18n.confirm_delete_sign_prefix')}{' '}
+                <span className="font-mono font-bold text-gray-900 dark:text-white">
+                  {deleteTarget.signCode ? `${deleteTarget.signCode} · ` : ''}
+                  {deleteTarget.name || t('ops:settings_i18n.this_sign_fallback')}
+                </span>
+                {t('ops:settings_i18n.confirm_delete_sign_suffix')}
               </div>
 
               <div className="px-5 py-3 border-t border-gray-100 dark:border-white/10 flex items-center justify-end gap-2">
@@ -422,7 +405,7 @@ export function DemoSignsMapSection({ isEn }: DemoSignsMapSectionProps) {
                   onClick={() => setDeleteTarget(null)}
                   className="px-4 py-2 rounded-xl text-xs font-semibold text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-white/10 transition-colors cursor-pointer disabled:opacity-50"
                 >
-                  {isEn ? 'Cancel' : 'Hủy'}
+                  {t('ops:settings_i18n.btn_cancel')}
                 </button>
                 <button
                   type="button"
@@ -433,12 +416,8 @@ export function DemoSignsMapSection({ isEn }: DemoSignsMapSectionProps) {
                   {isDeletingSign && <CircleNotch size={14} className="animate-spin" />}
                   <span>
                     {isDeletingSign
-                      ? isEn
-                        ? 'Deleting...'
-                        : 'Đang xóa...'
-                      : isEn
-                        ? 'Delete sign'
-                        : 'Xóa biển báo'}
+                      ? t('ops:settings_i18n.btn_deleting')
+                      : t('ops:settings_i18n.btn_delete_sign')}
                   </span>
                 </button>
               </div>

@@ -1,4 +1,5 @@
 import { useState, useMemo } from 'react'
+import { useTranslation } from 'react-i18next'
 import type { ClassEvaluationDeltaItem } from '@/api/services/aiops.service'
 
 interface ClassDeltaDivergingChartProps {
@@ -14,6 +15,7 @@ export function ClassDeltaDivergingChart({
   selectedClassIndex,
   onSelectClass,
 }: ClassDeltaDivergingChartProps) {
+  const { t } = useTranslation()
   const [topLimit, setTopLimit] = useState<number>(15)
 
   const changedRows = useMemo(() => {
@@ -45,7 +47,7 @@ export function ClassDeltaDivergingChart({
       <div className="min-h-[32px] flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <h4 className="text-sm font-bold text-gray-900 dark:text-white">
-            Per-Class Delta
+            {t('ops:aiops_life.per_class_delta_title')}
           </h4>
           <span className="px-1.5 py-0.5 rounded text-[11px] font-mono font-bold bg-gray-100 dark:bg-white/10 text-gray-600 dark:text-gray-300">
             {changedRows.length}
@@ -97,17 +99,17 @@ export function ClassDeltaDivergingChart({
         </div>
       ) : visibleRows.length === 0 ? (
         <div className="flex-1 min-h-[260px] flex items-center justify-center p-8 rounded-lg border border-dashed border-gray-200 dark:border-white/10 text-xs font-mono text-gray-400 text-center">
-          Không có dữ liệu
+          {t('ops:aiops_life.no_data')}
         </div>
       ) : (
         <div className="flex-1 flex flex-col space-y-1.5">
           {/* Row 2: Aligned Sub-Header */}
           <div className="h-7 grid grid-cols-[minmax(100px,1fr)_1.5fr_108px] items-center gap-2.5 px-2 text-[11px] font-mono text-gray-500 dark:text-gray-400 border-b border-gray-100 dark:border-white/10">
-            <span>Class</span>
+            <span>{t('ops:aiops_life.col_class')}</span>
             <div className="relative flex items-center justify-center">
               <span className="text-gray-400">0</span>
             </div>
-            <span className="text-right">Delta</span>
+            <span className="text-right">{t('ops:aiops_life.col_delta')}</span>
           </div>
 
           {/* Bars (no artificial height clipping so it stretches cleanly alongside Confusion Matrix) */}

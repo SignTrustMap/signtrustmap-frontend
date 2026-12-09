@@ -51,8 +51,8 @@ export default function UserProfileModal({ isOpen, onClose }: UserProfileModalPr
       return
     }
 
-    if (file.size > 5 * 1024 * 1024) {
-      toast.error(t('profile.avatar_size_error', { defaultValue: 'Kích thước ảnh không được vượt quá 5MB' }))
+    if (file.size > 20 * 1024 * 1024) {
+      toast.error(t('profile.avatar_size_error', { defaultValue: 'Kích thước ảnh không được vượt quá 20MB' }))
       return
     }
 

@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next'
 import type { OverallMetricDiffItem } from '@/api/services/aiops.service'
 
 interface OverallMetricsDiffStripProps {
@@ -29,6 +30,8 @@ export function OverallMetricsDiffStrip({
   items,
   loading,
 }: OverallMetricsDiffStripProps) {
+  const { t } = useTranslation()
+
   if (loading) {
     return (
       <div className="grid grid-cols-1 sm:grid-cols-2 divide-y sm:divide-y-0 sm:divide-x divide-gray-100 dark:divide-white/10">
@@ -69,7 +72,7 @@ export function OverallMetricsDiffStrip({
           : 'text-rose-600 dark:text-rose-400'
 
         const shortLabel =
-          item.key === 'latency_ms' ? 'Eval Latency' : item.label
+          item.key === 'latency_ms' ? t('ops:aiops_life.eval_latency_label') : item.label
 
         return (
           <div key={item.key} className="px-4 py-3.5 space-y-1">
@@ -89,7 +92,7 @@ export function OverallMetricsDiffStrip({
             </div>
 
             <div className="text-[11px] font-mono text-gray-400">
-              Baseline: {formatStatValue(item.before, item.unit)}
+              {t('ops:aiops_life.baseline_value', { value: formatStatValue(item.before, item.unit) })}
             </div>
           </div>
         )

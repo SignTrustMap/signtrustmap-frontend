@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
+import i18n from '@/i18n'
 import { ArrowLeft, CircleNotch } from '@phosphor-icons/react'
 import { useToast } from '@/context/ToastContext'
 import { extractApiErrorMessage } from '@/api/client'
@@ -28,32 +29,32 @@ function formatDateTime(dateStr?: string): string {
   })
 }
 
-function getStatusBadge(status: string, isEn: boolean) {
+function getStatusBadge(status: string) {
   const s = (status || '').toUpperCase()
   if (s === 'SUCCESS') {
     return (
       <span className="px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400">
-        {isEn ? 'Success' : 'Thành công'}
+        {i18n.t('ops:economy_i18n.status_success')}
       </span>
     )
   }
   if (s === 'PENDING') {
     return (
       <span className="px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-400">
-        {isEn ? 'Pending' : 'Đang chờ'}
+        {i18n.t('ops:economy_i18n.status_pending')}
       </span>
     )
   }
   if (s === 'FAILED') {
     return (
       <span className="px-2.5 py-1 rounded-full text-xs font-semibold bg-rose-50 text-rose-700 dark:bg-rose-500/15 dark:text-rose-400">
-        {isEn ? 'Failed' : 'Thất bại'}
+        {i18n.t('ops:economy_i18n.status_failed')}
       </span>
     )
   }
   return (
     <span className="px-2.5 py-1 rounded-full text-xs font-semibold bg-gray-100 text-gray-600 dark:bg-white/10 dark:text-gray-300">
-      {s === 'EXPIRED' ? (isEn ? 'Expired' : 'Hết hạn') : status}
+      {s === 'EXPIRED' ? i18n.t('ops:economy_i18n.status_expired') : status}
     </span>
   )
 }
@@ -62,8 +63,7 @@ export default function PaymentOrderDetailPage() {
   const { orderId } = useParams<{ orderId: string }>()
   const navigate = useNavigate()
   const location = useLocation()
-  const { i18n } = useTranslation('ops')
-  const isEn = i18n.language?.startsWith('en')
+  const { t } = useTranslation('ops')
   const toast = useToast()
 
   const locationState = location.state as {
@@ -94,14 +94,13 @@ export default function PaymentOrderDetailPage() {
     } catch (err: any) {
       if (!order) {
         toast.error(
-          extractApiErrorMessage(err) ||
-            (isEn ? 'Could not load payment order' : 'Không thể tải chi tiết hóa đơn')
+          extractApiErrorMessage(err) || t('ops:economy_i18n.err_load_order_detail')
         )
       }
     } finally {
       setIsLoading(false)
     }
-  }, [orderId, order, toast, isEn])
+  }, [orderId, order, toast, t])
 
   useEffect(() => {
     void fetchOrder()
@@ -111,7 +110,7 @@ export default function PaymentOrderDetailPage() {
     e.preventDefault()
     if (!order) return
     if (!statusReason.trim()) {
-      toast.warning(isEn ? 'Please enter a reason' : 'Vui lòng nhập lý do')
+      toast.warning(t('ops:economy_i18n.warn_reason_required'))
       return
     }
     setIsUpdatingStatus(true)
@@ -120,12 +119,12 @@ export default function PaymentOrderDetailPage() {
         status: nextStatus,
         reason: statusReason.trim(),
       })
-      toast.success(isEn ? 'Order status updated' : 'Đã cập nhật trạng thái hóa đơn')
+      toast.success(t('ops:economy_i18n.toast_order_status_updated'))
       setStatusReason('')
       setOrder((prev) => ({ ...(prev || {}), ...updated }))
       await fetchOrder()
     } catch (err: any) {
-      toast.error(extractApiErrorMessage(err) || (isEn ? 'Update failed' : 'Cập nhật thất bại'))
+      toast.error(extractApiErrorMessage(err) || t('ops:economy_i18n.err_update_failed'))
     } finally {
       setIsUpdatingStatus(false)
     }
@@ -140,7 +139,7 @@ export default function PaymentOrderDetailPage() {
           className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border border-[#E8E4E3] dark:border-white/10 bg-white dark:bg-[#0A171C] hover:bg-gray-50 dark:hover:bg-white/5 text-xs font-semibold text-gray-700 dark:text-gray-200 transition-colors cursor-pointer"
         >
           <ArrowLeft size={16} />
-          <span>{isEn ? 'Back' : 'Quay lại'}</span>
+          <span>{t('ops:economy_i18n.btn_back')}</span>
         </button>
       </div>
 
@@ -148,13 +147,13 @@ export default function PaymentOrderDetailPage() {
         <div className="bg-white dark:bg-[#0A171C] border border-[#E8E4E3] dark:border-white/10 rounded-2xl p-12 text-center shadow-xs">
           <div className="inline-flex items-center gap-2 text-xs text-gray-500">
             <CircleNotch size={18} className="animate-spin text-[#007b8b] dark:text-[#00c4de]" />
-            <span>{isEn ? 'Loading...' : 'Đang tải...'}</span>
+            <span>{t('ops:economy_i18n.loading')}</span>
           </div>
         </div>
       ) : !order ? (
         <div className="bg-white dark:bg-[#0A171C] border border-[#E8E4E3] dark:border-white/10 rounded-2xl p-12 text-center shadow-xs space-y-3">
           <p className="text-sm font-semibold text-gray-800 dark:text-gray-200">
-            {isEn ? 'Payment order not found' : 'Không tìm thấy hóa đơn'}
+            {t('ops:economy_i18n.order_not_found')}
           </p>
         </div>
       ) : (
@@ -162,26 +161,26 @@ export default function PaymentOrderDetailPage() {
           <div className="bg-white dark:bg-[#0A171C] border border-[#E8E4E3] dark:border-white/10 rounded-2xl p-6 shadow-xs flex flex-wrap items-center justify-between gap-4">
             <div>
               <div className="text-xs font-medium text-gray-500 dark:text-gray-400">
-                {isEn ? 'Payment Order' : 'Chi tiết hóa đơn'}
+                {t('ops:economy_i18n.order_detail_subtitle')}
               </div>
               <h1 className="text-xl font-bold font-mono text-gray-900 dark:text-white mt-1">
                 {order.orderCode}
               </h1>
             </div>
-            {getStatusBadge(order.status, isEn)}
+            {getStatusBadge(order.status)}
           </div>
 
           <div className="bg-white dark:bg-[#0A171C] border border-[#E8E4E3] dark:border-white/10 rounded-2xl shadow-xs overflow-hidden">
             <div className="px-6 py-4 border-b border-gray-100 dark:border-white/10">
               <h2 className="text-sm font-bold text-gray-900 dark:text-white">
-                {isEn ? 'Order Information' : 'Thông tin hóa đơn'}
+                {t('ops:economy_i18n.sec_order_info')}
               </h2>
             </div>
 
             <div className="divide-y divide-gray-100 dark:divide-white/5 text-xs sm:text-sm">
               <div className="flex items-center justify-between px-6 py-3.5 gap-4">
                 <span className="text-gray-500 dark:text-gray-400">
-                  {isEn ? 'Order Code' : 'Mã đơn'}
+                  {t('ops:economy_i18n.th_order_code')}
                 </span>
                 <span className="font-mono font-semibold text-gray-900 dark:text-white">
                   {order.orderCode}
@@ -190,7 +189,7 @@ export default function PaymentOrderDetailPage() {
 
               <div className="flex items-center justify-between px-6 py-3.5 gap-4">
                 <span className="text-gray-500 dark:text-gray-400">
-                  {isEn ? 'User' : 'Người dùng'}
+                  {t('ops:economy_i18n.th_user')}
                 </span>
                 <span className="font-medium text-gray-900 dark:text-white text-right">
                   {order.user?.fullName || order.user?.email || order.userId}
@@ -199,7 +198,9 @@ export default function PaymentOrderDetailPage() {
 
               {order.user?.email && order.user?.fullName && (
                 <div className="flex items-center justify-between px-6 py-3.5 gap-4">
-                  <span className="text-gray-500 dark:text-gray-400">Email</span>
+                  <span className="text-gray-500 dark:text-gray-400">
+                    {t('ops:economy_i18n.lbl_email')}
+                  </span>
                   <span className="font-mono text-gray-700 dark:text-gray-300">
                     {order.user.email}
                   </span>
@@ -208,7 +209,7 @@ export default function PaymentOrderDetailPage() {
 
               <div className="flex items-center justify-between px-6 py-3.5 gap-4">
                 <span className="text-gray-500 dark:text-gray-400">
-                  {isEn ? 'Package' : 'Gói nạp'}
+                  {t('ops:economy_i18n.th_package')}
                 </span>
                 <span className="font-medium text-gray-900 dark:text-white">
                   {order.package?.packageName || `#${order.packageId ?? '—'}`}
@@ -217,7 +218,7 @@ export default function PaymentOrderDetailPage() {
 
               <div className="flex items-center justify-between px-6 py-3.5 gap-4">
                 <span className="text-gray-500 dark:text-gray-400">
-                  {isEn ? 'Amount' : 'Số tiền'}
+                  {t('ops:economy_i18n.th_amount')}
                 </span>
                 <span className="font-mono font-bold text-gray-900 dark:text-white">
                   {formatVnd(order.amountVnd)}
@@ -225,7 +226,9 @@ export default function PaymentOrderDetailPage() {
               </div>
 
               <div className="flex items-center justify-between px-6 py-3.5 gap-4">
-                <span className="text-gray-500 dark:text-gray-400">Credits</span>
+                <span className="text-gray-500 dark:text-gray-400">
+                  {t('ops:economy_i18n.th_credits')}
+                </span>
                 <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400">
                   +{order.creditAmount}
                 </span>
@@ -233,7 +236,7 @@ export default function PaymentOrderDetailPage() {
 
               <div className="flex items-center justify-between px-6 py-3.5 gap-4">
                 <span className="text-gray-500 dark:text-gray-400">
-                  {isEn ? 'Gateway' : 'Cổng thanh toán'}
+                  {t('ops:economy_i18n.lbl_gateway')}
                 </span>
                 <span className="font-mono text-gray-800 dark:text-gray-200">
                   {order.gateway}
@@ -242,14 +245,14 @@ export default function PaymentOrderDetailPage() {
 
               <div className="flex items-center justify-between px-6 py-3.5 gap-4">
                 <span className="text-gray-500 dark:text-gray-400">
-                  {isEn ? 'Status' : 'Trạng thái'}
+                  {t('ops:economy_i18n.th_status')}
                 </span>
-                {getStatusBadge(order.status, isEn)}
+                {getStatusBadge(order.status)}
               </div>
 
               <div className="flex items-center justify-between px-6 py-3.5 gap-4">
                 <span className="text-gray-500 dark:text-gray-400">
-                  {isEn ? 'Created at' : 'Thời gian tạo'}
+                  {t('ops:economy_i18n.lbl_created_at')}
                 </span>
                 <span className="font-mono text-gray-700 dark:text-gray-300">
                   {formatDateTime(order.createdAt)}
@@ -259,7 +262,7 @@ export default function PaymentOrderDetailPage() {
               {order.updatedAt && (
                 <div className="flex items-center justify-between px-6 py-3.5 gap-4">
                   <span className="text-gray-500 dark:text-gray-400">
-                    {isEn ? 'Updated at' : 'Cập nhật lần cuối'}
+                    {t('ops:economy_i18n.lbl_updated_at')}
                   </span>
                   <span className="font-mono text-gray-700 dark:text-gray-300">
                     {formatDateTime(order.updatedAt)}
@@ -272,22 +275,22 @@ export default function PaymentOrderDetailPage() {
           {String(order.status).toUpperCase() !== 'SUCCESS' && (
             <div className="bg-white dark:bg-[#0A171C] border border-[#E8E4E3] dark:border-white/10 rounded-2xl p-6 shadow-xs space-y-4">
               <h2 className="text-sm font-bold text-gray-900 dark:text-white">
-                {isEn ? 'Update Status' : 'Cập nhật trạng thái'}
+                {t('ops:economy_i18n.sec_update_status')}
               </h2>
 
               <form onSubmit={handleUpdateStatus} className="space-y-4 text-xs">
                 <div>
                   <label className="block font-semibold text-gray-700 dark:text-gray-300 mb-1.5">
-                    {isEn ? 'New status' : 'Trạng thái mới'}
+                    {t('ops:economy_i18n.lbl_new_status')}
                   </label>
                   <CustomSelect
                     value={nextStatus}
                     onChange={(val) => setNextStatus(val as 'SUCCESS' | 'FAILED' | 'EXPIRED')}
                     size="sm"
                     options={[
-                      { value: 'SUCCESS', label: isEn ? 'Success' : 'Thành công' },
-                      { value: 'FAILED', label: isEn ? 'Failed' : 'Thất bại' },
-                      { value: 'EXPIRED', label: isEn ? 'Expired' : 'Hết hạn' },
+                      { value: 'SUCCESS', label: t('ops:economy_i18n.status_success') },
+                      { value: 'FAILED', label: t('ops:economy_i18n.status_failed') },
+                      { value: 'EXPIRED', label: t('ops:economy_i18n.status_expired') },
                     ]}
                     className="w-full sm:w-64"
                   />
@@ -295,13 +298,13 @@ export default function PaymentOrderDetailPage() {
 
                 <div>
                   <label className="block font-semibold text-gray-700 dark:text-gray-300 mb-1.5">
-                    {isEn ? 'Reason' : 'Lý do'}
+                    {t('ops:economy_i18n.lbl_reason')}
                   </label>
                   <textarea
                     rows={3}
                     value={statusReason}
                     onChange={(e) => setStatusReason(e.target.value)}
-                    placeholder={isEn ? 'Enter reason...' : 'Nhập lý do cập nhật...'}
+                    placeholder={t('ops:economy_i18n.ph_update_reason')}
                     className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 dark:border-white/15 bg-white dark:bg-black/40 text-gray-900 dark:text-white focus:outline-none focus:border-[#007b8b]"
                   />
                 </div>
@@ -313,12 +316,8 @@ export default function PaymentOrderDetailPage() {
                     className="px-4 py-2 rounded-xl bg-[#007b8b] hover:bg-[#006674] text-white font-semibold cursor-pointer disabled:opacity-50"
                   >
                     {isUpdatingStatus
-                      ? isEn
-                        ? 'Updating...'
-                        : 'Đang cập nhật...'
-                      : isEn
-                        ? 'Update'
-                        : 'Cập nhật'}
+                      ? t('ops:economy_i18n.btn_updating')
+                      : t('ops:economy_i18n.btn_update')}
                   </button>
                 </div>
               </form>

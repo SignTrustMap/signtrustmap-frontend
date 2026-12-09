@@ -1,5 +1,7 @@
 import { useTranslation } from 'react-i18next'
+import type { TFunction } from 'i18next'
 import { Pagination } from '@/components/common/Pagination'
+import { STANDARD_PAGE_SIZE_OPTIONS } from '@shared/ui'
 import { TableEmptyRow } from '@/components/common/ListEmptyState'
 import { UserIdentityButton } from '@/components/common/UserProfileDetailModal'
 import type { UserProfileSummary } from '@/api/services/user.service'
@@ -19,14 +21,14 @@ interface MissingSignsTableViewProps {
   onResetFilter?: () => void
 }
 
-function formatDate(val?: string, isEn = false): string {
+function formatDate(val?: string, lang?: string): string {
   if (!val) return '—'
   try {
     const d = new Date(val)
     if (isNaN(d.getTime())) return val
     const hours = String(d.getHours()).padStart(2, '0')
     const minutes = String(d.getMinutes()).padStart(2, '0')
-    const datePart = isEn
+    const datePart = lang?.startsWith('en')
       ? d.toLocaleDateString('en-US', { year: 'numeric', month: '2-digit', day: '2-digit' })
       : d.toLocaleDateString('vi-VN', { year: 'numeric', month: '2-digit', day: '2-digit' })
     return `${hours}:${minutes} • ${datePart}`
@@ -35,55 +37,59 @@ function formatDate(val?: string, isEn = false): string {
   }
 }
 
-function getCategoryName(category?: string, categoryId?: number | null, isEn = false): string {
+function getCategoryName(
+  category: string | undefined,
+  categoryId: number | null | undefined,
+  t: TFunction<['ops', 'common']>
+): string {
   let id = categoryId
   if (!id && category && category.startsWith('cat_')) {
     const parsed = parseInt(category.replace('cat_', ''), 10)
     if (!Number.isNaN(parsed)) id = parsed
   }
-  if (id === 1 || category === 'prohibitory') return isEn ? 'Prohibitory' : 'Biển báo cấm'
-  if (id === 2 || category === 'warning') return isEn ? 'Warning' : 'Biển cảnh báo'
-  if (id === 3 || category === 'mandatory') return isEn ? 'Mandatory' : 'Biển hiệu lệnh'
-  if (id === 4 || category === 'guide' || category === 'information') return isEn ? 'Guide' : 'Biển chỉ dẫn'
-  if (id === 5 || category === 'supplementary') return isEn ? 'Supplementary' : 'Biển phụ'
-  return category || (isEn ? 'Other' : 'Khác')
+  if (id === 1 || category === 'prohibitory') return t('ops:catalog_comp.cat_prohibitory')
+  if (id === 2 || category === 'warning') return t('ops:catalog_comp.cat_warning')
+  if (id === 3 || category === 'mandatory') return t('ops:catalog_comp.cat_mandatory')
+  if (id === 4 || category === 'guide' || category === 'information') return t('ops:catalog_comp.cat_guide')
+  if (id === 5 || category === 'supplementary') return t('ops:catalog_comp.cat_supplementary')
+  return category || t('ops:catalog_comp.cat_other')
 }
 
-function getStatusDisplay(status: MissingSignTypeReport['status'], isEn = false) {
+function getStatusDisplay(status: MissingSignTypeReport['status'], t: TFunction<['ops', 'common']>) {
   switch (status) {
     case 'Open':
       return {
-        label: isEn ? 'Pending Triage' : 'Chờ thẩm định',
+        label: t('ops:catalog_comp.table_status_open'),
         textColor: 'text-amber-600 dark:text-amber-400',
       }
     case 'Escalated':
       return {
-        label: isEn ? 'Escalated to Admin' : 'Chờ Admin duyệt',
+        label: t('ops:catalog_comp.badge_status_escalated'),
         textColor: 'text-indigo-600 dark:text-indigo-400',
       }
     case 'Approved':
       return {
-        label: isEn ? 'Approved' : 'Đã phê duyệt',
+        label: t('ops:catalog_comp.badge_status_approved'),
         textColor: 'text-emerald-600 dark:text-emerald-400',
       }
     case 'Merged':
       return {
-        label: isEn ? 'Merged into Catalog' : 'Đã gộp Catalog',
+        label: t('ops:catalog_comp.badge_status_merged'),
         textColor: 'text-purple-600 dark:text-purple-400',
       }
     case 'Incomplete':
       return {
-        label: isEn ? 'Needs Info' : 'Cần bổ sung',
+        label: t('ops:catalog_comp.badge_status_incomplete'),
         textColor: 'text-orange-600 dark:text-orange-400',
       }
     case 'Rejected':
       return {
-        label: isEn ? 'Rejected' : 'Đã từ chối',
+        label: t('ops:catalog_comp.badge_status_rejected'),
         textColor: 'text-rose-600 dark:text-rose-400',
       }
     default:
       return {
-        label: status || (isEn ? 'Unknown' : 'Không xác định'),
+        label: status || t('ops:catalog_comp.status_unknown'),
         textColor: 'text-gray-600 dark:text-gray-400',
       }
   }
@@ -116,8 +122,7 @@ export function MissingSignsTableView({
   hasFilter = false,
   onResetFilter,
 }: MissingSignsTableViewProps) {
-  const { i18n } = useTranslation(['ops', 'common'])
-  const isEn = i18n.language?.startsWith('en')
+  const { t, i18n } = useTranslation(['ops', 'common'])
 
   return (
     <div className="bg-white dark:bg-[#0A171C] border border-[#E8E4E3] dark:border-white/10 rounded-2xl shadow-xs overflow-hidden">
@@ -125,27 +130,27 @@ export function MissingSignsTableView({
         <table className="w-full text-left text-xs">
           <thead className="bg-gray-50/80 dark:bg-white/5 text-gray-500 dark:text-gray-400 font-mono border-b border-gray-200 dark:border-white/10">
             <tr>
-              <th className="py-3 px-4 font-semibold whitespace-nowrap">{isEn ? 'Proposal ID' : 'Mã đề xuất'}</th>
-              <th className="py-3 px-4 font-semibold min-w-[200px]">{isEn ? 'Target entity' : 'Đối tượng'}</th>
-              <th className="py-3 px-4 font-semibold whitespace-nowrap">{isEn ? 'Category' : 'Nhóm biển'}</th>
-              <th className="py-3 px-4 font-semibold whitespace-nowrap">{isEn ? 'Reporter' : 'Người tạo'}</th>
-              <th className="py-3 px-4 font-semibold whitespace-nowrap">{isEn ? 'Created at' : 'Thời gian tạo'}</th>
-              <th className="py-3 px-4 font-semibold whitespace-nowrap">{isEn ? 'Status' : 'Trạng thái'}</th>
-              <th className="py-3 px-4 font-semibold text-center whitespace-nowrap">{isEn ? 'Details' : 'Chi tiết'}</th>
+              <th className="py-3 px-4 font-semibold whitespace-nowrap">{t('ops:catalog_comp.th_proposal_id')}</th>
+              <th className="py-3 px-4 font-semibold min-w-[200px]">{t('ops:catalog_comp.th_target_entity')}</th>
+              <th className="py-3 px-4 font-semibold whitespace-nowrap">{t('ops:catalog_comp.th_category')}</th>
+              <th className="py-3 px-4 font-semibold whitespace-nowrap">{t('ops:catalog_comp.th_reporter')}</th>
+              <th className="py-3 px-4 font-semibold whitespace-nowrap">{t('ops:catalog_comp.th_created_at')}</th>
+              <th className="py-3 px-4 font-semibold whitespace-nowrap">{t('ops:catalog_comp.th_status')}</th>
+              <th className="py-3 px-4 font-semibold text-center whitespace-nowrap">{t('ops:catalog_comp.th_details')}</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-gray-100 dark:divide-white/5">
             {reports.length === 0 ? (
               <TableEmptyRow
                 colSpan={7}
-                isEn={isEn}
+                isEn={i18n.language?.startsWith('en')}
                 hasFilter={hasFilter}
                 onReset={onResetFilter}
               />
             ) : (
               reports.map((report) => {
-                const status = getStatusDisplay(report.status, isEn)
-                const categoryName = getCategoryName(report.category, report.proposedCategoryId, isEn)
+                const status = getStatusDisplay(report.status, t)
+                const categoryName = getCategoryName(report.category, report.proposedCategoryId, t)
                 const shortReporter = getShortReporter(report)
 
                 return (
@@ -177,7 +182,7 @@ export function MissingSignsTableView({
                         <UserIdentityButton
                           userId={report.reporterId}
                           initialUser={report.reporter}
-                          isEn={isEn}
+                          isEn={i18n.language?.startsWith('en')}
                           onOpenProfile={onInspectUser}
                           className="max-w-full"
                         />
@@ -188,7 +193,7 @@ export function MissingSignsTableView({
 
                     {/* 6. Thời gian tạo */}
                     <td className="py-3.5 px-4 text-gray-500 dark:text-gray-400 font-mono text-[11px] whitespace-nowrap">
-                      {formatDate(report.reportedAt, isEn)}
+                      {formatDate(report.reportedAt, i18n.language)}
                     </td>
 
                     {/* 7. Trạng thái: chữ có màu sắc ngữ cảnh nhẹ nhàng giống /escalations */}
@@ -208,7 +213,7 @@ export function MissingSignsTableView({
                         }}
                         className="px-3 py-1 rounded-lg text-xs font-semibold bg-gray-100 hover:bg-[#007b8b] hover:text-white dark:bg-white/10 dark:hover:bg-[#00c4de] dark:hover:text-black transition-all cursor-pointer"
                       >
-                        {isEn ? 'Chi tiết' : 'Chi tiết'}
+                        {t('ops:catalog_comp.btn_details')}
                       </button>
                     </td>
                   </tr>
@@ -227,7 +232,7 @@ export function MissingSignsTableView({
           pageSize={pageSize}
           onPageChange={onPageChange}
           onPageSizeChange={onPageSizeChange}
-          pageSizeOptions={[10, 20, 50]}
+          pageSizeOptions={STANDARD_PAGE_SIZE_OPTIONS}
         />
       </div>
     </div>

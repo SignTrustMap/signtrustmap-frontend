@@ -459,7 +459,7 @@ export function createCurrentLocationMarker(
   })
 }
 
-export type PlaceCategoryType = 'mall' | 'hospital' | 'education' | 'dining' | 'building' | 'general'
+export type PlaceCategoryType = 'general'
 
 export interface PlaceCategoryInfo {
   type: PlaceCategoryType
@@ -468,89 +468,10 @@ export interface PlaceCategoryInfo {
 }
 
 export function detectCategory(
-  title: string,
-  address?: string | null,
+  _title: string,
+  _address?: string | null,
   t?: TFunction
 ): PlaceCategoryInfo {
-  const text = `${title || ''} ${address || ''}`.toLowerCase()
-
-  if (
-    text.includes('mall') ||
-    text.includes('takashimaya') ||
-    text.includes('vincom') ||
-    text.includes('aeon') ||
-    text.includes('plaza') ||
-    text.includes('trung tâm thương mại') ||
-    text.includes('tttm')
-  ) {
-    return {
-      type: 'mall',
-      label: t ? t('map_page.categories.mall') : '',
-      colorClass: 'text-amber-500 bg-amber-500/10 border-amber-500/20',
-    }
-  }
-
-  if (
-    text.includes('bệnh viện') ||
-    text.includes('phòng khám') ||
-    text.includes('viện y') ||
-    text.includes('trạm y tế') ||
-    text.includes('hospital')
-  ) {
-    return {
-      type: 'hospital',
-      label: t ? t('map_page.categories.hospital') : '',
-      colorClass: 'text-rose-500 bg-rose-500/10 border-rose-500/20',
-    }
-  }
-
-  if (
-    text.includes('trường') ||
-    text.includes('đại học') ||
-    text.includes('cao đẳng') ||
-    text.includes('thpt') ||
-    text.includes('tiểu học') ||
-    text.includes('mầm non') ||
-    text.includes('học viện')
-  ) {
-    return {
-      type: 'education',
-      label: t ? t('map_page.categories.education') : '',
-      colorClass: 'text-blue-500 bg-blue-500/10 border-blue-500/20',
-    }
-  }
-
-  if (
-    text.includes('quán') ||
-    text.includes('cà phê') ||
-    text.includes('cafe') ||
-    text.includes('coffee') ||
-    text.includes('nhà hàng') ||
-    text.includes('bún') ||
-    text.includes('phở') ||
-    text.includes('trà')
-  ) {
-    return {
-      type: 'dining',
-      label: t ? t('map_page.categories.dining') : '',
-      colorClass: 'text-orange-500 bg-orange-500/10 border-orange-500/20',
-    }
-  }
-
-  if (
-    text.includes('tòa nhà') ||
-    text.includes('tower') ||
-    text.includes('building') ||
-    text.includes('công ty') ||
-    text.includes('văn phòng')
-  ) {
-    return {
-      type: 'building',
-      label: t ? t('map_page.categories.building') : '',
-      colorClass: 'text-indigo-500 bg-indigo-500/10 border-indigo-500/20',
-    }
-  }
-
   return {
     type: 'general',
     label: t ? t('map_page.categories.general') : '',

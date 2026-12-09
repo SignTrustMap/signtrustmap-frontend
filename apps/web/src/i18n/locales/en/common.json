@@ -30,7 +30,7 @@
     "about": "About",
     "login": "Sign In",
     "signup": "Sign Up",
-    "map": "GIS Sign Map",
+    "map": "Traffic Sign Map",
     "driver_workspace": "Driver & Route Workspace",
     "catalog": "Traffic Sign Catalog",
     "survey_studio": "Survey Studio",
@@ -39,7 +39,7 @@
     "review_queue": "Reviewer Hub",
     "wallet": "Wallet & Rewards",
     "mobile_product": "Product",
-    "mobile_map": "🗺️ GIS Traffic Sign Map",
+    "mobile_map": "🗺️ Traffic Sign Map",
     "mobile_app": "📱 Survey & Navigation App",
     "close_menu": "Close menu",
     "open_menu": "Open menu"
@@ -48,7 +48,7 @@
     "title_capabilities": "Capabilities",
     "wallet_balance": "Wallet Balance",
     "trust_score": "Trust Score",
-    "profile_security": "Account Profile",
+    "profile_security": "My Account",
     "sign_out": "Sign Out",
     "desc_driver": "Route planning, direction-aware navigation & tasks",
     "desc_map": "Inspect signs and flow bearings",
@@ -85,7 +85,7 @@
       "project": "Project"
     },
     "links": {
-      "gis_map": "GIS Sign Map",
+      "gis_map": "Traffic Sign Map",
       "mobile_app": "Survey & Navigation App",
       "ai_pipeline": "AI Pipeline (YOLO12 + CLIP)",
       "qcvn_catalog": "Standardized Catalog",
@@ -168,7 +168,7 @@
     }
   },
   "profile": {
-    "modal_title": "Account Profile",
+    "modal_title": "My Account",
     "hero_badge": "SignTrustMap Verified Contributor",
     "credits_balance": "Credits Balance",
     "trust_score": "Trust Score",
@@ -910,7 +910,7 @@
     "role_reviewer_desc": "Verify survey photo accuracy, annotate labels, and recommend novel sign catalog additions.",
     "role_reviewer_badge": "Verification & Proposal Access",
     "role_ops_title": "Operations (Staff & Admin)",
-    "role_ops_desc": "Curate sign catalogs, supervise AI pipelines, and manage GIS export governance.",
+    "role_ops_desc": "Curate sign catalogs, supervise AI pipelines, and manage spatial data governance.",
     "role_ops_badge": "SignTrust Ops Portal Access"
   },
   "pagination": {

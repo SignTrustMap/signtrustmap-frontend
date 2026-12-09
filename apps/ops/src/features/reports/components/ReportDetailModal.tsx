@@ -90,7 +90,7 @@ export function ReportDetailModal({
                   <div className="relative aspect-4/3 rounded-xl overflow-hidden border border-gray-200 dark:border-white/10 bg-gray-100 dark:bg-black/40 group">
                     <img
                       src={report.photoUrl}
-                      alt="Incident Evidence"
+                      alt={t('ops:mgmt_i18n.report_evidence_alt')}
                       className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                     />
                     <div className="absolute top-2 left-2 px-2 py-1 rounded bg-black/70 backdrop-blur-xs text-white text-[10px] font-mono">

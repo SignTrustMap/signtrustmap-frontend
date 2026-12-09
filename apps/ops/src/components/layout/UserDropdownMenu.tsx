@@ -65,7 +65,7 @@ export function UserDropdownMenu({ isOpen, onClose, onOpenProfile, className }: 
     <div
       ref={menuRef}
       role="menu"
-      aria-label={t('nav.account_profile', { defaultValue: 'Account Profile' })}
+      aria-label={t('ops:core.account_profile')}
       className={`rounded-2xl border shadow-xl overflow-hidden z-50 animate-fadeIn transition-all select-none p-1.5 ${
         isDark
           ? 'bg-[#071317] border-white/10 text-white shadow-2xl shadow-black/80 ring-1 ring-white/10'
@@ -91,7 +91,7 @@ export function UserDropdownMenu({ isOpen, onClose, onOpenProfile, className }: 
         }`}
       >
         <UserCircle size={18} weight="duotone" className="text-[#007b8b] dark:text-[#00c4de] shrink-0" />
-        <span className="truncate">{t('nav.account_profile', { defaultValue: 'Account Profile' })}</span>
+        <span className="truncate">{t('ops:core.account_profile')}</span>
       </button>
 
       <div className="my-1 border-t border-gray-100 dark:border-white/10" />
@@ -108,7 +108,7 @@ export function UserDropdownMenu({ isOpen, onClose, onOpenProfile, className }: 
         }`}
       >
         <SignOut size={18} weight="bold" className="shrink-0" />
-        <span className="truncate">{t('nav.logout', { defaultValue: 'Sign out' })}</span>
+        <span className="truncate">{t('ops:core.logout')}</span>
       </button>
     </div>
   )

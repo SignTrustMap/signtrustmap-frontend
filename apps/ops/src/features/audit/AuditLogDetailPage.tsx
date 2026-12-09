@@ -33,8 +33,7 @@ export default function AuditLogDetailPage() {
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
   const location = useLocation()
-  const { i18n } = useTranslation('ops')
-  const isEn = i18n.language?.startsWith('en')
+  const { t, i18n } = useTranslation('ops')
 
   const stateObj = location.state as { log?: AuditLogRecord; backTo?: string } | null
   const backUrl = getSavedReturnUrl(stateObj?.backTo)
@@ -52,7 +51,7 @@ export default function AuditLogDetailPage() {
 
   const fetchLogDetail = useCallback(async () => {
     if (!id) {
-      setLoadError(isEn ? 'Log ID not found' : 'Không tìm thấy mã nhật ký')
+      setLoadError(t('ops:audit_i18n.log_id_not_found'))
       setIsLoading(false)
       return
     }
@@ -74,19 +73,19 @@ export default function AuditLogDetailPage() {
       }
 
       if (!matched) {
-        throw new Error(isEn ? 'Audit log not found' : 'Không tìm thấy bản ghi nhật ký')
+        throw new Error(t('ops:audit_i18n.log_not_found'))
       }
       setLog(matched)
     } catch (err: any) {
       if (!log) {
         setLoadError(
-          err?.message || (isEn ? 'Could not load activity details' : 'Không thể tải chi tiết hoạt động')
+          err?.message || t('ops:audit_i18n.load_detail_error')
         )
       }
     } finally {
       setIsLoading(false)
     }
-  }, [id, isEn, log])
+  }, [id, t, log])
 
   useEffect(() => {
     if (!stateObj?.log) {
@@ -112,16 +111,16 @@ export default function AuditLogDetailPage() {
               onClick={() => navigate(backUrl)}
               className="px-2.5 py-1 rounded-lg border border-gray-200 dark:border-white/10 hover:bg-gray-50 dark:hover:bg-white/5 text-xs font-bold text-gray-700 dark:text-gray-300 transition-colors cursor-pointer"
             >
-              ← {isEn ? 'Back' : 'Quay lại'}
+              ← {t('ops:audit_i18n.back')}
             </button>
 
             <h1 className="text-base sm:text-lg font-extrabold text-gray-900 dark:text-white truncate">
-              {isEn ? 'Activity Details' : 'Chi tiết hoạt động'}
+              {t('ops:audit_i18n.activity_details')}
             </h1>
 
             {log && (
               <span className={`text-xs font-semibold ${actionCfg.textColor}`}>
-                • {isEn ? actionCfg.labelEn : actionCfg.labelVi}
+                • {actionCfg.label}
               </span>
             )}
           </div>
@@ -131,16 +130,16 @@ export default function AuditLogDetailPage() {
           <div className="py-16 px-6 text-center space-y-3">
             <CircleNotch size={28} className="animate-spin text-[#007b8b] dark:text-[#00c4de] mx-auto" />
             <p className="text-xs text-neutral-500 font-medium">
-              {isEn ? 'Loading activity details...' : 'Đang tải chi tiết hoạt động...'}
+              {t('ops:audit_i18n.loading_activity_details')}
             </p>
           </div>
         ) : loadError || !log ? (
           <div className="py-12 px-6 text-center space-y-3">
             <h3 className="text-base font-extrabold text-gray-900 dark:text-white">
-              {isEn ? 'Unable to load activity details' : 'Không thể tải chi tiết hoạt động'}
+              {t('ops:audit_i18n.unable_to_load_details')}
             </h3>
             <p className="text-xs text-gray-600 dark:text-gray-400 max-w-md mx-auto">
-              {loadError || (isEn ? 'Audit log entry not found.' : 'Không tìm thấy bản ghi nhật ký.')}
+              {loadError || t('ops:audit_i18n.log_entry_not_found')}
             </p>
             <div className="flex items-center justify-center gap-2.5 pt-2">
               <button
@@ -148,14 +147,14 @@ export default function AuditLogDetailPage() {
                 onClick={() => navigate(backUrl)}
                 className="px-4 py-2 rounded-xl text-xs font-semibold bg-white dark:bg-white/10 border border-gray-200 dark:border-white/15 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-white/15 cursor-pointer"
               >
-                {isEn ? 'Back to audit logs' : 'Quay lại nhật ký'}
+                {t('ops:audit_i18n.back_to_audit_logs')}
               </button>
               <button
                 type="button"
                 onClick={fetchLogDetail}
                 className="px-4 py-2 rounded-xl text-xs font-bold bg-[#007b8b] hover:bg-[#00606d] text-white cursor-pointer"
               >
-                {isEn ? 'Retry' : 'Thử lại'}
+                {t('ops:audit_i18n.retry')}
               </button>
             </div>
           </div>
@@ -166,7 +165,7 @@ export default function AuditLogDetailPage() {
               {/* Audit Log ID */}
               <div className="flex items-center justify-between py-2.5 px-4 gap-3">
                 <span className="text-gray-500 dark:text-gray-400">
-                  {isEn ? 'Log ID:' : 'Mã nhật ký:'}
+                  {t('ops:audit_i18n.label_log_id')}
                 </span>
                 <div className="flex items-center gap-1.5 font-mono">
                   <span className="font-semibold text-gray-800 dark:text-gray-200">
@@ -180,7 +179,7 @@ export default function AuditLogDetailPage() {
                       setTimeout(() => setCopiedId(false), 2000)
                     }}
                     className="text-gray-400 hover:text-gray-700 dark:hover:text-white cursor-pointer ml-1"
-                    title={isEn ? 'Copy log ID' : 'Sao chép mã log'}
+                    title={t('ops:audit_i18n.copy_log_id')}
                   >
                     {copiedId ? (
                       <Check size={12} className="text-emerald-500" />
@@ -194,13 +193,13 @@ export default function AuditLogDetailPage() {
               {/* Actor */}
               <div className="flex items-center justify-between py-2.5 px-4 gap-3">
                 <span className="text-gray-500 dark:text-gray-400">
-                  {isEn ? 'Actor:' : 'Người thực hiện:'}
+                  {t('ops:audit_i18n.label_actor')}
                 </span>
                 <div className="flex items-center gap-1.5 font-mono">
                   {log.user_id ? (
                     <UserIdentityButton
                       userId={log.user_id}
-                      isEn={isEn}
+                      isEn={Boolean(i18n.language?.startsWith('en'))}
                       onOpenProfile={(userId, summary) =>
                         setInspectingUser({ id: userId, summary: summary ?? undefined })
                       }
@@ -208,7 +207,7 @@ export default function AuditLogDetailPage() {
                     />
                   ) : (
                     <span className="font-semibold text-gray-800 dark:text-gray-200">
-                      {isEn ? 'System Daemon' : 'Hệ thống tự động'}
+                      {t('ops:audit_i18n.system_daemon')}
                     </span>
                   )}
                 </div>
@@ -217,11 +216,11 @@ export default function AuditLogDetailPage() {
               {/* Target Resource */}
               <div className="flex items-center justify-between py-2.5 px-4 gap-3">
                 <span className="text-gray-500 dark:text-gray-400">
-                  {isEn ? 'Target resource:' : 'Đối tượng tác động:'}
+                  {t('ops:audit_i18n.label_target_resource')}
                 </span>
                 <div className="flex items-center gap-1.5 font-mono">
                   <span className="font-semibold text-gray-800 dark:text-gray-200">
-                    {formatResourceName(log.resource_name, isEn)}
+                    {formatResourceName(log.resource_name)}
                   </span>
                   {log.resource_id && (
                     <>
@@ -237,7 +236,7 @@ export default function AuditLogDetailPage() {
                           setTimeout(() => setCopiedResourceId(false), 2000)
                         }}
                         className="text-gray-400 hover:text-gray-700 dark:hover:text-white cursor-pointer ml-1"
-                        title={isEn ? 'Copy UUID' : 'Sao chép mã'}
+                        title={t('ops:audit_i18n.copy_uuid')}
                       >
                         {copiedResourceId ? (
                           <Check size={12} className="text-emerald-500" />
@@ -253,7 +252,7 @@ export default function AuditLogDetailPage() {
               {/* IP Address */}
               <div className="flex items-center justify-between py-2.5 px-4 gap-3">
                 <span className="text-gray-500 dark:text-gray-400">
-                  {isEn ? 'IP Address:' : 'Địa chỉ IP:'}
+                  {t('ops:audit_i18n.label_ip_address')}
                 </span>
                 <span className="font-mono text-gray-800 dark:text-gray-200">
                   {formatIpAddress(log.ip_address)}
@@ -263,7 +262,7 @@ export default function AuditLogDetailPage() {
               {/* Exact Timestamp */}
               <div className="flex items-center justify-between py-2.5 px-4 gap-3">
                 <span className="text-gray-500 dark:text-gray-400">
-                  {isEn ? 'Recorded at:' : 'Thời gian ghi nhận:'}
+                  {t('ops:audit_i18n.label_recorded_at')}
                 </span>
                 <span className="font-mono text-gray-800 dark:text-gray-200">
                   {formatFullDate(log.created_at)}
@@ -275,7 +274,7 @@ export default function AuditLogDetailPage() {
             {reasonText && (
               <div>
                 <span className="text-[11px] font-semibold text-gray-500 dark:text-gray-400 block mb-1.5">
-                  {isEn ? 'Execution Reason:' : 'Lý do thực hiện:'}
+                  {t('ops:audit_i18n.label_execution_reason')}
                 </span>
                 <div className="px-4 py-2.5 rounded-xl border border-gray-200/80 dark:border-white/10 bg-gray-50/70 dark:bg-white/[0.02] text-gray-800 dark:text-gray-200 text-xs leading-relaxed">
                   {reasonText}
@@ -286,21 +285,21 @@ export default function AuditLogDetailPage() {
             {/* 3. Before & After Values Comparison */}
             <div className="space-y-2">
               <span className="text-[11px] font-semibold text-gray-500 dark:text-gray-400 block">
-                {isEn ? 'Data Changes:' : 'Chi tiết thay đổi:'}
+                {t('ops:audit_i18n.label_data_changes')}
               </span>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="rounded-xl border border-gray-200/80 dark:border-white/10 bg-gray-50/50 dark:bg-white/[0.02] p-4 space-y-2">
                   <div className="text-xs font-semibold text-gray-700 dark:text-gray-200 border-b border-gray-200/60 dark:border-white/5 pb-1.5">
-                    {isEn ? 'Before values' : 'Dữ liệu trước'}
+                    {t('ops:audit_i18n.before_values')}
                   </div>
-                  {renderValuesCard(log.old_values, isEn)}
+                  {renderValuesCard(log.old_values)}
                 </div>
 
                 <div className="rounded-xl border border-gray-200/80 dark:border-white/10 bg-gray-50/50 dark:bg-white/[0.02] p-4 space-y-2">
                   <div className="text-xs font-semibold text-[#007b8b] dark:text-[#00c4de] border-b border-gray-200/60 dark:border-white/5 pb-1.5">
-                    {isEn ? 'After values' : 'Dữ liệu sau'}
+                    {t('ops:audit_i18n.after_values')}
                   </div>
-                  {renderValuesCard(log.new_values, isEn, true)}
+                  {renderValuesCard(log.new_values, true)}
                 </div>
               </div>
             </div>
@@ -311,7 +310,7 @@ export default function AuditLogDetailPage() {
       <UserProfileDetailModal
         userId={inspectingUser?.id || null}
         initialSummary={inspectingUser?.summary}
-        isEn={isEn}
+        isEn={Boolean(i18n.language?.startsWith('en'))}
         onClose={() => setInspectingUser(null)}
       />
     </div>

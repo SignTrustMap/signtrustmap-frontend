@@ -1,4 +1,5 @@
 import { apiClient, http } from '../client'
+import i18n from '@/i18n'
 import { API_ENDPOINTS } from '../endpoints'
 
 export interface BackendSystemMetrics {
@@ -159,7 +160,7 @@ export const systemService = {
     const payload = {
       value: typeof data.value === 'string' ? data.value : JSON.stringify(data.value),
       description: data.description,
-      changeReason: data.changeReason?.trim() || 'Cập nhật tham số hệ thống',
+      changeReason: data.changeReason?.trim() || i18n.t('ops:map_svc.system_param_update_reason'),
     }
     return http.put<SystemParameterItem>(API_ENDPOINTS.SETTINGS.SYSTEM_PARAMETER_KEY(key), payload)
   },
@@ -270,7 +271,12 @@ export const systemService = {
         })
 
         if (!response.ok || !response.body) {
-          throw new Error(`Stream HTTP error: ${response.status} ${response.statusText}`)
+          throw new Error(
+            i18n.t('ops:map_svc.stream_http_error', {
+              status: response.status,
+              statusText: response.statusText,
+            })
+          )
         }
 
         const reader = response.body.getReader()

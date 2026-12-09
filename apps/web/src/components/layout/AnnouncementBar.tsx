@@ -1,7 +1,6 @@
 import { Link } from 'react-router-dom'
 import {
   ArrowRight,
-  Sparkle,
   Moon,
   Sun,
   Globe,
@@ -51,13 +50,6 @@ export function AnnouncementBar() {
               isDark ? 'text-gray-300 hover:text-[#00c4de]' : 'text-gray-800 hover:text-[#007b8b]'
             }`}
           >
-            <span className={`shrink-0 inline-flex items-center gap-1 px-2 py-0.5 rounded-full font-semibold text-[10px] tracking-wide uppercase border ${
-              isDark
-                ? 'bg-[#007b8b]/30 text-[#00c4de] border-[#00c4de]/25'
-                : 'bg-[#007b8b]/15 text-[#007b8b] border-[#007b8b]/30'
-            }`}>
-              <Sparkle size={10} weight="fill" /> {t('announcement.badge')}
-            </span>
             <span className={`truncate text-xs group-hover:underline ${isDark ? 'text-gray-200 group-hover:text-[#00c4de]' : 'text-gray-800 group-hover:text-[#007b8b]'}`}>
               {t('announcement.message')}
             </span>

@@ -14,6 +14,7 @@ import { TopographicContour } from '@/components/common/TopographicContour'
 import { useTheme } from '@/context/ThemeContext'
 import { useTranslation } from 'react-i18next'
 import { sponsorList } from '@/data'
+import { docsExternalUrl } from '@/config/env'
 
 /* ─── 1. AI & TECH ECOSYSTEM LOGO MARQUEE (Infinite Loop) ─────────── */
 function AiMarqueeLogos() {
@@ -529,8 +530,10 @@ function MobileDownloadSection() {
                   <DeviceMobile size={18} />
                   <span>{t('mobile_cta.cta_app')}</span>
                 </Link>
-                <Link
-                  to="/docs"
+                <a
+                  href={docsExternalUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
                   className={`px-5 sm:px-6 py-3 sm:py-3.5 rounded-full font-medium text-xs sm:text-sm transition-all flex items-center justify-center gap-2 whitespace-nowrap active:scale-[0.98] ${
                     isDark
                       ? 'text-gray-300 hover:text-white bg-white/5 hover:bg-white/10 border border-white/10'
@@ -539,7 +542,7 @@ function MobileDownloadSection() {
                 >
                   <Coins size={18} className={isDark ? 'text-[#00c4de]' : 'text-[#007b8b]'} />
                   <span>{t('mobile_cta.cta_credit')}</span>
-                </Link>
+                </a>
               </div>
             </div>
 

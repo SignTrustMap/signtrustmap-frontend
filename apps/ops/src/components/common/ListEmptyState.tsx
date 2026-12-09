@@ -1,3 +1,5 @@
+import { useTranslation } from 'react-i18next'
+
 interface ListEmptyStateProps {
   hasFilter?: boolean
   onReset?: () => void
@@ -8,18 +10,14 @@ interface ListEmptyStateProps {
 export function ListEmptyState({
   hasFilter = false,
   onReset,
-  isEn = false,
   className = '',
 }: ListEmptyStateProps) {
+  const { t } = useTranslation()
   const label = hasFilter
-    ? isEn
-      ? 'No matching results'
-      : 'Không có kết quả phù hợp'
-    : isEn
-      ? 'No data yet'
-      : 'Chưa có dữ liệu'
+    ? t('ops:core.empty_filter_results')
+    : t('ops:core.empty_no_data')
 
-  const resetLabel = isEn ? 'Clear filters' : 'Xóa bộ lọc'
+  const resetLabel = t('ops:core.clear_filters')
 
   return (
     <div className={`py-12 px-6 text-center ${className}`}>

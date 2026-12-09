@@ -14,7 +14,7 @@ import {
 import { useAuth } from '@/context/AuthContext'
 import { useTheme } from '@/context/ThemeContext'
 import { useTranslation } from 'react-i18next'
-import { opsPortalUrl } from '@/config/env'
+import { opsPortalUrl, docsExternalUrl } from '@/config/env'
 import { Avatar, AvatarImage, AvatarFallback, getInitials } from '@shared/ui'
 
 interface UserDropdownMenuProps {
@@ -29,49 +29,35 @@ export function UserDropdownMenu({ isOpen, onClose }: UserDropdownMenuProps) {
 
   if (!isOpen || !user) return null
 
-  // High-contrast role badge styles matching ProfilePage
+  // Role badge styles matching ProfilePage (unified cyan theme)
   const getRoleBadgeStyle = (role?: string) => {
     const r = (role || '').trim().toLowerCase()
+    const bg = isDark
+      ? 'bg-cyan-900/40 text-cyan-200 border-cyan-500/50'
+      : 'bg-cyan-100 text-cyan-950 border-cyan-300'
+
     switch (r) {
       case 'admin':
-        return {
-          label: t('profile.roles.admin'),
-          bg: isDark
-            ? 'bg-purple-900/40 text-purple-200 border-purple-500/50'
-            : 'bg-purple-100 text-purple-900 border-purple-300',
-        }
+        return { label: t('profile.roles.admin'), bg }
       case 'staff':
-        return {
-          label: t('profile.roles.staff'),
-          bg: isDark
-            ? 'bg-blue-900/40 text-blue-200 border-blue-500/50'
-            : 'bg-blue-100 text-blue-900 border-blue-300',
-        }
+        return { label: t('profile.roles.staff'), bg }
       case 'reviewer':
-        return {
-          label: t('profile.roles.reviewer'),
-          bg: isDark
-            ? 'bg-emerald-900/40 text-emerald-200 border-emerald-500/50'
-            : 'bg-emerald-100 text-emerald-900 border-emerald-300',
-        }
+        return { label: t('profile.roles.reviewer'), bg }
       case 'surveyor':
-        return {
-          label: t('profile.roles.surveyor'),
-          bg: isDark
-            ? 'bg-amber-900/40 text-amber-200 border-amber-500/50'
-            : 'bg-amber-100 text-amber-950 border-amber-300',
-        }
+        return { label: t('profile.roles.surveyor'), bg }
       default:
-        return {
-          label: t('profile.roles.driver'),
-          bg: isDark
-            ? 'bg-cyan-900/40 text-cyan-200 border-cyan-500/50'
-            : 'bg-cyan-100 text-cyan-950 border-cyan-300',
-        }
+        return { label: t('profile.roles.driver'), bg }
     }
   }
 
-  const roleInfo = getRoleBadgeStyle(user.role)
+  const roleList = Array.from(
+    new Set(
+      (Array.isArray(user.roles) && user.roles.length > 0 ? user.roles : [user.role])
+        .map((r) => String(r || '').trim().toLowerCase())
+        .filter(Boolean)
+    )
+  )
+  const roleBadges = roleList.map((r) => ({ key: r, ...getRoleBadgeStyle(r) }))
 
   const getRoleNavLinks = () => {
     const r = (user.role || '').trim().toLowerCase()
@@ -135,7 +121,8 @@ export function UserDropdownMenu({ isOpen, onClose }: UserDropdownMenuProps) {
           },
           {
             label: t('nav.docs'),
-            href: '/docs',
+            href: docsExternalUrl,
+            isExternal: true,
             icon: <FileText size={18} weight="duotone" className="text-blue-600 dark:text-blue-400" />,
           },
         ]
@@ -177,21 +164,39 @@ export function UserDropdownMenu({ isOpen, onClose }: UserDropdownMenuProps) {
             </Avatar>
           </div>
 
-          {/* Name, Email & Role */}
+          {/* Name, Email & single Role badge */}
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-2 mb-0.5">
               <h4 className="font-extrabold text-sm sm:text-base text-gray-900 dark:text-white truncate">
                 {user.name}
               </h4>
-              <span className={`shrink-0 py-0.5 px-2 rounded-full border text-[10px] font-bold leading-tight ${roleInfo.bg}`}>
-                {roleInfo.label}
-              </span>
+              {roleBadges.length === 1 && (
+                <span
+                  className={`shrink-0 py-0.5 px-2 rounded-full border text-[10px] font-bold leading-tight ${roleBadges[0].bg}`}
+                >
+                  {roleBadges[0].label}
+                </span>
+              )}
             </div>
             <p className="text-xs text-gray-600 dark:text-gray-400 truncate">
               {user.email}
             </p>
           </div>
         </div>
+
+        {/* Multi-role Badges above divider */}
+        {roleBadges.length > 1 && (
+          <div className="flex flex-wrap items-center gap-1.5 mt-3">
+            {roleBadges.map((badge) => (
+              <span
+                key={badge.key}
+                className={`inline-flex items-center py-0.5 px-2.5 rounded-full border text-[11px] font-bold leading-tight ${badge.bg}`}
+              >
+                {badge.label}
+              </span>
+            ))}
+          </div>
+        )}
 
         {/* Quick Stats Pill (Credits & Trust Score) */}
         {user.role !== 'staff' && user.role !== 'admin' && (

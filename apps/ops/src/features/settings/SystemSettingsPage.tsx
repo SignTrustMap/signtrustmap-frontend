@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useMemo } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
+import i18n from '@/i18n'
 import { useToast } from '@/context/ToastContext'
 import { ModalPortal } from '@/components/common/ModalPortal'
 import PageHeader from '@/components/common/PageHeader'
@@ -32,10 +33,8 @@ import { HardDeleteModelVersionSection } from './components/HardDeleteModelVersi
 import { DemoSignsMapSection } from './components/DemoSignsMapSection'
 
 interface SwitchDisplayMeta {
-  titleVi: string
-  titleEn: string
-  descVi: string
-  descEn: string
+  titleKey: string
+  descKey: string
 }
 
 function mergeParametersWithAiConfig(
@@ -50,120 +49,93 @@ function mergeParametersWithAiConfig(
 
 const DEMO_SWITCH_LABELS: Record<string, SwitchDisplayMeta> = {
   DEMO_MODE_ACTIVE: {
-    titleVi: 'Chế độ Demo tổng',
-    titleEn: 'Master Demo Mode',
-    descVi: 'Tự động bật toàn bộ các tùy chọn rút gọn bên dưới',
-    descEn: 'Automatically turns on all demo shortcuts below',
+    titleKey: 'ops:settings_i18n.switch_demo_mode_active_title',
+    descKey: 'ops:settings_i18n.switch_demo_mode_active_desc',
   },
   SINGLE_VOTE_CONSENSUS: {
-    titleVi: 'Duyệt nhanh chỉ với 1 phiếu',
-    titleEn: 'Single-vote approval',
-    descVi: 'Biển báo được duyệt hoặc từ chối ngay sau lượt đánh giá đầu tiên',
-    descEn: 'Approve or reject a sign right after the first reviewer vote',
+    titleKey: 'ops:settings_i18n.switch_single_vote_title',
+    descKey: 'ops:settings_i18n.switch_single_vote_desc',
   },
   ALLOW_SELF_REVIEW: {
-    titleVi: 'Cho phép tự đánh giá bài của mình',
-    titleEn: 'Allow self-review',
-    descVi: 'Người khảo sát có thể xem và tự duyệt ảnh do chính mình gửi lên',
-    descEn: 'Surveyors can review and vote on their own submissions',
+    titleKey: 'ops:settings_i18n.switch_allow_self_review_title',
+    descKey: 'ops:settings_i18n.switch_allow_self_review_desc',
   },
   BYPASS_RECAPTURE_GEOFENCE: {
-    titleVi: 'Bỏ qua kiểm tra khoảng cách GPS',
-    titleEn: 'Bypass GPS distance check',
-    descVi: 'Có thể nhận và hoàn thành yêu cầu chụp lại ở bất kỳ vị trí nào',
-    descEn: 'Accept and submit recapture tasks from any location',
+    titleKey: 'ops:settings_i18n.switch_bypass_geofence_title',
+    descKey: 'ops:settings_i18n.switch_bypass_geofence_desc',
   },
   AUTO_ASSIGN_RECAPTURE_EMAIL: {
-    titleVi: 'Giao việc chụp lại cho tài khoản thử nghiệm',
-    titleEn: 'Assign recaptures to test account',
-    descVi: 'Tự động gửi nhiệm vụ chụp lại về email mặc định thay vì mở công khai',
-    descEn: 'Route new recapture tasks directly to the target email',
+    titleKey: 'ops:settings_i18n.switch_auto_assign_email_title',
+    descKey: 'ops:settings_i18n.switch_auto_assign_email_desc',
   },
   ENABLE_TEST_UTILITY_ENDPOINTS: {
-    titleVi: 'Mở công cụ hỗ trợ kiểm thử',
-    titleEn: 'Enable testing utilities',
-    descVi: 'Cho phép dùng các API tạo nhanh dữ liệu và gán đánh giá',
-    descEn: 'Allow test helper APIs for quick review injection and assignment',
+    titleKey: 'ops:settings_i18n.switch_enable_test_utils_title',
+    descKey: 'ops:settings_i18n.switch_enable_test_utils_desc',
   },
 }
 
-const ROAD_TYPE_LABELS: Record<string, { vi: string; en: string }> = {
-  EXPRESSWAY: { vi: 'Đường cao tốc', en: 'Expressway' },
-  HIGHWAY: { vi: 'Quốc lộ', en: 'Highway' },
-  NATIONAL_HIGHWAY: { vi: 'Quốc lộ', en: 'National highway' },
-  PROVINCIAL: { vi: 'Đường tỉnh', en: 'Provincial road' },
-  PROVINCIAL_ROAD: { vi: 'Đường tỉnh', en: 'Provincial road' },
-  URBAN: { vi: 'Đường đô thị', en: 'Urban road' },
-  URBAN_STREET: { vi: 'Đường đô thị', en: 'Urban street' },
-  RURAL: { vi: 'Đường nông thôn', en: 'Rural road' },
-  RURAL_LOCAL: { vi: 'Đường liên xã', en: 'Rural local' },
-  TEMPORARY: { vi: 'Đường tạm', en: 'Temporary road' },
+const ROAD_TYPE_LABEL_KEYS: Record<string, string> = {
+  EXPRESSWAY: 'ops:settings_i18n.road_type_expressway',
+  HIGHWAY: 'ops:settings_i18n.road_type_highway',
+  NATIONAL_HIGHWAY: 'ops:settings_i18n.road_type_national_highway',
+  PROVINCIAL: 'ops:settings_i18n.road_type_provincial',
+  PROVINCIAL_ROAD: 'ops:settings_i18n.road_type_provincial',
+  URBAN: 'ops:settings_i18n.road_type_urban',
+  URBAN_STREET: 'ops:settings_i18n.road_type_urban_street',
+  RURAL: 'ops:settings_i18n.road_type_rural',
+  RURAL_LOCAL: 'ops:settings_i18n.road_type_rural_local',
+  TEMPORARY: 'ops:settings_i18n.road_type_temporary',
 }
 
-const ROUTE_NAME_LABELS: Record<string, { vi: string; en: string }> = {
-  'Urban Corridors / Construction': {
-    vi: 'Đường đô thị và công trường',
-    en: 'Urban Corridors and Construction',
-  },
-  'Provincial Roads & Mountain Passes': {
-    vi: 'Đường tỉnh và đèo núi',
-    en: 'Provincial Roads and Mountain Passes',
-  },
-  'National Expressways & Highways': {
-    vi: 'Đường cao tốc và quốc lộ',
-    en: 'National Expressways and Highways',
-  },
-  'Temporary / Seasonal Speed Alerts': {
-    vi: 'Cảnh báo tốc độ tạm thời',
-    en: 'Temporary and Seasonal Speed Alerts',
-  },
+const ROUTE_NAME_LABEL_KEYS: Record<string, string> = {
+  'Urban Corridors / Construction': 'ops:settings_i18n.route_name_urban_corridors',
+  'Provincial Roads & Mountain Passes': 'ops:settings_i18n.route_name_provincial_mountain',
+  'National Expressways & Highways': 'ops:settings_i18n.route_name_national_expressways',
+  'Temporary / Seasonal Speed Alerts': 'ops:settings_i18n.route_name_temporary_alerts',
 }
 
-const PRIORITY_LABELS: Record<string, { vi: string; en: string; className: string }> = {
+const PRIORITY_LABELS: Record<string, { labelKey: string; className: string }> = {
   LOW: {
-    vi: 'Thấp',
-    en: 'Low',
+    labelKey: 'ops:settings_i18n.priority_low',
     className: 'bg-gray-100 text-gray-700 dark:bg-white/10 dark:text-gray-300',
   },
   MEDIUM: {
-    vi: 'Trung bình',
-    en: 'Medium',
+    labelKey: 'ops:settings_i18n.priority_medium',
     className: 'bg-sky-50 text-sky-700 dark:bg-sky-500/15 dark:text-sky-300',
   },
   HIGH: {
-    vi: 'Cao',
-    en: 'High',
+    labelKey: 'ops:settings_i18n.priority_high',
     className: 'bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300',
   },
 }
 
 function getCategoryDisplayName(
   rule: FreshnessRuleItem,
-  categories: SignCategoryItem[],
-  isEn: boolean
+  categories: SignCategoryItem[]
 ): string {
-  if (isEn && rule.categoryNameEn) return rule.categoryNameEn
-  if (!isEn && rule.categoryNameVi) return rule.categoryNameVi.replace(/\s*\/\s*/g, ' và ')
+  const isEnLang = i18n.language?.startsWith('en')
+  if (isEnLang && rule.categoryNameEn) return rule.categoryNameEn
+  if (!isEnLang && rule.categoryNameVi) return rule.categoryNameVi.replace(/\s*\/\s*/g, ' và ')
   if (rule.signCategoryId != null) {
     const matched = categories.find((c) => c.id === rule.signCategoryId)
     if (matched) {
-      const name = isEn ? matched.nameEn || matched.nameVi : matched.nameVi
+      const name = isEnLang ? matched.nameEn || matched.nameVi : matched.nameVi
       return name.replace(/\s*\/\s*/g, ' và ')
     }
-    return isEn ? `Category #${rule.signCategoryId}` : `Loại #${rule.signCategoryId}`
+    return i18n.t('ops:settings_i18n.category_fallback', { id: rule.signCategoryId })
   }
-  return isEn ? 'All categories' : 'Tất cả loại biển'
+  return i18n.t('ops:settings_i18n.all_categories')
 }
 
-function getRouteDisplayName(item: RouteMatrixItem, isEn: boolean): string {
-  if (item.name && ROUTE_NAME_LABELS[item.name]) {
-    return isEn ? ROUTE_NAME_LABELS[item.name].en : ROUTE_NAME_LABELS[item.name].vi
+function getRouteDisplayName(item: RouteMatrixItem): string {
+  if (item.name && ROUTE_NAME_LABEL_KEYS[item.name]) {
+    return i18n.t(ROUTE_NAME_LABEL_KEYS[item.name])
   }
   const typeKey = (item.roadType || item.road_type || item.routeClass || item.route_class || '').toUpperCase()
-  const mapped = ROAD_TYPE_LABELS[typeKey]
-  if (mapped) return isEn ? mapped.en : mapped.vi
+  const mappedKey = ROAD_TYPE_LABEL_KEYS[typeKey]
+  if (mappedKey) return i18n.t(mappedKey)
   if (item.name) return item.name.replace(/\s*\/\s*/g, ' và ')
-  return typeKey || (isEn ? `Route #${item.id}` : `Tuyến đường #${item.id}`)
+  return typeKey || i18n.t('ops:settings_i18n.route_fallback', { id: item.id })
 }
 
 function formatDomainName(rawDomain: string | undefined | null): string {
@@ -172,15 +144,15 @@ function formatDomainName(rawDomain: string | undefined | null): string {
   return trimmed.charAt(0).toUpperCase() + trimmed.slice(1).toLowerCase()
 }
 
-function getDataTypeName(type: string | undefined, _isEn?: boolean): string {
+function getDataTypeName(type: string | undefined): string {
   const t = (type || '').toUpperCase()
-  if (t === 'NUMBER') return 'Number'
-  if (t === 'INTEGER') return 'Integer'
-  if (t === 'BOOLEAN') return 'Boolean'
-  if (t === 'PERCENTAGE') return 'Percentage'
-  if (t === 'DURATION') return 'Duration'
-  if (t === 'JSON') return 'JSON'
-  return 'String'
+  if (t === 'NUMBER') return i18n.t('ops:settings_i18n.data_type_number')
+  if (t === 'INTEGER') return i18n.t('ops:settings_i18n.data_type_integer')
+  if (t === 'BOOLEAN') return i18n.t('ops:settings_i18n.data_type_boolean')
+  if (t === 'PERCENTAGE') return i18n.t('ops:settings_i18n.data_type_percentage')
+  if (t === 'DURATION') return i18n.t('ops:settings_i18n.data_type_duration')
+  if (t === 'JSON') return i18n.t('ops:settings_i18n.data_type_json')
+  return i18n.t('ops:settings_i18n.data_type_string')
 }
 
 export interface ParamTreeNode {
@@ -327,7 +299,6 @@ function ParamTreeItem({
   expandedKeys,
   onToggle,
   onSelectParam,
-  isEn,
 }: {
   node: ParamTreeNode
   isLast: boolean
@@ -335,8 +306,8 @@ function ParamTreeItem({
   expandedKeys: Set<string>
   onToggle: (key: string) => void
   onSelectParam: (param: SystemParameterItem) => void
-  isEn: boolean
 }) {
+  const { t } = useTranslation('ops')
   const globalKey = `${domainKey}/${node.id}`
   const isExpanded = expandedKeys.has(globalKey)
 
@@ -370,7 +341,7 @@ function ParamTreeItem({
                 onToggle(globalKey)
               }}
               className="w-4 h-4 shrink-0 flex items-center justify-center border border-gray-400 dark:border-white/30 rounded-xs bg-white dark:bg-[#061115] text-gray-700 dark:text-gray-200 font-mono text-[10px] font-bold select-none cursor-pointer hover:border-gray-600 transition-colors"
-              aria-label={isExpanded ? 'Thu gọn' : 'Mở rộng'}
+              aria-label={isExpanded ? t('ops:settings_i18n.aria_collapse') : t('ops:settings_i18n.aria_expand')}
             >
               {isExpanded ? '−' : '+'}
             </button>
@@ -378,7 +349,7 @@ function ParamTreeItem({
               {node.label}
             </span>
             <span className="text-[11px] text-gray-400 dark:text-gray-500 font-normal">
-              {leafCount} {isEn ? 'parameters' : 'tham số'}
+              {t('ops:settings_i18n.parameters_count', { count: leafCount })}
             </span>
           </div>
         </div>
@@ -395,7 +366,6 @@ function ParamTreeItem({
                 expandedKeys={expandedKeys}
                 onToggle={onToggle}
                 onSelectParam={onSelectParam}
-                isEn={isEn}
               />
             ))}
           </div>
@@ -452,9 +422,8 @@ function ParamTreeItem({
 }
 
 export default function SystemSettingsPage() {
-  const { i18n } = useTranslation('ops')
+  const { t } = useTranslation('ops')
   const toast = useToast()
-  const isEn = i18n.language?.startsWith('en')
 
   const [searchParams, setSearchParams] = useSearchParams()
   const tabFromUrl = searchParams.get('tab')
@@ -624,7 +593,7 @@ export default function SystemSettingsPage() {
       } else if (consensusRes.status === 'rejected') {
         const err: any = consensusRes.reason
         const msg = err?.message || (typeof err === 'string' ? err : '')
-        setConsensusError(msg || (isEn ? 'Could not load consensus config from server' : 'Không thể tải cấu hình độ đồng thuận từ máy chủ'))
+        setConsensusError(msg || t('ops:settings_i18n.err_load_consensus'))
         setConsensusLoaded(false)
       }
 
@@ -655,7 +624,7 @@ export default function SystemSettingsPage() {
     } finally {
       setIsLoading(false)
     }
-  }, [applyConsensusConfig, isEn])
+  }, [applyConsensusConfig, t])
 
   useEffect(() => {
     loadSettings()
@@ -665,11 +634,7 @@ export default function SystemSettingsPage() {
   async function handleSaveConsensus(e: React.FormEvent) {
     e.preventDefault()
     if (minVotesRequired < 1 || maxVotesLimit < minVotesRequired) {
-      toast.warning(
-        isEn
-          ? 'Max votes must be greater than or equal to min votes.'
-          : 'Số phiếu tối đa phải lớn hơn hoặc bằng số phiếu tối thiểu.'
-      )
+      toast.warning(t('ops:settings_i18n.warn_max_votes_lt_min'))
       return
     }
     setIsSavingConsensus(true)
@@ -698,9 +663,9 @@ export default function SystemSettingsPage() {
         setConsensusError(null)
       }
       setConsensusReason('')
-      toast.success(isEn ? 'Consensus configuration saved.' : 'Đã lưu cấu hình độ đồng thuận.')
+      toast.success(t('ops:settings_i18n.toast_consensus_saved'))
     } catch (err: any) {
-      toast.error(err?.message || (isEn ? 'Could not save consensus settings.' : 'Không thể lưu cấu hình độ đồng thuận.'))
+      toast.error(err?.message || t('ops:settings_i18n.err_save_consensus'))
     } finally {
       setIsSavingConsensus(false)
     }
@@ -717,12 +682,12 @@ export default function SystemSettingsPage() {
         setConsensusError(null)
       }
     } catch (err: any) {
-      setConsensusError(err?.message || (isEn ? 'Could not load consensus config from server' : 'Không thể tải cấu hình độ đồng thuận từ máy chủ'))
+      setConsensusError(err?.message || t('ops:settings_i18n.err_load_consensus'))
       setConsensusLoaded(false)
     } finally {
       setIsLoading(false)
     }
-  }, [applyConsensusConfig, isEn])
+  }, [applyConsensusConfig, t])
 
   // ── Freshness Rule Helpers ──
   function openEditRuleForm(rule: FreshnessRuleItem) {
@@ -749,13 +714,13 @@ export default function SystemSettingsPage() {
         dailySubmissionLimit: ruleDailyLimit,
         reason: ruleReason.trim() || undefined,
       })
-      toast.success(isEn ? 'Sign category lifetime updated.' : 'Đã cập nhật thời hạn loại biển.')
+      toast.success(t('ops:settings_i18n.toast_rule_updated'))
       setIsRuleFormOpen(false)
       setEditingRuleId(null)
       setEditingRule(null)
       loadSettings()
     } catch (err: any) {
-      toast.error(err?.message || (isEn ? 'Could not save sign category lifetime.' : 'Không thể lưu thời hạn loại biển.'))
+      toast.error(err?.message || t('ops:settings_i18n.err_save_rule'))
     } finally {
       setIsSavingRule(false)
     }
@@ -766,14 +731,14 @@ export default function SystemSettingsPage() {
     try {
       if (rule.isActive) {
         await systemService.deleteFreshnessRule(rule.id)
-        toast.success(isEn ? 'Category turned off.' : 'Đã tắt loại biển báo.')
+        toast.success(t('ops:settings_i18n.toast_rule_disabled'))
       } else {
         await systemService.updateFreshnessRule(rule.id, { isActive: true })
-        toast.success(isEn ? 'Category activated.' : 'Đã bật loại biển báo.')
+        toast.success(t('ops:settings_i18n.toast_rule_enabled'))
       }
       loadSettings()
     } catch (err: any) {
-      toast.error(err?.message || (isEn ? 'Could not update status.' : 'Không thể thay đổi trạng thái.'))
+      toast.error(err?.message || t('ops:settings_i18n.err_toggle_rule'))
     } finally {
       setTogglingRuleId(null)
     }
@@ -808,10 +773,10 @@ export default function SystemSettingsPage() {
         )
       )
       setRouteReason('')
-      toast.success(isEn ? 'Road types saved.' : 'Đã lưu cấu hình loại đường.')
+      toast.success(t('ops:settings_i18n.toast_routes_saved'))
       loadSettings()
     } catch (err: any) {
-      toast.error(err?.message || (isEn ? 'Could not save road types.' : 'Không thể lưu cấu hình loại đường.'))
+      toast.error(err?.message || t('ops:settings_i18n.err_save_routes'))
     } finally {
       setIsSavingRoutes(false)
     }
@@ -894,16 +859,12 @@ export default function SystemSettingsPage() {
         setRawParameters((prev) => mergeParametersWithAiConfig(prev, latest))
       }
       setConfirmResetAiOpen(false)
-      toast.success(
-        isEn ? 'AI parameters restored to defaults.' : 'Đã khôi phục tham số AI về mặc định.'
-      )
+      toast.success(t('ops:settings_i18n.toast_ai_reset'))
     } catch (err: any) {
       const detail = err?.response?.data?.detail
       const detailMsg = typeof detail === 'string' ? detail : undefined
       toast.error(
-        detailMsg ||
-          err?.message ||
-          (isEn ? 'Could not reset AI parameters.' : 'Không thể khôi phục tham số AI.')
+        detailMsg || err?.message || t('ops:settings_i18n.err_ai_reset')
       )
     } finally {
       setIsResettingAiConfig(false)
@@ -1001,7 +962,7 @@ export default function SystemSettingsPage() {
       valToSave = clampModalValue(valToSave)
     }
     if (!valToSave) {
-      toast.warning(isEn ? 'Please enter a parameter value.' : 'Vui lòng nhập giá trị tham số.')
+      toast.warning(t('ops:settings_i18n.warn_enter_param_value'))
       return
     }
     const targetKey = editingParam.key
@@ -1011,16 +972,12 @@ export default function SystemSettingsPage() {
     try {
       if (aiTarget) {
         if (aiTarget.field === 'active_model') {
-          toast.warning(
-            isEn
-              ? 'Active model weights are read-only in /api/v1/config.'
-              : 'Model đang nạp chỉ đọc tại /api/v1/config.'
-          )
+          toast.warning(t('ops:settings_i18n.warn_active_model_readonly'))
           return
         }
         const parsed = parseTypedAiValue(valToSave, editingParam.dataType)
         if (!parsed.ok) {
-          toast.warning(isEn ? parsed.errorEn : parsed.errorVi)
+          toast.warning(parsed.error)
           return
         }
         const updatedGroup = await AiopsService.updateConfigGroup(aiTarget.group, {
@@ -1043,7 +1000,7 @@ export default function SystemSettingsPage() {
           )
         )
 
-        toast.success(isEn ? `Parameter ${targetKey} updated.` : `Đã cập nhật tham số ${targetKey}.`)
+        toast.success(t('ops:settings_i18n.toast_param_updated', { key: targetKey }))
         setIsParamModalOpen(false)
         setEditingParam(null)
 
@@ -1060,7 +1017,7 @@ export default function SystemSettingsPage() {
       const res: any = await systemService.upsertParameter(targetKey, {
         value: valToSave,
         description: trimmedDesc,
-        changeReason: editReason.trim() || (isEn ? 'Update system parameter' : 'Cập nhật tham số hệ thống'),
+        changeReason: editReason.trim() || t('ops:settings_i18n.default_param_change_reason'),
       })
       const updatedParam: Partial<SystemParameterItem> | undefined = res?.key ? res : res?.data
 
@@ -1081,7 +1038,7 @@ export default function SystemSettingsPage() {
         )
       )
 
-      toast.success(isEn ? `Parameter ${targetKey} updated.` : `Đã cập nhật tham số ${targetKey}.`)
+      toast.success(t('ops:settings_i18n.toast_param_updated', { key: targetKey }))
       setIsParamModalOpen(false)
       setEditingParam(null)
 
@@ -1108,7 +1065,7 @@ export default function SystemSettingsPage() {
         : typeof detail === 'string'
           ? detail
           : undefined
-      toast.error(detailMsg || err?.message || (isEn ? 'Could not save parameter.' : 'Không thể lưu tham số.'))
+      toast.error(detailMsg || err?.message || t('ops:settings_i18n.err_save_param'))
     } finally {
       setIsSavingParam(false)
     }
@@ -1134,14 +1091,14 @@ export default function SystemSettingsPage() {
         return prev.map((item) => (item.key === flag.key ? { ...item, ...updated } : item))
       })
       const meta = DEMO_SWITCH_LABELS[flag.key]
-      const label = meta ? (isEn ? meta.titleEn : meta.titleVi) : flag.key
+      const label = meta ? t(meta.titleKey) : flag.key
       toast.success(
-        isEn
-          ? `${label} turned ${nextState ? 'on' : 'off'}`
-          : `Đã ${nextState ? 'bật' : 'tắt'} ${label}`
+        nextState
+          ? t('ops:settings_i18n.toast_switch_enabled', { label })
+          : t('ops:settings_i18n.toast_switch_disabled', { label })
       )
     } catch (err: any) {
-      toast.error(err?.message || (isEn ? 'Could not update setting' : 'Không thể cập nhật tùy chọn'))
+      toast.error(err?.message || t('ops:settings_i18n.err_update_switch'))
     } finally {
       setTogglingSwitchKey(null)
     }
@@ -1155,9 +1112,9 @@ export default function SystemSettingsPage() {
         reason: switchReason.trim() || undefined,
       })
       setSystemSwitches(updatedList)
-      toast.success(isEn ? 'All demo mode switches enabled' : 'Đã bật toàn bộ chế độ Demo')
+      toast.success(t('ops:settings_i18n.toast_demo_enabled'))
     } catch (err: any) {
-      toast.error(err?.message || (isEn ? 'Failed to enable demo mode' : 'Không thể bật chế độ Demo'))
+      toast.error(err?.message || t('ops:settings_i18n.err_enable_demo'))
     } finally {
       setIsBulkTogglingDemo(false)
     }
@@ -1170,9 +1127,9 @@ export default function SystemSettingsPage() {
         reason: switchReason.trim() || undefined,
       })
       setSystemSwitches(updatedList)
-      toast.success(isEn ? 'System restored to standard mode' : 'Đã khôi phục chế độ chuẩn hệ thống')
+      toast.success(t('ops:settings_i18n.toast_demo_disabled'))
     } catch (err: any) {
-      toast.error(err?.message || (isEn ? 'Failed to reset demo mode' : 'Không thể tắt chế độ Demo'))
+      toast.error(err?.message || t('ops:settings_i18n.err_disable_demo'))
     } finally {
       setIsBulkTogglingDemo(false)
     }
@@ -1183,7 +1140,7 @@ export default function SystemSettingsPage() {
   return (
     <div className="p-4 sm:p-6 lg:p-6 max-w-7xl mx-auto space-y-4 sm:space-y-5 w-full">
       <PageHeader
-        title={isEn ? 'System settings' : 'Cấu hình hệ thống'}
+        title={t('ops:settings_i18n.page_title')}
         actions={
           <button
             type="button"
@@ -1192,7 +1149,7 @@ export default function SystemSettingsPage() {
             className="inline-flex items-center gap-2 px-3.5 py-2 text-xs sm:text-sm font-semibold text-gray-700 dark:text-gray-300 bg-white dark:bg-[#071317] border border-[#E8E4E3] dark:border-white/10 hover:bg-gray-50 dark:hover:bg-white/5 rounded-xl transition-all cursor-pointer disabled:opacity-50"
           >
             <ArrowsClockwise size={16} className={isLoading ? 'animate-spin' : ''} />
-            <span>{isEn ? 'Refresh' : 'Làm mới'}</span>
+            <span>{t('ops:settings_i18n.btn_refresh')}</span>
           </button>
         }
       />
@@ -1208,7 +1165,7 @@ export default function SystemSettingsPage() {
             : 'text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-white hover:bg-white/40 dark:hover:bg-white/5 border border-transparent'
             }`}
         >
-          <span>{isEn ? 'Consensus rules' : 'Độ đồng thuận'}</span>
+          <span>{t('ops:settings_i18n.tab_consensus')}</span>
         </button>
 
         {/* Tab 2: Sign Categories (Thời hạn theo loại biển) */}
@@ -1220,7 +1177,7 @@ export default function SystemSettingsPage() {
             : 'text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-white hover:bg-white/40 dark:hover:bg-white/5 border border-transparent'
             }`}
         >
-          <span>{isEn ? 'Sign category lifetime' : 'Thời hạn theo loại biển'}</span>
+          <span>{t('ops:settings_i18n.tab_freshness')}</span>
         </button>
 
         {/* Tab 3: Road Types (Thời hạn theo loại đường) */}
@@ -1232,7 +1189,7 @@ export default function SystemSettingsPage() {
             : 'text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-white hover:bg-white/40 dark:hover:bg-white/5 border border-transparent'
             }`}
         >
-          <span>{isEn ? 'Road type lifetime' : 'Thời hạn theo loại đường'}</span>
+          <span>{t('ops:settings_i18n.tab_routes')}</span>
         </button>
 
         {/* Tab 4: System parameters */}
@@ -1244,7 +1201,7 @@ export default function SystemSettingsPage() {
             : 'text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-white hover:bg-white/40 dark:hover:bg-white/5 border border-transparent'
             }`}
         >
-          <span>{isEn ? 'System parameters' : 'Tham số hệ thống'}</span>
+          <span>{t('ops:settings_i18n.tab_parameters')}</span>
         </button>
 
         {/* Tab 4: Demo mode */}
@@ -1256,7 +1213,7 @@ export default function SystemSettingsPage() {
             : 'text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-white hover:bg-white/40 dark:hover:bg-white/5 border border-transparent'
             }`}
         >
-          <span>{isEn ? 'Demo mode' : 'Chế độ demo'}</span>
+          <span>{t('ops:settings_i18n.tab_demo_mode')}</span>
           {isAnyDemoActive && (
             <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse shrink-0" />
           )}
@@ -1302,39 +1259,37 @@ export default function SystemSettingsPage() {
           ) : !consensusLoaded && consensusError ? (
             <div className="py-14 px-6 flex flex-col items-center justify-center text-center gap-4">
               <p className="text-sm font-medium text-gray-700 dark:text-gray-300">
-                {isEn ? 'Unable to load consensus configuration' : 'Không thể tải cấu hình độ đồng thuận'}
+                {t('ops:settings_i18n.consensus_load_failed')}
               </p>
               <button
                 type="button"
                 onClick={reloadConsensus}
                 className="px-4 py-2 rounded-xl text-xs font-semibold bg-[#007b8b] hover:bg-[#00606d] text-white shadow-2xs transition-colors cursor-pointer"
               >
-                {isEn ? 'Retry' : 'Thử lại'}
+                {t('ops:settings_i18n.btn_retry')}
               </button>
             </div>
           ) : (
             <form onSubmit={handleSaveConsensus} className="space-y-6">
               <div>
                 <h2 className="text-base font-bold text-gray-900 dark:text-white">
-                  {isEn ? 'Consensus configuration' : 'Cấu hình độ đồng thuận'}
+                  {t('ops:settings_i18n.consensus_title')}
                 </h2>
                 <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
-                  {isEn
-                    ? 'Adjust vote thresholds, reviewer weights, and reliability penalties.'
-                    : 'Cấu hình ngưỡng điểm duyệt, số lượng phiếu đánh giá và cơ chế tính điểm uy tín cho reviewer.'}
+                  {t('ops:settings_i18n.consensus_desc')}
                 </p>
               </div>
 
               {/* Group 1: Approval & Vote Quorums */}
               <div className="space-y-3">
                 <h3 className="text-xs font-bold text-gray-700 dark:text-gray-300 uppercase tracking-wide">
-                  {isEn ? 'Approval and vote thresholds' : 'Ngưỡng điểm duyệt và số lượng phiếu'}
+                  {t('ops:settings_i18n.consensus_group_thresholds')}
                 </h3>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
                   <div className="p-4 bg-gray-50 dark:bg-white/5 rounded-xl space-y-2 border border-gray-200/60 dark:border-white/5">
                     <label className="block font-semibold text-gray-700 dark:text-gray-300">
-                      {isEn ? 'Approval score threshold' : 'Điểm duyệt tối thiểu'}
+                      {t('ops:settings_i18n.lbl_approval_threshold')}
                     </label>
                     <input
                       type="number"
@@ -1345,15 +1300,13 @@ export default function SystemSettingsPage() {
                       className="w-full px-3.5 py-2 text-sm font-mono font-bold bg-white dark:bg-[#061115] border border-gray-200 dark:border-white/10 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#007b8b]/30 focus:border-[#007b8b]"
                     />
                     <p className="text-[11px] text-gray-400">
-                      {isEn
-                        ? 'Weighted sum required to approve a sign.'
-                        : 'Tổng điểm trọng số cần đạt để tự động duyệt biển báo lên bản đồ.'}
+                      {t('ops:settings_i18n.desc_approval_threshold')}
                     </p>
                   </div>
 
                   <div className="p-4 bg-gray-50 dark:bg-white/5 rounded-xl space-y-2 border border-gray-200/60 dark:border-white/5">
                     <label className="block font-semibold text-gray-700 dark:text-gray-300">
-                      {isEn ? 'Rejection score threshold' : 'Điểm từ chối tối đa'}
+                      {t('ops:settings_i18n.lbl_rejection_threshold')}
                     </label>
                     <input
                       type="number"
@@ -1364,15 +1317,13 @@ export default function SystemSettingsPage() {
                       className="w-full px-3.5 py-2 text-sm font-mono font-bold bg-white dark:bg-[#061115] border border-gray-200 dark:border-white/10 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#007b8b]/30 focus:border-[#007b8b]"
                     />
                     <p className="text-[11px] text-gray-400">
-                      {isEn
-                        ? 'Negative weighted sum to reject a candidate.'
-                        : 'Tổng điểm âm để tự động từ chối biển báo sai hoặc không hợp lệ.'}
+                      {t('ops:settings_i18n.desc_rejection_threshold')}
                     </p>
                   </div>
 
                   <div className="p-4 bg-gray-50 dark:bg-white/5 rounded-xl space-y-2 border border-gray-200/60 dark:border-white/5">
                     <label className="block font-semibold text-gray-700 dark:text-gray-300">
-                      {isEn ? 'Minimum votes required' : 'Số phiếu tối thiểu'}
+                      {t('ops:settings_i18n.lbl_min_votes')}
                     </label>
                     <input
                       type="number"
@@ -1383,15 +1334,13 @@ export default function SystemSettingsPage() {
                       className="w-full px-3.5 py-2 text-sm font-mono font-bold bg-white dark:bg-[#061115] border border-gray-200 dark:border-white/10 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#007b8b]/30 focus:border-[#007b8b]"
                     />
                     <p className="text-[11px] text-gray-400">
-                      {isEn
-                        ? 'Minimum reviews before consensus runs.'
-                        : 'Số lượt đánh giá tối thiểu trước khi hệ thống bắt đầu chốt kết quả.'}
+                      {t('ops:settings_i18n.desc_min_votes')}
                     </p>
                   </div>
 
                   <div className="p-4 bg-gray-50 dark:bg-white/5 rounded-xl space-y-2 border border-gray-200/60 dark:border-white/5">
                     <label className="block font-semibold text-gray-700 dark:text-gray-300">
-                      {isEn ? 'Maximum votes limit' : 'Số phiếu tối đa'}
+                      {t('ops:settings_i18n.lbl_max_votes')}
                     </label>
                     <input
                       type="number"
@@ -1402,9 +1351,7 @@ export default function SystemSettingsPage() {
                       className="w-full px-3.5 py-2 text-sm font-mono font-bold bg-white dark:bg-[#061115] border border-gray-200 dark:border-white/10 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#007b8b]/30 focus:border-[#007b8b]"
                     />
                     <p className="text-[11px] text-gray-400">
-                      {isEn
-                        ? 'Escalate to admin when reached without decision.'
-                        : 'Tự động chuyển lên admin xử lý nếu đạt giới hạn phiếu này mà chưa có kết luận.'}
+                      {t('ops:settings_i18n.desc_max_votes')}
                     </p>
                   </div>
                 </div>
@@ -1413,13 +1360,13 @@ export default function SystemSettingsPage() {
               {/* Group 2: Reviewer Weights & Discipline */}
               <div className="pt-4 border-t border-gray-200 dark:border-white/10 space-y-3">
                 <h3 className="text-xs font-bold text-gray-700 dark:text-gray-300 uppercase tracking-wide">
-                  {isEn ? 'Reviewer weights and reliability' : 'Trọng số và độ uy tín reviewer'}
+                  {t('ops:settings_i18n.consensus_group_weights')}
                 </h3>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 text-xs">
                   <div className="p-3.5 bg-gray-50 dark:bg-white/5 rounded-xl space-y-1.5 border border-gray-200/60 dark:border-white/5">
                     <label className="block font-semibold text-gray-700 dark:text-gray-300">
-                      {isEn ? 'Correct vote reward weight' : 'Điểm thưởng khi đánh giá đúng'}
+                      {t('ops:settings_i18n.lbl_weight_correct')}
                     </label>
                     <input
                       type="number"
@@ -1433,7 +1380,7 @@ export default function SystemSettingsPage() {
 
                   <div className="p-3.5 bg-gray-50 dark:bg-white/5 rounded-xl space-y-1.5 border border-gray-200/60 dark:border-white/5">
                     <label className="block font-semibold text-gray-700 dark:text-gray-300">
-                      {isEn ? 'False vote penalty' : 'Điểm trừ khi đánh giá sai'}
+                      {t('ops:settings_i18n.lbl_penalty_false')}
                     </label>
                     <input
                       type="number"
@@ -1447,7 +1394,7 @@ export default function SystemSettingsPage() {
 
                   <div className="p-3.5 bg-gray-50 dark:bg-white/5 rounded-xl space-y-1.5 border border-gray-200/60 dark:border-white/5">
                     <label className="block font-semibold text-gray-700 dark:text-gray-300">
-                      {isEn ? 'Alpha smoothing factor' : 'Hệ số làm mượt Alpha'}
+                      {t('ops:settings_i18n.lbl_alpha_smoothing')}
                     </label>
                     <input
                       type="number"
@@ -1462,7 +1409,7 @@ export default function SystemSettingsPage() {
 
                   <div className="p-3.5 bg-gray-50 dark:bg-white/5 rounded-xl space-y-1.5 border border-gray-200/60 dark:border-white/5">
                     <label className="block font-semibold text-gray-700 dark:text-gray-300">
-                      {isEn ? 'Provisional vote weight' : 'Trọng số cho reviewer mới'}
+                      {t('ops:settings_i18n.lbl_provisional_vote_weight')}
                     </label>
                     <input
                       type="number"
@@ -1477,7 +1424,7 @@ export default function SystemSettingsPage() {
 
                   <div className="p-3.5 bg-gray-50 dark:bg-white/5 rounded-xl space-y-1.5 border border-gray-200/60 dark:border-white/5">
                     <label className="block font-semibold text-gray-700 dark:text-gray-300">
-                      {isEn ? 'Min sample baseline' : 'Số lượt đánh giá thử việc'}
+                      {t('ops:settings_i18n.lbl_min_sample_baseline')}
                     </label>
                     <input
                       type="number"
@@ -1490,7 +1437,7 @@ export default function SystemSettingsPage() {
 
                   <div className="p-3.5 bg-gray-50 dark:bg-white/5 rounded-xl space-y-1.5 border border-gray-200/60 dark:border-white/5">
                     <label className="block font-semibold text-gray-700 dark:text-gray-300">
-                      {isEn ? 'Min reliability score' : 'Ngưỡng uy tín tối thiểu'}
+                      {t('ops:settings_i18n.lbl_min_reliability')}
                     </label>
                     <input
                       type="number"
@@ -1505,7 +1452,7 @@ export default function SystemSettingsPage() {
 
                   <div className="p-3.5 bg-gray-50 dark:bg-white/5 rounded-xl space-y-1.5 border border-gray-200/60 dark:border-white/5">
                     <label className="block font-semibold text-gray-700 dark:text-gray-300">
-                      {isEn ? 'Consecutive error limit' : 'Giới hạn đánh giá sai liên tiếp'}
+                      {t('ops:settings_i18n.lbl_consecutive_error_limit')}
                     </label>
                     <input
                       type="number"
@@ -1518,7 +1465,7 @@ export default function SystemSettingsPage() {
 
                   <div className="p-3.5 bg-gray-50 dark:bg-white/5 rounded-xl space-y-1.5 border border-gray-200/60 dark:border-white/5">
                     <label className="block font-semibold text-gray-700 dark:text-gray-300">
-                      {isEn ? 'Suspension days' : 'Thời gian tạm khóa tính theo ngày'}
+                      {t('ops:settings_i18n.lbl_suspension_days')}
                     </label>
                     <input
                       type="number"
@@ -1534,7 +1481,7 @@ export default function SystemSettingsPage() {
               {/* Group 3: Provisional Reviewer Autoban Governance */}
               <div className="pt-4 border-t border-gray-200 dark:border-white/10 space-y-3">
                 <h3 className="text-xs font-bold text-gray-700 dark:text-gray-300 uppercase tracking-wide">
-                  {isEn ? 'Provisional account rules' : 'Quy định tài khoản mới'}
+                  {t('ops:settings_i18n.consensus_group_provisional')}
                 </h3>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 text-xs">
@@ -1542,10 +1489,10 @@ export default function SystemSettingsPage() {
                   <div className="p-3.5 bg-gray-50 dark:bg-white/5 rounded-xl space-y-2 border border-gray-200/60 dark:border-white/5 flex flex-col justify-between">
                     <div>
                       <label className="block font-semibold text-gray-700 dark:text-gray-300">
-                        {isEn ? 'Automatic ban for new accounts' : 'Tự động cấm tài khoản mới'}
+                        {t('ops:settings_i18n.lbl_provisional_autoban')}
                       </label>
                       <p className="text-[11px] text-gray-400 mt-0.5">
-                        {isEn ? 'Automatically ban new accounts when thresholds are exceeded.' : 'Tự động cấm tài khoản mới khi vi phạm ngưỡng uy tín hoặc chuỗi sai.'}
+                        {t('ops:settings_i18n.desc_provisional_autoban')}
                       </p>
                     </div>
                     <div className="flex items-center gap-2 pt-1">
@@ -1557,7 +1504,7 @@ export default function SystemSettingsPage() {
                           : 'bg-white dark:bg-[#061115] text-gray-600 dark:text-gray-400 border border-gray-200 dark:border-white/10 hover:bg-gray-50'
                           }`}
                       >
-                        {isEn ? 'On' : 'Bật'}
+                        {t('ops:settings_i18n.btn_on')}
                       </button>
                       <button
                         type="button"
@@ -1567,7 +1514,7 @@ export default function SystemSettingsPage() {
                           : 'bg-white dark:bg-[#061115] text-gray-600 dark:text-gray-400 border border-gray-200 dark:border-white/10 hover:bg-gray-50'
                           }`}
                       >
-                        {isEn ? 'Off' : 'Tắt'}
+                        {t('ops:settings_i18n.btn_off')}
                       </button>
                     </div>
                   </div>
@@ -1575,7 +1522,7 @@ export default function SystemSettingsPage() {
                   {/* Input: Ngưỡng uy tín tối thiểu tài khoản mới */}
                   <div className="p-3.5 bg-gray-50 dark:bg-white/5 rounded-xl space-y-1.5 border border-gray-200/60 dark:border-white/5">
                     <label className="block font-semibold text-gray-700 dark:text-gray-300">
-                      {isEn ? 'Minimum reliability for new accounts' : 'Ngưỡng uy tín tối thiểu tài khoản mới'}
+                      {t('ops:settings_i18n.lbl_provisional_min_reliability')}
                     </label>
                     <div className="relative">
                       <input
@@ -1590,14 +1537,14 @@ export default function SystemSettingsPage() {
                       <span className="absolute right-3 top-2 text-xs text-gray-400 font-bold">%</span>
                     </div>
                     <p className="text-[11px] text-gray-400">
-                      {isEn ? 'Score threshold below which new accounts are banned.' : 'Tài khoản mới có điểm uy tín dưới mức này sẽ bị cấm.'}
+                      {t('ops:settings_i18n.desc_provisional_min_reliability')}
                     </p>
                   </div>
 
                   {/* Input: Giới hạn đánh giá sai liên tiếp */}
                   <div className="p-3.5 bg-gray-50 dark:bg-white/5 rounded-xl space-y-1.5 border border-gray-200/60 dark:border-white/5">
                     <label className="block font-semibold text-gray-700 dark:text-gray-300">
-                      {isEn ? 'Consecutive wrong votes limit' : 'Giới hạn đánh giá sai liên tiếp'}
+                      {t('ops:settings_i18n.lbl_provisional_consecutive_errors')}
                     </label>
                     <input
                       type="number"
@@ -1608,7 +1555,7 @@ export default function SystemSettingsPage() {
                       className="w-full px-3 py-2 text-sm font-mono font-bold bg-white dark:bg-[#061115] border border-gray-200 dark:border-white/10 rounded-lg focus:outline-none focus:border-[#007b8b]"
                     />
                     <p className="text-[11px] text-gray-400">
-                      {isEn ? 'Number of wrong votes in a row before automatic ban.' : 'Số lần đánh giá sai liên tiếp dẫn đến tự động cấm.'}
+                      {t('ops:settings_i18n.desc_provisional_consecutive_errors')}
                     </p>
                   </div>
                 </div>
@@ -1620,7 +1567,7 @@ export default function SystemSettingsPage() {
                   type="text"
                   value={consensusReason}
                   onChange={(e) => setConsensusReason(e.target.value)}
-                  placeholder={isEn ? 'Reason for update' : 'Lý do thay đổi'}
+                  placeholder={t('ops:settings_i18n.placeholder_reason_update')}
                   className="flex-1 px-3.5 py-2 bg-gray-50 dark:bg-[#061115] border border-gray-200 dark:border-white/10 rounded-xl text-xs text-gray-900 dark:text-white focus:outline-none focus:border-[#007b8b]"
                 />
                 <button
@@ -1631,7 +1578,11 @@ export default function SystemSettingsPage() {
                   {isSavingConsensus && (
                     <CircleNotch size={16} className="animate-spin" />
                   )}
-                  <span>{isSavingConsensus ? (isEn ? 'Updating...' : 'Đang cập nhật...') : isEn ? 'Update consensus rules' : 'Cập nhật cấu hình độ đồng thuận'}</span>
+                  <span>
+                    {isSavingConsensus
+                      ? t('ops:settings_i18n.btn_updating')
+                      : t('ops:settings_i18n.btn_update_consensus')}
+                  </span>
                 </button>
               </div>
             </form>
@@ -1642,12 +1593,10 @@ export default function SystemSettingsPage() {
           <div className="space-y-4">
             <div>
               <h2 className="text-base font-bold text-gray-900 dark:text-white">
-                {isEn ? 'Sign category lifetime' : 'Thời hạn theo loại biển'}
+                {t('ops:settings_i18n.freshness_title')}
               </h2>
               <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
-                {isEn
-                  ? 'Configure recapture cycle, priority, distance, and daily limit per sign category.'
-                  : 'Quy định thời gian chụp lại, mức ưu tiên, bán kính vị trí và giới hạn nộp mỗi ngày cho từng loại biển báo.'}
+                {t('ops:settings_i18n.freshness_desc')}
               </p>
             </div>
 
@@ -1656,19 +1605,19 @@ export default function SystemSettingsPage() {
               <table className="w-full text-left text-xs">
                 <thead className="bg-gray-100 dark:bg-white/5 uppercase text-[10px] font-bold text-gray-500 dark:text-gray-400">
                   <tr>
-                    <th className="px-3.5 py-2.5">{isEn ? 'Sign category' : 'Loại biển báo'}</th>
-                    <th className="px-3.5 py-2.5">{isEn ? 'Recapture cycle' : 'Hạn chụp lại'}</th>
-                    <th className="px-3.5 py-2.5">{isEn ? 'Priority' : 'Mức ưu tiên'}</th>
-                    <th className="px-3.5 py-2.5">{isEn ? 'Radius' : 'Bán kính'}</th>
-                    <th className="px-3.5 py-2.5">{isEn ? 'Daily limit' : 'Giới hạn ngày'}</th>
-                    <th className="px-3.5 py-2.5 text-center">{isEn ? 'Status' : 'Trạng thái'}</th>
+                    <th className="px-3.5 py-2.5">{t('ops:settings_i18n.th_sign_category')}</th>
+                    <th className="px-3.5 py-2.5">{t('ops:settings_i18n.th_recapture_cycle')}</th>
+                    <th className="px-3.5 py-2.5">{t('ops:settings_i18n.th_priority')}</th>
+                    <th className="px-3.5 py-2.5">{t('ops:settings_i18n.th_radius')}</th>
+                    <th className="px-3.5 py-2.5">{t('ops:settings_i18n.th_daily_limit')}</th>
+                    <th className="px-3.5 py-2.5 text-center">{t('ops:settings_i18n.th_status')}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100 dark:divide-white/5">
                   {freshnessRules.length === 0 ? (
                     <tr>
                       <td colSpan={6} className="px-4 py-8 text-center text-gray-400">
-                        {isEn ? 'No sign categories found.' : 'Chưa có cấu hình loại biển báo nào.'}
+                        {t('ops:settings_i18n.empty_freshness_rules')}
                       </td>
                     </tr>
                   ) : (
@@ -1679,17 +1628,17 @@ export default function SystemSettingsPage() {
                           key={rule.id}
                           onClick={() => openEditRuleForm(rule)}
                           className="hover:bg-teal-50/50 dark:hover:bg-white/5 cursor-pointer transition-colors group"
-                          title={isEn ? 'Click to edit' : 'Bấm để chỉnh sửa'}
+                          title={t('ops:settings_i18n.click_to_edit')}
                         >
                           <td className="px-3.5 py-3 font-semibold text-gray-900 dark:text-white group-hover:text-[#007b8b] dark:group-hover:text-[#00c4de]">
-                            {getCategoryDisplayName(rule, categories, isEn)}
+                            {getCategoryDisplayName(rule, categories)}
                           </td>
                           <td className="px-3.5 py-3 font-mono font-medium">
-                            {rule.freshnessPeriodDays} {isEn ? 'days' : 'ngày'}
+                            {t('ops:settings_i18n.days_count', { count: rule.freshnessPeriodDays })}
                           </td>
                           <td className="px-3.5 py-3">
                             <span className={`px-2 py-0.5 rounded text-[11px] font-bold ${pri.className}`}>
-                              {isEn ? pri.en : pri.vi}
+                              {t(pri.labelKey)}
                             </span>
                           </td>
                           <td className="px-3.5 py-3 font-mono">{rule.maxProximityMeters}m</td>
@@ -1706,9 +1655,15 @@ export default function SystemSettingsPage() {
                                 ? 'bg-emerald-100 hover:bg-emerald-200 text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-300'
                                 : 'bg-gray-100 hover:bg-gray-200 text-gray-600 dark:bg-white/10 dark:text-gray-400'
                                 }`}
-                              title={rule.isActive ? (isEn ? 'Click to disable' : 'Bấm để tắt') : (isEn ? 'Click to enable' : 'Bấm để bật')}
+                              title={
+                                rule.isActive
+                                  ? t('ops:settings_i18n.click_to_disable')
+                                  : t('ops:settings_i18n.click_to_enable')
+                              }
                             >
-                              {rule.isActive ? (isEn ? 'Active' : 'Đang bật') : (isEn ? 'Inactive' : 'Đã tắt')}
+                              {rule.isActive
+                                ? t('ops:settings_i18n.status_active')
+                                : t('ops:settings_i18n.status_inactive')}
                             </button>
                           </td>
                         </tr>
@@ -1727,12 +1682,10 @@ export default function SystemSettingsPage() {
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h3 className="text-base font-bold text-gray-900 dark:text-white">
-                  {isEn ? 'Road type lifetime' : 'Thời hạn theo loại đường'}
+                  {t('ops:settings_i18n.routes_title')}
                 </h3>
                 <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
-                  {isEn
-                    ? 'Configure sign lifetime, recapture trigger threshold, and GPS buffer applied specifically to each road type.'
-                    : 'Quy định thời hạn hiệu lực của biển báo, số ngày kích hoạt yêu cầu chụp lại và vùng đệm áp dụng cho từng loại đường.'}
+                  {t('ops:settings_i18n.routes_desc')}
                 </p>
               </div>
             </div>
@@ -1741,25 +1694,25 @@ export default function SystemSettingsPage() {
               <table className="w-full text-left text-xs">
                 <thead className="bg-gray-100 dark:bg-white/5 uppercase text-[10px] font-bold text-gray-500 dark:text-gray-400">
                   <tr>
-                    <th className="px-4 py-3">{isEn ? 'Road' : 'Tên tuyến đường'}</th>
-                    <th className="px-4 py-3 text-center">{isEn ? 'Type code' : 'Mã loại'}</th>
-                    <th className="px-4 py-3 text-center">{isEn ? 'Lifetime' : 'Thời hạn hiệu lực'}</th>
-                    <th className="px-4 py-3 text-center">{isEn ? 'Recapture trigger' : 'Hạn chụp lại'}</th>
-                    <th className="px-4 py-3 text-center">{isEn ? 'Buffer' : 'Khoảng cách'}</th>
+                    <th className="px-4 py-3">{t('ops:settings_i18n.th_road')}</th>
+                    <th className="px-4 py-3 text-center">{t('ops:settings_i18n.th_type_code')}</th>
+                    <th className="px-4 py-3 text-center">{t('ops:settings_i18n.th_lifetime')}</th>
+                    <th className="px-4 py-3 text-center">{t('ops:settings_i18n.th_recapture_trigger')}</th>
+                    <th className="px-4 py-3 text-center">{t('ops:settings_i18n.th_buffer')}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100 dark:divide-white/5">
                   {routeMatrix.length === 0 ? (
                     <tr>
                       <td colSpan={5} className="px-4 py-8 text-center font-sans text-gray-400">
-                        {isEn ? 'No road types found.' : 'Chưa có dữ liệu loại đường từ máy chủ.'}
+                        {t('ops:settings_i18n.empty_route_matrix')}
                       </td>
                     </tr>
                   ) : (
                     routeMatrix.map((item) => (
                       <tr key={item.id} className="hover:bg-gray-50 dark:hover:bg-white/5">
                         <td className="px-4 py-3 font-sans font-bold text-gray-900 dark:text-white">
-                          {getRouteDisplayName(item, isEn)}
+                          {getRouteDisplayName(item)}
                         </td>
                         <td className="px-4 py-3 text-center">
                           <input
@@ -1823,7 +1776,7 @@ export default function SystemSettingsPage() {
                   type="text"
                   value={routeReason}
                   onChange={(e) => setRouteReason(e.target.value)}
-                  placeholder={isEn ? 'Reason for update' : 'Lý do thay đổi'}
+                  placeholder={t('ops:settings_i18n.placeholder_reason_update')}
                   className="flex-1 px-3.5 py-2 bg-gray-50 dark:bg-[#061115] border border-gray-200 dark:border-white/10 rounded-xl text-xs text-gray-900 dark:text-white focus:outline-none focus:border-[#007b8b]"
                 />
                 <button
@@ -1834,7 +1787,11 @@ export default function SystemSettingsPage() {
                   {isSavingRoutes && (
                     <CircleNotch size={15} className="animate-spin" />
                   )}
-                  <span>{isSavingRoutes ? (isEn ? 'Saving...' : 'Đang lưu...') : isEn ? 'Save road types' : 'Lưu cấu hình loại đường'}</span>
+                  <span>
+                    {isSavingRoutes
+                      ? t('ops:settings_i18n.btn_saving')
+                      : t('ops:settings_i18n.btn_save_routes')}
+                  </span>
                 </button>
               </div>
             )}
@@ -1847,12 +1804,10 @@ export default function SystemSettingsPage() {
             <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
               <div>
                 <h2 className="text-base font-bold text-gray-900 dark:text-white">
-                  {isEn ? 'System parameters' : 'Tham số hệ thống'}
+                  {t('ops:settings_i18n.params_title')}
                 </h2>
                 <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
-                  {isEn
-                    ? 'Global configuration parameters grouped by domain'
-                    : 'Danh sách tham số vận hành phân nhóm theo domain'}
+                  {t('ops:settings_i18n.params_desc')}
                 </p>
               </div>
 
@@ -1862,14 +1817,14 @@ export default function SystemSettingsPage() {
                   onClick={expandAllKeys}
                   className="px-2.5 py-1.5 text-xs font-semibold rounded-lg border border-gray-200 dark:border-white/10 text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-white/5 transition-colors cursor-pointer shrink-0"
                 >
-                  {isEn ? 'Expand all' : 'Mở rộng tất cả'}
+                  {t('ops:settings_i18n.btn_expand_all')}
                 </button>
                 <button
                   type="button"
                   onClick={collapseAllKeys}
                   className="px-2.5 py-1.5 text-xs font-semibold rounded-lg border border-gray-200 dark:border-white/10 text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-white/5 transition-colors cursor-pointer shrink-0"
                 >
-                  {isEn ? 'Collapse all' : 'Thu gọn tất cả'}
+                  {t('ops:settings_i18n.btn_collapse_all')}
                 </button>
 
                 {!confirmResetAiOpen ? (
@@ -1879,12 +1834,12 @@ export default function SystemSettingsPage() {
                     disabled={isResettingAiConfig}
                     className="px-2.5 py-1.5 text-xs font-semibold rounded-lg border border-rose-200 dark:border-rose-500/30 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/20 transition-colors cursor-pointer shrink-0 disabled:opacity-50"
                   >
-                    {isEn ? 'Reset AI params' : 'Khôi phục tham số AI'}
+                    {t('ops:settings_i18n.btn_reset_ai_params')}
                   </button>
                 ) : (
                   <div className="inline-flex items-center gap-1.5 bg-rose-50 dark:bg-rose-950/30 border border-rose-300 dark:border-rose-500/40 px-2 py-1 rounded-lg text-xs font-mono shrink-0">
                     <span className="text-rose-700 dark:text-rose-300 font-bold">
-                      {isEn ? 'Reset AI?' : 'Xác nhận?'}
+                      {t('ops:settings_i18n.confirm_reset_ai_label')}
                     </span>
                     <button
                       type="button"
@@ -1892,7 +1847,7 @@ export default function SystemSettingsPage() {
                       disabled={isResettingAiConfig}
                       className="px-2 py-0.5 bg-rose-600 text-white rounded font-bold cursor-pointer disabled:opacity-50"
                     >
-                      {isResettingAiConfig ? '...' : isEn ? 'Yes' : 'Đồng ý'}
+                      {isResettingAiConfig ? '...' : t('ops:settings_i18n.btn_yes')}
                     </button>
                     <button
                       type="button"
@@ -1900,7 +1855,7 @@ export default function SystemSettingsPage() {
                       disabled={isResettingAiConfig}
                       className="px-1.5 py-0.5 text-gray-600 dark:text-gray-400 hover:underline cursor-pointer"
                     >
-                      {isEn ? 'Cancel' : 'Hủy'}
+                      {t('ops:settings_i18n.btn_cancel')}
                     </button>
                   </div>
                 )}
@@ -1909,7 +1864,7 @@ export default function SystemSettingsPage() {
                 <div className="relative flex items-center min-w-[220px] sm:w-64">
                   <input
                     type="text"
-                    placeholder={isEn ? 'Search parameters...' : 'Tìm kiếm tham số...'}
+                    placeholder={t('ops:settings_i18n.search_params_placeholder')}
                     value={paramSearch}
                     onChange={(e) => setParamSearch(e.target.value)}
                     className="w-full pl-3 pr-7 py-1.5 bg-white dark:bg-[#061115] border border-gray-200 dark:border-white/10 rounded-lg text-xs focus:outline-none focus:border-[#007b8b] transition-colors"
@@ -1919,7 +1874,7 @@ export default function SystemSettingsPage() {
                       type="button"
                       onClick={() => setParamSearch('')}
                       className="absolute right-2 text-gray-400 hover:text-gray-700 dark:hover:text-white cursor-pointer"
-                      aria-label={isEn ? 'Clear' : 'Xóa'}
+                      aria-label={t('ops:settings_i18n.aria_clear')}
                     >
                       <X size={12} />
                     </button>
@@ -1932,7 +1887,7 @@ export default function SystemSettingsPage() {
             <div className="bg-white dark:bg-[#061115] rounded-xl border border-gray-200 dark:border-white/10 p-4 font-sans select-none">
               {domainGroups.length === 0 ? (
                 <div className="py-12 text-center text-xs text-gray-400">
-                  {isEn ? 'No parameters found.' : 'Không tìm thấy tham số nào.'}
+                  {t('ops:settings_i18n.empty_params')}
                 </div>
               ) : (
                 <div className="relative pl-1">
@@ -1975,7 +1930,7 @@ export default function SystemSettingsPage() {
                                 toggleKey(group.domainKey)
                               }}
                               className="w-4 h-4 shrink-0 flex items-center justify-center border border-gray-400 dark:border-white/30 rounded-xs bg-white dark:bg-[#061115] text-gray-700 dark:text-gray-200 font-mono text-[10px] font-bold select-none cursor-pointer hover:border-gray-600 transition-colors"
-                              aria-label={isExpanded ? 'Thu gọn' : 'Mở rộng'}
+                              aria-label={isExpanded ? t('ops:settings_i18n.aria_collapse') : t('ops:settings_i18n.aria_expand')}
                             >
                               {isExpanded ? '−' : '+'}
                             </button>
@@ -1983,7 +1938,7 @@ export default function SystemSettingsPage() {
                               {group.domainName}
                             </span>
                             <span className="text-[11px] text-gray-400 dark:text-gray-500 font-normal">
-                              {group.items.length} {isEn ? 'parameters' : 'tham số'}
+                              {t('ops:settings_i18n.parameters_count', { count: group.items.length })}
                             </span>
                           </div>
                         </div>
@@ -2000,7 +1955,6 @@ export default function SystemSettingsPage() {
                                 expandedKeys={expandedKeys}
                                 onToggle={toggleKey}
                                 onSelectParam={handleOpenUpdateModal}
-                                isEn={isEn}
                               />
                             ))}
                           </div>
@@ -2020,12 +1974,10 @@ export default function SystemSettingsPage() {
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
                 <h2 className="text-base font-bold text-gray-900 dark:text-white">
-                  {isEn ? 'Demo mode control panel' : 'Bảng điều khiển chế độ demo'}
+                  {t('ops:settings_i18n.demo_title')}
                 </h2>
                 <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
-                  {isEn
-                    ? 'Turn on presentation shortcuts quickly or restore standard production rules.'
-                    : 'Kích hoạt nhanh các tùy chọn rút gọn khi demo thuyết trình hoặc khôi phục quy tắc vận hành chuẩn.'}
+                  {t('ops:settings_i18n.demo_desc')}
                 </p>
               </div>
 
@@ -2041,12 +1993,8 @@ export default function SystemSettingsPage() {
                 />
                 <span>
                   {isAnyDemoActive
-                    ? isEn
-                      ? 'Demo mode active'
-                      : 'Đang bật chế độ demo'
-                    : isEn
-                      ? 'Standard production mode'
-                      : 'Đang chạy chế độ tiêu chuẩn'}
+                    ? t('ops:settings_i18n.demo_badge_active')
+                    : t('ops:settings_i18n.demo_badge_standard')}
                 </span>
               </span>
             </div>
@@ -2056,7 +2004,7 @@ export default function SystemSettingsPage() {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="space-y-1.5">
                   <label className="block font-semibold text-gray-700 dark:text-gray-300">
-                    {isEn ? 'Default demo surveyor email' : 'Email nhận việc chụp lại khi demo'}
+                    {t('ops:settings_i18n.lbl_demo_target_email')}
                   </label>
                   <input
                     type="email"
@@ -2069,13 +2017,13 @@ export default function SystemSettingsPage() {
 
                 <div className="space-y-1.5">
                   <label className="block font-semibold text-gray-700 dark:text-gray-300">
-                    {isEn ? 'Change reason' : 'Lý do thay đổi'}
+                    {t('ops:settings_i18n.lbl_change_reason')}
                   </label>
                   <input
                     type="text"
                     value={switchReason}
                     onChange={(e) => setSwitchReason(e.target.value)}
-                    placeholder={isEn ? 'Reason for update' : 'Lý do thay đổi'}
+                    placeholder={t('ops:settings_i18n.placeholder_reason_update')}
                     className="w-full px-3 py-2 bg-white dark:bg-[#061115] border border-gray-200 dark:border-white/10 rounded-lg text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#007b8b]/30 focus:border-[#007b8b]"
                   />
                 </div>
@@ -2089,7 +2037,7 @@ export default function SystemSettingsPage() {
                   className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold transition-colors duration-150 cursor-pointer disabled:opacity-50"
                 >
                   {isBulkTogglingDemo && <CircleNotch size={14} className="animate-spin" />}
-                  <span>{isEn ? 'Enable all demo switches' : 'Bật toàn bộ tính năng demo'}</span>
+                  <span>{t('ops:settings_i18n.btn_enable_all_demo')}</span>
                 </button>
 
                 <button
@@ -2099,7 +2047,7 @@ export default function SystemSettingsPage() {
                   className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#007b8b] hover:bg-[#00606d] text-white text-xs font-bold transition-colors duration-150 cursor-pointer disabled:opacity-50"
                 >
                   {isBulkTogglingDemo && <CircleNotch size={14} className="animate-spin" />}
-                  <span>{isEn ? 'Restore standard mode' : 'Khôi phục chế độ tiêu chuẩn'}</span>
+                  <span>{t('ops:settings_i18n.btn_restore_standard')}</span>
                 </button>
               </div>
             </div>
@@ -2107,24 +2055,24 @@ export default function SystemSettingsPage() {
             {/* Granular Switches List */}
             <div className="space-y-3">
               <h3 className="text-xs font-bold text-gray-700 dark:text-gray-300 uppercase tracking-wide">
-                {isEn ? 'Individual demo features' : 'Tùy chọn chi tiết từng tính năng demo'}
+                {t('ops:settings_i18n.demo_switches_heading')}
               </h3>
 
               {isLoading && systemSwitches.length === 0 ? (
                 <div className="py-10 flex items-center justify-center gap-2 text-xs text-gray-400">
                   <CircleNotch size={16} className="animate-spin text-[#007b8b]" />
-                  <span>{isEn ? 'Loading switches...' : 'Đang tải danh sách tính năng...'}</span>
+                  <span>{t('ops:settings_i18n.loading_switches')}</span>
                 </div>
               ) : systemSwitches.length === 0 ? (
                 <div className="p-4 rounded-xl border border-dashed border-gray-200 dark:border-white/10 text-center text-xs text-gray-500 dark:text-gray-400">
-                  {isEn ? 'No system switches found from server.' : 'Chưa có tính năng nào từ máy chủ.'}
+                  {t('ops:settings_i18n.empty_switches')}
                 </div>
               ) : (
                 <div className="space-y-2.5">
                   {systemSwitches.map((flag) => {
                     const meta = DEMO_SWITCH_LABELS[flag.key]
-                    const title = meta ? (isEn ? meta.titleEn : meta.titleVi) : flag.name || flag.key
-                    const desc = meta ? (isEn ? meta.descEn : meta.descVi) : flag.description || ''
+                    const title = meta ? t(meta.titleKey) : flag.name || flag.key
+                    const desc = meta ? t(meta.descKey) : flag.description || ''
                     const isRowLoading = togglingSwitchKey === flag.key || isBulkTogglingDemo
 
                     return (
@@ -2175,9 +2123,9 @@ export default function SystemSettingsPage() {
 
       {activeTab === 'demo_mode' && (
         <div className="space-y-6">
-          <HardDeleteSignTypeSection isEn={isEn} />
-          <HardDeleteModelVersionSection isEn={isEn} />
-          <DemoSignsMapSection isEn={isEn} />
+          <HardDeleteSignTypeSection />
+          <HardDeleteModelVersionSection />
+          <DemoSignsMapSection />
         </div>
       )}
 
@@ -2197,13 +2145,13 @@ export default function SystemSettingsPage() {
               {/* Header: Chỉ có nút đóng ở trên */}
               <div className="flex items-center justify-between pb-3 border-b border-gray-200 dark:border-white/10">
                 <h3 className="text-sm font-bold text-gray-900 dark:text-white">
-                  {isEn ? 'Update parameter' : 'Cập nhật tham số'}
+                  {t('ops:settings_i18n.modal_update_param_title')}
                 </h3>
                 <button
                   type="button"
                   onClick={handleCloseModal}
                   className="p-1.5 rounded-lg text-gray-400 hover:text-gray-700 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-white/5 transition-colors cursor-pointer"
-                  aria-label={isEn ? 'Close' : 'Đóng'}
+                  aria-label={t('ops:settings_i18n.btn_close')}
                 >
                   <X size={16} />
                 </button>
@@ -2215,7 +2163,7 @@ export default function SystemSettingsPage() {
                 <div className="p-3 rounded-xl bg-gray-50 dark:bg-white/5 border border-gray-100 dark:border-white/5 space-y-2.5">
                   <div>
                     <span className="block text-[11px] text-gray-500 dark:text-gray-400 font-medium mb-0.5">
-                      {isEn ? 'Parameter key' : 'Mã tham số'}
+                      {t('ops:settings_i18n.lbl_param_key')}
                     </span>
                     <span className="font-mono text-xs font-semibold text-[#007b8b] dark:text-[#00c4de] break-all select-all">
                       {editingParam.key}
@@ -2224,7 +2172,7 @@ export default function SystemSettingsPage() {
                   <div className="pt-2 border-t border-gray-200/60 dark:border-white/10 grid grid-cols-2 gap-2.5">
                     <div>
                       <span className="block text-[11px] text-gray-500 dark:text-gray-400 font-medium">
-                        Domain
+                        {t('ops:settings_i18n.lbl_domain')}
                       </span>
                       <span className="font-semibold text-gray-800 dark:text-gray-200 text-xs">
                         {formatDomainName(editingParam.domain || (editingParam.key.includes('.') ? editingParam.key.split('.')[0] : ''))}
@@ -2232,16 +2180,16 @@ export default function SystemSettingsPage() {
                     </div>
                     <div>
                       <span className="block text-[11px] text-gray-500 dark:text-gray-400 font-medium">
-                        {isEn ? 'Data type' : 'Kiểu dữ liệu'}
+                        {t('ops:settings_i18n.lbl_data_type')}
                       </span>
                       <span className="font-semibold text-gray-800 dark:text-gray-200 text-xs">
-                        {getDataTypeName(editingParam.dataType, isEn)}
+                        {getDataTypeName(editingParam.dataType)}
                       </span>
                     </div>
                     {!hasModalSlider && !hasModalDropdown && editingParam.range && (
                       <div className="col-span-2">
                         <span className="block text-[11px] text-gray-500 dark:text-gray-400 font-medium">
-                          {isEn ? 'Allowed range' : 'Phạm vi hợp lệ'}
+                          {t('ops:settings_i18n.lbl_allowed_range')}
                         </span>
                         <span className="font-mono text-[11px] text-[#007b8b] dark:text-[#00c4de] font-semibold">
                           {editingParam.range}
@@ -2254,7 +2202,7 @@ export default function SystemSettingsPage() {
                 {/* Nhập giá trị */}
                 <div>
                   <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
-                    {isEn ? 'Value' : 'Giá trị'}
+                    {t('ops:settings_i18n.lbl_value')}
                   </label>
                   {isModalBoolean ? (
                     <div className="flex items-center gap-2">
@@ -2353,7 +2301,7 @@ export default function SystemSettingsPage() {
                 {/* Nhập mô tả */}
                 <div>
                   <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
-                    {isEn ? 'Description' : 'Mô tả tham số'}
+                    {t('ops:settings_i18n.lbl_description')}
                   </label>
                   <input
                     type="text"
@@ -2366,11 +2314,11 @@ export default function SystemSettingsPage() {
                 {/* Nhập lý do thay đổi */}
                 <div>
                   <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
-                    {isEn ? 'Reason for change' : 'Lý do thay đổi'}
+                    {t('ops:settings_i18n.lbl_change_reason')}
                   </label>
                   <input
                     type="text"
-                    placeholder={isEn ? 'Operational justification' : 'Nhập lý do điều chỉnh tham số'}
+                    placeholder={t('ops:settings_i18n.placeholder_operational_justification')}
                     value={editReason}
                     onChange={(e) => setEditReason(e.target.value)}
                     className="w-full px-3 py-2 bg-white dark:bg-[#061115] border border-gray-200 dark:border-white/10 rounded-lg text-xs focus:outline-none focus:border-[#007b8b]"
@@ -2385,7 +2333,7 @@ export default function SystemSettingsPage() {
                     disabled={!hasParamChanges || isSavingParam}
                     className="px-4 py-2 rounded-lg text-xs font-semibold border border-gray-200 dark:border-white/10 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-white/5 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
                   >
-                    {isEn ? 'Reset' : 'Đặt lại'}
+                    {t('ops:settings_i18n.btn_reset')}
                   </button>
                   <button
                     type="submit"
@@ -2395,8 +2343,8 @@ export default function SystemSettingsPage() {
                     {isSavingParam && <CircleNotch size={13} className="animate-spin" />}
                     <span>
                       {isSavingParam
-                        ? (isEn ? 'Updating...' : 'Đang cập nhật...')
-                        : (isEn ? 'Update' : 'Cập nhật')}
+                        ? t('ops:settings_i18n.btn_updating')
+                        : t('ops:settings_i18n.btn_update')}
                     </span>
                   </button>
                 </div>
@@ -2427,12 +2375,10 @@ export default function SystemSettingsPage() {
               <div className="flex items-center justify-between pb-3 border-b border-gray-200 dark:border-white/10">
                 <div>
                   <h3 className="text-base font-bold text-gray-900 dark:text-white">
-                    {isEn ? 'Update sign category lifetime' : 'Cập nhật thời hạn loại biển'}
+                    {t('ops:settings_i18n.modal_update_rule_title')}
                   </h3>
                   <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
-                    {isEn
-                      ? 'Adjust recapture threshold and operational constraints.'
-                      : 'Điều chỉnh thời hạn chụp lại và các thông số vận hành cho loại biển này.'}
+                    {t('ops:settings_i18n.modal_update_rule_desc')}
                   </p>
                 </div>
                 <button
@@ -2442,6 +2388,7 @@ export default function SystemSettingsPage() {
                     setEditingRule(null)
                     setEditingRuleId(null)
                   }}
+                  aria-label={t('ops:settings_i18n.btn_close')}
                   className="p-1 rounded-lg text-gray-400 hover:text-gray-700 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-white/5 transition-colors cursor-pointer"
                 >
                   <X size={18} />
@@ -2454,10 +2401,10 @@ export default function SystemSettingsPage() {
                   <div className="p-3 bg-gray-50 dark:bg-white/5 rounded-xl border border-gray-200/70 dark:border-white/10 flex items-center justify-between gap-3">
                     <div>
                       <span className="text-[10px] uppercase font-bold text-gray-400 tracking-wider block">
-                        {isEn ? 'Sign category' : 'Loại biển báo'}
+                        {t('ops:settings_i18n.th_sign_category')}
                       </span>
                       <span className="text-sm font-bold text-gray-900 dark:text-white mt-0.5 block">
-                        {getCategoryDisplayName(editingRule, categories, isEn)}
+                        {getCategoryDisplayName(editingRule, categories)}
                       </span>
                     </div>
                     <span
@@ -2466,7 +2413,9 @@ export default function SystemSettingsPage() {
                         : 'bg-gray-100 text-gray-600 dark:bg-white/10 dark:text-gray-400'
                         }`}
                     >
-                      {editingRule.isActive ? (isEn ? 'Active' : 'Đang bật') : (isEn ? 'Inactive' : 'Đã tắt')}
+                      {editingRule.isActive
+                        ? t('ops:settings_i18n.status_active')
+                        : t('ops:settings_i18n.status_inactive')}
                     </span>
                   </div>
                 )}
@@ -2475,7 +2424,7 @@ export default function SystemSettingsPage() {
                   {/* Hạn chụp lại với inline suffix ngày */}
                   <div className="space-y-1">
                     <label className="block font-semibold text-gray-700 dark:text-gray-300">
-                      {isEn ? 'Recapture cycle' : 'Hạn chụp lại'}
+                      {t('ops:settings_i18n.th_recapture_cycle')}
                     </label>
                     <div className="relative">
                       <input
@@ -2487,7 +2436,7 @@ export default function SystemSettingsPage() {
                         className="w-full pl-3 pr-14 py-2 bg-white dark:bg-[#061115] border border-gray-200 dark:border-white/10 rounded-lg font-mono font-bold focus:outline-none focus:border-[#007b8b]"
                       />
                       <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-gray-400 pointer-events-none select-none">
-                        {isEn ? 'days' : 'ngày'}
+                        {t('ops:settings_i18n.unit_days')}
                       </span>
                     </div>
                   </div>
@@ -2495,15 +2444,15 @@ export default function SystemSettingsPage() {
                   {/* Mức ưu tiên */}
                   <div className="space-y-1">
                     <label className="block font-semibold text-gray-700 dark:text-gray-300">
-                      {isEn ? 'Priority' : 'Mức ưu tiên'}
+                      {t('ops:settings_i18n.th_priority')}
                     </label>
                     <CustomSelect
                       value={rulePriority}
                       onChange={(val) => setRulePriority(val as FreshnessRulePriority)}
                       options={[
-                        { value: 'LOW', label: isEn ? 'Low' : 'Thấp' },
-                        { value: 'MEDIUM', label: isEn ? 'Medium' : 'Trung bình' },
-                        { value: 'HIGH', label: isEn ? 'High' : 'Cao' },
+                        { value: 'LOW', label: t('ops:settings_i18n.priority_low') },
+                        { value: 'MEDIUM', label: t('ops:settings_i18n.priority_medium') },
+                        { value: 'HIGH', label: t('ops:settings_i18n.priority_high') },
                       ]}
                       size="sm"
                       portal={true}
@@ -2515,7 +2464,7 @@ export default function SystemSettingsPage() {
                   {/* Bán kính với inline suffix m */}
                   <div className="space-y-1">
                     <label className="block font-semibold text-gray-700 dark:text-gray-300">
-                      {isEn ? 'Radius' : 'Bán kính'}
+                      {t('ops:settings_i18n.th_radius')}
                     </label>
                     <div className="relative">
                       <input
@@ -2536,7 +2485,7 @@ export default function SystemSettingsPage() {
                   {/* Giới hạn mỗi ngày với inline suffix ảnh/ngày */}
                   <div className="space-y-1">
                     <label className="block font-semibold text-gray-700 dark:text-gray-300">
-                      {isEn ? 'Daily limit' : 'Giới hạn mỗi ngày'}
+                      {t('ops:settings_i18n.lbl_daily_limit')}
                     </label>
                     <div className="relative">
                       <input
@@ -2549,7 +2498,7 @@ export default function SystemSettingsPage() {
                         className="w-full pl-3 pr-18 py-2 bg-white dark:bg-[#061115] border border-gray-200 dark:border-white/10 rounded-lg font-mono font-bold focus:outline-none focus:border-[#007b8b]"
                       />
                       <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-gray-400 pointer-events-none select-none">
-                        {isEn ? 'photos' : 'ảnh/ngày'}
+                        {t('ops:settings_i18n.unit_photos_per_day')}
                       </span>
                     </div>
                   </div>
@@ -2557,13 +2506,13 @@ export default function SystemSettingsPage() {
                   {/* Lý do thay đổi */}
                   <div className="space-y-1 sm:col-span-2">
                     <label className="block font-semibold text-gray-700 dark:text-gray-300">
-                      {isEn ? 'Reason' : 'Lý do thay đổi'}
+                      {t('ops:settings_i18n.lbl_change_reason')}
                     </label>
                     <input
                       type="text"
                       value={ruleReason}
                       onChange={(e) => setRuleReason(e.target.value)}
-                      placeholder={isEn ? 'Reason for update' : 'Ghi chú lý do cập nhật (tùy chọn)'}
+                      placeholder={t('ops:settings_i18n.placeholder_rule_reason')}
                       className="w-full px-3 py-2 bg-white dark:bg-[#061115] border border-gray-200 dark:border-white/10 rounded-lg focus:outline-none focus:border-[#007b8b]"
                     />
                   </div>
@@ -2580,7 +2529,7 @@ export default function SystemSettingsPage() {
                     }}
                     className="px-4 py-2 rounded-lg text-xs font-semibold border border-gray-200 dark:border-white/10 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-white/5 transition-colors cursor-pointer"
                   >
-                    {isEn ? 'Cancel' : 'Hủy'}
+                    {t('ops:settings_i18n.btn_cancel')}
                   </button>
                   <button
                     type="submit"
@@ -2590,8 +2539,8 @@ export default function SystemSettingsPage() {
                     {isSavingRule && <CircleNotch size={13} className="animate-spin" />}
                     <span>
                       {isSavingRule
-                        ? (isEn ? 'Saving...' : 'Đang lưu...')
-                        : (isEn ? 'Save changes' : 'Lưu thay đổi')}
+                        ? t('ops:settings_i18n.btn_saving')
+                        : t('ops:settings_i18n.btn_save_changes')}
                     </span>
                   </button>
                 </div>

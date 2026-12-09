@@ -71,16 +71,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             }
 
             const primaryRole = normalizeBackendRole(profile.roles)
+            const normalizedRoles = Array.isArray(profile.roles) && profile.roles.length > 0
+              ? profile.roles
+              : [primaryRole]
             const cachedAvatar = localStorage.getItem(AVATAR_STORAGE_KEY_PREFIX + profile.id) || sessionStorage.getItem(AVATAR_STORAGE_KEY_PREFIX + profile.id)
+            const resolvedAvatar = profile.avatarUrl || cachedAvatar || undefined
             const refreshedUser: DemoUserAccount = {
               id: profile.id,
               email: profile.email,
               name: profile.fullName || profile.email.split('@')[0],
               phone: profile.phone || undefined,
               role: primaryRole,
+              roles: normalizedRoles,
               label: primaryRole.charAt(0).toUpperCase() + primaryRole.slice(1),
               icon: primaryRole === 'surveyor' ? '📹' : primaryRole === 'reviewer' ? '⚖️' : '🚗',
-              avatar: cachedAvatar || profile.avatarUrl || undefined,
+              avatar: resolvedAvatar,
               credits: profile.walletBalance ?? 0,
               trustScore: 90,
               joinDate: new Date().toLocaleDateString('vi-VN'),
@@ -162,15 +167,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       })
 
       const primaryRole = normalizeBackendRole(res.user.roles)
+      const normalizedRoles = Array.isArray(res.user.roles) && res.user.roles.length > 0
+        ? res.user.roles
+        : [primaryRole]
       const cachedAvatar = localStorage.getItem(AVATAR_STORAGE_KEY_PREFIX + res.user.id) || sessionStorage.getItem(AVATAR_STORAGE_KEY_PREFIX + res.user.id)
       const authenticatedUser: DemoUserAccount = {
         id: res.user.id,
         role: primaryRole,
+        roles: normalizedRoles,
         label: primaryRole.charAt(0).toUpperCase() + primaryRole.slice(1),
         icon: primaryRole === 'surveyor' ? '📹' : primaryRole === 'reviewer' ? '⚖️' : '🚗',
         email: res.user.email,
         name: res.user.fullName || res.user.email.split('@')[0],
-        avatar: cachedAvatar || (res.user as any).avatarUrl || undefined,
+        avatar: (res.user as any).avatarUrl || cachedAvatar || undefined,
         credits: 0,
         trustScore: 90,
         joinDate: new Date().toLocaleDateString('vi-VN'),
@@ -189,6 +198,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const registeredUser: DemoUserAccount = {
         id: res.user.id,
         role: primaryRole,
+        roles: Array.isArray(res.user.roles) && res.user.roles.length > 0 ? res.user.roles : [primaryRole],
         label: 'Surveyor',
         icon: '📹',
         email: res.user.email,
@@ -209,14 +219,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     async (idToken: string, rememberMe: boolean = true): Promise<DemoUserAccount> => {
       const res = await authService.googleTokenLogin(idToken)
       const primaryRole = normalizeBackendRole(res.user.roles)
+      const normalizedRoles = Array.isArray(res.user.roles) && res.user.roles.length > 0
+        ? res.user.roles
+        : [primaryRole]
+      const cachedAvatar = localStorage.getItem(AVATAR_STORAGE_KEY_PREFIX + res.user.id) || sessionStorage.getItem(AVATAR_STORAGE_KEY_PREFIX + res.user.id)
       const googleUser: DemoUserAccount = {
         id: res.user.id,
         role: primaryRole,
+        roles: normalizedRoles,
         label: primaryRole.charAt(0).toUpperCase() + primaryRole.slice(1),
         icon: primaryRole === 'surveyor' ? '📹' : primaryRole === 'reviewer' ? '⚖️' : '🚗',
         email: res.user.email,
         name: res.user.fullName || res.user.email.split('@')[0],
-        avatar: (res.user as any).avatarUrl || undefined,
+        avatar: (res.user as any).avatarUrl || cachedAvatar || undefined,
         credits: 0,
         trustScore: 90,
         joinDate: new Date().toLocaleDateString('vi-VN'),

@@ -57,6 +57,18 @@ export const authService = {
   },
 
   /**
+   * Upload avatar image file for the authenticated user
+   * Corresponds to POST /api/v1/auth/me/avatar
+   */
+  uploadAvatar: (file: File): Promise<UserProfileResponse> => {
+    const formData = new FormData()
+    formData.append('file', file)
+    return http.post<UserProfileResponse>(`${API_ENDPOINTS.AUTH.ME}/avatar`, formData, {
+      timeout: 90000,
+    })
+  },
+
+  /**
    * Authenticate or auto-register using Google ID Token
    * @param token Google ID Token (JWT)
    */

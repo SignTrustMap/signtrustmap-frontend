@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { ArrowsClockwise, CircleNotch } from '@phosphor-icons/react'
@@ -19,6 +19,7 @@ import {
   type BountyTargetType,
 } from '@/api/services/bounty-board.service'
 import { BOUNTY_BOARD_RETURN_STORAGE_KEY } from './BountyQuestDetailPage'
+import { catalogService, type CatalogSignTypeItem } from '@/api/services/catalog.service'
 
 type SortKey =
   | 'newest'
@@ -28,31 +29,31 @@ type SortKey =
   | 'almost_done'
   | 'claims_desc'
 
-function getStatusDisplay(status: string, isEn: boolean) {
+function getStatusDisplay(status: string, t: (key: string) => string) {
   switch (status) {
     case 'PENDING_REVIEW':
       return {
-        label: isEn ? 'Pending Review' : 'Chờ duyệt',
+        label: t('ops:tasks_i18n.status_pending_review'),
         textClass: 'text-amber-700 dark:text-amber-400',
       }
     case 'IN_CONSENSUS':
       return {
-        label: isEn ? 'In Consensus' : 'Đang xem xét',
+        label: t('ops:tasks_i18n.status_in_consensus'),
         textClass: 'text-[#007b8b] dark:text-[#00c4de]',
       }
     case 'WAITING_FOR_GPS':
       return {
-        label: isEn ? 'Waiting for GPS' : 'Chờ GPS',
+        label: t('ops:tasks_i18n.status_waiting_for_gps'),
         textClass: 'text-violet-700 dark:text-violet-400',
       }
     case 'OPEN':
       return {
-        label: isEn ? 'Open' : 'Đang mở',
+        label: t('ops:tasks_i18n.status_open'),
         textClass: 'text-emerald-700 dark:text-emerald-400',
       }
     case 'EVALUATING':
       return {
-        label: isEn ? 'Evaluating' : 'Đang đánh giá',
+        label: t('ops:tasks_i18n.status_evaluating'),
         textClass: 'text-sky-700 dark:text-sky-400',
       }
     default:
@@ -66,8 +67,7 @@ function getStatusDisplay(status: string, isEn: boolean) {
 export default function BountyBoardPage() {
   const navigate = useNavigate()
   const location = useLocation()
-  const { i18n } = useTranslation('common')
-  const isEn = i18n.language?.startsWith('en')
+  const { t, i18n } = useTranslation('ops')
 
   const [items, setItems] = useState<AdminBountyBoardItem[]>([])
   const [summary, setSummary] = useState<AdminBountyBoardSummary>({
@@ -90,6 +90,32 @@ export default function BountyBoardPage() {
   const [debouncedSearch, setDebouncedSearch] = useState('')
   const [currentPage, setCurrentPage] = useUrlPage()
   const [pageSize, setPageSize] = usePersistedPageSize('ops:bounty-board')
+  const [catalogSigns, setCatalogSigns] = useState<CatalogSignTypeItem[]>([])
+
+  useEffect(() => {
+    let active = true
+    catalogService
+      .getAllSignTypes()
+      .then((res) => {
+        if (active && Array.isArray(res?.items)) {
+          setCatalogSigns(res.items)
+        }
+      })
+      .catch(() => {})
+    return () => {
+      active = false
+    }
+  }, [])
+
+  const catalogByCode = useMemo(() => {
+    const map = new Map<string, CatalogSignTypeItem>()
+    for (const cs of catalogSigns) {
+      if (cs.signCode) {
+        map.set(cs.signCode.toLowerCase(), cs)
+      }
+    }
+    return map
+  }, [catalogSigns])
 
   useEffect(() => {
     if (searchQuery === debouncedSearch) return
@@ -200,54 +226,54 @@ export default function BountyBoardPage() {
   const targetTypeOptions: OptionItem[] = [
     {
       value: 'all',
-      label: isEn ? 'All types' : 'Tất cả loại',
+      label: t('ops:tasks_i18n.filter_all_types'),
       count: summary.totalQuests,
     },
     {
       value: 'CANDIDATE_VALIDATION',
-      label: isEn ? 'Sign Moderation' : 'Kiểm duyệt biển báo',
+      label: t('ops:tasks_i18n.type_sign_moderation'),
       count: summary.candidateQuestsCount,
     },
     {
       value: 'REVALIDATION_TASK',
-      label: isEn ? 'Revalidation' : 'Tái thẩm định',
+      label: t('ops:tasks_i18n.type_revalidation'),
       count: summary.revalidationQuestsCount,
     },
   ]
 
   const statusOptions: OptionItem[] = [
-    { value: 'all', label: isEn ? 'All statuses' : 'Tất cả trạng thái' },
-    { value: 'PENDING_REVIEW', label: isEn ? 'Pending Review' : 'Chờ duyệt' },
-    { value: 'IN_CONSENSUS', label: isEn ? 'In Consensus' : 'Đang xem xét' },
-    { value: 'WAITING_FOR_GPS', label: isEn ? 'Waiting for GPS' : 'Chờ GPS' },
-    { value: 'OPEN', label: isEn ? 'Open' : 'Đang mở' },
-    { value: 'EVALUATING', label: isEn ? 'Evaluating' : 'Đang đánh giá' },
+    { value: 'all', label: t('ops:tasks_i18n.filter_all_statuses') },
+    { value: 'PENDING_REVIEW', label: t('ops:tasks_i18n.status_pending_review') },
+    { value: 'IN_CONSENSUS', label: t('ops:tasks_i18n.status_in_consensus') },
+    { value: 'WAITING_FOR_GPS', label: t('ops:tasks_i18n.status_waiting_for_gps') },
+    { value: 'OPEN', label: t('ops:tasks_i18n.status_open') },
+    { value: 'EVALUATING', label: t('ops:tasks_i18n.status_evaluating') },
   ]
 
   const claimsOptions: OptionItem[] = [
-    { value: 'all', label: isEn ? 'All claims' : 'Tất cả nhận việc' },
+    { value: 'all', label: t('ops:tasks_i18n.filter_all_claims') },
     {
       value: 'true',
-      label: isEn ? 'Claimed' : 'Đang có người nhận',
+      label: t('ops:tasks_i18n.filter_claimed'),
       count: summary.claimedQuestsCount,
     },
-    { value: 'false', label: isEn ? 'Unclaimed' : 'Chưa có người nhận' },
+    { value: 'false', label: t('ops:tasks_i18n.filter_unclaimed') },
   ]
 
   const promotedOptions: OptionItem[] = [
-    { value: 'all', label: isEn ? 'All priorities' : 'Tất cả ưu tiên' },
+    { value: 'all', label: t('ops:tasks_i18n.filter_all_priorities') },
     {
       value: 'true',
-      label: isEn ? 'Promoted' : 'Đang ưu tiên',
+      label: t('ops:tasks_i18n.filter_promoted'),
       count: summary.promotedCount,
     },
-    { value: 'false', label: isEn ? 'Normal' : 'Không ưu tiên' },
+    { value: 'false', label: t('ops:tasks_i18n.filter_normal') },
   ]
 
   return (
     <div className="p-6 sm:p-8 w-full max-w-[1680px] mx-auto space-y-6 animate-in fade-in duration-200">
       <PageHeader
-        title={isEn ? 'Bounty Board' : 'Bảng nhiệm vụ'}
+        title={t('ops:tasks_i18n.bounty_board_title')}
         actions={
           <button
             type="button"
@@ -256,7 +282,7 @@ export default function BountyBoardPage() {
             className="inline-flex items-center gap-2 px-3.5 py-2 text-xs sm:text-sm font-semibold text-gray-700 dark:text-gray-300 bg-white dark:bg-[#071317] border border-[#E8E4E3] dark:border-white/10 hover:bg-gray-50 dark:hover:bg-white/5 rounded-xl transition-all cursor-pointer disabled:opacity-50"
           >
             <ArrowsClockwise size={16} className={isLoading ? 'animate-spin' : ''} />
-            <span>{isEn ? 'Refresh' : 'Làm mới'}</span>
+            <span>{t('ops:tasks_i18n.refresh')}</span>
           </button>
         }
       />
@@ -265,18 +291,14 @@ export default function BountyBoardPage() {
       <DataFilterBar
         searchQuery={searchQuery}
         onSearchChange={setSearchQuery}
-        searchPlaceholder={
-          isEn
-            ? 'Search ID, sign, road...'
-            : 'Tìm mã, biển báo, vị trí...'
-        }
+        searchPlaceholder={t('ops:tasks_i18n.bounty_search_placeholder')}
         sortOptions={[
-          { id: 'newest', label: isEn ? 'Newest' : 'Mới nhất' },
-          { id: 'oldest', label: isEn ? 'Oldest' : 'Cũ nhất' },
-          { id: 'reward_desc', label: isEn ? 'Highest reward' : 'Thưởng cao nhất' },
-          { id: 'urgency_desc', label: isEn ? 'Urgency' : 'Độ khẩn cấp' },
-          { id: 'almost_done', label: isEn ? 'Almost done' : 'Gần hoàn tất' },
-          { id: 'claims_desc', label: isEn ? 'Most claimed' : 'Nhiều người nhận' },
+          { id: 'newest', label: t('ops:tasks_i18n.sort_newest') },
+          { id: 'oldest', label: t('ops:tasks_i18n.sort_oldest') },
+          { id: 'reward_desc', label: t('ops:tasks_i18n.sort_reward_desc') },
+          { id: 'urgency_desc', label: t('ops:tasks_i18n.sort_urgency') },
+          { id: 'almost_done', label: t('ops:tasks_i18n.sort_almost_done') },
+          { id: 'claims_desc', label: t('ops:tasks_i18n.sort_claims_desc') },
         ]}
         selectedSort={selectedSort}
         onSelectSort={(val) => {
@@ -333,28 +355,28 @@ export default function BountyBoardPage() {
             <thead className="bg-gray-50/80 dark:bg-white/5 text-gray-500 dark:text-gray-400 font-mono border-b border-gray-200 dark:border-white/10">
               <tr>
                 <th className="py-3 px-4 font-semibold whitespace-nowrap">
-                  {isEn ? 'ID' : 'Mã'}
+                  {t('ops:tasks_i18n.col_id')}
                 </th>
                 <th className="py-3 px-4 font-semibold min-w-[200px]">
-                  {isEn ? 'Sign' : 'Biển báo'}
+                  {t('ops:tasks_i18n.col_sign')}
                 </th>
                 <th className="py-3 px-4 font-semibold whitespace-nowrap">
-                  {isEn ? 'Type' : 'Loại'}
+                  {t('ops:tasks_i18n.col_type')}
                 </th>
                 <th className="py-3 px-4 font-semibold whitespace-nowrap">
-                  {isEn ? 'Location' : 'Vị trí'}
+                  {t('ops:tasks_i18n.col_location')}
                 </th>
                 <th className="py-3 px-4 font-semibold whitespace-nowrap">
-                  {isEn ? 'Status' : 'Trạng thái'}
+                  {t('ops:tasks_i18n.col_status')}
                 </th>
                 <th className="py-3 px-4 font-semibold text-center whitespace-nowrap">
-                  {isEn ? 'Progress' : 'Tiến độ'}
+                  {t('ops:tasks_i18n.col_progress')}
                 </th>
                 <th className="py-3 px-4 font-semibold text-right whitespace-nowrap">
-                  {isEn ? 'Reward' : 'Thưởng'}
+                  {t('ops:tasks_i18n.col_reward')}
                 </th>
                 <th className="py-3 px-4 font-semibold text-center whitespace-nowrap">
-                  {isEn ? 'Details' : 'Chi tiết'}
+                  {t('ops:tasks_i18n.col_details')}
                 </th>
               </tr>
             </thead>
@@ -372,14 +394,14 @@ export default function BountyBoardPage() {
                         size={18}
                         className="animate-spin text-[#007b8b] dark:text-[#00c4de]"
                       />
-                      <span>{isEn ? 'Loading quests...' : 'Đang tải danh sách...'}</span>
+                      <span>{t('ops:tasks_i18n.loading_quests')}</span>
                     </div>
                   </td>
                 </tr>
               ) : items.length === 0 ? (
                 <TableEmptyRow
                   colSpan={8}
-                  isEn={Boolean(isEn)}
+                  isEn={Boolean(i18n.language?.startsWith('en'))}
                   hasFilter={
                     targetTypeFilter !== 'all' ||
                     statusFilter !== 'all' ||
@@ -400,11 +422,27 @@ export default function BountyBoardPage() {
               ) : (
                 items.map((item) => {
                   const signCode = item.signType?.signCode || '—'
-                  const signName = isEn
-                    ? item.signType?.nameEn || item.signType?.nameVi || item.title
-                    : item.signType?.nameVi || item.signType?.nameEn || item.title
-                  const signEntry = signCode !== '—' ? { code: signCode, nameVi: signName } : null
-                  const statusDisplay = getStatusDisplay(item.targetStatus, Boolean(isEn))
+                  const signName = i18n.language?.startsWith('en')
+                    ? (item.signType?.nameEn || item.signType?.nameVi || item.title)
+                    : (item.signType?.nameVi || item.signType?.nameEn || item.title)
+                  const catalogMatch = signCode !== '—' ? catalogByCode.get(signCode.toLowerCase()) : undefined
+                  const signEntry =
+                    signCode !== '—'
+                      ? {
+                          code: signCode,
+                          nameVi: signName,
+                          shape: catalogMatch?.shape || undefined,
+                          color: catalogMatch?.colorScheme || undefined,
+                          imageUrl:
+                            catalogMatch?.representativeImageKey ||
+                            (catalogMatch as any)?.imageUrl ||
+                            (catalogMatch as any)?.representativeImageUrl ||
+                            (item.signType as any)?.representativeImageKey ||
+                            (item.signType as any)?.imageUrl ||
+                            undefined,
+                        }
+                      : null
+                  const statusDisplay = getStatusDisplay(item.targetStatus, t)
                   const locationText =
                     item.latitude != null && item.longitude != null
                       ? `${item.latitude.toFixed(4)}, ${item.longitude.toFixed(4)}`
@@ -453,16 +491,12 @@ export default function BountyBoardPage() {
                       <td className="py-3.5 px-4 whitespace-nowrap text-gray-700 dark:text-gray-300">
                         <span>
                           {item.targetType === 'CANDIDATE_VALIDATION'
-                            ? isEn
-                              ? 'Moderation'
-                              : 'Kiểm duyệt'
-                            : isEn
-                              ? 'Revalidation'
-                              : 'Tái thẩm định'}
+                            ? t('ops:tasks_i18n.type_moderation_short')
+                            : t('ops:tasks_i18n.type_revalidation')}
                         </span>
                         {item.isPromoted && (
                           <span className="ml-1.5 text-[11px] font-semibold text-amber-700 dark:text-amber-400">
-                            · {isEn ? 'Promoted' : 'Ưu tiên'}
+                            · {t('ops:tasks_i18n.badge_promoted')}
                           </span>
                         )}
                       </td>
@@ -498,7 +532,7 @@ export default function BountyBoardPage() {
                           onClick={() => openQuestDetail(item)}
                           className="px-3 py-1 rounded-lg text-xs font-semibold bg-gray-100 hover:bg-[#007b8b] hover:text-white dark:bg-white/10 dark:hover:bg-[#00c4de] dark:hover:text-black transition-all cursor-pointer"
                         >
-                          {isEn ? 'Details' : 'Chi tiết'}
+                          {t('ops:tasks_i18n.col_details')}
                         </button>
                       </td>
                     </tr>

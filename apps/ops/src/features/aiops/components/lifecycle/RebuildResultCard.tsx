@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { useTranslation } from 'react-i18next'
 import { ModalPortal } from '@/components/common/ModalPortal'
 import type { ClassifierRebuildResponse, MetricItem } from '@/api/services/aiops.service'
 import { DynamicMetricsRenderer } from './DynamicMetricsRenderer'
@@ -17,6 +18,7 @@ export function RebuildResultCard({
   onTestSandbox,
   onDismiss,
 }: RebuildResultCardProps) {
+  const { t } = useTranslation()
   const navigate = useNavigate()
   const [isDeploying, setIsDeploying] = useState(false)
   const [showWarningModal, setShowWarningModal] = useState(false)
@@ -82,21 +84,21 @@ export function RebuildResultCard({
         <div>
           <div className="flex items-center gap-2">
             <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-[#007b8b] dark:text-[#00c4de]">
-              Rebuild classifier thành công
+              {t('ops:aiops_life.rebuild_card_success')}
             </span>
             <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-[#007b8b]/10 text-[#007b8b] dark:text-[#00c4de] border border-[#007b8b]/20">
               {newModel.version_tag}
             </span>
           </div>
           <h4 className="text-sm font-bold font-mono text-gray-900 dark:text-white mt-1">
-            Kết quả đánh giá test set
+            {t('ops:aiops_life.eval_test_set_results_title')}
           </h4>
         </div>
 
         <div className="flex items-center gap-2 font-mono text-xs text-gray-400">
-          <span>Mã phiên bản: <strong className="text-gray-900 dark:text-white">{newModel.version_id}</strong></span>
+          <span>{t('ops:aiops_life.version_id_label')} <strong className="text-gray-900 dark:text-white">{newModel.version_id}</strong></span>
           <span>•</span>
-          <span>Số vector shot: <strong className="text-gray-900 dark:text-white">{totalSupportShots}</strong></span>
+          <span>{t('ops:aiops_life.shot_vectors_count_label')} <strong className="text-gray-900 dark:text-white">{totalSupportShots}</strong></span>
         </div>
       </div>
 
@@ -110,7 +112,7 @@ export function RebuildResultCard({
       {/* Action Buttons */}
       <div className="pt-2 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-t border-gray-100 dark:border-white/5 font-mono text-xs">
         <span className="text-gray-500 text-[11px]">
-          Phiên bản mới đang ở trạng thái chờ. Bạn có thể deploy ngay hoặc lưu trữ để kiểm tra thêm.
+          {t('ops:aiops_life.rebuild_pending_hint')}
         </span>
 
         <div className="flex flex-wrap items-center gap-2 shrink-0">
@@ -121,7 +123,7 @@ export function RebuildResultCard({
               disabled={isDeploying}
               className="px-3 py-1.5 rounded-lg border border-amber-500/40 bg-amber-500/10 hover:bg-amber-500/20 font-bold transition-colors cursor-pointer text-amber-700 dark:text-amber-300"
             >
-              Test Sandbox
+              {t('ops:aiops_life.subtab_sandbox')}
             </button>
           )}
 
@@ -131,7 +133,7 @@ export function RebuildResultCard({
             disabled={isDeploying}
             className="px-3 py-1.5 rounded-lg border border-gray-200 dark:border-white/10 hover:bg-gray-50 dark:hover:bg-white/5 font-bold transition-colors cursor-pointer text-gray-700 dark:text-gray-300"
           >
-            So sánh
+            {t('ops:aiops_life.compare')}
           </button>
 
           <button
@@ -140,7 +142,7 @@ export function RebuildResultCard({
             disabled={isDeploying}
             className="px-3 py-1.5 rounded-lg border border-gray-200 dark:border-white/10 hover:bg-gray-50 dark:hover:bg-white/5 font-bold transition-colors cursor-pointer text-gray-700 dark:text-gray-300"
           >
-            Để sau
+            {t('ops:aiops_life.later')}
           </button>
 
           <button
@@ -152,7 +154,7 @@ export function RebuildResultCard({
             {isDeploying && (
               <span className="w-3.5 h-3.5 border-2 border-white/20 border-t-white rounded-full animate-spin shrink-0" />
             )}
-            <span>{isDeploying ? 'Đang deploy...' : 'Deploy ngay'}</span>
+            <span>{isDeploying ? t('ops:aiops_life.deploying') : t('ops:aiops_life.deploy_now')}</span>
           </button>
         </div>
       </div>
@@ -172,15 +174,17 @@ export function RebuildResultCard({
             >
               <div>
                 <span className="text-xs font-bold text-rose-600 dark:text-rose-400 uppercase tracking-wider block">
-                  Cảnh báo suy giảm accuracy
+                  {t('ops:aiops_life.accuracy_degradation_warning')}
                 </span>
                 <h3 className="text-base font-bold text-gray-900 dark:text-white mt-1">
-                  Xác nhận deploy phiên bản mới
+                  {t('ops:aiops_life.confirm_deploy_new_version')}
                 </h3>
               </div>
 
               <p className="text-xs text-gray-600 dark:text-gray-300 leading-relaxed">
-                Mô hình mới có độ chính xác Top-1 thay đổi <strong className="text-rose-600 dark:text-rose-400">{comparison?.delta_accuracy}</strong> so với phiên bản active. Bạn có chắc chắn muốn deploy phiên bản này không?
+                {t('ops:aiops_life.accuracy_degradation_prefix')}{' '}
+                <strong className="text-rose-600 dark:text-rose-400">{comparison?.delta_accuracy}</strong>{' '}
+                {t('ops:aiops_life.accuracy_degradation_suffix')}
               </p>
 
               <div className="flex items-center justify-end gap-2 pt-2 border-t border-gray-100 dark:border-white/5">
@@ -189,7 +193,7 @@ export function RebuildResultCard({
                   onClick={() => setShowWarningModal(false)}
                   className="px-3.5 py-1.5 rounded-lg border border-gray-200 dark:border-white/10 text-xs font-bold text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-white/5 cursor-pointer"
                 >
-                  Hủy bỏ
+                  {t('ops:aiops_life.cancel')}
                 </button>
                 <button
                   type="button"
@@ -197,7 +201,7 @@ export function RebuildResultCard({
                   disabled={isDeploying}
                   className="px-4 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold transition-colors cursor-pointer"
                 >
-                  {isDeploying ? 'Đang deploy...' : 'Vẫn deploy'}
+                  {isDeploying ? t('ops:aiops_life.deploying') : t('ops:aiops_life.deploy_anyway')}
                 </button>
               </div>
             </div>

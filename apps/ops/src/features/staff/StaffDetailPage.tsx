@@ -110,7 +110,7 @@ export default function StaffDetailPage() {
             <span className="text-gray-400 font-mono text-xs uppercase">{t('staff_detail.lbl_assigned_area')}</span>
             <div className="flex items-center gap-1.5 font-bold text-gray-900 dark:text-white mt-1">
               <MapPin size={16} className="text-[#007b8b] dark:text-[#00c4de]" />
-              <span>Quận 1, TP. Hồ Chí Minh</span>
+              <span>{t('ops:mgmt_i18n.staff_default_area')}</span>
             </div>
           </div>
           <div>

@@ -57,7 +57,7 @@ export function HardwareMetricsTab({
                   {health.dependencies.cuda && (
                     <span
                       className="px-2 py-0.5 rounded-md text-[10px] font-mono font-medium bg-gray-100 dark:bg-white/5 text-gray-600 dark:text-gray-300 border border-gray-200/80 dark:border-white/10"
-                      title={`NVIDIA CUDA Accelerator: ${health.dependencies.cuda.device || 'Orin'}`}
+                      title={t('ops:aiops_core.cuda_title', { device: health.dependencies.cuda.device || 'Orin' })}
                     >
                       CUDA {health.dependencies.cuda.device || 'Orin'}
                     </span>
@@ -66,7 +66,7 @@ export function HardwareMetricsTab({
                   {health.dependencies.tensorrt && (
                     <span
                       className="px-2 py-0.5 rounded-md text-[10px] font-mono font-medium bg-gray-100 dark:bg-white/5 text-gray-600 dark:text-gray-300 border border-gray-200/80 dark:border-white/10"
-                      title={`NVIDIA TensorRT Engine v${health.dependencies.tensorrt.version || '10.3'}`}
+                      title={t('ops:aiops_core.tensorrt_title', { version: health.dependencies.tensorrt.version || '10.3' })}
                     >
                       TensorRT {health.dependencies.tensorrt.version ? `v${health.dependencies.tensorrt.version}` : 'v10.3'}
                     </span>
@@ -75,9 +75,14 @@ export function HardwareMetricsTab({
                   {health.dependencies.minio && (
                     <span
                       className="px-2 py-0.5 rounded-md text-[10px] font-mono font-medium bg-gray-100 dark:bg-white/5 text-gray-600 dark:text-gray-300 border border-gray-200/80 dark:border-white/10"
-                      title="MinIO Object Storage"
+                      title={t('ops:aiops_core.minio_title')}
                     >
-                      MinIO {health.dependencies.minio.status === 'healthy' ? 'Ready' : 'Not Configured'}
+                      {t('ops:aiops_core.minio_status', {
+                        status:
+                          health.dependencies.minio.status === 'healthy'
+                            ? t('ops:aiops_core.minio_ready')
+                            : t('ops:aiops_core.minio_not_configured'),
+                      })}
                     </span>
                   )}
                 </div>

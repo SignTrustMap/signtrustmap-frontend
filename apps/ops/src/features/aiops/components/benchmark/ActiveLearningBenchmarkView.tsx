@@ -22,8 +22,7 @@ function parseSeedsInput(raw: string): number[] {
 }
 
 export function ActiveLearningBenchmarkView() {
-  const { t, i18n } = useTranslation('ops')
-  const isEn = i18n.language?.startsWith('en')
+  const { t } = useTranslation('ops')
 
   const {
     initialLoading,
@@ -41,7 +40,7 @@ export function ActiveLearningBenchmarkView() {
     conflictInfo,
     triggerBenchmark,
     attachToRun,
-  } = useAlBenchmark(isEn)
+  } = useAlBenchmark()
 
   const [showParams, setShowParams] = useState(false)
   const [recomputeBaselines, setRecomputeBaselines] = useState(false)
@@ -98,16 +97,16 @@ export function ActiveLearningBenchmarkView() {
             {result?.config && (
               <>
                 <span className="px-2 py-0.5 rounded bg-gray-100 dark:bg-white/5 text-gray-700 dark:text-gray-300">
-                  Pool {result.config.candidate_pool_size}
+                  {t('ops:aiops_core.al_chip_pool', { count: result.config.candidate_pool_size })}
                 </span>
                 <span className="px-2 py-0.5 rounded bg-gray-100 dark:bg-white/5 text-gray-700 dark:text-gray-300">
-                  Test {result.config.test_sample_count}
+                  {t('ops:aiops_core.al_chip_test', { count: result.config.test_sample_count })}
                 </span>
                 <span className="px-2 py-0.5 rounded bg-gray-100 dark:bg-white/5 text-gray-700 dark:text-gray-300">
-                  {result.config.num_classes} classes
+                  {t('ops:aiops_core.al_chip_classes', { count: result.config.num_classes })}
                 </span>
                 <span className="px-2 py-0.5 rounded bg-gray-100 dark:bg-white/5 text-gray-700 dark:text-gray-300">
-                  Budget {result.config.total_budget}
+                  {t('ops:aiops_core.al_chip_budget', { count: result.config.total_budget })}
                 </span>
               </>
             )}
@@ -164,7 +163,7 @@ export function ActiveLearningBenchmarkView() {
           <div className="pt-3 border-t border-gray-100 dark:border-white/10 grid grid-cols-2 sm:grid-cols-5 gap-3 text-xs">
             <div className="space-y-1">
               <label className="block font-mono font-bold text-[11px] uppercase text-gray-600 dark:text-gray-400">
-                Rounds
+                {t('ops:aiops_core.al_param_rounds')}
               </label>
               <input
                 type="number"
@@ -178,7 +177,7 @@ export function ActiveLearningBenchmarkView() {
 
             <div className="space-y-1">
               <label className="block font-mono font-bold text-[11px] uppercase text-gray-600 dark:text-gray-400">
-                Budget / Round
+                {t('ops:aiops_core.al_param_budget_per_round')}
               </label>
               <input
                 type="number"
@@ -192,7 +191,7 @@ export function ActiveLearningBenchmarkView() {
 
             <div className="space-y-1 col-span-2 sm:col-span-1">
               <label className="block font-mono font-bold text-[11px] uppercase text-gray-600 dark:text-gray-400">
-                Seeds
+                {t('ops:aiops_core.al_param_seeds')}
               </label>
               <input
                 type="text"
@@ -204,7 +203,7 @@ export function ActiveLearningBenchmarkView() {
 
             <div className="space-y-1">
               <label className="block font-mono font-bold text-[11px] uppercase text-gray-600 dark:text-gray-400">
-                Test Ratio
+                {t('ops:aiops_core.al_param_test_ratio')}
               </label>
               <input
                 type="number"
@@ -219,7 +218,7 @@ export function ActiveLearningBenchmarkView() {
 
             <div className="space-y-1">
               <label className="block font-mono font-bold text-[11px] uppercase text-gray-600 dark:text-gray-400">
-                Split Seed
+                {t('ops:aiops_core.al_param_split_seed')}
               </label>
               <input
                 type="number"

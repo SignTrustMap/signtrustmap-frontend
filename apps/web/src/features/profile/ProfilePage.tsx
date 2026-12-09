@@ -1,20 +1,14 @@
 import { useState, useEffect, useRef, type FormEvent, type ChangeEvent } from 'react'
 import { Link } from 'react-router-dom'
 import {
-  User,
-  Envelope,
   ShieldCheck,
   Coins,
-  Key,
   CheckCircle,
-  Sparkle,
   VideoCamera,
   NavigationArrow,
   BookOpen,
   Eye,
   EyeSlash,
-  Copy,
-  Check,
   Lock,
   CircleNotch,
   WarningCircle,
@@ -26,6 +20,7 @@ import { useTheme } from '@/context/ThemeContext'
 import { useToast } from '@/context/ToastContext'
 import { useTranslation } from 'react-i18next'
 import { opsPortalUrl } from '@/config/env'
+import { authService } from '@/api/services/auth.service'
 import { Avatar, AvatarImage, AvatarFallback, getInitials, PageHeader } from '@shared/ui'
 
 /**
@@ -52,9 +47,9 @@ export default function ProfilePage() {
   const [showCurrentPw, setShowCurrentPw] = useState(false)
   const [showNewPw, setShowNewPw] = useState(false)
   const [showConfirmPw, setShowConfirmPw] = useState(false)
-  const [copiedEmail, setCopiedEmail] = useState(false)
   const fileInputRef = useRef<HTMLInputElement>(null)
   const [avatarPreview, setAvatarPreview] = useState<string | null>(null)
+  const [avatarFile, setAvatarFile] = useState<File | null>(null)
   const [isAvatarDirty, setIsAvatarDirty] = useState(false)
 
   useEffect(() => {
@@ -63,6 +58,7 @@ export default function ProfilePage() {
       setPhone(user.phone || '')
     }
     setAvatarPreview(null)
+    setAvatarFile(null)
     setIsAvatarDirty(false)
     setNameError(null)
     setPhoneError(null)
@@ -72,13 +68,16 @@ export default function ProfilePage() {
     const file = e.target.files?.[0]
     if (!file) return
 
-    if (!file.type.startsWith('image/')) {
-      toast.error(t('profile.avatar_type_error', { defaultValue: 'Vui lòng chọn file hình ảnh hợp lệ (PNG, JPG, WebP...)' }))
+    const isImage =
+      file.type.startsWith('image/') ||
+      /\.(jpe?g|png|webp|gif|heic|heif)$/i.test(file.name)
+    if (!isImage) {
+      toast.error(t('profile.avatar_type_error', { defaultValue: 'Vui lòng chọn file hình ảnh hợp lệ (PNG, JPG, WebP, GIF...)' }))
       return
     }
 
-    if (file.size > 5 * 1024 * 1024) {
-      toast.error(t('profile.avatar_size_error', { defaultValue: 'Kích thước ảnh không được vượt quá 5MB' }))
+    if (file.size > 20 * 1024 * 1024) {
+      toast.error(t('profile.avatar_size_error', { defaultValue: 'Kích thước ảnh không được vượt quá 20MB' }))
       return
     }
 
@@ -86,6 +85,7 @@ export default function ProfilePage() {
     reader.onload = () => {
       const dataUrl = reader.result as string
       setAvatarPreview(dataUrl)
+      setAvatarFile(file)
       setIsAvatarDirty(true)
     }
     reader.readAsDataURL(file)
@@ -111,13 +111,6 @@ export default function ProfilePage() {
 
   if (!user) {
     return null
-  }
-
-  const handleCopyEmail = () => {
-    navigator.clipboard.writeText(user.email)
-    setCopiedEmail(true)
-    toast.success(t('profile.copied'))
-    setTimeout(() => setCopiedEmail(false), 2000)
   }
 
   const isDirty = Boolean(
@@ -157,14 +150,30 @@ export default function ProfilePage() {
     setIsSaving(true)
     try {
       const normalizedPhone = trimmedPhone ? normalizeVietnamPhone(trimmedPhone) : undefined
+      let uploadedAvatarUrl: string | undefined
+      if (isAvatarDirty && avatarFile) {
+        try {
+          const uploadedProfile = await authService.uploadAvatar(avatarFile)
+          uploadedAvatarUrl = uploadedProfile.avatarUrl || undefined
+        } catch (uploadErr: any) {
+          const status = uploadErr?.status ?? uploadErr?.response?.status
+          // Fallback to localStorage cache if backend /auth/me/avatar is not deployed yet
+          if (status !== 404 && status !== 405 && status !== 501) {
+            throw uploadErr
+          }
+        }
+      }
       const payload: Parameters<typeof updateProfile>[0] = {
         name: cleanName,
         phone: normalizedPhone,
       }
-      if (isAvatarDirty && avatarPreview) {
+      if (uploadedAvatarUrl) {
+        payload.avatar = uploadedAvatarUrl
+      } else if (isAvatarDirty && avatarPreview) {
         payload.avatar = avatarPreview
       }
       await updateProfile(payload)
+      setAvatarFile(null)
       setIsAvatarDirty(false)
       setPhoneError(null)
       toast.success(t('profile.save_success'))
@@ -182,6 +191,7 @@ export default function ProfilePage() {
     }
     setPhoneError(null)
     setAvatarPreview(null)
+    setAvatarFile(null)
     setIsAvatarDirty(false)
     if (fileInputRef.current) fileInputRef.current.value = ''
   }
@@ -205,46 +215,32 @@ export default function ProfilePage() {
 
   const getRoleBadge = (role: string) => {
     const r = (role || '').trim().toLowerCase()
+    const bg = isDark
+      ? 'bg-cyan-900/40 text-cyan-200 border-cyan-500/50'
+      : 'bg-cyan-100 text-cyan-950 border-cyan-300'
+
     switch (r) {
       case 'admin':
-        return {
-          label: t('profile.roles.admin'),
-          bg: isDark
-            ? 'bg-purple-900/40 text-purple-200 border-purple-500/50'
-            : 'bg-purple-100 text-purple-900 border-purple-300',
-        }
+        return { label: t('profile.roles.admin'), bg }
       case 'staff':
-        return {
-          label: t('profile.roles.staff'),
-          bg: isDark
-            ? 'bg-blue-900/40 text-blue-200 border-blue-500/50'
-            : 'bg-blue-100 text-blue-900 border-blue-300',
-        }
+        return { label: t('profile.roles.staff'), bg }
       case 'reviewer':
-        return {
-          label: t('profile.roles.reviewer'),
-          bg: isDark
-            ? 'bg-emerald-900/40 text-emerald-200 border-emerald-500/50'
-            : 'bg-emerald-100 text-emerald-900 border-emerald-300',
-        }
+        return { label: t('profile.roles.reviewer'), bg }
       case 'surveyor':
-        return {
-          label: t('profile.roles.surveyor'),
-          bg: isDark
-            ? 'bg-amber-900/40 text-amber-200 border-amber-500/50'
-            : 'bg-amber-100 text-amber-950 border-amber-300',
-        }
+        return { label: t('profile.roles.surveyor'), bg }
       default:
-        return {
-          label: t('profile.roles.driver'),
-          bg: isDark
-            ? 'bg-cyan-900/40 text-cyan-200 border-cyan-500/50'
-            : 'bg-cyan-100 text-cyan-950 border-cyan-300',
-        }
+        return { label: t('profile.roles.driver'), bg }
     }
   }
 
-  const roleBadge = getRoleBadge(user.role)
+  const roleList = Array.from(
+    new Set(
+      (Array.isArray(user.roles) && user.roles.length > 0 ? user.roles : [user.role]).map((r) =>
+        String(r || '').trim().toLowerCase()
+      ).filter(Boolean)
+    )
+  )
+  const roleBadges = roleList.map((r) => ({ key: r, ...getRoleBadge(r) }))
 
   return (
     <div
@@ -255,7 +251,6 @@ export default function ProfilePage() {
       <div className="mx-auto max-w-5xl px-4 sm:px-6 lg:px-8 space-y-6">
         <PageHeader
           title={t('profile.modal_title')}
-          subtitle={t('profile.subtitle')}
           bordered
         />
 
@@ -310,35 +305,21 @@ export default function ProfilePage() {
                 onChange={handleAvatarFileChange}
               />
 
-              <div className="space-y-1 w-full">
+              <div className="space-y-1.5 w-full">
                 <h2 className="text-xl font-extrabold text-gray-900 dark:text-white break-words">
                   {user.name}
                 </h2>
-                <div className="pt-1">
-                  <span className={`inline-flex items-center py-1 px-3.5 rounded-full border text-xs font-bold ${roleBadge.bg}`}>
-                    {roleBadge.label}
-                  </span>
+                <div className="pt-1 flex flex-wrap items-center justify-center gap-1.5">
+                  {roleBadges.map((badge) => (
+                    <span
+                      key={badge.key}
+                      className={`inline-flex items-center py-1 px-3.5 rounded-full border text-xs font-bold ${badge.bg}`}
+                    >
+                      {badge.label}
+                    </span>
+                  ))}
                 </div>
               </div>
-
-              <button
-                type="button"
-                onClick={handleCopyEmail}
-                className={`w-full flex items-center justify-center gap-2 px-3 py-2 rounded-xl border text-xs font-medium transition-colors cursor-pointer ${
-                  isDark
-                    ? 'bg-white/5 hover:bg-white/10 text-gray-300 border-white/10'
-                    : 'bg-gray-50 hover:bg-gray-100 text-gray-700 border-gray-200'
-                }`}
-                title={t('profile.copy_email')}
-              >
-                <Envelope size={15} className="text-gray-500 dark:text-gray-400 shrink-0" />
-                <span className="truncate max-w-52">{user.email}</span>
-                {copiedEmail ? (
-                  <Check size={14} className="text-emerald-500 font-bold shrink-0" />
-                ) : (
-                  <Copy size={14} className="text-gray-400 shrink-0" />
-                )}
-              </button>
             </div>
 
             {((user.role !== 'staff' && user.role !== 'admin') || user.trustScore !== undefined) && (
@@ -395,7 +376,7 @@ export default function ProfilePage() {
               <button
                 type="button"
                 onClick={() => setActiveTab('info')}
-                className={`py-3 px-4 text-xs sm:text-sm font-bold flex items-center gap-2 border-b-2 transition-all cursor-pointer whitespace-nowrap ${
+                className={`py-3 px-4 text-xs sm:text-sm font-bold border-b-2 transition-all cursor-pointer whitespace-nowrap ${
                   activeTab === 'info'
                     ? isDark
                       ? 'border-[#00c4de] text-[#00c4de]'
@@ -403,14 +384,13 @@ export default function ProfilePage() {
                     : 'border-transparent text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white'
                 }`}
               >
-                <User size={16} weight={activeTab === 'info' ? 'fill' : 'regular'} />
                 <span>{t('profile.tab_general')}</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => setActiveTab('security')}
-                className={`py-3 px-4 text-xs sm:text-sm font-bold flex items-center gap-2 border-b-2 transition-all cursor-pointer whitespace-nowrap ${
+                className={`py-3 px-4 text-xs sm:text-sm font-bold border-b-2 transition-all cursor-pointer whitespace-nowrap ${
                   activeTab === 'security'
                     ? isDark
                       ? 'border-[#00c4de] text-[#00c4de]'
@@ -418,14 +398,13 @@ export default function ProfilePage() {
                     : 'border-transparent text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white'
                 }`}
               >
-                <Key size={16} weight={activeTab === 'security' ? 'fill' : 'regular'} />
                 <span>{t('profile.tab_security')}</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => setActiveTab('workspaces')}
-                className={`py-3 px-4 text-xs sm:text-sm font-bold flex items-center gap-2 border-b-2 transition-all cursor-pointer whitespace-nowrap ${
+                className={`py-3 px-4 text-xs sm:text-sm font-bold border-b-2 transition-all cursor-pointer whitespace-nowrap ${
                   activeTab === 'workspaces'
                     ? isDark
                       ? 'border-[#00c4de] text-[#00c4de]'
@@ -433,7 +412,6 @@ export default function ProfilePage() {
                     : 'border-transparent text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white'
                 }`}
               >
-                <Sparkle size={16} weight={activeTab === 'workspaces' ? 'fill' : 'regular'} />
                 <span>{t('profile.tab_workspaces')}</span>
               </button>
             </div>
@@ -533,20 +511,6 @@ export default function ProfilePage() {
                         <Lock size={14} />
                         <span>{t('profile.email_locked')}</span>
                       </div>
-                    </div>
-                  </div>
-
-                  <div>
-                    <label className="block text-sm font-bold text-gray-900 dark:text-gray-100 mb-1.5">
-                      {t('profile.badge_role')}
-                    </label>
-                    <div className="flex items-center gap-3">
-                      <span className={`py-1 px-3.5 rounded-full border text-xs font-bold ${roleBadge.bg}`}>
-                        {roleBadge.label}
-                      </span>
-                      <span className="text-xs text-gray-500 dark:text-gray-400">
-                        {t('profile.role_helper')}
-                      </span>
                     </div>
                   </div>
                 </div>

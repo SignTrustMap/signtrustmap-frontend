@@ -59,7 +59,7 @@ export function OpsMapFloatingControls({
           type="button"
           onClick={onZoomIn}
           className="w-10 h-10 flex items-center justify-center text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-white/10 transition-colors cursor-pointer active:scale-95"
-          title="Zoom In"
+          title={t('ops:map_svc.zoom_in')}
         >
           <Plus size={16} weight="bold" />
         </button>
@@ -68,7 +68,7 @@ export function OpsMapFloatingControls({
           type="button"
           onClick={onZoomOut}
           className="w-10 h-10 flex items-center justify-center text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-white/10 transition-colors cursor-pointer active:scale-95"
-          title="Zoom Out"
+          title={t('ops:map_svc.zoom_out')}
         >
           <Minus size={16} weight="bold" />
         </button>

@@ -10,8 +10,7 @@ interface CropImagePreviewModalProps {
 }
 
 export function CropImagePreviewModal({ imageUrl, onClose, isDark }: CropImagePreviewModalProps) {
-  const { t, i18n } = useTranslation('product')
-  const isEn = i18n.language?.startsWith('en')
+  const { t } = useTranslation('product')
 
   useEffect(() => {
     if (!imageUrl) return
@@ -55,7 +54,7 @@ export function CropImagePreviewModal({ imageUrl, onClose, isDark }: CropImagePr
                 ? 'text-gray-400 hover:text-white hover:bg-white/10'
                 : 'text-gray-400 hover:text-gray-700 hover:bg-gray-100'
             }`}
-            aria-label={isEn ? 'Close' : 'Đóng'}
+            aria-label={t('ops:map_svc.close')}
           >
             <X className="w-4 h-4" weight="bold" />
           </button>

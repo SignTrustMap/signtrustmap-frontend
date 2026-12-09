@@ -34,7 +34,6 @@ export default function AuditLogsPage() {
   const navigate = useNavigate()
   const location = useLocation()
   const [searchParams, setSearchParams] = useSearchParams()
-  const isEn = i18n.language?.startsWith('en')
 
   const activeTab: 'audit_logs' | 'task_history' =
     searchParams.get('tab') === 'task_history' ? 'task_history' : 'audit_logs'
@@ -128,17 +127,14 @@ export default function AuditLogsPage() {
     } catch (err: any) {
       console.error('Failed to load audit logs from API:', err)
       error(
-        err?.message ||
-          (isEn
-            ? 'Failed to fetch audit logs'
-            : 'Không thể tải danh sách nhật ký kiểm toán từ máy chủ')
+        err?.message || t('ops:audit_i18n.fetch_logs_error')
       )
       setLogs([])
       setTotalCount(0)
     } finally {
       setIsLoading(false)
     }
-  }, [currentPage, pageSize, actionFilter, resourceFilter, error, isEn])
+  }, [currentPage, pageSize, actionFilter, resourceFilter, error, t])
 
   const fetchTaskHistory = useCallback(async (force = false) => {
     const cacheKey = `audit-tasks:${taskPage}:${taskPageSize}`
@@ -167,15 +163,14 @@ export default function AuditLogsPage() {
     } catch (err: any) {
       console.error('Failed to load task history from API:', err)
       error(
-        err?.message ||
-          (isEn ? 'Failed to fetch task history' : 'Không thể tải lịch sử tác vụ từ máy chủ')
+        err?.message || t('ops:audit_i18n.fetch_task_history_error')
       )
       setTaskHistoryItems([])
       setTaskHistoryTotal(0)
     } finally {
       setIsLoadingTasks(false)
     }
-  }, [taskPage, taskPageSize, error, isEn])
+  }, [taskPage, taskPageSize, error, t])
 
   useEffect(() => {
     if (activeTab === 'audit_logs') {
@@ -217,15 +212,13 @@ export default function AuditLogsPage() {
     const resId = (log.resource_id || '').toLowerCase()
     const ip = (log.ip_address || '').toLowerCase()
     const actionConfig = getActionConfig(log.action)
-    const actionVi = actionConfig.labelVi.toLowerCase()
-    const actionEn = actionConfig.labelEn.toLowerCase()
+    const actionLabel = actionConfig.label.toLowerCase()
 
     return (
       id.includes(q) ||
       userId.includes(q) ||
       action.includes(q) ||
-      actionVi.includes(q) ||
-      actionEn.includes(q) ||
+      actionLabel.includes(q) ||
       resName.includes(q) ||
       resId.includes(q) ||
       ip.includes(q)
@@ -236,7 +229,7 @@ export default function AuditLogsPage() {
     <div className="p-6 sm:p-8 w-full max-w-[1680px] mx-auto space-y-6 animate-in fade-in duration-200">
       {/* ─── PAGE HEADER (Identical to Escalations) ────────────────────────── */}
       <PageHeader
-        title={t('audit.title', 'Audit Log')}
+        title={t('ops:audit_i18n.page_title')}
         actions={
           <div className="flex items-center gap-2">
             <button
@@ -249,7 +242,7 @@ export default function AuditLogsPage() {
                 size={16}
                 className={(activeTab === 'audit_logs' ? isLoading : isLoadingTasks) ? 'animate-spin' : ''}
               />
-              <span>{isEn ? 'Refresh' : 'Làm mới'}</span>
+              <span>{t('ops:audit_i18n.refresh')}</span>
             </button>
 
             {/* Simple 2-tab switcher */}
@@ -263,7 +256,7 @@ export default function AuditLogsPage() {
                     : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white'
                 }`}
               >
-                {isEn ? 'System logs' : 'Nhật ký hệ thống'}
+                {t('ops:audit_i18n.tab_system_logs')}
               </button>
               <button
                 type="button"
@@ -274,7 +267,7 @@ export default function AuditLogsPage() {
                     : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white'
                 }`}
               >
-                {isEn ? 'Task history' : 'Lịch sử tác vụ'}
+                {t('ops:audit_i18n.tab_task_history')}
               </button>
             </div>
           </div>
@@ -287,11 +280,7 @@ export default function AuditLogsPage() {
       <DataFilterBar
         searchQuery={searchTerm}
         onSearchChange={setSearchTerm}
-        searchPlaceholder={
-          isEn
-            ? 'Search by log ID, user, action, resource...'
-            : 'Tìm theo mã log, người dùng, hành động, đối tượng...'
-        }
+        searchPlaceholder={t('ops:audit_i18n.search_logs_placeholder')}
       >
         {/* Action Filter */}
         <CustomSelect
@@ -302,39 +291,39 @@ export default function AuditLogsPage() {
           }}
           size="sm"
           options={[
-            { value: 'all', label: isEn ? 'All actions' : 'Tất cả hành động' },
-            { value: 'ASSIGN_ROLE', label: isEn ? 'Change user role' : 'Thay đổi vai trò' },
+            { value: 'all', label: t('ops:audit_i18n.filter_all_actions') },
+            { value: 'ASSIGN_ROLE', label: t('ops:audit_i18n.action_change_user_role') },
             {
               value: 'UPDATE_USER_STATUS',
-              label: isEn ? 'User status change' : 'Cập nhật trạng thái người dùng',
+              label: t('ops:audit_i18n.filter_user_status_change'),
             },
             {
               value: 'UPDATE_SYSTEM_FLAG',
-              label: isEn ? 'Update system switch' : 'Thay đổi công tắc hệ thống',
+              label: t('ops:audit_i18n.action_update_system_switch'),
             },
             {
               value: 'UPDATE_CONSENSUS_CONFIG',
-              label: isEn ? 'Consensus config' : 'Cấu hình đồng thuận',
+              label: t('ops:audit_i18n.action_consensus_config'),
             },
             {
               value: 'UPDATE_ROUTE_MATRIX',
-              label: isEn ? 'Route matrix' : 'Ma trận tuyến đường',
+              label: t('ops:audit_i18n.action_route_matrix'),
             },
             {
               value: 'TRIGGER_MODEL_RETRAINING',
-              label: isEn ? 'Retrain AI model' : 'Huấn luyện mô hình AI',
+              label: t('ops:audit_i18n.filter_retrain_ai_model'),
             },
             {
               value: 'PROMOTE_MODEL_VERSION',
-              label: isEn ? 'Promote AI model' : 'Phát hành mô hình AI',
+              label: t('ops:audit_i18n.filter_promote_ai_model'),
             },
             {
               value: 'ROLLBACK_MODEL_VERSION',
-              label: isEn ? 'Rollback AI model' : 'Thu hồi mô hình AI',
+              label: t('ops:audit_i18n.filter_rollback_ai_model'),
             },
             {
               value: 'UPDATE_ACTIVE_LEARNING_CONFIG',
-              label: isEn ? 'Active learning config' : 'Cấu hình học chủ động',
+              label: t('ops:audit_i18n.action_active_learning_config'),
             },
           ]}
           className="w-full sm:w-60"
@@ -351,17 +340,17 @@ export default function AuditLogsPage() {
           options={[
             {
               value: 'all',
-              label: isEn ? 'All resources' : 'Tất cả đối tượng',
+              label: t('ops:audit_i18n.filter_all_resources'),
             },
-            { value: 'user_roles', label: isEn ? 'User roles' : 'Vai trò người dùng' },
-            { value: 'users', label: isEn ? 'Users' : 'Người dùng' },
-            { value: 'consensus_configs', label: isEn ? 'Consensus' : 'Cấu hình đồng thuận' },
-            { value: 'freshness_rules', label: isEn ? 'Freshness rules' : 'Quy tắc độ tươi' },
-            { value: 'route_classifications', label: isEn ? 'Routes' : 'Tuyến đường' },
-            { value: 'model_training_jobs', label: isEn ? 'AI Training' : 'Tác vụ huấn luyện' },
-            { value: 'ai_model_versions', label: isEn ? 'AI Models' : 'Mô hình AI' },
-            { value: 'system_parameters', label: isEn ? 'System params' : 'Tham số hệ thống' },
-            { value: 'system_feature_flags', label: isEn ? 'System switches' : 'Công tắc hệ thống' },
+            { value: 'user_roles', label: t('ops:audit_i18n.filter_res_user_roles') },
+            { value: 'users', label: t('ops:audit_i18n.filter_res_users') },
+            { value: 'consensus_configs', label: t('ops:audit_i18n.filter_res_consensus') },
+            { value: 'freshness_rules', label: t('ops:audit_i18n.filter_res_freshness_rules') },
+            { value: 'route_classifications', label: t('ops:audit_i18n.filter_res_routes') },
+            { value: 'model_training_jobs', label: t('ops:audit_i18n.filter_res_ai_training') },
+            { value: 'ai_model_versions', label: t('ops:audit_i18n.filter_res_ai_models') },
+            { value: 'system_parameters', label: t('ops:audit_i18n.filter_res_system_params') },
+            { value: 'system_feature_flags', label: t('ops:audit_i18n.filter_res_system_switches') },
           ]}
           className="w-full sm:w-48"
         />
@@ -373,12 +362,12 @@ export default function AuditLogsPage() {
           <table className="w-full text-left text-xs">
             <thead className="bg-gray-50/80 dark:bg-white/5 text-gray-500 dark:text-gray-400 font-mono border-b border-gray-200 dark:border-white/10">
               <tr>
-                <th className="py-3 px-4 font-semibold">{isEn ? 'Log ID' : 'Mã log'}</th>
-                <th className="py-3 px-4 font-semibold">{isEn ? 'Timestamp' : 'Thời gian'}</th>
-                <th className="py-3 px-4 font-semibold">{isEn ? 'Actor' : 'Người thực hiện'}</th>
-                <th className="py-3 px-4 font-semibold">{isEn ? 'Action' : 'Hành động'}</th>
-                <th className="py-3 px-4 font-semibold">{isEn ? 'Target resource' : 'Đối tượng'}</th>
-                <th className="py-3 px-4 font-semibold text-center">{isEn ? 'Details' : 'Chi tiết'}</th>
+                <th className="py-3 px-4 font-semibold">{t('ops:audit_i18n.col_log_id')}</th>
+                <th className="py-3 px-4 font-semibold">{t('ops:audit_i18n.col_timestamp')}</th>
+                <th className="py-3 px-4 font-semibold">{t('ops:audit_i18n.col_actor')}</th>
+                <th className="py-3 px-4 font-semibold">{t('ops:audit_i18n.col_action')}</th>
+                <th className="py-3 px-4 font-semibold">{t('ops:audit_i18n.col_target_resource')}</th>
+                <th className="py-3 px-4 font-semibold text-center">{t('ops:audit_i18n.col_details')}</th>
               </tr>
             </thead>
             <tbody
@@ -395,9 +384,7 @@ export default function AuditLogsPage() {
                         className="animate-spin text-[#007b8b] dark:text-[#00c4de]"
                       />
                       <span>
-                        {isEn
-                          ? 'Loading audit logs from server...'
-                          : 'Đang tải danh sách nhật ký hoạt động từ máy chủ...'}
+                        {t('ops:audit_i18n.loading_audit_logs')}
                       </span>
                     </div>
                   </td>
@@ -405,7 +392,7 @@ export default function AuditLogsPage() {
               ) : filteredLogs.length === 0 ? (
                 <TableEmptyRow
                   colSpan={6}
-                  isEn={Boolean(isEn)}
+                  isEn={Boolean(i18n.language?.startsWith('en'))}
                   hasFilter={
                     actionFilter !== 'all' ||
                     resourceFilter !== 'all' ||
@@ -422,8 +409,8 @@ export default function AuditLogsPage() {
                 filteredLogs.map((item) => {
                   const actionConfig = getActionConfig(item.action)
                   const resText = item.resource_id
-                    ? `${item.resource_name || 'resource'} #${item.resource_id.slice(0, 8)}`
-                    : item.resource_name || 'system'
+                    ? `${item.resource_name || t('ops:audit_i18n.resource_fallback')} #${item.resource_id.slice(0, 8)}`
+                    : item.resource_name || t('ops:audit_i18n.system_fallback')
 
                   return (
                     <tr
@@ -450,18 +437,18 @@ export default function AuditLogsPage() {
                         {item.user_id ? (
                           <UserIdentityButton
                             userId={item.user_id}
-                            isEn={isEn}
+                            isEn={Boolean(i18n.language?.startsWith('en'))}
                             onOpenProfile={handleOpenUserProfile}
                           />
                         ) : (
-                          <span>{isEn ? 'System Daemon' : 'Hệ thống tự động'}</span>
+                          <span>{t('ops:audit_i18n.system_daemon')}</span>
                         )}
                       </td>
 
                       {/* 4. Action */}
                       <td className="py-3.5 px-4">
                         <span className={`font-medium ${actionConfig.textColor}`}>
-                          {isEn ? actionConfig.labelEn : actionConfig.labelVi}
+                          {actionConfig.label}
                         </span>
                       </td>
 
@@ -482,7 +469,7 @@ export default function AuditLogsPage() {
                           }}
                           className="px-3 py-1 rounded-lg text-xs font-semibold bg-gray-100 hover:bg-[#007b8b] hover:text-white dark:bg-white/10 dark:hover:bg-[#00c4de] dark:hover:text-black transition-all cursor-pointer"
                         >
-                          {isEn ? 'Details' : 'Chi tiết'}
+                          {t('ops:audit_i18n.col_details')}
                         </button>
                       </td>
                     </tr>
@@ -508,7 +495,7 @@ export default function AuditLogsPage() {
               setPageSize(newSize)
               setCurrentPage(1)
             }}
-            pageSizeOptions={[10, 20, 50]}
+            pageSizeOptions={STANDARD_PAGE_SIZE_OPTIONS}
           />
         </div>
       </div>
@@ -519,25 +506,21 @@ export default function AuditLogsPage() {
           <DataFilterBar
             searchQuery={taskSearch}
             onSearchChange={setTaskSearch}
-            searchPlaceholder={
-              isEn
-                ? 'Search by task ID, surveyor, reviewer, note...'
-                : 'Tìm theo mã tác vụ, người chụp, người duyệt, lý do...'
-            }
+            searchPlaceholder={t('ops:audit_i18n.search_tasks_placeholder')}
           >
             <CustomSelect
               value={taskTypeFilter}
               onChange={(val) => setTaskTypeFilter(val)}
               size="sm"
               options={[
-                { value: 'all', label: isEn ? 'All activities' : 'Tất cả hoạt động' },
+                { value: 'all', label: t('ops:audit_i18n.filter_all_activities') },
                 {
                   value: 'CANDIDATE_RECAPTURE',
-                  label: isEn ? 'Recapture request' : 'Yêu cầu chụp lại ảnh',
+                  label: t('ops:audit_i18n.filter_recapture_request'),
                 },
                 {
                   value: 'REVALIDATION_EVIDENCE',
-                  label: isEn ? 'Periodic photo check' : 'Ảnh kiểm tra định kỳ',
+                  label: t('ops:audit_i18n.filter_periodic_photo_check'),
                 },
               ]}
               className="w-full sm:w-56"
@@ -550,14 +533,14 @@ export default function AuditLogsPage() {
               <table className="w-full text-left text-xs">
                 <thead className="bg-gray-50/80 dark:bg-white/5 text-gray-500 dark:text-gray-400 font-mono border-b border-gray-200 dark:border-white/10">
                   <tr>
-                    <th className="py-3 px-4 font-semibold">{isEn ? 'Activity' : 'Loại hoạt động'}</th>
-                    <th className="py-3 px-4 font-semibold">{isEn ? 'Task ID' : 'Mã tác vụ'}</th>
-                    <th className="py-3 px-4 font-semibold">{isEn ? 'Surveyor' : 'Người khảo sát'}</th>
-                    <th className="py-3 px-4 font-semibold">{isEn ? 'Reviewer' : 'Người đánh giá'}</th>
-                    <th className="py-3 px-4 font-semibold">{isEn ? 'Details' : 'Lý do hoặc ghi chú'}</th>
-                    <th className="py-3 px-4 font-semibold">{isEn ? 'Status' : 'Trạng thái'}</th>
-                    <th className="py-3 px-4 font-semibold">{isEn ? 'Time' : 'Thời gian'}</th>
-                    <th className="py-3 px-4 font-semibold text-center">{isEn ? 'Action' : 'Thao tác'}</th>
+                    <th className="py-3 px-4 font-semibold">{t('ops:audit_i18n.col_activity')}</th>
+                    <th className="py-3 px-4 font-semibold">{t('ops:audit_i18n.col_task_id')}</th>
+                    <th className="py-3 px-4 font-semibold">{t('ops:audit_i18n.col_surveyor')}</th>
+                    <th className="py-3 px-4 font-semibold">{t('ops:audit_i18n.col_reviewer')}</th>
+                    <th className="py-3 px-4 font-semibold">{t('ops:audit_i18n.col_task_details')}</th>
+                    <th className="py-3 px-4 font-semibold">{t('ops:audit_i18n.field_status')}</th>
+                    <th className="py-3 px-4 font-semibold">{t('ops:audit_i18n.col_timestamp')}</th>
+                    <th className="py-3 px-4 font-semibold text-center">{t('ops:audit_i18n.col_task_action')}</th>
                   </tr>
                 </thead>
                 <tbody
@@ -570,14 +553,14 @@ export default function AuditLogsPage() {
                       <td colSpan={8} className="py-12 text-center text-gray-400">
                         <div className="inline-flex items-center gap-2">
                           <CircleNotch size={16} className="animate-spin text-[#007b8b]" />
-                          <span>{isEn ? 'Loading task history...' : 'Đang tải lịch sử tác vụ...'}</span>
+                          <span>{t('ops:audit_i18n.loading_task_history')}</span>
                         </div>
                       </td>
                     </tr>
                   ) : filteredTaskItems.length === 0 ? (
                     <TableEmptyRow
                       colSpan={8}
-                      isEn={Boolean(isEn)}
+                      isEn={Boolean(i18n.language?.startsWith('en'))}
                       hasFilter={taskTypeFilter !== 'all' || Boolean(taskSearch.trim())}
                       onReset={() => {
                         setTaskSearch('')
@@ -589,10 +572,10 @@ export default function AuditLogsPage() {
                     filteredTaskItems.map((item) => {
                       const isRecapture = item.activityType === 'CANDIDATE_RECAPTURE'
                       const surveyorDisplay =
-                        item.surveyor?.fullName || item.surveyorName || (isEn ? 'Unassigned' : 'Chưa có')
+                        item.surveyor?.fullName || item.surveyorName || t('ops:audit_i18n.unassigned')
                       const surveyorSub = item.surveyor?.email || ''
                       const reviewerDisplay =
-                        item.reviewer?.fullName || item.reviewerName || (isEn ? 'None' : 'Chưa có')
+                        item.reviewer?.fullName || item.reviewerName || t('ops:audit_i18n.none')
                       const reviewerSub = item.reviewer?.email || ''
 
                       return (
@@ -614,12 +597,8 @@ export default function AuditLogsPage() {
                               }
                             >
                               {isRecapture
-                                ? isEn
-                                  ? 'Recapture request'
-                                  : 'Yêu cầu chụp lại'
-                                : isEn
-                                  ? 'Periodic photo'
-                                  : 'Ảnh kiểm tra định kỳ'}
+                                ? t('ops:audit_i18n.activity_recapture_request')
+                                : t('ops:audit_i18n.activity_periodic_photo')}
                             </span>
                           </td>
 
@@ -658,12 +637,8 @@ export default function AuditLogsPage() {
                               }`}
                             >
                               {item.isCompleted
-                                ? isEn
-                                  ? 'Completed'
-                                  : 'Đã hoàn tất'
-                                : isEn
-                                  ? 'Pending'
-                                  : 'Đang chờ'}
+                                ? t('ops:audit_i18n.status_completed')
+                                : t('ops:audit_i18n.status_pending')}
                             </span>
                           </td>
 
@@ -682,7 +657,7 @@ export default function AuditLogsPage() {
                               }}
                               className="px-3 py-1 rounded-lg text-xs font-semibold bg-gray-100 hover:bg-[#007b8b] hover:text-white dark:bg-white/10 dark:hover:bg-[#00c4de] dark:hover:text-black transition-all cursor-pointer"
                             >
-                              {isEn ? 'Details' : 'Chi tiết'}
+                              {t('ops:audit_i18n.col_details')}
                             </button>
                           </td>
                         </tr>
@@ -717,7 +692,7 @@ export default function AuditLogsPage() {
       <UserProfileDetailModal
         userId={inspectingUser?.id || null}
         initialSummary={inspectingUser?.summary}
-        isEn={isEn}
+        isEn={Boolean(i18n.language?.startsWith('en'))}
         onClose={() => setInspectingUser(null)}
       />
     </div>

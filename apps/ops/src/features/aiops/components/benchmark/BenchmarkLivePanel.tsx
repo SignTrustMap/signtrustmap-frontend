@@ -123,19 +123,19 @@ export function BenchmarkLivePanel({
             {currentStep.strategy}
           </span>
           <span className="text-gray-500 dark:text-gray-400">
-            Seed {currentStep.seed}
+            {t('ops:aiops_core.al_live_seed', { seed: currentStep.seed })}
           </span>
           <span className="text-gray-500 dark:text-gray-400">
             R{currentStep.round}
           </span>
           <span className="text-gray-700 dark:text-gray-300">
-            Top-1 {Number(currentStep.top1_acc).toFixed(2)}%
+            {t('ops:aiops_core.al_live_top1', { value: Number(currentStep.top1_acc).toFixed(2) })}
           </span>
           <span className="text-gray-700 dark:text-gray-300">
-            Top-5 {Number(currentStep.top5_acc).toFixed(2)}%
+            {t('ops:aiops_core.al_live_top5', { value: Number(currentStep.top5_acc).toFixed(2) })}
           </span>
           <span className="text-gray-700 dark:text-gray-300">
-            F1 {Number(currentStep.macro_f1).toFixed(4)}
+            {t('ops:aiops_core.al_live_f1', { value: Number(currentStep.macro_f1).toFixed(4) })}
           </span>
           <span className="text-gray-500 dark:text-gray-400">
             {Number(currentStep.sel_latency_ms).toFixed(1)} ms

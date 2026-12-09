@@ -140,7 +140,7 @@ export function MissingSignsGridView({
       </div>
 
       {/* Footer pagination */}
-      <div className="px-4 py-3 bg-white dark:bg-[#0A171C] border border-[#E8E4E3] dark:border-white/10 rounded-2xl shadow-xs">
+      <div className="px-6 py-4 bg-white dark:bg-[#0A171C] border border-[#E8E4E3] dark:border-white/10 rounded-2xl shadow-xs">
         <Pagination
           currentPage={currentPage}
           totalItems={totalItems}

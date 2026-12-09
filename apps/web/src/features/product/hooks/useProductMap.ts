@@ -7,6 +7,23 @@ import { signsService } from '@/api/services/signs.service'
 import { navigationService } from '@/api/services/navigation.service'
 import { catalogService } from '@/api/services/catalog.service'
 import {
+  categoryToFilterCode,
+  encodeRoutePolyline,
+  filterCodeToCategory,
+  savedRoutesService,
+  type SavedRouteItem,
+  type SignFilterCategory,
+} from '@/api/services/saved-routes.service'
+
+const ALL_FILTER_CATEGORIES: SignFilterCategory[] = [
+  'PROHIBITORY',
+  'WARNING',
+  'MANDATORY',
+  'INFORMATION',
+  'TEMPORARY',
+]
+import { useToast } from '@/context/ToastContext'
+import {
   getCatalogSignImageUrl,
   hasCatalogSignImagesLoaded,
   registerCatalogSignImages,
@@ -25,6 +42,7 @@ setupLeafletDefaultIcons()
 interface UseProductMapProps {
   isDark: boolean
   t: TFunction<'product'>
+  isAuthenticated?: boolean
   initialSigns?: RouteSign[]
   scrollWheelZoom?: boolean
 }
@@ -37,9 +55,11 @@ interface UseProductMapProps {
 export function useProductMap({
   isDark,
   t,
+  isAuthenticated = false,
   initialSigns,
   scrollWheelZoom = true,
 }: UseProductMapProps) {
+  const toast = useToast()
   const mapContainerRef = useRef<HTMLDivElement>(null)
   const mapInstanceRef = useRef<L.Map | null>(null)
   const markersLayerRef = useRef<L.LayerGroup | null>(null)
@@ -68,8 +88,35 @@ export function useProductMap({
   const [isLoadingRoute, setIsLoadingRoute] = useState(false)
   const [activeRoute, setActiveRoute] = useState<NavigationRoute | null>(null)
   const [routeSigns, setRouteSigns] = useState<RouteSign[]>([])
+  const [hiddenRouteCategories, setHiddenRouteCategories] = useState<string[]>([])
   const [vehicleMode, setVehicleMode] = useState<VehicleModeId>('DRIVING')
   const [previewCropUrl, setPreviewCropUrl] = useState<string | null>(null)
+
+  // Saved routes state
+  const [savedRoutes, setSavedRoutes] = useState<SavedRouteItem[]>([])
+  const [activeSavedRouteId, setActiveSavedRouteId] = useState<string | null>(null)
+  const [isSavingRoute, setIsSavingRoute] = useState(false)
+  const [activeOrigin, setActiveOrigin] = useState<{
+    coord: [longitude: number, latitude: number]
+    name: string
+  } | null>(null)
+
+  const fetchSavedRoutes = useCallback(async () => {
+    if (!isAuthenticated) {
+      setSavedRoutes([])
+      return
+    }
+    try {
+      const list = await savedRoutesService.getSavedRoutes()
+      setSavedRoutes(list)
+    } catch (err) {
+      console.warn('[SavedRoutes] Could not load saved routes:', err)
+    }
+  }, [isAuthenticated])
+
+  useEffect(() => {
+    fetchSavedRoutes()
+  }, [fetchSavedRoutes])
 
   const activeRouteRef = useRef<NavigationRoute | null>(null)
   useEffect(() => {
@@ -338,7 +385,9 @@ export function useProductMap({
   }, [])
 
   // ─── Render Traffic Sign Markers on Map (With Smart Reconciliation) ────────
-  const visibleSigns = activeRoute ? routeSigns : mapSigns
+  const visibleSigns = activeRoute
+    ? routeSigns.filter((s) => !s.category || !hiddenRouteCategories.includes(s.category))
+    : mapSigns
   const prevIsDarkRef = useRef(isDark)
   const prevActiveRouteRef = useRef(activeRoute)
 
@@ -498,7 +547,9 @@ export function useProductMap({
     async (
       place: ApiPlace,
       mode: VehicleModeId = vehicleMode,
-      animateCameraTransition = true
+      animateCameraTransition = true,
+      customOrigin?: { coord: [longitude: number, latitude: number]; name?: string },
+      initialHiddenCategories: string[] = []
     ) => {
       setSelectedDestination(place)
       if (place.latitude == null || place.longitude == null) return
@@ -506,10 +557,13 @@ export function useProductMap({
       try {
         setIsLoadingGis(true)
         setIsLoadingRoute(true)
+        setHiddenRouteCategories(initialHiddenCategories)
 
-        // Use live user location if available, otherwise prompt GPS or fallback to center
+        // Use custom origin (for saved routes) or live user location / fallback center
         let userOrigin: [number, number]
-        if (userCoordinate) {
+        if (customOrigin) {
+          userOrigin = customOrigin.coord
+        } else if (userCoordinate) {
           userOrigin = [userCoordinate[1], userCoordinate[0]] // [lon, lat]
         } else {
           userOrigin = await new Promise((resolve) => {
@@ -524,6 +578,11 @@ export function useProductMap({
             }
           })
         }
+
+        setActiveOrigin({
+          coord: userOrigin,
+          name: customOrigin?.name || t('map_page.route_panel.current_location_name'),
+        })
 
         const destCoord: [number, number] = [place.longitude, place.latitude]
 
@@ -575,7 +634,7 @@ export function useProductMap({
 
         // Fetch signs along route (safely catch if backend endpoint is unavailable)
         try {
-          const signs = await navigationService.getSignsAlongRoute(route.geometry)
+          const signs = await navigationService.getSignsAlongRoute(route.geometry, mode)
           setRouteSigns(signs)
         } catch (signErr) {
           console.warn('[Navigation] Signs along route note:', signErr)
@@ -588,10 +647,11 @@ export function useProductMap({
         setIsLoadingRoute(false)
       }
     },
-    [vehicleMode, userCoordinate]
+    [vehicleMode, userCoordinate, t]
   )
 
   const handleSelectDestination = (place: ApiPlace) => {
+    setActiveSavedRouteId(null)
     setSelectedDestination(place)
     setIsPlaceDetailOpen(true)
     setActiveRoute(null)
@@ -623,7 +683,126 @@ export function useProductMap({
 
   const handleRequestDirections = () => {
     if (selectedDestination) {
+      setActiveSavedRouteId(null)
       calculateRoute(selectedDestination, vehicleMode, true)
+    }
+  }
+
+  const handleSelectSavedRoute = (route: SavedRouteItem) => {
+    const destPlace: ApiPlace = {
+      id: route.id,
+      title: route.destinationName || route.title,
+      address: route.destinationName || route.title,
+      latitude: route.destinationLatitude,
+      longitude: route.destinationLongitude,
+      type: 'saved',
+    }
+    const rawMode = (route.vehicleMode || '').toUpperCase()
+    const mappedMode: VehicleModeId =
+      rawMode === 'MOTORCYCLE' || rawMode === 'BIKE'
+        ? 'MOTORCYCLE'
+        : rawMode === 'CYCLING'
+        ? 'CYCLING'
+        : rawMode === 'WALKING'
+        ? 'WALKING'
+        : 'DRIVING'
+
+    const savedCats = Array.isArray(route.filterRules?.categories)
+      ? route.filterRules.categories
+          .map(filterCodeToCategory)
+          .filter((c): c is SignFilterCategory => c !== null)
+      : []
+    const initialHidden =
+      savedCats.length > 0
+        ? ALL_FILTER_CATEGORIES.filter((c) => !savedCats.includes(c))
+        : []
+
+    setVehicleMode(mappedMode)
+    setActiveSavedRouteId(route.id)
+    calculateRoute(
+      destPlace,
+      mappedMode,
+      true,
+      {
+        coord: [route.originLongitude, route.originLatitude],
+        name: route.originName || t('map_page.route_panel.current_location_name'),
+      },
+      initialHidden
+    )
+  }
+
+  const handleSaveCurrentRoute = async ({
+    title,
+    categories,
+  }: {
+    title: string
+    categories: SignFilterCategory[]
+  }): Promise<boolean> => {
+    if (
+      !isAuthenticated ||
+      !selectedDestination ||
+      !activeRoute ||
+      selectedDestination.latitude == null ||
+      selectedDestination.longitude == null
+    ) {
+      return false
+    }
+
+    const originCoord = activeOrigin?.coord ?? (
+      userCoordinate ? [userCoordinate[1], userCoordinate[0]] : [106.7009, 10.7769]
+    )
+    const originName = activeOrigin?.name || t('map_page.route_panel.current_location_name')
+    const trimmedTitle =
+      title.trim() || `${originName} → ${selectedDestination.title}`
+    const selectedCategories: SignFilterCategory[] =
+      categories.length > 0 ? categories : ['PROHIBITORY', 'WARNING', 'MANDATORY']
+
+    setIsSavingRoute(true)
+    try {
+      const created = await savedRoutesService.createSavedRoute({
+        title: trimmedTitle,
+        vehicleMode: vehicleMode === 'BIKE' ? 'MOTORCYCLE' : vehicleMode,
+        originName,
+        originLatitude: originCoord[1],
+        originLongitude: originCoord[0],
+        destinationName: selectedDestination.title,
+        destinationLatitude: selectedDestination.latitude,
+        destinationLongitude: selectedDestination.longitude,
+        distanceMeters: activeRoute.distance,
+        durationSeconds: activeRoute.duration,
+        encodedPolyline: encodeRoutePolyline(activeRoute.geometry),
+        filterRules: {
+          onlyFixedSigns: true,
+          categories: selectedCategories.map(categoryToFilterCode),
+        },
+      })
+      setSavedRoutes((prev) => [created, ...prev.filter((r) => r.id !== created.id)])
+      setActiveSavedRouteId(created.id)
+      setHiddenRouteCategories(
+        ALL_FILTER_CATEGORIES.filter((c) => !selectedCategories.includes(c))
+      )
+      toast.success(t('map_page.route_panel.save_route_success'))
+      return true
+    } catch (err) {
+      console.warn('[SavedRoutes] Failed to save route:', err)
+      toast.error(t('map_page.route_panel.save_route_error'))
+      return false
+    } finally {
+      setIsSavingRoute(false)
+    }
+  }
+
+  const handleDeleteSavedRoute = async (id: string) => {
+    try {
+      await savedRoutesService.deleteSavedRoute(id)
+      setSavedRoutes((prev) => prev.filter((r) => r.id !== id))
+      if (activeSavedRouteId === id) {
+        setActiveSavedRouteId(null)
+      }
+      toast.success(t('map_page.route_panel.delete_route_success'))
+    } catch (err) {
+      console.warn('[SavedRoutes] Failed to delete saved route:', err)
+      toast.error(t('map_page.route_panel.delete_route_error'))
     }
   }
 
@@ -686,10 +865,19 @@ export function useProductMap({
     setActiveRoute(null)
     setSelectedDestination(null)
     setRouteSigns([])
+    setHiddenRouteCategories([])
     setIsPlaceDetailOpen(false)
+    setActiveSavedRouteId(null)
+    setActiveOrigin(null)
     if (mapInstanceRef.current) {
       fetchViewportSigns(mapInstanceRef.current)
     }
+  }
+
+  const handleToggleRouteCategory = (category: string) => {
+    setHiddenRouteCategories((prev) =>
+      prev.includes(category) ? prev.filter((c) => c !== category) : [...prev, category]
+    )
   }
 
   const handleRecenter = () => {
@@ -783,15 +971,26 @@ export function useProductMap({
     isLoadingRoute,
     activeRoute,
     routeSigns,
+    hiddenRouteCategories,
+    setHiddenRouteCategories,
+    originName: activeOrigin?.name || t('map_page.route_panel.current_location_name'),
     vehicleMode,
     previewCropUrl,
     setPreviewCropUrl,
+    savedRoutes,
+    activeSavedRouteId,
+    isSavingRoute,
+    fetchSavedRoutes,
     handleSelectDestination,
+    handleSelectSavedRoute,
+    handleSaveCurrentRoute,
+    handleDeleteSavedRoute,
     handleRequestDirections,
     handleClosePlaceDetail,
     handleBackToPlaceDetail,
     handleChangeVehicleMode,
     handleClearRoute,
+    handleToggleRouteCategory,
     handleRecenter,
     handleCenterOnUser,
     handleZoomIn,

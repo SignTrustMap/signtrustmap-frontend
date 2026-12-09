@@ -1,4 +1,6 @@
 import { useState, useEffect } from 'react'
+import { useTranslation } from 'react-i18next'
+import i18n from '@/i18n'
 import { ModalPortal } from '@/components/common/ModalPortal'
 import { CircleNotch, X, Copy, Check, ShieldCheck, ChartBar, Camera } from '@phosphor-icons/react'
 import { resolveImageUrl } from '@/features/map/utils/signUrlHelpers'
@@ -10,18 +12,18 @@ import {
 } from '@/api/services/user.service'
 
 const SYSTEM_ROLES = [
-  { code: 'ADMIN', label: 'Admin' },
-  { code: 'STAFF', label: 'Staff' },
-  { code: 'REVIEWER', label: 'Reviewer' },
-  { code: 'SURVEYOR', label: 'Surveyor' },
-  { code: 'DRIVER', label: 'Driver' },
+  { code: 'ADMIN', labelKey: 'ops:core.role_admin' },
+  { code: 'STAFF', labelKey: 'ops:core.role_staff' },
+  { code: 'REVIEWER', labelKey: 'ops:core.role_reviewer' },
+  { code: 'SURVEYOR', labelKey: 'ops:core.role_surveyor' },
+  { code: 'DRIVER', labelKey: 'ops:core.role_driver' },
 ] as const
 
 function formatFullDateTime(dateStr?: string | null): string {
   if (!dateStr) return '—'
   const d = new Date(dateStr)
   if (isNaN(d.getTime())) return dateStr
-  return d.toLocaleString('vi-VN', {
+  return d.toLocaleString(i18n.language?.startsWith('en') ? 'en-US' : 'vi-VN', {
     day: '2-digit',
     month: '2-digit',
     year: 'numeric',
@@ -30,21 +32,21 @@ function formatFullDateTime(dateStr?: string | null): string {
   })
 }
 
-function getStatusMeta(status?: string, isEn = false) {
+function getStatusMeta(status?: string) {
   switch (status?.toUpperCase()) {
     case 'ACTIVE':
       return {
-        label: isEn ? 'Active' : 'Hoạt động',
+        label: i18n.t('ops:core.status_active'),
         textColor: 'text-emerald-700 dark:text-emerald-400 font-medium',
       }
     case 'SUSPENDED':
       return {
-        label: isEn ? 'Suspended' : 'Tạm khóa',
+        label: i18n.t('ops:core.status_suspended'),
         textColor: 'text-amber-700 dark:text-amber-400 font-medium',
       }
     case 'BANNED':
       return {
-        label: isEn ? 'Banned' : 'Đã khóa',
+        label: i18n.t('ops:core.status_banned'),
         textColor: 'text-red-700 dark:text-red-400 font-medium',
       }
     default:
@@ -172,10 +174,10 @@ export function UserIdentityButton({
   userId,
   initialUser,
   prefix,
-  isEn = false,
   onOpenProfile,
   className = '',
 }: UserIdentityButtonProps) {
+  const { t } = useTranslation()
   const cleanUserId = typeof userId === 'string' ? userId : (userId as any)?.id || ''
   const { profile, displayName } = useResolvedUserProfile(cleanUserId, initialUser)
 
@@ -193,11 +195,7 @@ export function UserIdentityButton({
         onOpenProfile(cleanUserId, profile || initialUser)
       }}
       className={`group/identity inline-flex items-baseline gap-1 min-w-0 max-w-full text-left cursor-pointer ${className}`}
-      title={
-        isEn
-          ? `UUID: ${cleanUserId} — Click to view user details`
-          : `UUID: ${cleanUserId} — Bấm để xem thông tin người dùng`
-      }
+      title={t('ops:core.user_identity_tooltip', { id: cleanUserId })}
     >
       {prefix && (
         <span className="shrink-0 text-gray-500 dark:text-gray-400">
@@ -228,9 +226,9 @@ export interface UserProfileDetailModalProps {
 export function UserProfileDetailModal({
   userId,
   initialSummary,
-  isEn = false,
   onClose,
 }: UserProfileDetailModalProps) {
+  const { t } = useTranslation()
   const [profile, setProfile] = useState<BackendUserItem | null>(() =>
     userId ? getCachedUserProfile(userId) || null : null
   )
@@ -291,7 +289,7 @@ export function UserProfileDetailModal({
   const fullName =
     getSummaryDisplayName(profile) ||
     getSummaryDisplayName(initialSummary) ||
-    (isEn ? 'Unnamed user' : 'Chưa đặt tên')
+    t('ops:core.unnamed_user')
   const email = profile?.email || initialSummary?.email || '—'
   let localAvatar: string | null = null
   if (typeof window !== 'undefined' && userId) {
@@ -318,7 +316,7 @@ export function UserProfileDetailModal({
     null
   const roles = (profile?.roles || []).map((r) => r.toUpperCase())
   const status = profile?.status
-  const statusMeta = getStatusMeta(status, isEn)
+  const statusMeta = getStatusMeta(status)
 
   return (
     <ModalPortal>
@@ -352,7 +350,7 @@ export function UserProfileDetailModal({
               type="button"
               onClick={onClose}
               className="w-8 h-8 rounded-lg flex items-center justify-center text-gray-400 hover:text-gray-700 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-white/10 transition-colors cursor-pointer shrink-0 ml-2"
-              title={isEn ? 'Close Esc' : 'Đóng Esc'}
+              title={t('ops:core.close_esc')}
             >
               <X size={18} weight="bold" />
             </button>
@@ -380,7 +378,7 @@ export function UserProfileDetailModal({
             <div className="rounded-xl border border-gray-200/80 dark:border-white/10 bg-gray-50/50 dark:bg-white/[0.02] divide-y divide-gray-200/60 dark:divide-white/5">
               <div className="flex items-center justify-between gap-3 py-2 px-3.5">
                 <span className="text-gray-500 dark:text-gray-400 shrink-0">
-                  {isEn ? 'User ID' : 'Mã người dùng'}
+                  {t('ops:core.user_id')}
                 </span>
                 <div className="flex items-center gap-1.5 font-mono text-gray-800 dark:text-gray-200 min-w-0">
                   <span className="select-all break-all text-right">{userId}</span>
@@ -392,7 +390,7 @@ export function UserProfileDetailModal({
                       setTimeout(() => setCopiedId(false), 2000)
                     }}
                     className="text-gray-400 hover:text-gray-700 dark:hover:text-white cursor-pointer shrink-0"
-                    title={isEn ? 'Copy UUID' : 'Sao chép UUID'}
+                    title={t('ops:core.copy_uuid')}
                   >
                     {copiedId ? <Check size={12} className="text-emerald-500" /> : <Copy size={12} />}
                   </button>
@@ -401,7 +399,7 @@ export function UserProfileDetailModal({
 
               <div className="flex items-center justify-between py-2 px-3.5">
                 <span className="text-gray-500 dark:text-gray-400">
-                  {isEn ? 'Phone' : 'Số điện thoại'}
+                  {t('ops:core.phone')}
                 </span>
                 <span className="font-mono text-gray-800 dark:text-gray-200">
                   {profile?.phone || '—'}
@@ -410,7 +408,7 @@ export function UserProfileDetailModal({
 
               <div className="flex items-center justify-between py-2 px-3.5">
                 <span className="text-gray-500 dark:text-gray-400">
-                  {isEn ? 'Created at' : 'Ngày tạo'}
+                  {t('ops:core.created_at')}
                 </span>
                 <span className="font-mono text-gray-800 dark:text-gray-200">
                   {formatFullDateTime(profile?.created_at || profile?.createdAt)}
@@ -420,7 +418,7 @@ export function UserProfileDetailModal({
               {(profile?.updated_at || profile?.updatedAt) && (
                 <div className="flex items-center justify-between py-2 px-3.5">
                   <span className="text-gray-500 dark:text-gray-400">
-                    {isEn ? 'Last updated' : 'Cập nhật lần cuối'}
+                    {t('ops:core.last_updated')}
                   </span>
                   <span className="font-mono text-gray-800 dark:text-gray-200">
                     {formatFullDateTime(profile.updated_at || profile.updatedAt)}
@@ -431,16 +429,14 @@ export function UserProfileDetailModal({
 
             {loadError && !profile ? (
               <p className="text-[11px] text-amber-600 dark:text-amber-400">
-                {isEn
-                  ? 'Unable to load extended profile details from server.'
-                  : 'Không thể tải thêm thông tin chi tiết người dùng từ máy chủ.'}
+                {t('ops:core.user_profile_load_error')}
               </p>
             ) : (
               <>
                 {/* 3. Vai trò */}
                 <div className="space-y-1.5">
                   <label className="block text-xs font-bold text-gray-900 dark:text-white">
-                    {isEn ? 'Roles' : 'Vai trò'}
+                    {t('ops:core.roles')}
                   </label>
                   <div className="grid grid-cols-2 sm:grid-cols-5 gap-1.5">
                     {SYSTEM_ROLES.map((r) => {
@@ -453,7 +449,7 @@ export function UserProfileDetailModal({
                             : 'bg-white/60 dark:bg-black/20 border-gray-200 dark:border-white/10 text-gray-400 dark:text-gray-500'
                             }`}
                         >
-                          {r.label}
+                          {t(r.labelKey)}
                         </div>
                       )
                     })}
@@ -463,7 +459,7 @@ export function UserProfileDetailModal({
                 {/* 4. Trạng thái */}
                 <div className="space-y-1.5">
                   <label className="block text-xs font-bold text-gray-900 dark:text-white">
-                    {isEn ? 'Status' : 'Trạng thái'}
+                    {t('ops:core.status')}
                   </label>
                   <div className="grid grid-cols-3 gap-1.5">
                     <div
@@ -472,7 +468,7 @@ export function UserProfileDetailModal({
                         : 'bg-white/60 dark:bg-black/20 border-gray-200 dark:border-white/10 text-gray-400 dark:text-gray-500'
                         }`}
                     >
-                      {isEn ? 'Active' : 'Hoạt động'}
+                      {t('ops:core.status_active')}
                     </div>
                     <div
                       className={`py-2 px-2 rounded-lg border text-xs font-semibold text-center select-none ${status === 'SUSPENDED'
@@ -480,7 +476,7 @@ export function UserProfileDetailModal({
                         : 'bg-white/60 dark:bg-black/20 border-gray-200 dark:border-white/10 text-gray-400 dark:text-gray-500'
                         }`}
                     >
-                      {isEn ? 'Suspended' : 'Tạm khóa'}
+                      {t('ops:core.status_suspended')}
                     </div>
                     <div
                       className={`py-2 px-2 rounded-lg border text-xs font-semibold text-center select-none ${status === 'BANNED'
@@ -488,7 +484,7 @@ export function UserProfileDetailModal({
                         : 'bg-white/60 dark:bg-black/20 border-gray-200 dark:border-white/10 text-gray-400 dark:text-gray-500'
                         }`}
                     >
-                      {isEn ? 'Banned' : 'Đã khóa'}
+                      {t('ops:core.status_banned')}
                     </div>
                   </div>
                 </div>
@@ -499,7 +495,7 @@ export function UserProfileDetailModal({
                     <div className="flex items-center justify-between">
                       <label className="flex items-center gap-1.5 text-xs font-bold text-gray-900 dark:text-white">
                         <ChartBar size={14} className="text-[#007b8b] dark:text-[#00c4de]" />
-                        <span>{isEn ? 'Reputation & Activity Statistics' : 'Chỉ số uy tín & Hoạt động'}</span>
+                        <span>{t('ops:core.reputation_stats')}</span>
                       </label>
                       {profile.statistics.reviews?.standing && (
                         <span
@@ -521,19 +517,17 @@ export function UserProfileDetailModal({
                         <div className="flex items-center justify-between text-[11px] font-semibold text-gray-600 dark:text-gray-400 px-0.5">
                           <span className="flex items-center gap-1 text-gray-700 dark:text-gray-300">
                             <ShieldCheck size={13} className="text-[#007b8b] dark:text-[#00c4de]" />
-                            <span>Reviewer</span>
+                            <span>{t('ops:core.role_reviewer')}</span>
                           </span>
                           <span className="font-mono text-gray-500">
-                            {isEn
-                              ? `${profile.statistics.reviews.total || 0} reviews`
-                              : `${profile.statistics.reviews.total || 0} lượt duyệt`}
+                            {t('ops:core.reviews_count', { count: profile.statistics.reviews.total || 0 })}
                           </span>
                         </div>
 
                         <div className="rounded-xl border border-gray-200/80 dark:border-white/10 bg-gray-50/50 dark:bg-white/[0.02] divide-y divide-gray-200/60 dark:divide-white/5">
                           <div className="flex items-center justify-between py-2 px-3.5">
                             <span className="text-gray-500 dark:text-gray-400">
-                              {isEn ? 'Reliability Score' : 'Độ tin cậy'}
+                              {t('ops:core.reliability_score')}
                             </span>
                             <span
                               className={`font-mono font-bold ${Number(profile.statistics.reviews.reliabilityScore || 0) < 60
@@ -549,7 +543,7 @@ export function UserProfileDetailModal({
 
                           <div className="flex items-center justify-between py-2 px-3.5">
                             <span className="text-gray-500 dark:text-gray-400">
-                              {isEn ? 'Accuracy Rate' : 'Tỷ lệ chính xác'}
+                              {t('ops:core.accuracy_rate')}
                             </span>
                             <span className="font-mono font-bold text-gray-800 dark:text-gray-200">
                               {profile.statistics.reviews.accuracyRate ?? '—'}%
@@ -558,7 +552,7 @@ export function UserProfileDetailModal({
 
                           <div className="flex items-center justify-between py-2 px-3.5">
                             <span className="text-gray-500 dark:text-gray-400">
-                              {isEn ? 'Consecutive Errors' : 'Lỗi liên tiếp'}
+                              {t('ops:core.consecutive_errors')}
                             </span>
                             <span
                               className={`font-mono font-bold ${Number(profile.statistics.reviews.consecutiveErrors || 0) > 0
@@ -572,7 +566,7 @@ export function UserProfileDetailModal({
 
                           <div className="flex items-center justify-between py-2 px-3.5">
                             <span className="text-gray-500 dark:text-gray-400">
-                              {isEn ? 'Flags' : 'Gắn cờ vi phạm'}
+                              {t('ops:core.flags')}
                             </span>
                             <span
                               className={`font-mono font-bold ${Number(profile.statistics.reviews.flagged || 0) > 0
@@ -593,19 +587,17 @@ export function UserProfileDetailModal({
                         <div className="flex items-center justify-between text-[11px] font-semibold text-gray-600 dark:text-gray-400 px-0.5">
                           <span className="flex items-center gap-1 text-gray-700 dark:text-gray-300">
                             <Camera size={13} className="text-amber-600 dark:text-amber-400" />
-                            <span>Surveyor</span>
+                            <span>{t('ops:core.role_surveyor')}</span>
                           </span>
                           <span className="font-mono text-gray-500">
-                            {isEn
-                              ? `${profile.statistics.surveys.total || 0} surveys`
-                              : `${profile.statistics.surveys.total || 0} lượt khảo sát`}
+                            {t('ops:core.surveys_count', { count: profile.statistics.surveys.total || 0 })}
                           </span>
                         </div>
 
                         <div className="rounded-xl border border-gray-200/80 dark:border-white/10 bg-gray-50/50 dark:bg-white/[0.02] divide-y divide-gray-200/60 dark:divide-white/5">
                           <div className="flex items-center justify-between py-2 px-3.5">
                             <span className="text-gray-500 dark:text-gray-400">
-                              {isEn ? 'Acceptance Rate' : 'Tỷ lệ chấp thuận'}
+                              {t('ops:core.acceptance_rate')}
                             </span>
                             <span
                               className={`font-mono font-bold ${Number(profile.statistics.surveys.acceptanceRate || 0) < 60
@@ -621,7 +613,7 @@ export function UserProfileDetailModal({
 
                           <div className="flex items-center justify-between py-2 px-3.5">
                             <span className="text-gray-500 dark:text-gray-400">
-                              {isEn ? 'Accepted Surveys' : 'Khảo sát hợp lệ'}
+                              {t('ops:core.accepted_surveys')}
                             </span>
                             <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400">
                               {profile.statistics.surveys.accepted ?? 0}
@@ -630,7 +622,7 @@ export function UserProfileDetailModal({
 
                           <div className="flex items-center justify-between py-2 px-3.5">
                             <span className="text-gray-500 dark:text-gray-400">
-                              {isEn ? 'Rejected Surveys' : 'Bị từ chối'}
+                              {t('ops:core.rejected_surveys')}
                             </span>
                             <span
                               className={`font-mono font-bold ${Number(profile.statistics.surveys.rejected || 0) > 0
@@ -644,7 +636,7 @@ export function UserProfileDetailModal({
 
                           <div className="flex items-center justify-between py-2 px-3.5">
                             <span className="text-gray-500 dark:text-gray-400">
-                              {isEn ? 'Signs Verified' : 'Biển đã lên bản đồ'}
+                              {t('ops:core.signs_verified')}
                             </span>
                             <span className="font-mono font-bold text-[#007b8b] dark:text-[#00c4de]">
                               {profile.statistics.surveys.candidatesVerified ?? 0}

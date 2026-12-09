@@ -128,9 +128,10 @@ describe('TopUpScreen', () => {
     const prices = await findAllByText('100.000 ₫');
     expect(prices.length).toBeGreaterThanOrEqual(1);
 
-    // Available gateways from backend
+    // Available gateways from backend (excluding MOCK)
     expect(await findByText('Ví điện tử MoMo')).toBeTruthy();
     expect(await findByText('Phổ biến')).toBeTruthy();
+    expect(await findByText('Cổng thanh toán VNPay')).toBeTruthy();
     expect(await findByText('Chuyển khoản VietQR')).toBeTruthy();
   });
 
@@ -176,6 +177,47 @@ describe('TopUpScreen', () => {
 
     await waitFor(() => {
       expect(mockMutateTopUp).toHaveBeenCalledWith({ packageId: 102, gateway: 'VIETQR' });
+    });
+  });
+
+  it('allows selecting VNPay gateway, passes gateway to topUp, and opens VNPay payUrl', async () => {
+    const vnpayUrl = 'https://sandbox.vnpayment.vn/paymentv2/vpcpay.html?vnp_TxnRef=STM-VNPAY-1';
+    mockMutateTopUp.mockResolvedValueOnce({
+      paymentOrder: { id: 'ord-vnpay', orderCode: 'STM-VNPAY-1', gateway: 'VNPAY', status: 'PENDING' },
+      paymentUrl: vnpayUrl,
+    });
+
+    const { findByLabelText, findByText } = await render(<TopUpScreen />);
+
+    const vnpayBtn = await findByLabelText(/Thanh toán bằng Cổng thanh toán VNPay/);
+    fireEvent.press(vnpayBtn);
+
+    const payBtn = await findByText('Xác nhận thanh toán 100.000 ₫');
+    fireEvent.press(payBtn);
+
+    await waitFor(() => {
+      expect(mockMutateTopUp).toHaveBeenCalledWith({ packageId: 102, gateway: 'VNPAY' });
+    });
+
+    await waitFor(() => {
+      expect(WebBrowser.openBrowserAsync).toHaveBeenCalledWith(vnpayUrl, expect.anything());
+    });
+    expect(await findByText('✓ Đang mở cổng thanh toán VNPay…')).toBeTruthy();
+  });
+
+  it('supports custom credit amount with VNPay gateway and calls topUpCustom', async () => {
+    mockSearchParams = { amount: '500' };
+
+    const { findByLabelText, findByText } = await render(<TopUpScreen />);
+
+    const vnpayBtn = await findByLabelText(/Thanh toán bằng Cổng thanh toán VNPay/);
+    fireEvent.press(vnpayBtn);
+
+    const payBtn = await findByText('Xác nhận thanh toán 50.000 ₫');
+    fireEvent.press(payBtn);
+
+    await waitFor(() => {
+      expect(mockMutateTopUpCustom).toHaveBeenCalledWith({ amount: 500, gateway: 'VNPAY' });
     });
   });
 

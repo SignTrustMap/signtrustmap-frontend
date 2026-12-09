@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next'
 import type { MetricItem } from '@/api/services/aiops.service'
 import { getMetricDisplayLabel, formatMetricValue } from '../../constants/mlopsLabels'
 
@@ -12,10 +13,12 @@ export function DynamicMetricsRenderer({
   comparisonWithActive,
   sampleCount,
 }: DynamicMetricsRendererProps) {
+  const { t } = useTranslation()
+
   if (!metrics || metrics.length === 0) {
     return (
       <div className="p-4 text-center text-xs font-mono text-gray-400 border border-gray-200 dark:border-white/10 rounded-lg">
-        Chưa có chỉ số evaluation
+        {t('ops:aiops_life.no_eval_metrics')}
       </div>
     )
   }
@@ -24,11 +27,13 @@ export function DynamicMetricsRenderer({
     <div className="space-y-3">
       {sampleCount !== undefined && sampleCount > 0 && (
         <div className="text-[11px] font-mono text-gray-500 dark:text-gray-400">
-          Tập mẫu test set: <span className="font-bold text-gray-900 dark:text-white">{sampleCount.toLocaleString()}</span> mẫu
+          {t('ops:aiops_life.test_set_samples_prefix')}{' '}
+          <span className="font-bold text-gray-900 dark:text-white">{sampleCount.toLocaleString()}</span>{' '}
+          {t('ops:aiops_life.samples_unit')}
         </div>
       )}
 
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+      <div className={`grid grid-cols-2 ${metrics.length === 3 ? 'sm:grid-cols-3' : 'sm:grid-cols-4'} gap-2.5`}>
         {metrics.map((item, idx) => {
           const label = getMetricDisplayLabel(item.metric_name)
           const formattedVal = formatMetricValue(item.metric_name, item.metric_value)

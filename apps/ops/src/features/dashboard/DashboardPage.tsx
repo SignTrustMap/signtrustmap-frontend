@@ -142,8 +142,7 @@ function ListSkeleton({ rows = 4 }: { rows?: number }) {
 
 export default function DashboardPage() {
   const { user } = useAuth()
-  const { t, i18n } = useTranslation('ops')
-  const isEn = i18n.language?.startsWith('en')
+  const { t } = useTranslation('ops')
   const isAdmin = user?.role === 'admin'
 
   const [isLoading, setIsLoading] = useState(true)
@@ -254,7 +253,7 @@ export default function DashboardPage() {
     }
   }, [isAdmin])
 
-  const refreshLabel = t('dashboard.refresh', isEn ? 'Refresh' : 'Làm mới')
+  const refreshLabel = t('ops:mgmt_i18n.refresh')
 
   const refreshButton = (
     <button
@@ -273,41 +272,41 @@ export default function DashboardPage() {
 
     const adminKpis: KpiCardItem[] = [
       {
-        label: t('dashboard.kpi_admin_users_label', isEn ? 'Total Users' : 'Tổng người dùng'),
+        label: t('ops:mgmt_i18n.dash_kpi_total_users'),
         value: formatCount(s?.totalUsers ?? 0),
-        subtext: `${t('dashboard.active_users', isEn ? 'Active' : 'Đang hoạt động')}: ${formatCount(s?.usersByStatus?.active ?? 0)}`,
+        subtext: `${t('ops:mgmt_i18n.dash_active_users')}: ${formatCount(s?.usersByStatus?.active ?? 0)}`,
       },
       {
-        label: t('dashboard.kpi_admin_security_label', isEn ? 'Low Reliability Users' : 'Người dùng độ tin cậy thấp'),
+        label: t('ops:mgmt_i18n.dash_kpi_low_reliability'),
         value: formatCount(adminData.lowReliabilityCount),
-        subtext: `${t('dashboard.banned_users', isEn ? 'Banned' : 'Đã khóa')}: ${formatCount(s?.usersByStatus?.banned ?? 0)}`,
+        subtext: `${t('ops:mgmt_i18n.dash_banned_users')}: ${formatCount(s?.usersByStatus?.banned ?? 0)}`,
         accent: adminData.lowReliabilityCount > 0 ? 'warning' : 'default',
       },
       {
-        label: t('dashboard.kpi_admin_surveys_label', isEn ? 'Field Surveys' : 'Bản khảo sát'),
+        label: t('ops:mgmt_i18n.dash_kpi_field_surveys'),
         value: formatCount(s?.surveysSummary?.totalSubmissions ?? 0),
-        subtext: `${t('dashboard.accepted_surveys', isEn ? 'Accepted' : 'Đã duyệt')}: ${formatCount(s?.surveysSummary?.acceptedSubmissions ?? 0)}`,
+        subtext: `${t('ops:mgmt_i18n.dash_accepted_surveys')}: ${formatCount(s?.surveysSummary?.acceptedSubmissions ?? 0)}`,
       },
       {
-        label: t('dashboard.kpi_admin_reviews_label', isEn ? 'Review Votes' : 'Lượt kiểm duyệt'),
+        label: t('ops:mgmt_i18n.dash_kpi_review_votes'),
         value: formatCount(s?.reviewsSummary?.totalVotesCast ?? 0),
-        subtext: `${t('dashboard.metric_pending_consensus', isEn ? 'Pending consensus' : 'Chờ đồng thuận')}: ${formatCount(s?.reviewsSummary?.totalPendingConsensus ?? 0)}`,
+        subtext: `${t('ops:mgmt_i18n.dash_pending_consensus')}: ${formatCount(s?.reviewsSummary?.totalPendingConsensus ?? 0)}`,
       },
     ]
 
     const communitySegments: DonutSegment[] = [
       {
-        label: t('dashboard.legend_driver', 'Driver'),
+        label: t('ops:mgmt_i18n.role_driver'),
         value: s?.usersByRole?.driver ?? 0,
         color: '#00c4de',
       },
       {
-        label: t('dashboard.legend_surveyor', 'Surveyor'),
+        label: t('ops:mgmt_i18n.role_surveyor'),
         value: s?.usersByRole?.surveyor ?? 0,
         color: '#10b981',
       },
       {
-        label: t('dashboard.role_reviewer', 'Reviewer'),
+        label: t('ops:mgmt_i18n.role_reviewer'),
         value: s?.usersByRole?.reviewer ?? 0,
         color: '#6366f1',
       },
@@ -315,12 +314,12 @@ export default function DashboardPage() {
 
     const internalSegments: DonutSegment[] = [
       {
-        label: t('dashboard.role_staff', 'Staff'),
+        label: t('ops:mgmt_i18n.role_staff'),
         value: s?.usersByRole?.staff ?? 0,
         color: '#f59e0b',
       },
       {
-        label: t('dashboard.role_admin', 'Admin'),
+        label: t('ops:mgmt_i18n.role_admin'),
         value: s?.usersByRole?.admin ?? 0,
         color: '#64748b',
       },
@@ -336,19 +335,19 @@ export default function DashboardPage() {
 
     const platformBars: SimpleBarItem[] = [
       {
-        label: 'CPU',
+        label: t('ops:mgmt_i18n.sys_cpu'),
         percent: cpuPercent ?? 0,
         displayValue: cpuPercent !== null && cpuPercent !== undefined ? `${cpuPercent.toFixed(1)}%` : '—',
       },
       {
-        label: isEn ? 'Memory' : 'Bộ nhớ RAM',
+        label: t('ops:mgmt_i18n.sys_memory'),
         percent: mem?.percent ?? 0,
         displayValue: mem
           ? `${Math.round(mem.used_mb).toLocaleString('vi-VN')} / ${Math.round(mem.total_mb).toLocaleString('vi-VN')} MB · ${mem.percent.toFixed(1)}%`
           : '—',
       },
       {
-        label: isEn ? 'Disk' : 'Ổ đĩa',
+        label: t('ops:mgmt_i18n.sys_disk'),
         percent: fsPercent,
         displayValue: fs
           ? `${fs.used_gb.toFixed(1)} / ${fs.total_gb.toFixed(1)} GB · ${fsPercent.toFixed(1)}%`
@@ -359,11 +358,11 @@ export default function DashboardPage() {
     const net = systemMetrics?.network
     const adminPerfFooter = [
       {
-        label: 'Uptime',
+        label: t('ops:mgmt_i18n.sys_uptime'),
         value: formatUptime(systemMetrics?.process_uptime_seconds),
       },
       {
-        label: isEn ? 'Network' : 'Mạng',
+        label: t('ops:mgmt_i18n.sys_network'),
         value: net
           ? `↓ ${formatSpeed(net.download_speed_kbps)} · ↑ ${formatSpeed(net.upload_speed_kbps)}`
           : '—',
@@ -378,24 +377,24 @@ export default function DashboardPage() {
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-stretch">
           <DonutChartCard
-            title={isEn ? 'Community User' : 'Người dùng cộng đồng'}
+            title={t('ops:mgmt_i18n.dash_community_users')}
             segments={communitySegments}
             total={communityTotal}
-            centerLabel={t('dashboard.account_unit', isEn ? 'Users' : 'Người dùng')}
+            centerLabel={t('ops:mgmt_i18n.dash_users_unit')}
             isLoading={isLoading}
           />
           <DonutChartCard
-            title={isEn ? 'Internal User' : 'Người dùng nội bộ'}
+            title={t('ops:mgmt_i18n.dash_internal_users')}
             segments={internalSegments}
             total={internalTotal}
-            centerLabel={t('dashboard.account_unit', isEn ? 'Users' : 'Người dùng')}
+            centerLabel={t('ops:mgmt_i18n.dash_users_unit')}
             isLoading={isLoading}
           />
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-stretch">
           <SimpleHorizontalBarCard
-            title={t('dashboard.platform_metrics_title', isEn ? 'System Performance' : 'Hiệu suất hệ thống')}
+            title={t('ops:mgmt_i18n.dash_system_performance')}
             items={platformBars}
             footerItems={adminPerfFooter}
             isLoading={isLoading && !systemMetrics}
@@ -410,7 +409,7 @@ export default function DashboardPage() {
               <ListSkeleton rows={5} />
             ) : adminData.auditLogs.length === 0 ? (
               <div className="py-8 text-center text-xs text-gray-400">
-                {t('dashboard.no_activities', isEn ? 'No activity recorded.' : 'Chưa có hoạt động nào được ghi nhận.')}
+                {t('ops:mgmt_i18n.dash_no_activities')}
               </div>
             ) : (
               <div className="divide-y divide-gray-100 dark:divide-white/5">
@@ -448,7 +447,7 @@ export default function DashboardPage() {
     {
       label: t('dashboard.kpi_staff_candidates_label'),
       value: formatCount(candidateBacklog || staffData.totalCandidates),
-      subtext: `${t('dashboard.pending_label', isEn ? 'Pending' : 'Chờ duyệt')}: ${formatCount(staffData.pendingCandidates)} · ${t('dashboard.in_review_label', isEn ? 'In review' : 'Đang xem xét')}: ${formatCount(staffData.inReviewCandidates)}`,
+      subtext: `${t('ops:mgmt_i18n.dash_pending_label')}: ${formatCount(staffData.pendingCandidates)} · ${t('ops:mgmt_i18n.dash_in_review_label')}: ${formatCount(staffData.inReviewCandidates)}`,
       accent: candidateBacklog > 0 ? 'warning' : 'default',
     },
     {
@@ -460,7 +459,7 @@ export default function DashboardPage() {
     {
       label: t('dashboard.kpi_staff_tasks_label'),
       value: formatCount(reval?.activeTasks ?? 0),
-      subtext: `${t('dashboard.open_label', isEn ? 'Open' : 'Đang mở')}: ${formatCount(reval?.openTasks ?? 0)} · ${t('dashboard.evaluating_label', isEn ? 'Evaluating' : 'Đang đánh giá')}: ${formatCount(reval?.evaluatingTasks ?? 0)}`,
+      subtext: `${t('ops:mgmt_i18n.dash_open_label')}: ${formatCount(reval?.openTasks ?? 0)} · ${t('ops:mgmt_i18n.dash_evaluating_label')}: ${formatCount(reval?.evaluatingTasks ?? 0)}`,
     },
     {
       label: t('dashboard.kpi_staff_credits_label'),
@@ -472,17 +471,17 @@ export default function DashboardPage() {
 
   const candidateSegments: DonutSegment[] = [
     {
-      label: t('candidates.status_pending', isEn ? 'Pending' : 'Chưa xử lý'),
+      label: t('ops:mgmt_i18n.dash_cand_pending'),
       value: staffData.pendingCandidates,
       color: '#f59e0b',
     },
     {
-      label: t('candidates.status_reviewing', isEn ? 'Under Review' : 'Đang xem xét'),
+      label: t('ops:mgmt_i18n.dash_cand_reviewing'),
       value: staffData.inReviewCandidates,
       color: '#00c4de',
     },
     {
-      label: t('candidates.status_resolved', isEn ? 'Resolved' : 'Đã giải quyết'),
+      label: t('ops:mgmt_i18n.dash_cand_resolved'),
       value: staffData.resolvedCandidates,
       color: '#10b981',
     },
@@ -499,31 +498,31 @@ export default function DashboardPage() {
 
   const revalidationBars: SimpleBarItem[] = [
     {
-      label: t('dashboard.reval_open', isEn ? 'Open' : 'Đang mở'),
+      label: t('ops:mgmt_i18n.dash_reval_open'),
       percent: ((reval?.openTasks ?? 0) / maxRevalCount) * 100,
       displayValue: formatCount(reval?.openTasks ?? 0),
       color: '#00c4de',
     },
     {
-      label: t('dashboard.reval_evaluating', isEn ? 'Evaluating' : 'Đang đánh giá'),
+      label: t('ops:mgmt_i18n.dash_reval_evaluating'),
       percent: ((reval?.evaluatingTasks ?? 0) / maxRevalCount) * 100,
       displayValue: formatCount(reval?.evaluatingTasks ?? 0),
       color: '#6366f1',
     },
     {
-      label: t('dashboard.reval_escalated', isEn ? 'Escalated' : 'Chuyển sự cố'),
+      label: t('ops:mgmt_i18n.dash_reval_escalated'),
       percent: ((reval?.escalatedTasks ?? 0) / maxRevalCount) * 100,
       displayValue: formatCount(reval?.escalatedTasks ?? 0),
       color: '#f59e0b',
     },
     {
-      label: t('dashboard.reval_completed', isEn ? 'Completed' : 'Đã hoàn tất'),
+      label: t('ops:mgmt_i18n.dash_reval_completed'),
       percent: ((reval?.completedTasks ?? 0) / maxRevalCount) * 100,
       displayValue: formatCount(reval?.completedTasks ?? 0),
       color: '#10b981',
     },
     {
-      label: t('dashboard.reval_expired', isEn ? 'Expired' : 'Hết hạn'),
+      label: t('ops:mgmt_i18n.dash_reval_expired'),
       percent: ((reval?.expiredTasks ?? 0) / maxRevalCount) * 100,
       displayValue: formatCount(reval?.expiredTasks ?? 0),
       color: '#94a3b8',
@@ -532,22 +531,22 @@ export default function DashboardPage() {
 
   const revalidationFooter = [
     {
-      label: t('dashboard.reval_stale_180', isEn ? 'Overdue over 180 days' : 'Quá hạn trên 180 ngày'),
+      label: t('ops:mgmt_i18n.dash_reval_stale_180'),
       value: formatCount(reval?.criticalStaleOver180Days ?? 0),
     },
     {
-      label: t('dashboard.reval_evidences', isEn ? 'Submitted evidences' : 'Bằng chứng đã gửi'),
+      label: t('ops:mgmt_i18n.dash_reval_evidences'),
       value: formatCount(reval?.totalEvidencesSubmitted ?? 0),
     },
   ]
 
   const staffDonutFooter = [
     {
-      label: t('dashboard.pending_label', isEn ? 'Pending' : 'Chờ duyệt'),
+      label: t('ops:mgmt_i18n.dash_pending_label'),
       value: formatCount(staffData.pendingCandidates),
     },
     {
-      label: t('candidates.status_resolved', isEn ? 'Resolved' : 'Đã giải quyết'),
+      label: t('ops:mgmt_i18n.dash_cand_resolved'),
       value: formatCount(staffData.resolvedCandidates),
     },
   ]
@@ -560,15 +559,15 @@ export default function DashboardPage() {
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-stretch">
         <DonutChartCard
-          title={t('dashboard.candidate_status_title', isEn ? 'Candidate Status' : 'Trạng thái hồ sơ biển báo')}
+          title={t('ops:mgmt_i18n.dash_candidate_status_title')}
           segments={candidateSegments}
           total={staffData.totalCandidates}
-          centerLabel={t('dashboard.total_label', isEn ? 'Total' : 'Tổng')}
+          centerLabel={t('ops:mgmt_i18n.dash_total_label')}
           footerItems={staffDonutFooter}
           isLoading={isLoading}
         />
         <SimpleHorizontalBarCard
-          title={t('dashboard.reval_summary_title', isEn ? 'Revalidation Tasks' : 'Nhiệm vụ tái xác thực')}
+          title={t('ops:mgmt_i18n.dash_reval_summary_title')}
           items={revalidationBars}
           footerItems={revalidationFooter}
           isLoading={isLoading}
@@ -578,14 +577,14 @@ export default function DashboardPage() {
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <div className="bg-white dark:bg-[#0A171C] border border-[#E8E4E3] dark:border-white/10 rounded-2xl p-5 shadow-xs space-y-3">
           <h2 className="text-sm font-bold text-gray-900 dark:text-white">
-            {t('dashboard.pending_new_signs_title', isEn ? 'Pending New Sign Proposals' : 'Đề xuất loại biển mới chờ xử lý')}
+            {t('ops:mgmt_i18n.dash_pending_new_signs_title')}
           </h2>
 
           {isLoading ? (
             <ListSkeleton rows={4} />
           ) : staffData.missingReports.length === 0 ? (
             <div className="py-8 text-center text-xs text-gray-400">
-              {t('dashboard.no_pending_items', isEn ? 'No pending items.' : 'Không có mục nào đang chờ.')}
+              {t('ops:mgmt_i18n.dash_no_pending_items')}
             </div>
           ) : (
             <div className="divide-y divide-gray-100 dark:divide-white/5">
@@ -606,14 +605,14 @@ export default function DashboardPage() {
 
         <div className="bg-white dark:bg-[#0A171C] border border-[#E8E4E3] dark:border-white/10 rounded-2xl p-5 shadow-xs space-y-3">
           <h2 className="text-sm font-bold text-gray-900 dark:text-white">
-            {t('dashboard.open_cases_title', isEn ? 'Open Incidents' : 'Sự cố đang mở')}
+            {t('ops:mgmt_i18n.dash_open_cases_title')}
           </h2>
 
           {isLoading ? (
             <ListSkeleton rows={4} />
           ) : staffData.openCases.length === 0 ? (
             <div className="py-8 text-center text-xs text-gray-400">
-              {t('dashboard.no_pending_items', isEn ? 'No pending items.' : 'Không có mục nào đang chờ.')}
+              {t('ops:mgmt_i18n.dash_no_pending_items')}
             </div>
           ) : (
             <div className="divide-y divide-gray-100 dark:divide-white/5">

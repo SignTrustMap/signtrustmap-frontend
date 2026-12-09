@@ -84,7 +84,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         email: res.user.email,
         phone: (res.user as any).phone || undefined,
         role: primaryRole,
-        avatar: cachedAvatar || (res.user as any).avatarUrl || undefined,
+        avatar: (res.user as any).avatarUrl || cachedAvatar || undefined,
         initials: computeInitials(res.user.fullName, res.user.email),
       }
 
@@ -147,7 +147,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           ...prev.user,
           name: updated.fullName || prev.user.name,
           phone: updated.phone || undefined,
-          avatar: data.avatarUrl || cachedAvatar || updated.avatarUrl || prev.user.avatar,
+          avatar: updated.avatarUrl || data.avatarUrl || cachedAvatar || prev.user.avatar,
         }
         localStorage.setItem(OPS_USER_STORAGE_KEY, JSON.stringify(newUser))
         return { ...prev, user: newUser }
@@ -182,7 +182,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           email: profile.email,
           phone: profile.phone || undefined,
           role: primaryRole,
-          avatar: cachedAvatar || profile.avatarUrl || undefined,
+          avatar: profile.avatarUrl || cachedAvatar || undefined,
           initials: computeInitials(profile.fullName, profile.email),
         }
 

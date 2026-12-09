@@ -1,4 +1,5 @@
 import { useState, useMemo } from 'react'
+import { useTranslation } from 'react-i18next'
 import { ModalPortal } from '@/components/common/ModalPortal'
 import { Pagination } from '@/components/common/Pagination'
 import type { ClassDistributionDiffResponse } from '@/api/services/aiops.service'
@@ -14,6 +15,7 @@ export function ClassDistributionDiffModal({
   loading,
   onClose,
 }: ClassDistributionDiffModalProps) {
+  const { t, i18n } = useTranslation()
   const addedClasses = diffData?.added_classes || []
   const changedClasses = diffData?.changed_classes || []
   const removedClasses = diffData?.removed_classes || []
@@ -101,18 +103,22 @@ export function ClassDistributionDiffModal({
           <div className="px-5 py-3.5 border-b border-gray-200 dark:border-white/10 shrink-0 flex items-center justify-between gap-3">
             <div className="flex items-center gap-2.5 min-w-0">
               <h3 className="text-base font-bold text-gray-900 dark:text-white truncate">
-                So sánh với {diffData?.compared_version_tag || 'phiên bản active'}
+                {t('ops:aiops_life.compare_with_version', {
+                  version: diffData?.compared_version_tag || t('ops:aiops_life.active_version_fallback'),
+                })}
               </h3>
               {diffData && (
                 <span className="px-2 py-0.5 rounded-md text-xs font-mono font-semibold bg-gray-100 dark:bg-white/10 text-gray-600 dark:text-gray-300 shrink-0">
-                  {diffData.unchanged_classes_count} class giữ nguyên
+                  {t('ops:aiops_life.unchanged_classes_count', {
+                    count: diffData.unchanged_classes_count,
+                  })}
                 </span>
               )}
             </div>
 
             <button
               type="button"
-              aria-label="Đóng"
+              aria-label={t('ops:aiops_life.close')}
               onClick={onClose}
               className="w-7 h-7 shrink-0 rounded-lg text-base font-bold text-gray-400 hover:text-gray-800 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-white/10 flex items-center justify-center transition-colors cursor-pointer"
             >
@@ -132,7 +138,7 @@ export function ClassDistributionDiffModal({
                   : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white'
               }`}
             >
-              <span>Class mới</span>
+              <span>{t('ops:aiops_life.tab_new_classes')}</span>
               <span className="text-[10px] opacity-75 font-mono">{addedClasses.length}</span>
             </button>
             <button
@@ -144,7 +150,7 @@ export function ClassDistributionDiffModal({
                   : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white'
               }`}
             >
-              <span>Thay đổi mẫu</span>
+              <span>{t('ops:aiops_life.tab_changed_samples')}</span>
               <span className="text-[10px] opacity-75 font-mono">{changedClasses.length}</span>
             </button>
             {removedClasses.length > 0 && (
@@ -157,7 +163,7 @@ export function ClassDistributionDiffModal({
                     : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white'
                 }`}
               >
-                <span>Chưa có mẫu</span>
+                <span>{t('ops:aiops_life.tab_removed_classes')}</span>
                 <span className="text-[10px] opacity-75 font-mono">{removedClasses.length}</span>
               </button>
             )}
@@ -168,7 +174,7 @@ export function ClassDistributionDiffModal({
               type="text"
               value={searchQuery}
               onChange={(e) => handleSearchChange(e.target.value)}
-              placeholder="Tìm theo mã, tên biển..."
+              placeholder={t('ops:aiops_life.search_code_name_placeholder')}
               className="w-full px-3 py-1.5 rounded-lg border border-gray-200 dark:border-white/10 bg-white dark:bg-[#061115] text-xs text-gray-900 dark:text-white placeholder:text-gray-400 focus:outline-none focus:border-[#007b8b]"
             />
           </div>
@@ -178,23 +184,23 @@ export function ClassDistributionDiffModal({
         <div className="overflow-y-auto flex-1">
           {loading ? (
             <div className="p-12 text-center text-xs font-mono text-gray-400">
-              Đang tải dữ liệu...
+              {t('ops:aiops_life.loading_data')}
             </div>
           ) : activeSubTab === 'added' ? (
             filteredAdded.length === 0 ? (
               <div className="p-12 text-center text-xs text-gray-400 border border-gray-200 dark:border-white/10 rounded-lg m-5">
-                Không có class mới
+                {t('ops:aiops_life.empty_new_classes')}
               </div>
             ) : (
               <table className="w-full text-left text-xs">
                 <thead className="sticky top-0 bg-gray-50 dark:bg-[#061115] border-b border-gray-200 dark:border-white/10 text-[11px] text-gray-500 dark:text-gray-400 font-mono z-10 shadow-2xs">
                   <tr>
-                    <th className="py-2.5 px-4 font-semibold w-36">Mã biển</th>
-                    <th className="py-2.5 px-4 font-semibold">Tên biển</th>
-                    <th className="py-2.5 px-4 font-semibold w-32">Nguồn</th>
-                    <th className="py-2.5 px-4 font-semibold text-right w-28">Mẫu verified</th>
+                    <th className="py-2.5 px-4 font-semibold w-36">{t('ops:aiops_life.col_sign_code')}</th>
+                    <th className="py-2.5 px-4 font-semibold">{t('ops:aiops_life.col_sign_name')}</th>
+                    <th className="py-2.5 px-4 font-semibold w-32">{t('ops:aiops_life.col_source')}</th>
+                    <th className="py-2.5 px-4 font-semibold text-right w-28">{t('ops:aiops_life.col_verified_samples')}</th>
                     {hasSupportShots && (
-                      <th className="py-2.5 px-4 font-semibold text-right w-28">Support shot</th>
+                      <th className="py-2.5 px-4 font-semibold text-right w-28">{t('ops:aiops_life.col_support_shot')}</th>
                     )}
                   </tr>
                 </thead>
@@ -216,14 +222,16 @@ export function ClassDistributionDiffModal({
                           </div>
                         </td>
                         <td className="py-2.5 px-4 text-gray-800 dark:text-gray-200 font-medium">
-                          {item.name_vi || item.name_en || '-'}
+                          {i18n.language?.startsWith('en')
+                            ? item.name_en || item.name_vi || '-'
+                            : item.name_vi || item.name_en || '-'}
                         </td>
                         <td className="py-2.5 px-4 text-gray-500 dark:text-gray-400 font-mono whitespace-nowrap">
                           {item.source === 'both'
-                            ? 'Verified & Shot'
+                            ? t('ops:aiops_life.source_both')
                             : item.source === 'support_shot'
-                            ? 'Support shot'
-                            : 'Verified'}
+                            ? t('ops:aiops_life.source_support_shot')
+                            : t('ops:aiops_life.source_verified')}
                         </td>
                         <td className="py-2.5 px-4 text-right font-mono font-bold text-emerald-600 dark:text-emerald-400 whitespace-nowrap">
                           +{item.current_verified_count}
@@ -246,17 +254,17 @@ export function ClassDistributionDiffModal({
           ) : activeSubTab === 'changed' ? (
             filteredChanged.length === 0 ? (
               <div className="p-12 text-center text-xs text-gray-400 border border-gray-200 dark:border-white/10 rounded-lg m-5">
-                Không có thay đổi số lượng mẫu
+                {t('ops:aiops_life.empty_changed_classes')}
               </div>
             ) : (
               <table className="w-full text-left text-xs">
                 <thead className="sticky top-0 bg-gray-50 dark:bg-[#061115] border-b border-gray-200 dark:border-white/10 text-[11px] text-gray-500 dark:text-gray-400 font-mono z-10 shadow-2xs">
                   <tr>
-                    <th className="py-2.5 px-4 font-semibold w-28">Mã biển</th>
-                    <th className="py-2.5 px-4 font-semibold">Tên biển</th>
-                    <th className="py-2.5 px-4 font-semibold text-right w-24">Trước</th>
-                    <th className="py-2.5 px-4 font-semibold text-right w-24">Hiện tại</th>
-                    <th className="py-2.5 px-4 font-semibold text-right w-28">Thay đổi</th>
+                    <th className="py-2.5 px-4 font-semibold w-28">{t('ops:aiops_life.col_sign_code')}</th>
+                    <th className="py-2.5 px-4 font-semibold">{t('ops:aiops_life.col_sign_name')}</th>
+                    <th className="py-2.5 px-4 font-semibold text-right w-24">{t('ops:aiops_life.col_before')}</th>
+                    <th className="py-2.5 px-4 font-semibold text-right w-24">{t('ops:aiops_life.col_current')}</th>
+                    <th className="py-2.5 px-4 font-semibold text-right w-28">{t('ops:aiops_life.col_change')}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100 dark:divide-white/5">
@@ -268,7 +276,9 @@ export function ClassDistributionDiffModal({
                           {item.sign_code}
                         </td>
                         <td className="py-2.5 px-4 text-gray-800 dark:text-gray-200 font-medium">
-                          {item.name_vi}
+                          {i18n.language?.startsWith('en')
+                            ? item.name_en || item.name_vi || '-'
+                            : item.name_vi || item.name_en || '-'}
                         </td>
                         <td className="py-2.5 px-4 text-right font-mono text-gray-400">
                           {item.previous_samples_count}
@@ -296,15 +306,15 @@ export function ClassDistributionDiffModal({
           ) : (
             filteredRemoved.length === 0 ? (
               <div className="p-12 text-center text-xs text-gray-400 border border-gray-200 dark:border-white/10 rounded-lg m-5">
-                Không có class nào thiếu mẫu
+                {t('ops:aiops_life.empty_removed_classes')}
               </div>
             ) : (
               <table className="w-full text-left text-xs">
                 <thead className="sticky top-0 bg-gray-50 dark:bg-[#061115] border-b border-gray-200 dark:border-white/10 text-[11px] text-gray-500 dark:text-gray-400 font-mono z-10 shadow-2xs">
                   <tr>
-                    <th className="py-2.5 px-4 font-semibold w-28">Mã biển</th>
-                    <th className="py-2.5 px-4 font-semibold">Tên biển</th>
-                    <th className="py-2.5 px-4 font-semibold text-right w-36">Mẫu model cũ</th>
+                    <th className="py-2.5 px-4 font-semibold w-28">{t('ops:aiops_life.col_sign_code')}</th>
+                    <th className="py-2.5 px-4 font-semibold">{t('ops:aiops_life.col_sign_name')}</th>
+                    <th className="py-2.5 px-4 font-semibold text-right w-36">{t('ops:aiops_life.col_prev_model_samples')}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100 dark:divide-white/5">
@@ -314,7 +324,9 @@ export function ClassDistributionDiffModal({
                         {item.sign_code}
                       </td>
                       <td className="py-2.5 px-4 text-gray-800 dark:text-gray-200 font-medium">
-                        {item.name_vi || item.name_en || '-'}
+                        {i18n.language?.startsWith('en')
+                          ? item.name_en || item.name_vi || '-'
+                          : item.name_vi || item.name_en || '-'}
                       </td>
                       <td className="py-2.5 px-4 text-right font-mono text-rose-600 dark:text-rose-400 font-bold whitespace-nowrap">
                         {item.previous_samples_count}
@@ -341,7 +353,7 @@ export function ClassDistributionDiffModal({
                   setCurrentPage(1)
                 }}
                 pageSizeOptions={[5, 10, 20, 50]}
-                itemLabel="class"
+                itemLabel={t('ops:aiops_life.item_label_class')}
               />
             )}
           </div>
@@ -350,7 +362,7 @@ export function ClassDistributionDiffModal({
             onClick={onClose}
             className="px-4 py-1.5 text-xs font-bold font-mono border border-gray-200 dark:border-white/10 hover:bg-gray-100 dark:hover:bg-white/5 text-gray-700 dark:text-gray-300 rounded-lg transition-colors cursor-pointer shrink-0 self-end sm:self-center"
           >
-            Đóng
+            {t('ops:aiops_life.close')}
           </button>
         </div>
       </div>

@@ -1,5 +1,6 @@
 import { useEffect, useState, useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
+import i18n from '@/i18n'
 import { Check, CircleNotch, Copy, MagnifyingGlass, X } from '@phosphor-icons/react'
 import { useToast } from '@/context/ToastContext'
 import { extractApiErrorMessage } from '@/api/client'
@@ -40,21 +41,21 @@ function getInitials(name?: string | null, email?: string | null): string {
   return src.slice(0, 2).toUpperCase()
 }
 
-function getStatusLabel(status: string, isEn: boolean): { label: string; colorClass: string } {
+function getStatusLabel(status: string): { label: string; colorClass: string } {
   switch (status?.toUpperCase()) {
     case 'ACTIVE':
       return {
-        label: isEn ? 'Active' : 'Hoạt động',
+        label: i18n.t('ops:economy_i18n.user_status_active'),
         colorClass: 'text-emerald-700 dark:text-emerald-400',
       }
     case 'SUSPENDED':
       return {
-        label: isEn ? 'Suspended' : 'Tạm khóa',
+        label: i18n.t('ops:economy_i18n.user_status_suspended'),
         colorClass: 'text-amber-700 dark:text-amber-400',
       }
     case 'BANNED':
       return {
-        label: isEn ? 'Banned' : 'Đã khóa',
+        label: i18n.t('ops:economy_i18n.user_status_banned'),
         colorClass: 'text-red-700 dark:text-red-400',
       }
     default:
@@ -66,8 +67,7 @@ function getStatusLabel(status: string, isEn: boolean): { label: string; colorCl
 }
 
 export function WalletManagementTab() {
-  const { i18n } = useTranslation('ops')
-  const isEn = i18n.language?.startsWith('en')
+  const { t } = useTranslation('ops')
   const toast = useToast()
 
   // Selected target user
@@ -97,10 +97,6 @@ export function WalletManagementTab() {
   const [adjustAmount, setAdjustAmount] = useState('')
   const [adjustReason, setAdjustReason] = useState('')
   const [isAdjusting, setIsAdjusting] = useState(false)
-  const [lastAdjustResult, setLastAdjustResult] = useState<{
-    oldBalance: number
-    newBalance: number
-  } | null>(null)
 
   // Wallet lock state
   const [freezeAction, setFreezeAction] = useState<'freeze' | 'unfreeze'>('freeze')
@@ -172,14 +168,12 @@ export function WalletManagementTab() {
 
   const handleSelectUser = (user: BackendUserItem) => {
     setSelectedUser(user)
-    setLastAdjustResult(null)
     setIsPickerOpen(false)
     setPickerStep('LIST')
   }
 
   const handleClearSelectedUser = () => {
     setSelectedUser(null)
-    setLastAdjustResult(null)
     setAdjustAmount('')
     setAdjustReason('')
     setFreezeReason('')
@@ -188,16 +182,16 @@ export function WalletManagementTab() {
   const handleAdjustBalance = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!selectedUser) {
-      toast.warning(isEn ? 'Please select a user first' : 'Vui lòng chọn người dùng trước')
+      toast.warning(t('ops:economy_i18n.warn_select_user_first'))
       return
     }
     const rawAmount = Number(adjustAmount)
     if (!Number.isFinite(rawAmount) || rawAmount <= 0 || !Number.isInteger(rawAmount)) {
-      toast.warning(isEn ? 'Enter a positive integer amount' : 'Nhập số credits nguyên lớn hơn 0')
+      toast.warning(t('ops:economy_i18n.warn_positive_integer_credits'))
       return
     }
     if (adjustReason.trim().length < 5) {
-      toast.warning(isEn ? 'Reason must be at least 5 characters' : 'Lý do cần ít nhất 5 ký tự')
+      toast.warning(t('ops:economy_i18n.warn_reason_min_length'))
       return
     }
 
@@ -209,15 +203,18 @@ export function WalletManagementTab() {
         amount: signedAmount,
         reason: adjustReason.trim(),
       })
-      setLastAdjustResult({
-        oldBalance: Number(res?.oldBalance ?? 0),
-        newBalance: Number(res?.newBalance ?? 0),
-      })
+      const oldBalance = Number(res?.oldBalance ?? 0)
+      const newBalance = Number(res?.newBalance ?? 0)
       setAdjustAmount('')
       setAdjustReason('')
-      toast.success(isEn ? 'Wallet balance updated' : 'Đã cập nhật số dư ví')
+      toast.success(
+        t('ops:economy_i18n.toast_balance_updated', {
+          oldBalance: oldBalance.toLocaleString(),
+          newBalance: newBalance.toLocaleString(),
+        })
+      )
     } catch (err: any) {
-      toast.error(extractApiErrorMessage(err) || (isEn ? 'Adjustment failed' : 'Điều chỉnh thất bại'))
+      toast.error(extractApiErrorMessage(err) || t('ops:economy_i18n.err_adjustment_failed'))
     } finally {
       setIsAdjusting(false)
     }
@@ -226,11 +223,11 @@ export function WalletManagementTab() {
   const handleFreezeWallet = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!selectedUser) {
-      toast.warning(isEn ? 'Please select a user first' : 'Vui lòng chọn người dùng trước')
+      toast.warning(t('ops:economy_i18n.warn_select_user_first'))
       return
     }
     if (!freezeReason.trim()) {
-      toast.warning(isEn ? 'Please enter a reason' : 'Vui lòng nhập lý do')
+      toast.warning(t('ops:economy_i18n.warn_reason_required'))
       return
     }
 
@@ -243,28 +240,24 @@ export function WalletManagementTab() {
       setFreezeReason('')
       toast.success(
         freezeAction === 'freeze'
-          ? isEn
-            ? 'Wallet frozen'
-            : 'Đã khóa ví'
-          : isEn
-            ? 'Wallet unfrozen'
-            : 'Đã mở khóa ví'
+          ? t('ops:economy_i18n.toast_wallet_locked')
+          : t('ops:economy_i18n.toast_wallet_unlocked')
       )
     } catch (err: any) {
-      toast.error(extractApiErrorMessage(err) || (isEn ? 'Action failed' : 'Thao tác thất bại'))
+      toast.error(extractApiErrorMessage(err) || t('ops:economy_i18n.err_action_failed'))
     } finally {
       setIsFreezing(false)
     }
   }
 
-  const selectedStatusMeta = selectedUser ? getStatusLabel(selectedUser.status, isEn) : null
+  const selectedStatusMeta = selectedUser ? getStatusLabel(selectedUser.status) : null
 
   return (
     <div className="space-y-5 text-xs">
       {/* Step 1: Select Target User */}
       <div className="bg-white dark:bg-[#0A171C] border border-[#E8E4E3] dark:border-white/10 rounded-2xl p-5 shadow-xs space-y-3">
         <div className="text-xs font-semibold text-gray-500 dark:text-gray-400">
-          {isEn ? 'Selected User' : 'Người dùng'}
+          {t('ops:economy_i18n.lbl_selected_user')}
         </div>
 
         <div
@@ -301,7 +294,7 @@ export function WalletManagementTab() {
               <>
                 <MagnifyingGlass size={15} className="text-gray-400 shrink-0" />
                 <span className="text-gray-500 dark:text-gray-400">
-                  {isEn ? 'No user selected' : 'Chưa chọn người dùng'}
+                  {t('ops:economy_i18n.no_user_selected')}
                 </span>
               </>
             )}
@@ -315,12 +308,12 @@ export function WalletManagementTab() {
                   onClick={() => setInspectingUser(selectedUser)}
                   className="px-3 py-1.5 rounded-lg border border-gray-200 dark:border-white/15 bg-white dark:bg-white/5 hover:bg-gray-50 dark:hover:bg-white/10 text-gray-700 dark:text-gray-200 font-semibold transition-colors cursor-pointer"
                 >
-                  {isEn ? 'View details' : 'Xem chi tiết'}
+                  {t('ops:economy_i18n.btn_view_details')}
                 </button>
                 <button
                   type="button"
                   onClick={handleClearSelectedUser}
-                  title={isEn ? 'Clear user' : 'Bỏ chọn'}
+                  title={t('ops:economy_i18n.btn_clear_user')}
                   className="p-1.5 rounded-lg text-gray-400 hover:text-gray-700 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-white/10 transition-colors cursor-pointer"
                 >
                   <X size={14} />
@@ -333,12 +326,8 @@ export function WalletManagementTab() {
               className="px-3 py-1.5 rounded-lg bg-gray-100 hover:bg-[#007b8b]/10 dark:bg-white/10 dark:hover:bg-[#00c4de]/15 text-gray-700 hover:text-[#007b8b] dark:text-gray-200 dark:hover:text-[#00c4de] font-semibold transition-colors cursor-pointer"
             >
               {selectedUser
-                ? isEn
-                  ? 'Change user'
-                  : 'Đổi người dùng'
-                : isEn
-                  ? 'Choose user'
-                  : 'Chọn người dùng'}
+                ? t('ops:economy_i18n.btn_change_user')
+                : t('ops:economy_i18n.btn_choose_user')}
             </button>
           </div>
         </div>
@@ -353,12 +342,12 @@ export function WalletManagementTab() {
         >
           <div className="space-y-4">
             <h3 className="text-sm font-bold text-gray-900 dark:text-white">
-              {isEn ? 'Adjust Balance' : 'Điều chỉnh số dư'}
+              {t('ops:economy_i18n.sec_adjust_balance')}
             </h3>
 
             <div className="space-y-1.5">
               <label className="block font-semibold text-gray-700 dark:text-gray-300">
-                {isEn ? 'Type' : 'Loại điều chỉnh'}
+                {t('ops:economy_i18n.lbl_adjust_type')}
               </label>
               <div className="grid grid-cols-2 gap-2 p-1 rounded-xl bg-gray-100 dark:bg-white/5 border border-gray-200/80 dark:border-white/10">
                 <button
@@ -371,7 +360,7 @@ export function WalletManagementTab() {
                       : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white'
                   }`}
                 >
-                  {isEn ? 'Add credits' : 'Cộng credits'}
+                  {t('ops:economy_i18n.btn_add_credits')}
                 </button>
                 <button
                   type="button"
@@ -383,14 +372,14 @@ export function WalletManagementTab() {
                       : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white'
                   }`}
                 >
-                  {isEn ? 'Deduct credits' : 'Trừ credits'}
+                  {t('ops:economy_i18n.btn_deduct_credits')}
                 </button>
               </div>
             </div>
 
             <div className="space-y-1.5">
               <label className="block font-semibold text-gray-700 dark:text-gray-300">
-                {isEn ? 'Credits Amount' : 'Số credits'}
+                {t('ops:economy_i18n.lbl_credits_amount')} <span className="text-red-500">*</span>
               </label>
               <input
                 type="number"
@@ -406,38 +395,39 @@ export function WalletManagementTab() {
 
             <div className="space-y-1.5">
               <label className="block font-semibold text-gray-700 dark:text-gray-300">
-                {isEn ? 'Reason' : 'Lý do'}
+                {t('ops:economy_i18n.lbl_reason')} <span className="text-red-500">*</span>
               </label>
               <input
                 type="text"
                 disabled={!selectedUser}
                 value={adjustReason}
                 onChange={(e) => setAdjustReason(e.target.value)}
-                placeholder={isEn ? 'Enter reason...' : 'Nhập lý do...'}
+                placeholder={t('ops:economy_i18n.ph_adjust_reason')}
                 className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 dark:border-white/10 bg-gray-50 dark:bg-[#061115] focus:outline-none focus:border-[#007b8b] disabled:opacity-50 disabled:cursor-not-allowed"
               />
+              {adjustReason.trim().length > 0 && adjustReason.trim().length < 5 && (
+                <p className="text-[11px] text-amber-600 dark:text-amber-400">
+                  {t('ops:economy_i18n.warn_reason_min_length')}
+                </p>
+              )}
             </div>
-
-            {lastAdjustResult && (
-              <div className="px-3.5 py-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 font-mono">
-                {lastAdjustResult.oldBalance} → {lastAdjustResult.newBalance} credits
-              </div>
-            )}
           </div>
 
           <div className="flex justify-end pt-3 border-t border-gray-100 dark:border-white/10">
             <button
               type="submit"
-              disabled={isAdjusting || !selectedUser}
+              disabled={
+                isAdjusting ||
+                !selectedUser ||
+                !Number.isInteger(Number(adjustAmount)) ||
+                Number(adjustAmount) <= 0 ||
+                adjustReason.trim().length < 5
+              }
               className="px-5 py-2 rounded-xl bg-[#007b8b] hover:bg-[#00606d] text-white font-bold cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
             >
               {isAdjusting
-                ? isEn
-                  ? 'Saving...'
-                  : 'Đang lưu...'
-                : isEn
-                  ? 'Update balance'
-                  : 'Cập nhật số dư'}
+                ? t('ops:economy_i18n.btn_saving')
+                : t('ops:economy_i18n.btn_update_balance')}
             </button>
           </div>
         </form>
@@ -449,12 +439,12 @@ export function WalletManagementTab() {
         >
           <div className="space-y-4">
             <h3 className="text-sm font-bold text-gray-900 dark:text-white">
-              {isEn ? 'Wallet Status' : 'Trạng thái ví'}
+              {t('ops:economy_i18n.sec_wallet_status')}
             </h3>
 
             <div className="space-y-1.5">
               <label className="block font-semibold text-gray-700 dark:text-gray-300">
-                {isEn ? 'Action' : 'Thao tác'}
+                {t('ops:economy_i18n.lbl_action')}
               </label>
               <div className="grid grid-cols-2 gap-2 p-1 rounded-xl bg-gray-100 dark:bg-white/5 border border-gray-200/80 dark:border-white/10">
                 <button
@@ -467,7 +457,7 @@ export function WalletManagementTab() {
                       : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white'
                   }`}
                 >
-                  {isEn ? 'Lock wallet' : 'Khóa ví'}
+                  {t('ops:economy_i18n.btn_lock_wallet')}
                 </button>
                 <button
                   type="button"
@@ -479,21 +469,21 @@ export function WalletManagementTab() {
                       : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white'
                   }`}
                 >
-                  {isEn ? 'Unlock wallet' : 'Mở khóa ví'}
+                  {t('ops:economy_i18n.btn_unlock_wallet')}
                 </button>
               </div>
             </div>
 
             <div className="space-y-1.5">
               <label className="block font-semibold text-gray-700 dark:text-gray-300">
-                {isEn ? 'Reason' : 'Lý do'}
+                {t('ops:economy_i18n.lbl_reason')} <span className="text-red-500">*</span>
               </label>
               <input
                 type="text"
                 disabled={!selectedUser}
                 value={freezeReason}
                 onChange={(e) => setFreezeReason(e.target.value)}
-                placeholder={isEn ? 'Enter reason...' : 'Nhập lý do...'}
+                placeholder={t('ops:economy_i18n.ph_freeze_reason')}
                 className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 dark:border-white/10 bg-gray-50 dark:bg-[#061115] focus:outline-none focus:border-[#007b8b] disabled:opacity-50 disabled:cursor-not-allowed"
               />
             </div>
@@ -502,7 +492,7 @@ export function WalletManagementTab() {
           <div className="flex justify-end pt-3 border-t border-gray-100 dark:border-white/10">
             <button
               type="submit"
-              disabled={isFreezing || !selectedUser}
+              disabled={isFreezing || !selectedUser || !freezeReason.trim()}
               className={`px-5 py-2 rounded-xl font-bold text-white cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed transition-colors ${
                 freezeAction === 'freeze'
                   ? 'bg-rose-600 hover:bg-rose-700'
@@ -510,12 +500,8 @@ export function WalletManagementTab() {
               }`}
             >
               {isFreezing
-                ? isEn
-                  ? 'Processing...'
-                  : 'Đang xử lý...'
-                : isEn
-                  ? 'Confirm'
-                  : 'Xác nhận'}
+                ? t('ops:economy_i18n.btn_processing')
+                : t('ops:economy_i18n.btn_confirm')}
             </button>
           </div>
         </form>
@@ -543,26 +529,26 @@ export function WalletManagementTab() {
                       onClick={() => setPickerStep('LIST')}
                       className="px-2.5 py-1 rounded-lg border border-gray-200 dark:border-white/10 hover:bg-gray-50 dark:hover:bg-white/5 text-xs font-bold text-gray-700 dark:text-gray-300 transition-colors cursor-pointer"
                     >
-                      ← {isEn ? 'Back' : 'Quay lại'}
+                      ← {t('ops:economy_i18n.btn_back')}
                     </button>
                     <h3 className="font-extrabold text-base sm:text-lg text-gray-900 dark:text-white truncate">
                       {detailCandidate.full_name || detailCandidate.email}
                     </h3>
                     <span
                       className={`text-xs font-semibold ${
-                        getStatusLabel(detailCandidate.status, isEn).colorClass
+                        getStatusLabel(detailCandidate.status).colorClass
                       }`}
                     >
-                      • {getStatusLabel(detailCandidate.status, isEn).label}
+                      • {getStatusLabel(detailCandidate.status).label}
                     </span>
                   </div>
                 ) : (
                   <div className="flex items-center gap-2.5 flex-wrap min-w-0">
                     <h3 className="font-extrabold text-base sm:text-lg text-gray-900 dark:text-white">
-                      {isEn ? 'Select User' : 'Chọn người dùng'}
+                      {t('ops:economy_i18n.modal_select_user_title')}
                     </h3>
                     <span className="text-[11px] font-mono font-bold px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
-                      {totalCount} {isEn ? 'users' : 'người dùng'}
+                      {t('ops:economy_i18n.users_count', { count: totalCount })}
                     </span>
                   </div>
                 )}
@@ -583,7 +569,7 @@ export function WalletManagementTab() {
                     {isLoadingCandidateDetail && !detailCandidate.statistics && (
                       <div className="flex items-center gap-2 text-xs text-gray-400">
                         <CircleNotch size={14} className="animate-spin text-[#007b8b] dark:text-[#00c4de]" />
-                        <span>{isEn ? 'Loading account details...' : 'Đang tải chi tiết tài khoản...'}</span>
+                        <span>{t('ops:economy_i18n.loading_account_details')}</span>
                       </div>
                     )}
 
@@ -594,7 +580,7 @@ export function WalletManagementTab() {
                       </div>
                       <div className="min-w-0">
                         <div className="text-sm font-bold text-gray-900 dark:text-white truncate">
-                          {detailCandidate.full_name || (isEn ? 'Unnamed' : 'Chưa đặt tên')}
+                          {detailCandidate.full_name || t('ops:economy_i18n.unnamed_user')}
                         </div>
                         <div className="text-xs font-mono text-gray-500 dark:text-gray-400 truncate">
                           {detailCandidate.email}
@@ -606,7 +592,7 @@ export function WalletManagementTab() {
                     <div className="rounded-xl border border-gray-200/80 dark:border-white/10 bg-gray-50/40 dark:bg-white/[0.02] divide-y divide-gray-200/60 dark:divide-white/5">
                       <div className="flex items-center justify-between py-2.5 px-4 gap-3">
                         <span className="text-gray-500 dark:text-gray-400">
-                          {isEn ? 'User ID' : 'Mã người dùng'}
+                          {t('ops:economy_i18n.lbl_user_id')}
                         </span>
                         <div className="flex items-center gap-1.5 font-mono">
                           <span className="text-gray-800 dark:text-gray-200 break-all">
@@ -632,7 +618,7 @@ export function WalletManagementTab() {
 
                       <div className="flex items-center justify-between py-2.5 px-4 gap-3">
                         <span className="text-gray-500 dark:text-gray-400">
-                          {isEn ? 'Phone' : 'Số điện thoại'}
+                          {t('ops:economy_i18n.lbl_phone')}
                         </span>
                         <span className="font-mono text-gray-800 dark:text-gray-200">
                           {detailCandidate.phone || '—'}
@@ -641,7 +627,7 @@ export function WalletManagementTab() {
 
                       <div className="flex items-center justify-between py-2.5 px-4 gap-3">
                         <span className="text-gray-500 dark:text-gray-400">
-                          {isEn ? 'Created at' : 'Ngày tạo'}
+                          {t('ops:economy_i18n.lbl_user_created_at')}
                         </span>
                         <span className="font-mono text-gray-800 dark:text-gray-200">
                           {formatDetailDate(detailCandidate.created_at)}
@@ -650,7 +636,7 @@ export function WalletManagementTab() {
 
                       <div className="flex items-center justify-between py-2.5 px-4 gap-3">
                         <span className="text-gray-500 dark:text-gray-400">
-                          {isEn ? 'Updated at' : 'Cập nhật lần cuối'}
+                          {t('ops:economy_i18n.lbl_updated_at')}
                         </span>
                         <span className="font-mono text-gray-800 dark:text-gray-200">
                           {formatDetailDate(detailCandidate.updated_at)}
@@ -661,7 +647,7 @@ export function WalletManagementTab() {
                     {/* Roles */}
                     <div className="space-y-2">
                       <div className="font-bold text-gray-900 dark:text-white">
-                        {isEn ? 'Roles' : 'Vai trò'}
+                        {t('ops:economy_i18n.lbl_roles')}
                       </div>
                       <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
                         {SYSTEM_ROLES.map((r) => {
@@ -687,13 +673,13 @@ export function WalletManagementTab() {
                     {/* Status */}
                     <div className="space-y-2">
                       <div className="font-bold text-gray-900 dark:text-white">
-                        {isEn ? 'Status' : 'Trạng thái'}
+                        {t('ops:economy_i18n.th_status')}
                       </div>
                       <div className="grid grid-cols-3 gap-2">
                         {[
-                          { code: 'ACTIVE', label: isEn ? 'Active' : 'Hoạt động', activeCls: 'bg-emerald-600 text-white border-emerald-600' },
-                          { code: 'SUSPENDED', label: isEn ? 'Suspended' : 'Tạm khóa', activeCls: 'bg-amber-600 text-white border-amber-600' },
-                          { code: 'BANNED', label: isEn ? 'Banned' : 'Đã khóa', activeCls: 'bg-red-600 text-white border-red-600' },
+                          { code: 'ACTIVE', label: t('ops:economy_i18n.user_status_active'), activeCls: 'bg-emerald-600 text-white border-emerald-600' },
+                          { code: 'SUSPENDED', label: t('ops:economy_i18n.user_status_suspended'), activeCls: 'bg-amber-600 text-white border-amber-600' },
+                          { code: 'BANNED', label: t('ops:economy_i18n.user_status_banned'), activeCls: 'bg-red-600 text-white border-red-600' },
                         ].map((st) => {
                           const active = detailCandidate.status?.toUpperCase() === st.code
                           return (
@@ -717,7 +703,7 @@ export function WalletManagementTab() {
                       (detailCandidate.statistics.reviews || detailCandidate.statistics.surveys) && (
                         <div className="space-y-3 pt-2 border-t border-gray-200/70 dark:border-white/10">
                           <div className="font-bold text-gray-900 dark:text-white">
-                            {isEn ? 'Reputation & Activity' : 'Chỉ số uy tín và hoạt động'}
+                            {t('ops:economy_i18n.sec_reputation_activity')}
                           </div>
 
                           <div
@@ -732,14 +718,15 @@ export function WalletManagementTab() {
                                 <div className="flex items-center justify-between font-semibold text-gray-700 dark:text-gray-300">
                                   <span>Reviewer</span>
                                   <span className="font-mono text-gray-500">
-                                    {detailCandidate.statistics.reviews.total || 0}{' '}
-                                    {isEn ? 'reviews' : 'lượt duyệt'}
+                                    {t('ops:economy_i18n.reviews_count', {
+                                      count: detailCandidate.statistics.reviews.total || 0,
+                                    })}
                                   </span>
                                 </div>
                                 <div className="rounded-xl border border-gray-200/80 dark:border-white/10 bg-gray-50/50 dark:bg-white/[0.02] divide-y divide-gray-200/60 dark:divide-white/5 px-3.5">
                                   <div className="flex items-center justify-between py-2">
                                     <span className="text-gray-500 dark:text-gray-400">
-                                      {isEn ? 'Reliability' : 'Độ tin cậy'}
+                                      {t('ops:economy_i18n.lbl_reliability')}
                                     </span>
                                     <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400">
                                       {detailCandidate.statistics.reviews.reliabilityScore ?? '—'}%
@@ -747,7 +734,7 @@ export function WalletManagementTab() {
                                   </div>
                                   <div className="flex items-center justify-between py-2">
                                     <span className="text-gray-500 dark:text-gray-400">
-                                      {isEn ? 'Accuracy' : 'Tỷ lệ chính xác'}
+                                      {t('ops:economy_i18n.lbl_accuracy')}
                                     </span>
                                     <span className="font-mono font-bold text-gray-900 dark:text-gray-100">
                                       {detailCandidate.statistics.reviews.accuracyRate ?? '—'}%
@@ -755,7 +742,7 @@ export function WalletManagementTab() {
                                   </div>
                                   <div className="flex items-center justify-between py-2">
                                     <span className="text-gray-500 dark:text-gray-400">
-                                      {isEn ? 'Consecutive errors' : 'Lỗi liên tiếp'}
+                                      {t('ops:economy_i18n.lbl_consecutive_errors')}
                                     </span>
                                     <span className="font-mono font-bold text-gray-900 dark:text-gray-100">
                                       {detailCandidate.statistics.reviews.consecutiveErrors ?? 0}
@@ -763,7 +750,7 @@ export function WalletManagementTab() {
                                   </div>
                                   <div className="flex items-center justify-between py-2">
                                     <span className="text-gray-500 dark:text-gray-400">
-                                      {isEn ? 'Flags' : 'Gắn cờ vi phạm'}
+                                      {t('ops:economy_i18n.lbl_flags')}
                                     </span>
                                     <span className="font-mono font-bold text-gray-900 dark:text-gray-100">
                                       {detailCandidate.statistics.reviews.flagged ?? 0}
@@ -778,14 +765,15 @@ export function WalletManagementTab() {
                                 <div className="flex items-center justify-between font-semibold text-gray-700 dark:text-gray-300">
                                   <span>Surveyor</span>
                                   <span className="font-mono text-gray-500">
-                                    {detailCandidate.statistics.surveys.total || 0}{' '}
-                                    {isEn ? 'surveys' : 'lượt khảo sát'}
+                                    {t('ops:economy_i18n.surveys_count', {
+                                      count: detailCandidate.statistics.surveys.total || 0,
+                                    })}
                                   </span>
                                 </div>
                                 <div className="rounded-xl border border-gray-200/80 dark:border-white/10 bg-gray-50/50 dark:bg-white/[0.02] divide-y divide-gray-200/60 dark:divide-white/5 px-3.5">
                                   <div className="flex items-center justify-between py-2">
                                     <span className="text-gray-500 dark:text-gray-400">
-                                      {isEn ? 'Acceptance rate' : 'Tỷ lệ chấp thuận'}
+                                      {t('ops:economy_i18n.lbl_acceptance_rate')}
                                     </span>
                                     <span className="font-mono font-bold text-amber-600 dark:text-amber-400">
                                       {detailCandidate.statistics.surveys.acceptanceRate ?? '—'}%
@@ -793,7 +781,7 @@ export function WalletManagementTab() {
                                   </div>
                                   <div className="flex items-center justify-between py-2">
                                     <span className="text-gray-500 dark:text-gray-400">
-                                      {isEn ? 'Accepted' : 'Khảo sát hợp lệ'}
+                                      {t('ops:economy_i18n.lbl_accepted')}
                                     </span>
                                     <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400">
                                       {detailCandidate.statistics.surveys.accepted ?? 0}
@@ -801,7 +789,7 @@ export function WalletManagementTab() {
                                   </div>
                                   <div className="flex items-center justify-between py-2">
                                     <span className="text-gray-500 dark:text-gray-400">
-                                      {isEn ? 'Rejected' : 'Bị từ chối'}
+                                      {t('ops:economy_i18n.lbl_rejected')}
                                     </span>
                                     <span className="font-mono font-bold text-gray-900 dark:text-gray-100">
                                       {detailCandidate.statistics.surveys.rejected ?? 0}
@@ -809,7 +797,7 @@ export function WalletManagementTab() {
                                   </div>
                                   <div className="flex items-center justify-between py-2">
                                     <span className="text-gray-500 dark:text-gray-400">
-                                      {isEn ? 'Signs verified' : 'Biển đã lên bản đồ'}
+                                      {t('ops:economy_i18n.lbl_signs_verified')}
                                     </span>
                                     <span className="font-mono font-bold text-[#007b8b] dark:text-[#00c4de]">
                                       {detailCandidate.statistics.surveys.candidatesVerified ?? 0}
@@ -830,7 +818,7 @@ export function WalletManagementTab() {
                       onClick={() => handleSelectUser(detailCandidate)}
                       className="px-5 py-2 rounded-xl bg-[#007b8b] hover:bg-[#00606d] text-white text-xs font-bold transition-colors cursor-pointer"
                     >
-                      {isEn ? 'Select this user' : 'Chọn người dùng này'}
+                      {t('ops:economy_i18n.btn_select_this_user')}
                     </button>
                   </div>
                 </>
@@ -848,11 +836,7 @@ export function WalletManagementTab() {
                           type="text"
                           value={searchTerm}
                           onChange={(e) => setSearchTerm(e.target.value)}
-                          placeholder={
-                            isEn
-                              ? 'Search by name, email or ID...'
-                              : 'Tìm theo tên, email hoặc mã tài khoản...'
-                          }
+                          placeholder={t('ops:economy_i18n.ph_search_users')}
                           className="w-full pl-10 pr-9 py-2 text-xs sm:text-sm font-medium rounded-xl border bg-white dark:bg-black/50 border-gray-300 dark:border-white/15 text-gray-900 dark:text-white placeholder:text-gray-400 dark:placeholder:text-gray-500 outline-none focus:border-[#007b8b] dark:focus:border-[#00c4de] focus:ring-2 focus:ring-[#007b8b]/20 dark:focus:ring-[#00c4de]/20 transition-all"
                         />
                         {searchTerm && (
@@ -874,7 +858,7 @@ export function WalletManagementTab() {
                           value={roleFilter}
                           onChange={setRoleFilter}
                           options={[
-                            { value: 'all', label: isEn ? 'All roles' : 'Tất cả vai trò' },
+                            { value: 'all', label: t('ops:economy_i18n.filter_all_roles') },
                             { value: 'ADMIN', label: 'Admin' },
                             { value: 'STAFF', label: 'Staff' },
                             { value: 'REVIEWER', label: 'Reviewer' },
@@ -890,10 +874,10 @@ export function WalletManagementTab() {
                           value={statusFilter}
                           onChange={setStatusFilter}
                           options={[
-                            { value: 'all', label: isEn ? 'All statuses' : 'Tất cả trạng thái' },
-                            { value: 'ACTIVE', label: isEn ? 'Active' : 'Hoạt động' },
-                            { value: 'SUSPENDED', label: isEn ? 'Suspended' : 'Tạm khóa' },
-                            { value: 'BANNED', label: isEn ? 'Banned' : 'Đã khóa' },
+                            { value: 'all', label: t('ops:economy_i18n.filter_all_statuses') },
+                            { value: 'ACTIVE', label: t('ops:economy_i18n.user_status_active') },
+                            { value: 'SUSPENDED', label: t('ops:economy_i18n.user_status_suspended') },
+                            { value: 'BANNED', label: t('ops:economy_i18n.user_status_banned') },
                           ]}
                           className="w-full sm:w-40 shrink-0"
                         />
@@ -907,13 +891,13 @@ export function WalletManagementTab() {
                       <div className="h-64 flex flex-col items-center justify-center gap-3">
                         <CircleNotch size={28} className="animate-spin text-[#007b8b] dark:text-[#00c4de]" />
                         <p className="text-xs text-gray-500 font-medium">
-                          {isEn ? 'Loading users...' : 'Đang tải danh sách người dùng...'}
+                          {t('ops:economy_i18n.loading_users')}
                         </p>
                       </div>
                     ) : users.length === 0 ? (
                       <div className="py-16 text-center space-y-2">
                         <p className="text-sm font-bold text-gray-800 dark:text-gray-200">
-                          {isEn ? 'No users found' : 'Không tìm thấy người dùng'}
+                          {t('ops:economy_i18n.empty_users')}
                         </p>
                         {(searchTerm || roleFilter !== 'all' || statusFilter !== 'ACTIVE') && (
                           <button
@@ -926,14 +910,14 @@ export function WalletManagementTab() {
                             }}
                             className="text-xs font-bold text-[#007b8b] dark:text-[#00c4de] hover:underline cursor-pointer"
                           >
-                            {isEn ? 'Clear filters' : 'Xóa bộ lọc tìm kiếm'}
+                            {t('ops:economy_i18n.btn_clear_filters')}
                           </button>
                         )}
                       </div>
                     ) : (
                       <div className="space-y-1.5">
                         {users.map((u) => {
-                          const statusMeta = getStatusLabel(u.status, isEn)
+                          const statusMeta = getStatusLabel(u.status)
                           const isSelected = selectedUser?.id === u.id
                           return (
                             <div
@@ -948,7 +932,7 @@ export function WalletManagementTab() {
                               <div className="min-w-0 flex-1 space-y-1">
                                 <div className="flex flex-wrap items-center gap-2">
                                   <span className="font-semibold text-xs sm:text-sm text-gray-900 dark:text-white truncate">
-                                    {u.full_name || (isEn ? 'Unnamed' : 'Chưa đặt tên')}
+                                    {u.full_name || t('ops:economy_i18n.unnamed_user')}
                                   </span>
                                   <span className="font-mono text-[11px] text-[#007b8b] dark:text-[#00c4de]">
                                     #{u.id.slice(0, 8)}
@@ -977,7 +961,7 @@ export function WalletManagementTab() {
                                   }}
                                   className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-gray-100 hover:bg-gray-200 dark:bg-white/10 dark:hover:bg-white/15 text-gray-700 dark:text-gray-200 transition-colors cursor-pointer"
                                 >
-                                  {isEn ? 'Details' : 'Xem chi tiết'}
+                                  {t('ops:economy_i18n.btn_view_details')}
                                 </button>
                               </div>
                             </div>
@@ -1019,7 +1003,7 @@ export function WalletManagementTab() {
             }
             : null
         }
-        isEn={isEn}
+        isEn={i18n.language?.startsWith('en')}
         onClose={() => setInspectingUser(null)}
       />
     </div>

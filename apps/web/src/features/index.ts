@@ -7,7 +7,6 @@ export { default as ProductMap, default as ProductMapPage } from './product/Prod
 export { default as ProductApp, default as ProductAppPage } from './product/ProductAppPage'
 export { default as Login, default as LoginPage } from './auth/LoginPage'
 export { default as Signup, default as SignupPage } from './auth/SignupPage'
-export { default as Docs, default as DocsPage } from './docs/DocsPage'
 export { default as SurveyStudioPage } from './survey/SurveyStudioPage'
 export { default as SurveyHistoryPage } from './survey/SurveyHistoryPage'
 export { default as ReviewerWorkspacePage } from './review/ReviewerWorkspacePage'

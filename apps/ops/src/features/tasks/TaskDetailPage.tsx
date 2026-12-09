@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
+  ArrowsClockwise,
   ArrowSquareOut,
   CalendarBlank,
   Check,
@@ -70,9 +71,8 @@ export default function TaskDetailPage() {
   const taskId = routeTaskId || targetId;
   const navigate = useNavigate();
   const location = useLocation();
-  const { i18n } = useTranslation('ops');
+  const { t, i18n } = useTranslation('ops');
   const { success, error } = useToast();
-  const isEn = i18n.language?.startsWith('en');
 
   const stateObj = location.state as { task?: ExtendedRevalidationTask; backTo?: string } | null;
   const backUrl = getSavedReturnUrl(stateObj?.backTo, location.pathname.startsWith('/bounty-board'));
@@ -82,6 +82,7 @@ export default function TaskDetailPage() {
     stateObj?.task?.rawBackendItem ?? null,
   );
   const [isLoading, setIsLoading] = useState<boolean>(!stateObj?.task);
+  const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
   const [loadError, setLoadError] = useState<string | null>(null);
 
   const [catalogSigns, setCatalogSigns] = useState<CatalogSignTypeItem[]>([]);
@@ -118,7 +119,7 @@ export default function TaskDetailPage() {
 
   const fetchTaskDetail = useCallback(async () => {
     if (!taskId) {
-      setLoadError(isEn ? 'Task ID not found' : 'Không tìm thấy mã nhiệm vụ');
+      setLoadError(t('ops:tasks_i18n.error_task_id_not_found'));
       setIsLoading(false);
       return;
     }
@@ -194,9 +195,9 @@ export default function TaskDetailPage() {
                 signCode:
                   prev.signCode === 'P.102' && csCode ? csCode : prev.signCode || csCode || 'P.102',
                 signName:
-                  prev.signName === 'Biển báo giao thông' && csName
+                  prev.signName === t('ops:tasks_i18n.default_sign_name') && csName
                     ? csName
-                    : prev.signName || csName || 'Biển báo giao thông',
+                    : prev.signName || csName || t('ops:tasks_i18n.default_sign_name'),
                 origImageUrl: prev.origImageUrl || (csCrop ? resolveImageUrl(csCrop) : ''),
                 freshnessScore: prev.freshnessScore ?? csFreshness,
                 latitude: nextLat,
@@ -212,7 +213,7 @@ export default function TaskDetailPage() {
       }
     } catch (err: any) {
       if (!task) {
-        setLoadError(err?.message || (isEn ? 'Unable to load task' : 'Không thể tải nhiệm vụ'));
+        setLoadError(err?.message || t('ops:tasks_i18n.error_unable_to_load_task'));
       }
     } finally {
       setIsLoading(false);
@@ -222,6 +223,16 @@ export default function TaskDetailPage() {
   useEffect(() => {
     fetchTaskDetail();
   }, [fetchTaskDetail]);
+
+  const handleReload = async () => {
+    if (isRefreshing) return;
+    setIsRefreshing(true);
+    try {
+      await fetchTaskDetail();
+    } finally {
+      setIsRefreshing(false);
+    }
+  };
 
   useEffect(() => {
     if (!isSignModalOpen && !isHistoryModalOpen && !lightboxUrl) return;
@@ -285,6 +296,11 @@ export default function TaskDetailPage() {
         nameVi: found.nameVi,
         shape: (found.shape as any) || 'Circle',
         color: (found.category as any) || 'Red-White',
+        imageUrl:
+          found.representativeImageKey ||
+          (found as any).imageUrl ||
+          (found as any).representativeImageUrl ||
+          undefined,
       };
     }
     return {
@@ -332,21 +348,17 @@ export default function TaskDetailPage() {
 
         success(
           displayCode
-            ? isEn
-              ? `Analysis complete: sign ${displayCode}`
-              : `Phân tích thành công: biển ${displayCode}`
-            : isEn
-              ? 'Analysis complete'
-              : 'Phân tích thành công',
+            ? t('ops:tasks_i18n.ai_analysis_complete_with_code', { code: displayCode })
+            : t('ops:tasks_i18n.ai_analysis_complete'),
         );
       } else {
-        error(isEn ? 'No AI classification result returned' : 'Không có kết quả phân tích AI');
+        error(t('ops:tasks_i18n.error_no_ai_result'));
       }
     } catch (err: any) {
       error(
         err?.response?.data?.message ||
         err?.message ||
-        (isEn ? 'AI analysis failed' : 'Không thể phân tích AI'),
+        t('ops:tasks_i18n.error_ai_analysis_failed'),
       );
     } finally {
       setIsEarlyClassifying(false);
@@ -358,7 +370,7 @@ export default function TaskDetailPage() {
       <div className="p-6 sm:p-8 max-w-7xl mx-auto w-full flex items-center justify-center min-h-[360px]">
         <div className="inline-flex items-center gap-2 text-sm text-neutral-500">
           <CircleNotch size={18} className="animate-spin text-[#007b8b] dark:text-[#00c4de]" />
-          <span>{isEn ? 'Loading task...' : 'Đang tải chi tiết nhiệm vụ...'}</span>
+          <span>{t('ops:tasks_i18n.loading_task_detail')}</span>
         </div>
       </div>
     );
@@ -372,26 +384,26 @@ export default function TaskDetailPage() {
           onClick={() => navigate(backUrl)}
           className="px-2.5 py-1 rounded-lg border border-gray-200 dark:border-white/10 hover:bg-gray-50 dark:hover:bg-white/5 text-xs font-bold text-gray-700 dark:text-gray-300 transition-colors cursor-pointer"
         >
-          ← {isEn ? 'Back' : 'Quay lại'}
+          ← {t('ops:tasks_i18n.back')}
         </button>
         <div className="bg-white dark:bg-[#0A171C] border border-[#E8E4E3] dark:border-white/10 rounded-2xl p-8 text-center text-sm text-neutral-600 dark:text-neutral-400">
-          {loadError || (isEn ? 'Task not found' : 'Không tìm thấy nhiệm vụ')}
+          {loadError || t('ops:tasks_i18n.error_task_not_found')}
         </div>
       </div>
     );
   }
 
   const isCompleted = task.status === 'COMPLETED';
-  let statusText = isEn ? 'Needs check' : 'Cần kiểm tra';
+  let statusText = t('ops:tasks_i18n.status_needs_check');
   let statusClass = 'text-amber-700 dark:text-amber-400';
   if (isCompleted) {
-    statusText = isEn ? 'Completed' : 'Đã hoàn tất';
+    statusText = t('ops:tasks_i18n.status_completed');
     statusClass = 'text-emerald-700 dark:text-emerald-400';
   } else if (task.freshnessStatus === 'Critical') {
-    statusText = isEn ? 'Critical' : 'Khẩn cấp';
+    statusText = t('ops:tasks_i18n.status_critical');
     statusClass = 'text-red-700 dark:text-red-400';
   } else if (task.freshnessStatus === 'Pending Evidence') {
-    statusText = isEn ? 'Pending review' : 'Chờ duyệt';
+    statusText = t('ops:tasks_i18n.status_pending_review_lower');
     statusClass = 'text-[#007b8b] dark:text-[#00c4de]';
   }
 
@@ -426,7 +438,7 @@ export default function TaskDetailPage() {
     latestEvidence?.surveyor?.fullName ||
     latestEvidence?.surveyor_name ||
     task.assignedSurveyor ||
-    'Surveyor';
+    t('ops:tasks_i18n.default_surveyor');
 
   return (
     <div className="p-6 sm:p-8 max-w-7xl mx-auto w-full text-left animate-in fade-in duration-200">
@@ -439,28 +451,39 @@ export default function TaskDetailPage() {
               onClick={() => navigate(backUrl)}
               className="px-2.5 py-1 rounded-lg border border-gray-200 dark:border-white/10 hover:bg-gray-50 dark:hover:bg-white/5 text-xs font-bold text-gray-700 dark:text-gray-300 transition-colors cursor-pointer"
             >
-              ← {isEn ? 'Back' : 'Quay lại'}
+              ← {t('ops:tasks_i18n.back')}
             </button>
             <span className="text-base sm:text-lg font-extrabold text-gray-900 dark:text-white">
-              {isEn ? 'Revalidation Task Details' : 'Chi tiết nhiệm vụ tái thẩm định'}
+              {t('ops:tasks_i18n.task_detail_title')}
             </span>
           </div>
 
-          <button
-            type="button"
-            onClick={() => setIsHistoryModalOpen(true)}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-gray-200 dark:border-white/10 bg-white dark:bg-white/5 hover:bg-gray-50 dark:hover:bg-white/10 text-[#007b8b] dark:text-[#00c4de] text-xs font-semibold transition-colors cursor-pointer shrink-0"
-          >
-            <Clock size={14} weight="bold" />
-            <span>{isEn ? 'View history' : 'Xem lịch sử'}</span>
-          </button>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={handleReload}
+              disabled={isRefreshing}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-gray-200 dark:border-white/10 bg-white dark:bg-white/5 hover:bg-gray-50 dark:hover:bg-white/10 text-gray-700 dark:text-gray-200 text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50"
+            >
+              <ArrowsClockwise size={14} weight="bold" className={isRefreshing ? 'animate-spin' : ''} />
+              <span>{t('ops:tasks_i18n.reload')}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setIsHistoryModalOpen(true)}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-gray-200 dark:border-white/10 bg-white dark:bg-white/5 hover:bg-gray-50 dark:hover:bg-white/10 text-[#007b8b] dark:text-[#00c4de] text-xs font-semibold transition-colors cursor-pointer"
+            >
+              <Clock size={14} weight="bold" />
+              <span>{t('ops:tasks_i18n.view_history')}</span>
+            </button>
+          </div>
         </div>
 
         <div className="p-5 sm:p-6 space-y-6">
           {/* ZONE 1: THÔNG TIN NHIỆM VỤ & BẢN ĐỒ */}
           <section className="space-y-3">
             <h2 className="text-xs font-mono font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">
-              {isEn ? 'Task information' : 'Thông tin nhiệm vụ'}
+              {t('ops:tasks_i18n.section_task_info')}
             </h2>
 
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
@@ -469,20 +492,30 @@ export default function TaskDetailPage() {
                 <div className="flex items-center justify-between gap-4 py-2 px-3 text-gray-500 dark:text-gray-400">
                   <span className="flex items-center gap-1.5 shrink-0">
                     <Tag size={12} className="text-gray-400 shrink-0" />
-                    <span>{isEn ? 'Sign:' : 'Biển báo:'}</span>
+                    <span>{t('ops:tasks_i18n.label_sign')}</span>
                   </span>
-                  <span className="font-sans text-xs font-semibold text-gray-900 dark:text-white text-right">
-                    <span className="font-mono font-bold text-[#007b8b] dark:text-[#00c4de] mr-1.5">
-                      {task.signCode}
+                  <div className="flex items-center gap-2 min-w-0 font-sans text-xs">
+                    {catalogEntry && (
+                      <div className="w-5 h-5 shrink-0">
+                        <TrafficSignGraphic
+                          sign={catalogEntry}
+                          className="w-full h-full object-contain"
+                        />
+                      </div>
+                    )}
+                    <span className="font-semibold text-gray-900 dark:text-white truncate">
+                      <span className="font-mono font-bold text-[#007b8b] dark:text-[#00c4de] mr-1.5">
+                        {task.signCode}
+                      </span>
+                      {task.signName}
                     </span>
-                    {task.signName}
-                  </span>
+                  </div>
                 </div>
 
                 <div className="flex items-center justify-between gap-4 py-2 px-3 text-gray-500 dark:text-gray-400">
                   <span className="flex items-center gap-1.5 shrink-0">
                     <Hash size={12} className="text-[#007b8b] dark:text-[#00c4de] shrink-0" />
-                    <span>{isEn ? 'Task ID:' : 'Mã nhiệm vụ:'}</span>
+                    <span>{t('ops:tasks_i18n.label_task_id')}</span>
                   </span>
                   <div className="flex items-center gap-1.5 min-w-0 font-mono">
                     <span className="font-bold text-[#007b8b] dark:text-[#00c4de] select-all truncate">
@@ -496,7 +529,7 @@ export default function TaskDetailPage() {
                         setTimeout(() => setCopiedTaskId(false), 2000);
                       }}
                       className="p-0.5 rounded text-gray-400 hover:text-[#007b8b] dark:hover:text-[#00c4de] cursor-pointer shrink-0 transition-colors"
-                      title={isEn ? 'Copy UUID' : 'Sao chép UUID'}
+                      title={t('ops:tasks_i18n.copy_uuid')}
                     >
                       {copiedTaskId ? (
                         <Check size={12} className="text-emerald-500" />
@@ -510,7 +543,7 @@ export default function TaskDetailPage() {
                 <div className="flex items-center justify-between gap-4 py-2 px-3 text-gray-500 dark:text-gray-400">
                   <span className="flex items-center gap-1.5 shrink-0">
                     <MapPin size={12} className="text-gray-400 shrink-0" />
-                    <span>{isEn ? 'Location:' : 'Vị trí:'}</span>
+                    <span>{t('ops:tasks_i18n.label_location')}</span>
                   </span>
                   <span className="text-gray-700 dark:text-gray-300 select-all truncate">
                     {hasValidLocation
@@ -522,7 +555,7 @@ export default function TaskDetailPage() {
                 <div className="flex items-center justify-between gap-4 py-2 px-3 text-gray-500 dark:text-gray-400">
                   <span className="flex items-center gap-1.5 shrink-0">
                     <ShieldCheck size={12} className="text-gray-400 shrink-0" />
-                    <span>{isEn ? 'Status:' : 'Trạng thái:'}</span>
+                    <span>{t('ops:tasks_i18n.label_status')}</span>
                   </span>
                   <span className={`font-sans text-xs font-semibold ${statusClass}`}>{statusText}</span>
                 </div>
@@ -530,7 +563,7 @@ export default function TaskDetailPage() {
                 <div className="flex items-center justify-between gap-4 py-2 px-3 text-gray-500 dark:text-gray-400">
                   <span className="flex items-center gap-1.5 shrink-0">
                     <Coins size={12} className="text-gray-400 shrink-0" />
-                    <span>{isEn ? 'Reward:' : 'Thưởng:'}</span>
+                    <span>{t('ops:tasks_i18n.label_reward')}</span>
                   </span>
                   <span className="font-semibold text-gray-800 dark:text-gray-200">
                     +{task.rewardCredits}
@@ -540,7 +573,7 @@ export default function TaskDetailPage() {
                 <div className="flex items-center justify-between gap-4 py-2 px-3 text-gray-500 dark:text-gray-400">
                   <span className="flex items-center gap-1.5 shrink-0">
                     <Clock size={12} className="text-gray-400 shrink-0" />
-                    <span>{isEn ? 'Last verified:' : 'Xác minh gần nhất:'}</span>
+                    <span>{t('ops:tasks_i18n.label_last_verified')}</span>
                   </span>
                   <div className="flex items-center gap-1 text-gray-400 shrink-0">
                     <CalendarBlank size={12} />
@@ -552,7 +585,7 @@ export default function TaskDetailPage() {
                   <div className="flex items-center justify-between gap-4 py-2 px-3 text-gray-500 dark:text-gray-400">
                     <span className="flex items-center gap-1.5 shrink-0">
                       <Sparkle size={12} className="text-gray-400 shrink-0" />
-                      <span>{isEn ? 'Freshness:' : 'Độ mới:'}</span>
+                      <span>{t('ops:tasks_i18n.label_freshness')}</span>
                     </span>
                     <span className="font-semibold text-gray-800 dark:text-gray-200">
                       {freshnessPct}%
@@ -567,7 +600,7 @@ export default function TaskDetailPage() {
                       {surveyorId ? (
                         <UserIdentityButton
                           userId={surveyorId}
-                          prefix={isEn ? 'Submitted by' : 'Người gửi'}
+                          prefix={t('ops:tasks_i18n.submitted_by')}
                           initialUser={
                             latestEvidence.surveyor
                               ? {
@@ -577,12 +610,12 @@ export default function TaskDetailPage() {
                               }
                               : { id: surveyorId, fullName: surveyorName }
                           }
-                          isEn={isEn}
+                          isEn={Boolean(i18n.language?.startsWith('en'))}
                           onOpenProfile={(uid, summary) => setInspectingUser({ id: uid, summary })}
                         />
                       ) : (
                         <span className="truncate">
-                          {isEn ? 'Submitted by:' : 'Người gửi:'}{' '}
+                          {t('ops:tasks_i18n.label_submitted_by')}{' '}
                           <span className="text-gray-700 dark:text-gray-200 font-semibold">
                             {surveyorName}
                           </span>
@@ -602,7 +635,7 @@ export default function TaskDetailPage() {
                   <div className="flex items-center justify-between gap-4 py-2 px-3 text-gray-500 dark:text-gray-400">
                     <span className="flex items-center gap-1.5 shrink-0">
                       <MapPin size={12} className="text-gray-400 shrink-0" />
-                      <span>{isEn ? 'GPS offset:' : 'Độ lệch GPS:'}</span>
+                      <span>{t('ops:tasks_i18n.label_gps_offset')}</span>
                     </span>
                     <span className="font-semibold text-gray-800 dark:text-gray-200">
                       {evidenceOffset}m
@@ -625,7 +658,7 @@ export default function TaskDetailPage() {
                 ) : (
                   <div className="h-[240px] lg:h-full flex flex-col items-center justify-center p-4 rounded-xl border border-dashed border-gray-200 dark:border-white/10 text-center text-gray-400 text-xs">
                     <MapPin size={18} className="mb-1 opacity-50" />
-                    <span>{isEn ? 'No GPS coordinates' : 'Chưa có tọa độ vị trí'}</span>
+                    <span>{t('ops:tasks_i18n.no_gps_coordinates')}</span>
                   </div>
                 )}
               </div>
@@ -635,7 +668,7 @@ export default function TaskDetailPage() {
           {/* ZONE 2: KHU SO SÁNH HỒ SƠ GỐC & BẰNG CHỨNG MỚI */}
           <section className="pt-5 border-t border-gray-100 dark:border-white/10 space-y-4">
             <h2 className="text-xs font-mono font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">
-              {isEn ? 'Evidence comparison' : 'So sánh bằng chứng'}
+              {t('ops:tasks_i18n.section_evidence_comparison')}
             </h2>
 
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-stretch">
@@ -643,7 +676,7 @@ export default function TaskDetailPage() {
               <div className="rounded-xl border border-gray-200/80 dark:border-white/10 p-4 flex flex-col gap-3">
                 <div className="flex items-center justify-between gap-2 min-h-[28px]">
                   <span className="text-xs font-semibold text-gray-700 dark:text-gray-200">
-                    {isEn ? 'Original record' : 'Hồ sơ gốc'}
+                    {t('ops:tasks_i18n.original_record')}
                   </span>
                   <span className="font-mono text-xs font-bold text-[#007b8b] dark:text-[#00c4de]">
                     {task.signCode}
@@ -668,7 +701,7 @@ export default function TaskDetailPage() {
                         className="absolute bottom-2 right-2 inline-flex items-center gap-1 px-2 py-0.5 rounded bg-black/75 hover:bg-black/90 text-white text-[10px] font-mono transition-colors"
                       >
                         <ArrowSquareOut size={12} />
-                        <span>{isEn ? 'Open' : 'Ảnh gốc'}</span>
+                        <span>{t('ops:tasks_i18n.open_original_image')}</span>
                       </a>
                     </>
                   ) : catalogEntry ? (
@@ -678,12 +711,12 @@ export default function TaskDetailPage() {
                         className="w-28 h-28 object-contain"
                       />
                       <span className="text-xs text-gray-400 dark:text-gray-500">
-                        {isEn ? 'No original photo' : 'Chưa có ảnh gốc'}
+                        {t('ops:tasks_i18n.no_original_photo')}
                       </span>
                     </div>
                   ) : (
                     <span className="text-xs text-gray-400">
-                      {isEn ? 'No original photo' : 'Chưa có ảnh gốc'}
+                      {t('ops:tasks_i18n.no_original_photo')}
                     </span>
                   )}
                 </div>
@@ -693,7 +726,7 @@ export default function TaskDetailPage() {
               <div className="rounded-xl border border-gray-200/80 dark:border-white/10 p-4 flex flex-col gap-3">
                 <div className="flex items-center justify-between gap-2 min-h-[28px]">
                   <span className="text-xs font-semibold text-gray-700 dark:text-gray-200">
-                    {isEn ? 'Submitted evidence' : 'Bằng chứng mới'}
+                    {t('ops:tasks_i18n.submitted_evidence')}
                   </span>
                   {latestEvidence && (
                     <button
@@ -703,12 +736,8 @@ export default function TaskDetailPage() {
                       className="px-3 py-1 rounded-lg border border-gray-200 dark:border-white/15 bg-gray-50 hover:bg-gray-100 dark:bg-white/5 dark:hover:bg-white/10 text-xs font-semibold text-[#007b8b] dark:text-[#00c4de] transition-colors cursor-pointer disabled:opacity-50"
                     >
                       {isEarlyClassifying
-                        ? isEn
-                          ? 'Analyzing...'
-                          : 'Đang phân tích...'
-                        : isEn
-                          ? 'AI Check'
-                          : 'Phân tích AI'}
+                        ? t('ops:tasks_i18n.ai_analyzing')
+                        : t('ops:tasks_i18n.ai_check')}
                     </button>
                   )}
                 </div>
@@ -717,7 +746,7 @@ export default function TaskDetailPage() {
                   <div className="relative h-64 rounded-xl overflow-hidden bg-gray-900 border border-gray-200 dark:border-white/10 flex items-center justify-center">
                     <img
                       src={evidenceMedia}
-                      alt="Submitted evidence"
+                      alt={t('ops:tasks_i18n.alt_submitted_evidence')}
                       onClick={() => setLightboxUrl(evidenceMedia)}
                       className="w-full h-full object-contain cursor-zoom-in"
                     />
@@ -729,12 +758,12 @@ export default function TaskDetailPage() {
                       className="absolute bottom-2 right-2 inline-flex items-center gap-1 px-2 py-0.5 rounded bg-black/75 hover:bg-black/90 text-white text-[10px] font-mono transition-colors"
                     >
                       <ArrowSquareOut size={12} />
-                      <span>{isEn ? 'Open' : 'Ảnh gốc'}</span>
+                      <span>{t('ops:tasks_i18n.open_original_image')}</span>
                     </a>
                   </div>
                 ) : (
                   <div className="h-64 rounded-xl border border-dashed border-gray-200 dark:border-white/10 flex items-center justify-center text-xs text-gray-500 dark:text-gray-400">
-                    {isEn ? 'No evidence submitted yet' : 'Chưa có bằng chứng mới'}
+                    {t('ops:tasks_i18n.no_evidence_submitted')}
                   </div>
                 )}
               </div>
@@ -747,17 +776,17 @@ export default function TaskDetailPage() {
                 earlyClassifyResult.standardCode ||
                 earlyClassifyResult.className ||
                 '—';
-              const aiName = isEn
-                ? aiMatchedSign?.nameEn || aiMatchedSign?.nameVi
-                : aiMatchedSign?.nameVi || aiMatchedSign?.nameEn;
-              const aiCategory = isEn
-                ? aiMatchedSign?.category?.nameEn || aiMatchedSign?.category?.nameVi
-                : aiMatchedSign?.category?.nameVi || aiMatchedSign?.category?.nameEn;
+              const aiName = i18n.language?.startsWith('en')
+                ? (aiMatchedSign?.nameEn || aiMatchedSign?.nameVi)
+                : (aiMatchedSign?.nameVi || aiMatchedSign?.nameEn);
+              const aiCategory = i18n.language?.startsWith('en')
+                ? (aiMatchedSign?.category?.nameEn || aiMatchedSign?.category?.nameVi)
+                : (aiMatchedSign?.category?.nameVi || aiMatchedSign?.category?.nameEn);
 
               return (
                 <div className="space-y-2 pt-1">
                   <span className="block text-xs font-medium text-gray-500 dark:text-gray-400">
-                    {isEn ? 'AI result' : 'Kết quả phân tích AI'}
+                    {t('ops:tasks_i18n.ai_result')}
                   </span>
                   <div className="flex flex-wrap items-center justify-between gap-4 py-3 px-4 rounded-xl border border-gray-100 dark:border-white/10 bg-gray-50/50 dark:bg-white/[0.02] text-xs">
                     <div className="flex items-center gap-3 min-w-0">
@@ -803,7 +832,7 @@ export default function TaskDetailPage() {
                           onClick={() => setIsSignModalOpen(true)}
                           className="font-semibold text-[#007b8b] dark:text-[#00c4de] hover:underline cursor-pointer"
                         >
-                          {isEn ? 'View sign' : 'Xem biển'}
+                          {t('ops:tasks_i18n.view_sign')}
                         </button>
                       )}
                     </div>
@@ -816,31 +845,23 @@ export default function TaskDetailPage() {
             {evidenceDecisions.length > 0 && (
               <div className="space-y-2 pt-1">
                 <span className="block text-xs font-medium text-gray-500 dark:text-gray-400">
-                  {isEn ? 'Reviewer votes' : 'Đánh giá từ Reviewer'}
+                  {t('ops:tasks_i18n.reviewer_votes')}
                 </span>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   {evidenceDecisions.map((d) => {
                     const decisionLabel =
                       d.decision === 'STILL_ACTIVE' || d.decision === 'UNCHANGED'
-                        ? isEn
-                          ? 'Unchanged'
-                          : 'Còn nguyên vẹn'
+                        ? t('ops:tasks_i18n.decision_unchanged')
                         : d.decision === 'CHANGED'
-                          ? isEn
-                            ? 'Changed'
-                            : 'Đổi loại biển'
+                          ? t('ops:tasks_i18n.decision_changed')
                           : d.decision === 'REMOVED' || d.decision === 'MISSING'
-                            ? isEn
-                              ? 'Removed'
-                              : 'Đã tháo dỡ'
+                            ? t('ops:tasks_i18n.decision_removed')
                             : d.decision === 'INVALID'
-                              ? isEn
-                                ? 'Invalid'
-                                : 'Từ chối'
+                              ? t('ops:tasks_i18n.decision_invalid')
                               : d.decision;
 
                     const revId = d.reviewerId || d.reviewer?.id;
-                    const revName = d.reviewerName || d.reviewer?.fullName || 'Reviewer';
+                    const revName = d.reviewerName || d.reviewer?.fullName || t('ops:tasks_i18n.default_reviewer');
 
                     return (
                       <div
@@ -856,7 +877,7 @@ export default function TaskDetailPage() {
                                 fullName: revName,
                                 email: d.reviewerEmail || d.reviewer?.email || undefined,
                               }}
-                              isEn={isEn}
+                              isEn={Boolean(i18n.language?.startsWith('en'))}
                               onOpenProfile={(uid, summary) =>
                                 setInspectingUser({ id: uid, summary })
                               }
@@ -892,7 +913,7 @@ export default function TaskDetailPage() {
       <UserProfileDetailModal
         userId={inspectingUser?.id || null}
         initialSummary={inspectingUser?.summary}
-        isEn={isEn}
+        isEn={Boolean(i18n.language?.startsWith('en'))}
         onClose={() => setInspectingUser(null)}
       />
 
@@ -910,7 +931,7 @@ export default function TaskDetailPage() {
               <div className="flex items-center justify-between px-5 py-3.5 border-b border-gray-200 dark:border-white/10 bg-gray-50/70 dark:bg-white/[0.02] shrink-0">
                 <div className="min-w-0">
                   <h3 className="text-sm sm:text-base font-bold text-gray-900 dark:text-white truncate">
-                    {isEn ? 'Task Execution History' : 'Lịch sử thực hiện nhiệm vụ'}
+                    {t('ops:tasks_i18n.history_modal_title')}
                   </h3>
                   <p className="text-[11px] font-mono text-gray-500 dark:text-gray-400 truncate mt-0.5">
                     #{task.id}
@@ -932,7 +953,7 @@ export default function TaskDetailPage() {
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="space-y-0.5">
                       <span className="text-[10px] font-bold uppercase tracking-wide text-[#007b8b] dark:text-[#00c4de]">
-                        {isEn ? 'Revalidation check' : 'Kiểm tra định kỳ'}
+                        {t('ops:tasks_i18n.revalidation_check')}
                       </span>
                       <h4 className="text-sm font-bold text-gray-900 dark:text-white">
                         {task.signCode} • {task.signName}
@@ -946,25 +967,21 @@ export default function TaskDetailPage() {
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-gray-200/70 dark:border-white/10">
                     <div className="p-2.5 rounded-lg bg-white dark:bg-black/25 border border-gray-200/70 dark:border-white/5 space-y-0.5">
                       <span className="text-[10px] text-gray-400 font-semibold block">
-                        {isEn ? 'Submitted by' : 'Người gửi'}
+                        {t('ops:tasks_i18n.submitted_by')}
                       </span>
                       <p className="font-bold text-gray-900 dark:text-white text-xs truncate">
-                        {latestEvidence ? surveyorName : isEn ? 'Not submitted' : 'Chưa có'}
+                        {latestEvidence ? surveyorName : t('ops:tasks_i18n.not_submitted')}
                       </p>
                     </div>
 
                     <div className="p-2.5 rounded-lg bg-white dark:bg-black/25 border border-gray-200/70 dark:border-white/5 space-y-0.5">
                       <span className="text-[10px] text-gray-400 font-semibold block">
-                        {isEn ? 'Reviewer votes' : 'Đánh giá từ Reviewer'}
+                        {t('ops:tasks_i18n.reviewer_votes')}
                       </span>
                       <p className="font-bold text-gray-900 dark:text-white text-xs truncate">
                         {evidenceDecisions.length > 0
-                          ? isEn
-                            ? `${evidenceDecisions.length} votes`
-                            : `${evidenceDecisions.length} đánh giá`
-                          : isEn
-                            ? 'Not reviewed yet'
-                            : 'Chưa có'}
+                          ? t('ops:tasks_i18n.votes_count', { count: evidenceDecisions.length })
+                          : t('ops:tasks_i18n.not_reviewed_yet')}
                       </p>
                     </div>
                   </div>
@@ -974,7 +991,7 @@ export default function TaskDetailPage() {
                 <div className="space-y-2.5">
                   <h4 className="text-xs font-bold text-gray-900 dark:text-white uppercase tracking-wide flex items-center gap-1.5">
                     <Clock size={14} className="text-[#007b8b] dark:text-[#00c4de]" />
-                    <span>{isEn ? 'Timeline' : 'Diễn biến'}</span>
+                    <span>{t('ops:tasks_i18n.timeline')}</span>
                   </h4>
 
                   {signHistory?.lifecycleEvents && signHistory.lifecycleEvents.length > 0 ? (
@@ -982,22 +999,17 @@ export default function TaskDetailPage() {
                       {signHistory.lifecycleEvents.map((ev: any, idx: number) => {
                         const isLast = idx === signHistory.lifecycleEvents.length - 1;
                         const eventType = String(ev.eventType || ev.status || 'EVENT');
-                        const eventLabels: Record<string, { vi: string; en: string }> = {
-                          MARKED_STALE: { vi: 'Cần tái thẩm định', en: 'Marked stale' },
-                          AUTO_DELISTED: { vi: 'Tạm ẩn do quá hạn', en: 'Auto delisted' },
-                          REVALIDATED: { vi: 'Xác nhận còn nguyên vẹn', en: 'Revalidated' },
-                          REVALIDATION_CHANGED: { vi: 'Đổi loại biển', en: 'Sign type changed' },
-                          DECOMMISSIONED: { vi: 'Đã tháo dỡ', en: 'Decommissioned' },
-                          CONFIRMED: { vi: 'Xác nhận tồn tại', en: 'Confirmed' },
-                          DISPUTED: { vi: 'Báo cáo sai khác', en: 'Disputed' },
-                          PUBLISHED: { vi: 'Phát hành lên bản đồ', en: 'Published' },
+                        const eventLabels: Record<string, string> = {
+                          MARKED_STALE: t('ops:tasks_i18n.event_marked_stale'),
+                          AUTO_DELISTED: t('ops:tasks_i18n.event_auto_delisted'),
+                          REVALIDATED: t('ops:tasks_i18n.event_revalidated'),
+                          REVALIDATION_CHANGED: t('ops:tasks_i18n.event_revalidation_changed'),
+                          DECOMMISSIONED: t('ops:tasks_i18n.event_decommissioned'),
+                          CONFIRMED: t('ops:tasks_i18n.event_confirmed'),
+                          DISPUTED: t('ops:tasks_i18n.event_disputed'),
+                          PUBLISHED: t('ops:tasks_i18n.event_published'),
                         };
-                        const labelEntry = eventLabels[eventType];
-                        const eventLabel = labelEntry
-                          ? isEn
-                            ? labelEntry.en
-                            : labelEntry.vi
-                          : eventType;
+                        const eventLabel = eventLabels[eventType] || eventType;
 
                         const rawDate = ev.eventAt || ev.createdAt;
                         let formattedTime = '';
@@ -1054,7 +1066,7 @@ export default function TaskDetailPage() {
                     </div>
                   ) : (
                     <p className="text-xs text-gray-500 dark:text-gray-400 py-4 text-center">
-                      {isEn ? 'No timeline events recorded.' : 'Chưa có mốc thời gian nào.'}
+                      {t('ops:tasks_i18n.no_timeline_events')}
                     </p>
                   )}
                 </div>
@@ -1078,7 +1090,7 @@ export default function TaskDetailPage() {
               <div className="px-5 sm:px-6 py-3.5 flex items-center justify-between gap-3 border-b border-gray-100 dark:border-white/10 shrink-0">
                 <div className="flex flex-wrap items-center gap-2.5 min-w-0">
                   <h3 className="text-base sm:text-lg font-extrabold text-gray-900 dark:text-white truncate">
-                    {isEn ? 'Traffic Sign Details' : 'Chi tiết biển báo'}
+                    {t('ops:tasks_i18n.sign_modal_title')}
                   </h3>
                   <span
                     className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold border shrink-0 ${aiMatchedSign.isActive
@@ -1091,12 +1103,8 @@ export default function TaskDetailPage() {
                         }`}
                     />
                     {aiMatchedSign.isActive
-                      ? isEn
-                        ? 'Active'
-                        : 'Đang hoạt động'
-                      : isEn
-                        ? 'Inactive'
-                        : 'Không hoạt động'}
+                      ? t('ops:tasks_i18n.status_active')
+                      : t('ops:tasks_i18n.status_inactive')}
                   </span>
                 </div>
                 <button
@@ -1113,7 +1121,7 @@ export default function TaskDetailPage() {
                 {/* Left Column (4 cols): Sign Graphic */}
                 <div className="md:col-span-4 flex flex-col gap-3">
                   <div className="text-[11px] font-bold text-gray-700 dark:text-gray-300">
-                    {isEn ? 'Sign preview' : 'Ảnh đại diện biển báo'}
+                    {t('ops:tasks_i18n.sign_preview')}
                   </div>
                   <div className="relative aspect-square max-h-[240px] w-full rounded-xl border border-gray-200 dark:border-white/10 bg-gray-50/50 dark:bg-black/30 overflow-hidden flex items-center justify-center p-3">
                     <TrafficSignGraphic
@@ -1139,13 +1147,13 @@ export default function TaskDetailPage() {
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                     <div className="space-y-1">
                       <label className="text-[11px] font-bold text-gray-700 dark:text-gray-300 block">
-                        {isEn ? 'Category' : 'Nhóm biển'}
+                        {t('ops:tasks_i18n.field_category')}
                       </label>
                       <input
                         type="text"
                         readOnly
                         value={
-                          (isEn
+                          (i18n.language?.startsWith('en')
                             ? aiMatchedSign.category?.nameEn || aiMatchedSign.category?.nameVi
                             : aiMatchedSign.category?.nameVi || aiMatchedSign.category?.nameEn) ||
                           '—'
@@ -1156,7 +1164,7 @@ export default function TaskDetailPage() {
 
                     <div className="space-y-1">
                       <label className="text-[11px] font-bold text-gray-700 dark:text-gray-300 block">
-                        {isEn ? 'Sign code' : 'Mã biển'}
+                        {t('ops:tasks_i18n.field_sign_code')}
                       </label>
                       <input
                         type="text"
@@ -1169,7 +1177,7 @@ export default function TaskDetailPage() {
 
                   <div className="space-y-1">
                     <label className="text-[11px] font-bold text-gray-700 dark:text-gray-300 block">
-                      {isEn ? 'Vietnamese name' : 'Tên tiếng Việt'}
+                      {t('ops:tasks_i18n.field_vietnamese_name')}
                     </label>
                     <input
                       type="text"
@@ -1181,7 +1189,7 @@ export default function TaskDetailPage() {
 
                   <div className="space-y-1">
                     <label className="text-[11px] font-bold text-gray-700 dark:text-gray-300 block">
-                      {isEn ? 'English name' : 'Tên tiếng Anh'}
+                      {t('ops:tasks_i18n.field_english_name')}
                     </label>
                     <input
                       type="text"
@@ -1195,20 +1203,19 @@ export default function TaskDetailPage() {
                     (aiMatchedSign as any).allowedVehicles.length > 0 && (
                       <div className="space-y-1.5">
                         <label className="text-[11px] font-bold text-gray-700 dark:text-gray-300 block">
-                          {isEn ? 'Applicable vehicles' : 'Phương tiện áp dụng'}
+                          {t('ops:tasks_i18n.field_applicable_vehicles')}
                         </label>
                         <div className="flex flex-wrap gap-1.5">
                           {(aiMatchedSign as any).allowedVehicles.map((v: string) => {
-                            const vehicleMap: Record<string, { vi: string; en: string }> = {
-                              CAR: { vi: 'Ô tô', en: 'Car' },
-                              MOTORCYCLE: { vi: 'Xe máy', en: 'Motorcycle' },
-                              TRUCK: { vi: 'Xe tải', en: 'Truck' },
-                              BUS: { vi: 'Xe buýt', en: 'Bus' },
-                              BICYCLE: { vi: 'Xe đạp', en: 'Bicycle' },
-                              PEDESTRIAN: { vi: 'Người đi bộ', en: 'Pedestrian' },
+                            const vehicleMap: Record<string, string> = {
+                              CAR: t('ops:tasks_i18n.vehicle_car'),
+                              MOTORCYCLE: t('ops:tasks_i18n.vehicle_motorcycle'),
+                              TRUCK: t('ops:tasks_i18n.vehicle_truck'),
+                              BUS: t('ops:tasks_i18n.vehicle_bus'),
+                              BICYCLE: t('ops:tasks_i18n.vehicle_bicycle'),
+                              PEDESTRIAN: t('ops:tasks_i18n.vehicle_pedestrian'),
                             };
-                            const mapped = vehicleMap[v.toUpperCase()];
-                            const label = mapped ? (isEn ? mapped.en : mapped.vi) : v;
+                            const label = vehicleMap[v.toUpperCase()] || v;
                             return (
                               <span
                                 key={v}
@@ -1225,7 +1232,7 @@ export default function TaskDetailPage() {
                   {aiMatchedSign.labelingGuidelines && (
                     <div className="space-y-1">
                       <label className="text-[11px] font-bold text-gray-700 dark:text-gray-300 block">
-                        {isEn ? 'Labeling guidelines' : 'Hướng dẫn gán nhãn'}
+                        {t('ops:tasks_i18n.field_labeling_guidelines')}
                       </label>
                       <div className="px-3 py-2 bg-gray-100 dark:bg-white/5 border border-gray-200 dark:border-white/15 rounded-lg text-xs text-gray-700 dark:text-gray-300 leading-relaxed">
                         {aiMatchedSign.labelingGuidelines}
@@ -1254,7 +1261,7 @@ export default function TaskDetailPage() {
             </button>
             <img
               src={lightboxUrl}
-              alt="Full preview"
+              alt={t('ops:tasks_i18n.alt_full_preview')}
               onClick={(e) => e.stopPropagation()}
               className="max-w-full max-h-[90vh] object-contain rounded-xl shadow-2xl"
             />

@@ -22,7 +22,7 @@ export function RewardRuleModal({
   onClose,
   onSubmit,
 }: RewardRuleModalProps) {
-  const { t } = useTranslation('ops')
+  const { t, i18n } = useTranslation('ops')
 
   const [baseAmount, setBaseAmount] = useState('10')
   const [dailyLimit, setDailyLimit] = useState('20')
@@ -67,11 +67,11 @@ export function RewardRuleModal({
     const parsedLimit = Number(dailyLimit)
 
     if (!Number.isInteger(parsedAmount) || parsedAmount < 0) {
-      setValidationError('Mức credit phải là số nguyên lớn hơn hoặc bằng 0.')
+      setValidationError(t('ops:economy_i18n.err_invalid_base_amount'))
       return
     }
     if (!Number.isInteger(parsedLimit) || parsedLimit < 1) {
-      setValidationError('Giới hạn mỗi ngày phải là số nguyên lớn hơn hoặc bằng 1.')
+      setValidationError(t('ops:economy_i18n.err_invalid_daily_limit'))
       return
     }
 
@@ -82,9 +82,10 @@ export function RewardRuleModal({
     })
   }
 
-  const editingActivityLabel = t(`economy.activities.${editingRule.activityType}`, {
-    defaultValue: editingRule.activityType,
-  })
+  const activityKey = `economy.activities.${editingRule.activityType}`
+  const editingActivityLabel = i18n.exists(`ops:${activityKey}`)
+    ? t(activityKey)
+    : editingRule.activityType
 
   return (
     <ModalPortal>
@@ -106,7 +107,7 @@ export function RewardRuleModal({
               type="button"
               onClick={onClose}
               disabled={isSubmitting}
-              aria-label="Đóng"
+              aria-label={t('ops:economy_i18n.aria_close')}
               className="rounded-lg p-1.5 text-gray-400 hover:bg-gray-100 hover:text-gray-600 dark:hover:bg-white/10 dark:hover:text-gray-200 transition-colors disabled:opacity-50"
             >
               <X className="h-4 w-4" />

@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from 'react'
 import { useParams, useNavigate, useLocation } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
+import type { TFunction } from 'i18next'
 import {
   ArrowsClockwise,
   ArrowSquareOut,
@@ -27,6 +28,7 @@ import { TaskHistoryTimelineModal } from '@/features/audit/components/TaskHistor
 import { TrafficSignGraphic } from '@/features/catalog/components/TrafficSignGraphic'
 import { SignMiniMap } from '@/features/catalog/components/SignMiniMap'
 import { candidatesService, type CandidateDetailResponse } from '@/api/services/candidates.service'
+import { catalogService, type CatalogSignTypeItem } from '@/api/services/catalog.service'
 import type { UserProfileSummary } from '@/api/services/user.service'
 import { resolveImageUrl } from '@/features/map/utils/signUrlHelpers'
 
@@ -54,38 +56,38 @@ function getSavedReturnUrl(stateBackTo?: string, isBountyBoard?: boolean): strin
   return '/candidates'
 }
 
-function getStatusConfig(status?: string) {
+function getStatusConfig(status: string | undefined, t: TFunction) {
   switch (status) {
     case 'VERIFIED':
     case 'RESOLVED':
       return {
-        label: 'Đã duyệt',
+        label: t('ops:mgmt_i18n.candidate_status_verified'),
         textClass: 'text-emerald-700 dark:text-emerald-400',
       }
     case 'WAITING_FOR_GPS':
       return {
-        label: 'Chờ GPS',
+        label: t('ops:mgmt_i18n.candidate_status_waiting_gps'),
         textClass: 'text-violet-700 dark:text-violet-400',
       }
     case 'IN_CONSENSUS':
       return {
-        label: 'Đang xem xét',
+        label: t('ops:mgmt_i18n.candidate_status_in_consensus'),
         textClass: 'text-[#007b8b] dark:text-[#00c4de]',
       }
     case 'REJECTED':
       return {
-        label: 'Từ chối',
+        label: t('ops:mgmt_i18n.candidate_status_rejected'),
         textClass: 'text-red-700 dark:text-red-400',
       }
     case 'RECAPTURE_REQUESTED':
       return {
-        label: 'Chụp lại',
+        label: t('ops:mgmt_i18n.candidate_status_recapture'),
         textClass: 'text-amber-700 dark:text-amber-400',
       }
     case 'PENDING_REVIEW':
     default:
       return {
-        label: 'Chờ duyệt',
+        label: t('ops:mgmt_i18n.candidate_status_pending'),
         textClass: 'text-amber-700 dark:text-amber-400',
       }
   }
@@ -108,14 +110,14 @@ export default function CandidateDetailPage() {
   const id = routeId || targetId
   const navigate = useNavigate()
   const location = useLocation()
-  const { i18n } = useTranslation('ops')
-  const isEn = i18n.language?.startsWith('en')
+  const { t, i18n } = useTranslation('ops')
 
   const stateObj = location.state as { backTo?: string } | null
   const backUrl = getSavedReturnUrl(stateObj?.backTo, location.pathname.startsWith('/bounty-board'))
 
   const [isLoading, setIsLoading] = useState<boolean>(true)
   const [data, setData] = useState<CandidateDetailResponse | null>(null)
+  const [catalogSign, setCatalogSign] = useState<CatalogSignTypeItem | null>(null)
   const [loadError, setLoadError] = useState<string | null>(null)
 
   const [copiedId, setCopiedId] = useState<boolean>(false)
@@ -131,7 +133,7 @@ export default function CandidateDetailPage() {
 
   const fetchCandidateDetail = useCallback(async () => {
     if (!id) {
-      setLoadError('Không tìm thấy mã ứng viên')
+      setLoadError(t('ops:mgmt_i18n.candidate_id_missing'))
       setIsLoading(false)
       return
     }
@@ -141,16 +143,36 @@ export default function CandidateDetailPage() {
       const res = await candidatesService.getCandidateDetail(id.replace(/^#/, ''))
       setData(res)
     } catch (err: any) {
-      setLoadError(err?.response?.data?.message || err?.message || 'Không thể tải thông tin ứng viên')
+      setLoadError(err?.response?.data?.message || err?.message || t('ops:mgmt_i18n.candidate_load_error'))
       setData(null)
     } finally {
       setIsLoading(false)
     }
-  }, [id])
+  }, [id, t])
 
   useEffect(() => {
     fetchCandidateDetail()
   }, [fetchCandidateDetail])
+
+  const signTypeId = data?.candidate?.selectedSignType?.id ?? data?.candidate?.predictedSignType?.id
+  useEffect(() => {
+    if (!signTypeId) {
+      setCatalogSign(null)
+      return
+    }
+    let active = true
+    catalogService
+      .getSignTypeById(signTypeId)
+      .then((res) => {
+        if (active) setCatalogSign(res)
+      })
+      .catch(() => {
+        if (active) setCatalogSign(null)
+      })
+    return () => {
+      active = false
+    }
+  }, [signTypeId])
 
   useEffect(() => {
     if (!lightboxUrl) return
@@ -166,7 +188,7 @@ export default function CandidateDetailPage() {
       <div className="p-6 sm:p-8 max-w-7xl mx-auto w-full flex items-center justify-center min-h-[360px]">
         <div className="inline-flex items-center gap-2 text-sm text-neutral-500">
           <CircleNotch size={18} className="animate-spin text-[#007b8b] dark:text-[#00c4de]" />
-          <span>{isEn ? 'Loading details...' : 'Đang tải chi tiết...'}</span>
+          <span>{t('ops:mgmt_i18n.loading_details')}</span>
         </div>
       </div>
     )
@@ -185,10 +207,10 @@ export default function CandidateDetailPage() {
           onClick={() => navigate(backUrl)}
           className="px-2.5 py-1 rounded-lg border border-gray-200 dark:border-white/10 hover:bg-gray-50 dark:hover:bg-white/5 text-xs font-bold text-gray-700 dark:text-gray-300 transition-colors cursor-pointer"
         >
-          ← Quay lại
+          {t('ops:mgmt_i18n.back_btn')}
         </button>
         <div className="bg-white dark:bg-[#0A171C] border border-[#E8E4E3] dark:border-white/10 rounded-2xl p-8 text-center text-sm text-neutral-600 dark:text-neutral-400">
-          {loadError || 'Không tìm thấy thông tin ứng viên'}
+          {loadError || t('ops:mgmt_i18n.candidate_not_found')}
         </div>
       </div>
     )
@@ -201,8 +223,26 @@ export default function CandidateDetailPage() {
 
   const signType = candidate.selectedSignType || candidate.predictedSignType
   const signCode = signType?.signCode || '—'
-  const signName = signType?.nameVi || signType?.nameEn || (signCode !== '—' ? signCode : '—')
-  const signGraphicEntry = signCode !== '—' ? { code: signCode, nameVi: signName } : null
+  const signName =
+    (i18n.language?.startsWith('en')
+      ? signType?.nameEn || signType?.nameVi
+      : signType?.nameVi || signType?.nameEn) || (signCode !== '—' ? signCode : '—')
+  const signGraphicEntry =
+    signCode !== '—'
+      ? {
+          code: signCode,
+          nameVi: signName,
+          shape: catalogSign?.shape || signType?.shape || undefined,
+          color: catalogSign?.colorScheme || signType?.color || undefined,
+          imageUrl:
+            catalogSign?.representativeImageKey ||
+            (catalogSign as any)?.imageUrl ||
+            (catalogSign as any)?.representativeImageUrl ||
+            (signType as any)?.representativeImageKey ||
+            (signType as any)?.imageUrl ||
+            undefined,
+        }
+      : null
 
   const isWaitingForGps = candidate.status === 'WAITING_FOR_GPS'
   const gpsVotesCount = candidate.votesCount ?? data?.voteCount ?? 0
@@ -229,7 +269,7 @@ export default function CandidateDetailPage() {
     submission?.surveyor_name ||
     (surveyorId ? `#${String(surveyorId).slice(0, 8)}` : '—')
 
-  const statusConfig = getStatusConfig(candidate.status)
+  const statusConfig = getStatusConfig(candidate.status, t)
 
   return (
     <div className="p-6 sm:p-8 max-w-7xl mx-auto w-full text-left animate-in fade-in duration-200">
@@ -242,10 +282,10 @@ export default function CandidateDetailPage() {
               onClick={() => navigate(backUrl)}
               className="px-2.5 py-1 rounded-lg border border-gray-200 dark:border-white/10 hover:bg-gray-50 dark:hover:bg-white/5 text-xs font-bold text-gray-700 dark:text-gray-300 transition-colors cursor-pointer"
             >
-              ← Quay lại
+              {t('ops:mgmt_i18n.back_btn')}
             </button>
             <span className="text-base sm:text-lg font-extrabold text-gray-900 dark:text-white">
-              {isEn ? 'Sign Moderation Task Details' : 'Chi tiết nhiệm vụ kiểm duyệt biển báo'}
+              {t('ops:mgmt_i18n.candidate_detail_title')}
             </span>
           </div>
 
@@ -255,10 +295,10 @@ export default function CandidateDetailPage() {
               disabled={isLoading}
               onClick={fetchCandidateDetail}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-gray-200 dark:border-white/10 bg-white dark:bg-white/5 hover:bg-gray-50 dark:hover:bg-white/10 text-gray-700 dark:text-gray-200 text-xs font-semibold transition-colors cursor-pointer shrink-0 disabled:opacity-50"
-              title="Làm mới"
+              title={t('ops:mgmt_i18n.refresh')}
             >
               <ArrowsClockwise size={14} weight="bold" className={isLoading ? 'animate-spin' : ''} />
-              <span>Làm mới</span>
+              <span>{t('ops:mgmt_i18n.refresh')}</span>
             </button>
 
             <button
@@ -267,7 +307,7 @@ export default function CandidateDetailPage() {
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-gray-200 dark:border-white/10 bg-white dark:bg-white/5 hover:bg-gray-50 dark:hover:bg-white/10 text-[#007b8b] dark:text-[#00c4de] text-xs font-semibold transition-colors cursor-pointer shrink-0"
             >
               <Clock size={14} weight="bold" />
-              <span>Xem lịch sử</span>
+              <span>{t('ops:mgmt_i18n.view_history')}</span>
             </button>
           </div>
         </div>
@@ -287,7 +327,7 @@ export default function CandidateDetailPage() {
                     className="w-full h-full object-contain cursor-zoom-in"
                   />
                 ) : (
-                  <span className="text-xs text-gray-400">Chưa có ảnh</span>
+                  <span className="text-xs text-gray-400">{t('ops:mgmt_i18n.no_image')}</span>
                 )}
 
                 {hasBothImages && (
@@ -307,7 +347,7 @@ export default function CandidateDetailPage() {
                           : 'text-gray-600 hover:text-gray-900 hover:bg-gray-100 dark:text-gray-300 dark:hover:text-white dark:hover:bg-white/10'
                       }`}
                     >
-                      Ảnh cắt
+                      {t('ops:mgmt_i18n.tab_crop_image')}
                     </button>
                     <button
                       type="button"
@@ -321,7 +361,7 @@ export default function CandidateDetailPage() {
                           : 'text-gray-600 hover:text-gray-900 hover:bg-gray-100 dark:text-gray-300 dark:hover:text-white dark:hover:bg-white/10'
                       }`}
                     >
-                      Toàn cảnh
+                      {t('ops:mgmt_i18n.tab_full_frame')}
                     </button>
                   </div>
                 )}
@@ -335,7 +375,7 @@ export default function CandidateDetailPage() {
                     className="absolute bottom-2 right-2 inline-flex items-center gap-1 px-2 py-0.5 rounded bg-black/75 hover:bg-black/90 text-white text-[10px] font-mono transition-colors"
                   >
                     <ArrowSquareOut size={12} />
-                    <span>Ảnh gốc</span>
+                    <span>{t('ops:mgmt_i18n.original_image')}</span>
                   </a>
                 )}
               </div>
@@ -353,7 +393,7 @@ export default function CandidateDetailPage() {
               ) : (
                 <div className="h-[180px] flex flex-col items-center justify-center p-4 rounded-xl border border-dashed border-gray-200 dark:border-white/10 text-center text-gray-400 text-xs">
                   <MapPin size={18} className="mb-1 opacity-50" />
-                  <span>Chưa có tọa độ vị trí</span>
+                  <span>{t('ops:mgmt_i18n.no_gps_coordinates')}</span>
                 </div>
               )}
             </div>
@@ -362,7 +402,7 @@ export default function CandidateDetailPage() {
             <div className="lg:col-span-7 space-y-4">
               <div className="space-y-2">
                 <h2 className="text-xs font-mono font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">
-                  {isEn ? 'Task information' : 'Thông tin nhiệm vụ'}
+                  {t('ops:mgmt_i18n.task_information')}
                 </h2>
 
                 {/* Info Card (Aligned with AdminEscalationDetailPage) */}
@@ -370,7 +410,7 @@ export default function CandidateDetailPage() {
                 <div className="flex items-center justify-between gap-4 py-2 px-3 text-gray-500 dark:text-gray-400">
                   <span className="flex items-center gap-1.5 shrink-0">
                     <Tag size={12} className="text-gray-400 shrink-0" />
-                    <span>Biển báo:</span>
+                    <span>{t('ops:mgmt_i18n.label_sign')}</span>
                   </span>
                   <div className="flex items-center gap-2 min-w-0 font-sans text-xs">
                     {signGraphicEntry && (
@@ -395,7 +435,7 @@ export default function CandidateDetailPage() {
                 <div className="flex items-center justify-between gap-4 py-2 px-3 text-gray-500 dark:text-gray-400">
                   <span className="flex items-center gap-1.5 shrink-0">
                     <Hash size={12} className="text-[#007b8b] dark:text-[#00c4de] shrink-0" />
-                    <span>Mã ứng viên:</span>
+                    <span>{t('ops:mgmt_i18n.label_candidate_id')}</span>
                   </span>
                   <div className="flex items-center gap-1.5 min-w-0 font-mono">
                     <span className="font-bold text-[#007b8b] dark:text-[#00c4de] select-all truncate">
@@ -409,7 +449,7 @@ export default function CandidateDetailPage() {
                         setTimeout(() => setCopiedId(false), 2000)
                       }}
                       className="p-0.5 rounded text-gray-400 hover:text-[#007b8b] dark:hover:text-[#00c4de] cursor-pointer shrink-0 transition-colors"
-                      title="Sao chép UUID"
+                      title={t('ops:mgmt_i18n.copy_uuid')}
                     >
                       {copiedId ? <Check size={12} className="text-emerald-500" /> : <Copy size={12} />}
                     </button>
@@ -419,7 +459,7 @@ export default function CandidateDetailPage() {
                 <div className="flex items-center justify-between gap-4 py-2 px-3 text-gray-500 dark:text-gray-400">
                   <span className="flex items-center gap-1.5 shrink-0">
                     <MapPin size={12} className="text-gray-400 shrink-0" />
-                    <span>Vị trí:</span>
+                    <span>{t('ops:mgmt_i18n.label_location')}</span>
                   </span>
                   <span className="text-gray-700 dark:text-gray-300 select-all truncate">
                     {fullLocationText}
@@ -429,7 +469,7 @@ export default function CandidateDetailPage() {
                 <div className="flex items-center justify-between gap-4 py-2 px-3 text-gray-500 dark:text-gray-400">
                   <span className="flex items-center gap-1.5 shrink-0">
                     <ShieldCheck size={12} className="text-gray-400 shrink-0" />
-                    <span>Trạng thái:</span>
+                    <span>{t('ops:mgmt_i18n.label_status')}</span>
                   </span>
                   <span className={`font-sans text-xs font-semibold ${statusConfig.textClass}`}>
                     {statusConfig.label}
@@ -442,7 +482,7 @@ export default function CandidateDetailPage() {
                     {surveyorId ? (
                       <UserIdentityButton
                         userId={String(surveyorId)}
-                        prefix="Người gửi"
+                        prefix={t('ops:mgmt_i18n.sender_prefix')}
                         initialUser={
                           candidate.surveyor
                             ? {
@@ -456,7 +496,7 @@ export default function CandidateDetailPage() {
                       />
                     ) : (
                       <span className="truncate">
-                        Người gửi:{' '}
+                        {t('ops:mgmt_i18n.sender_label')}{' '}
                         <span className="text-gray-700 dark:text-gray-200 font-semibold">
                           {surveyorName}
                         </span>
@@ -473,12 +513,19 @@ export default function CandidateDetailPage() {
                   <div className="flex items-center justify-between gap-4 py-2 px-3 text-gray-500 dark:text-gray-400">
                     <span className="flex items-center gap-1.5 shrink-0">
                       <CheckCircle size={12} className="text-gray-400 shrink-0" />
-                      <span>{isWaitingForGps ? 'Xác thực GPS:' : 'Biểu quyết:'}</span>
+                      <span>
+                        {isWaitingForGps
+                          ? t('ops:mgmt_i18n.label_gps_verification')
+                          : t('ops:mgmt_i18n.label_votes')}
+                      </span>
                     </span>
                     <span className="font-semibold text-gray-800 dark:text-gray-200">
                       {isWaitingForGps
-                        ? `${gpsVotesCount} / ${requiredGpsCount} lượt`
-                        : `${data?.voteCount ?? 0} phiếu`}
+                        ? t('ops:mgmt_i18n.gps_votes_progress', {
+                            count: gpsVotesCount,
+                            required: requiredGpsCount,
+                          })
+                        : t('ops:mgmt_i18n.votes_count', { count: data?.voteCount ?? 0 })}
                     </span>
                   </div>
                 )}
@@ -490,12 +537,15 @@ export default function CandidateDetailPage() {
                 <div className="space-y-1.5">
                   <span className="text-[11px] font-semibold text-gray-500 dark:text-gray-400 flex items-center gap-1.5">
                     <Sparkle size={12} className="text-gray-400 shrink-0" />
-                    <span>{isEn ? 'AI Suggestions:' : 'Gợi ý từ AI:'}</span>
+                    <span>{t('ops:mgmt_i18n.ai_suggestions')}</span>
                   </span>
                   <div className="rounded-xl border border-gray-200/80 dark:border-white/10 bg-gray-50/50 dark:bg-white/[0.02] divide-y divide-gray-200/60 dark:divide-white/5 overflow-hidden text-[11px] font-mono">
                     {possibleSigns.slice(0, 1).map((p: any, idx: number) => {
                       const pCode = p.standardCode || p.signCode || '—'
-                      const pName = p.nameVi || p.nameEn || pCode
+                      const pName =
+                        (i18n.language?.startsWith('en')
+                          ? p.nameEn || p.nameVi
+                          : p.nameVi || p.nameEn) || pCode
                       const pConf = Math.round(Number(p.confidence || 0) * 100)
                       return (
                         <div
@@ -526,12 +576,15 @@ export default function CandidateDetailPage() {
                 <div className="space-y-1.5">
                   <span className="text-[11px] font-semibold text-gray-500 dark:text-gray-400 flex items-center gap-1.5">
                     <CheckCircle size={12} className="text-gray-400 shrink-0" />
-                    <span>{isEn ? 'Reviewer Votes:' : 'Đánh giá từ Reviewer:'}</span>
+                    <span>{t('ops:mgmt_i18n.reviewer_votes')}</span>
                   </span>
                   <div className="rounded-xl border border-gray-200/80 dark:border-white/10 bg-gray-50/50 dark:bg-white/[0.02] divide-y divide-gray-200/60 dark:divide-white/5 overflow-hidden text-[11px] font-mono">
                     {candidate.reviews.map((rev: any) => {
                       const revId = rev.reviewer?.id || rev.reviewerId
-                      const revName = rev.reviewer?.fullName || rev.reviewerName || 'Reviewer'
+                      const revName =
+                        rev.reviewer?.fullName ||
+                        rev.reviewerName ||
+                        t('ops:mgmt_i18n.role_reviewer_fallback')
                       const revTime = rev.reviewedAt || rev.reviewed_at || rev.createdAt || rev.created_at
                       return (
                         <div
@@ -574,7 +627,11 @@ export default function CandidateDetailPage() {
                                     : 'text-gray-500'
                               }`}
                             >
-                              {rev.vote === 1 ? 'Đồng ý' : rev.vote === -1 ? 'Từ chối' : 'Bỏ qua'}
+                              {rev.vote === 1
+                                ? t('ops:mgmt_i18n.vote_approve')
+                                : rev.vote === -1
+                                  ? t('ops:mgmt_i18n.vote_reject')
+                                  : t('ops:mgmt_i18n.vote_skip')}
                             </span>
                           </div>
                         </div>
@@ -588,7 +645,7 @@ export default function CandidateDetailPage() {
               {Array.isArray(candidate.recaptures) && candidate.recaptures.length > 0 && (
                 <div className="space-y-2">
                   <h2 className="text-xs font-mono font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">
-                    Yêu cầu chụp lại
+                    {t('ops:mgmt_i18n.recapture_requests')}
                   </h2>
                   <div className="rounded-xl border border-gray-200/80 dark:border-white/10 divide-y divide-gray-100 dark:divide-white/5 overflow-hidden text-xs">
                     {candidate.recaptures.slice(0, 3).map((rec: any) => (
@@ -598,14 +655,18 @@ export default function CandidateDetailPage() {
                       >
                         <div className="min-w-0">
                           <span className="font-semibold text-gray-900 dark:text-white mr-2">
-                            {rec.reviewer?.fullName || rec.reviewerName || 'Staff'}
+                            {rec.reviewer?.fullName ||
+                              rec.reviewerName ||
+                              t('ops:mgmt_i18n.role_staff_fallback')}
                           </span>
                           {rec.note && (
                             <span className="text-gray-600 dark:text-gray-300">{rec.note}</span>
                           )}
                         </div>
                         <span className="font-mono text-gray-500 dark:text-gray-400 shrink-0">
-                          {rec.completedAt ? 'Đã chụp' : 'Đang chờ'}
+                          {rec.completedAt
+                            ? t('ops:mgmt_i18n.recapture_completed')
+                            : t('ops:mgmt_i18n.recapture_pending')}
                         </span>
                       </div>
                     ))}
@@ -643,7 +704,7 @@ export default function CandidateDetailPage() {
             </button>
             <img
               src={lightboxUrl}
-              alt="Full preview"
+              alt={t('ops:mgmt_i18n.full_preview_alt')}
               onClick={(e) => e.stopPropagation()}
               className="max-w-full max-h-[90vh] object-contain rounded-xl shadow-2xl"
             />
