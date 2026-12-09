@@ -19,7 +19,7 @@ import {
   AVAILABLE_PAYMENT_GATEWAYS,
   DEFAULT_TOP_UP_PACKAGES,
   formatVnd,
-  type PaymentGatewayOption,
+  type PaymentGatewayId,
 } from '@/api/wallet/wallet';
 import { AppButton } from '@/components/button';
 import { PAYMENT_FAILED_MESSAGE } from '@/constants/message';
@@ -30,10 +30,53 @@ import { CreditScreenHeader } from '../components/credit-screen-header';
 import { TransactionList } from '../components/transaction-list';
 import { useGetWallet, useGetTopUpPackages, useTopUp, useTopUpCustom } from '../hooks/use-wallet';
 
-const GATEWAY_LOGOS: Record<PaymentGatewayOption['id'], ImageSourcePropType> = {
-  MOMO: require('../../../../assets/brand/logo-momo-circle.png'),
-  VIETQR: require('../../../../assets/brand/viet-qr-logo.png'),
+type GatewayPresentation = {
+  logo: ImageSourcePropType;
+  iconBg: string;
+  badgeBg: string;
+  badgeTextColor: string;
+  redirectNotice: string;
 };
+
+const GATEWAY_PRESENTATION: Record<PaymentGatewayId, GatewayPresentation> = {
+  MOMO: {
+    logo: require('../../../../assets/brand/logo-momo-circle.png'),
+    iconBg: '#FDF2F8',
+    badgeBg: '#FCE7F3',
+    badgeTextColor: '#BE185D',
+    redirectNotice: 'Đang mở cổng thanh toán MoMo…',
+  },
+  VNPAY: {
+    logo: require('../../../../assets/brand/vnpay-logo.png'),
+    iconBg: '#EFF6FF',
+    badgeBg: '#DBEAFE',
+    badgeTextColor: '#1D4ED8',
+    redirectNotice: 'Đang mở cổng thanh toán VNPay…',
+  },
+  VIETQR: {
+    logo: require('../../../../assets/brand/viet-qr-logo.png'),
+    iconBg: '#EFF6FF',
+    badgeBg: '#E7F1FD',
+    badgeTextColor: '#007B8B',
+    redirectNotice: 'Đang mở mã thanh toán VietQR…',
+  },
+};
+
+async function openPaymentUrl(url: string): Promise<void> {
+  try {
+    if (Platform.OS === 'web') {
+      if (typeof window !== 'undefined') {
+        window.open(url, '_blank');
+      }
+      return;
+    }
+    await WebBrowser.openBrowserAsync(url, {
+      presentationStyle: WebBrowser.WebBrowserPresentationStyle.FULL_SCREEN,
+    });
+  } catch {
+    await Linking.openURL(url);
+  }
+}
 
 export function TopUpScreen() {
   const router = useRouter();
@@ -44,7 +87,7 @@ export function TopUpScreen() {
   const initialAmount = Number.isFinite(customAmount) && customAmount > 0 ? customAmount : null;
   const [selectedPackageId, setSelectedPackageId] = useState<number | null>(null);
   const [customCredit, setCustomCredit] = useState<number | null>(initialAmount);
-  const [selectedGateway, setSelectedGateway] = useState<PaymentGatewayOption['id']>('MOMO');
+  const [selectedGateway, setSelectedGateway] = useState<PaymentGatewayId>('MOMO');
   const [confirmError, setConfirmError] = useState<string | null>(null);
   const [confirmSuccess, setConfirmSuccess] = useState(false);
   const [redirectNotice, setRedirectNotice] = useState<string | null>(null);
@@ -57,7 +100,7 @@ export function TopUpScreen() {
     };
   }, []);
 
-  const { data: walletData } = useGetWallet();
+  const { data: walletData, refetch: refetchWallet } = useGetWallet();
   const {
     data: packages = [],
     isLoading: loadingPackages,
@@ -137,24 +180,13 @@ export function TopUpScreen() {
 
       setConfirmSuccess(true);
 
-      // If backend returns a payment redirect URL (e.g. MoMo web payUrl or deeplink)
-      if (orderRes?.payUrl) {
-        setRedirectNotice('Đang mở cổng thanh toán MoMo…');
-        try {
-          if (Platform.OS === 'web') {
-            if (typeof window !== 'undefined') {
-              window.open(orderRes.payUrl, '_blank');
-            }
-          } else {
-            await WebBrowser.openBrowserAsync(orderRes.payUrl, {
-              presentationStyle: WebBrowser.WebBrowserPresentationStyle.FULL_SCREEN,
-            });
-          }
-        } catch {
-          await Linking.openURL(orderRes.payUrl);
-        }
+      const paymentRedirectUrl = orderRes?.payUrl ?? orderRes?.paymentUrl;
+      if (paymentRedirectUrl) {
+        setRedirectNotice(GATEWAY_PRESENTATION[selectedGateway].redirectNotice);
+        await openPaymentUrl(paymentRedirectUrl);
       }
 
+      void refetchWallet?.();
       redirectTimerRef.current = setTimeout(() => router.replace('/credits'), 1500);
     } catch (e) {
       setConfirmError(e instanceof Error ? e.message : PAYMENT_FAILED_MESSAGE);
@@ -386,11 +418,7 @@ export function TopUpScreen() {
         >
           {AVAILABLE_PAYMENT_GATEWAYS.map((gateway, index) => {
             const selected = gateway.id === selectedGateway;
-            const isMoMo = gateway.id === 'MOMO';
-
-            const badgeBg = isMoMo ? '#FCE7F3' : theme.backgroundSelected;
-            const badgeTextColor = isMoMo ? '#BE185D' : theme.primary;
-            const iconBg = isMoMo ? '#FDF2F8' : '#EFF6FF';
+            const visual = GATEWAY_PRESENTATION[gateway.id];
 
             return (
               <AppButton
@@ -405,11 +433,11 @@ export function TopUpScreen() {
                 ]}
                 variant="ghost"
               >
-                <View style={[styles.methodIcon, { backgroundColor: iconBg }]}>
+                <View style={[styles.methodIcon, { backgroundColor: visual.iconBg }]}>
                   <Image
                     accessibilityIgnoresInvertColors
                     resizeMode="contain"
-                    source={GATEWAY_LOGOS[gateway.id]}
+                    source={visual.logo}
                     style={styles.methodLogo}
                     testID={`gateway-logo-${gateway.id}`}
                   />
@@ -418,8 +446,8 @@ export function TopUpScreen() {
                   <View style={styles.methodTitleRow}>
                     <Text style={[styles.methodLabel, { color: theme.text }]}>{gateway.name}</Text>
                     {gateway.badge ? (
-                      <View style={[styles.methodBadge, { backgroundColor: badgeBg }]}>
-                        <Text style={[styles.methodBadgeText, { color: badgeTextColor }]}>
+                      <View style={[styles.methodBadge, { backgroundColor: visual.badgeBg }]}>
+                        <Text style={[styles.methodBadgeText, { color: visual.badgeTextColor }]}>
                           {gateway.badge}
                         </Text>
                       </View>

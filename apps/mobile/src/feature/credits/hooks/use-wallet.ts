@@ -10,6 +10,7 @@ import {
   type WalletResponse,
   type TopUpPackage,
   type PaymentMethod,
+  type PaymentGatewayId,
   type TopUpOrderResponse,
 } from '@/api/wallet/wallet';
 import { reviewKeys } from '@/feature/review/hooks/use-review';
@@ -88,10 +89,16 @@ export function useGetPaymentMethods(enabled = true) {
 export function useTopUp() {
   const { session } = useSession();
   const queryClient = useQueryClient();
-  return useMutation<TopUpOrderResponse, Error, { packageId: number; gateway?: string }>({
-    mutationFn: ({ packageId, gateway = 'MOMO' }) => {
+  return useMutation<
+    TopUpOrderResponse,
+    Error,
+    { packageId: number; gateway?: PaymentGatewayId | string; idempotencyKey?: string }
+  >({
+    mutationFn: ({ packageId, gateway = 'MOMO', idempotencyKey }) => {
       if (!session) throw new Error(UNAUTHENTICATED_MESSAGE);
-      return postTopUp(packageId, session.accessToken, gateway);
+      return idempotencyKey
+        ? postTopUp(packageId, session.accessToken, gateway, undefined, idempotencyKey)
+        : postTopUp(packageId, session.accessToken, gateway);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: walletKeys.all(session?.account.id) });
@@ -105,10 +112,16 @@ export function useTopUp() {
 export function useTopUpCustom() {
   const { session } = useSession();
   const queryClient = useQueryClient();
-  return useMutation<TopUpOrderResponse, Error, { amount: number; gateway?: string }>({
-    mutationFn: ({ amount, gateway = 'MOMO' }) => {
+  return useMutation<
+    TopUpOrderResponse,
+    Error,
+    { amount: number; gateway?: PaymentGatewayId | string; idempotencyKey?: string }
+  >({
+    mutationFn: ({ amount, gateway = 'MOMO', idempotencyKey }) => {
       if (!session) throw new Error(UNAUTHENTICATED_MESSAGE);
-      return postTopUpCustom(amount, session.accessToken, gateway);
+      return idempotencyKey
+        ? postTopUpCustom(amount, session.accessToken, gateway, undefined, idempotencyKey)
+        : postTopUpCustom(amount, session.accessToken, gateway);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: walletKeys.all(session?.account.id) });
