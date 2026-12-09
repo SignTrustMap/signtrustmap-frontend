@@ -116,6 +116,18 @@ function formatDate(value?: string | null): string {
   });
 }
 
+function resolveConfidencePercent(rawScore: unknown): number | null {
+  if (typeof rawScore !== 'number' || !Number.isFinite(rawScore)) return null;
+  return rawScore <= 1 ? Number((rawScore * 100).toPrecision(12)) : rawScore;
+}
+
+function formatTimestampLabel(timestampSec: number): string {
+  const minutes = Math.floor(timestampSec / 60);
+  const seconds = Number((timestampSec % 60).toPrecision(12));
+  const paddedSeconds = seconds < 10 ? `0${seconds}` : String(seconds);
+  return `Thời điểm: ${minutes}:${paddedSeconds} (${timestampSec}s)`;
+}
+
 type SurveySubmissionDetailsScreenProps = {
   submissionId?: string;
 };
@@ -1107,16 +1119,13 @@ export function SurveySubmissionDetailsScreen({
                       cand.confidenceScore ??
                       cand.confidence_score ??
                       cand.score;
-                    const confidence =
-                      typeof rawScore === 'number'
-                        ? Math.round(rawScore <= 1 ? rawScore * 100 : rawScore)
-                        : null;
+                    const confidence = resolveConfidencePercent(rawScore);
 
                     const timestampSec =
                       cand.timestampSec ??
                       cand.timestamp_sec ??
                       (typeof cand.timestamp_ms === 'number'
-                        ? Math.round(cand.timestamp_ms / 1000)
+                        ? cand.timestamp_ms / 1000
                         : null) ??
                       cand.cropFrameSec;
 
@@ -1239,8 +1248,7 @@ export function SurveySubmissionDetailsScreen({
 
                           {timestampSec != null ? (
                             <Text style={[styles.candidateMeta, { color: theme.placeholder }]}>
-                              Thời điểm: {Math.floor(timestampSec / 60)}:
-                              {String(timestampSec % 60).padStart(2, '0')} ({timestampSec}s)
+                              {formatTimestampLabel(timestampSec)}
                             </Text>
                           ) : null}
                         </View>
