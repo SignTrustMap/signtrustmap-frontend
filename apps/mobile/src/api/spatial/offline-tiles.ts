@@ -20,7 +20,7 @@ export const DEFAULT_OFFLINE_MAP_PACKS: OfflineMapPack[] = [
     sizeMb: 419.43,
     minZoom: 0,
     maxZoom: 15,
-    bounds: [102.14, 8.18, 109.46, 23.39],
+    bounds: [102.14, 6.5, 117.8, 23.39],
     isAvailable: true,
     lastModified: '2026-10-01T00:00:00Z',
     downloadUrl: '/spatial/tiles/offline/download/vietnam-osm',

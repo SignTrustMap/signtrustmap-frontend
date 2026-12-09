@@ -1,5 +1,6 @@
 import { setWorkerUrl, type StyleSpecification } from 'maplibre-gl'
 import maplibreWorkerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url'
+import { VIETNAM_ISLANDS_LABELS, VIETNAM_ISLANDS_POLYGONS } from './vietnamIslandsGeoJson'
 
 setWorkerUrl(maplibreWorkerUrl)
 
@@ -64,6 +65,14 @@ export function createProtomapsStyle(
         minzoom: 0,
         maxzoom: 14,
       },
+      'vietnam-islands-land': {
+        type: 'geojson',
+        data: VIETNAM_ISLANDS_POLYGONS,
+      },
+      'vietnam-islands-labels': {
+        type: 'geojson',
+        data: VIETNAM_ISLANDS_LABELS,
+      },
     },
     layers: [
       { id: 'bg', type: 'background', paint: { 'background-color': palette.bg } },
@@ -86,6 +95,15 @@ export function createProtomapsStyle(
         paint: { 'fill-color': palette.landuse, 'fill-opacity': 0.6 },
       },
       { id: 'water', type: 'fill', source: 'protomaps', 'source-layer': 'water', paint: { 'fill-color': palette.water } },
+      {
+        id: 'vietnam-islands-fill',
+        type: 'fill',
+        source: 'vietnam-islands-land',
+        paint: {
+          'fill-color': palette.earth,
+          'fill-outline-color': palette.boundary,
+        },
+      },
       { id: 'water-line', type: 'line', source: 'protomaps', 'source-layer': 'physical_line', paint: { 'line-color': palette.water, 'line-width': 2 } },
       {
         id: 'buildings',
@@ -165,6 +183,45 @@ export function createProtomapsStyle(
           'text-font': ['Noto Sans Medium'],
           'text-size': ['interpolate', ['linear'], ['zoom'], 6, 11, 14, 15],
           'text-max-width': 8,
+        },
+        paint: {
+          'text-color': palette.placeText,
+          'text-halo-color': palette.labelHalo,
+          'text-halo-width': 2,
+        },
+      },
+      {
+        id: 'vietnam-islands-island-labels',
+        type: 'symbol',
+        source: 'vietnam-islands-labels',
+        minzoom: 8,
+        filter: ['==', ['get', 'kind'], 'island'],
+        layout: {
+          'text-field': ['get', 'name'],
+          'text-font': ['Noto Sans Regular'],
+          'text-size': ['interpolate', ['linear'], ['zoom'], 8, 10, 12, 13],
+          'text-offset': [0, 0.9],
+          'text-anchor': 'top',
+          'text-max-width': 10,
+        },
+        paint: {
+          'text-color': palette.labelText,
+          'text-halo-color': palette.labelHalo,
+          'text-halo-width': 1.5,
+        },
+      },
+      {
+        id: 'vietnam-islands-archipelago-labels',
+        type: 'symbol',
+        source: 'vietnam-islands-labels',
+        minzoom: 3,
+        filter: ['==', ['get', 'kind'], 'archipelago'],
+        layout: {
+          'text-field': ['get', 'name'],
+          'text-font': ['Noto Sans Medium'],
+          'text-size': ['interpolate', ['linear'], ['zoom'], 4, 11, 8, 14],
+          'text-max-width': 14,
+          'text-justify': 'center',
         },
         paint: {
           'text-color': palette.placeText,
