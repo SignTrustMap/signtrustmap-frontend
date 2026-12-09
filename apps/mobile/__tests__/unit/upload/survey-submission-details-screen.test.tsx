@@ -387,4 +387,34 @@ describe('SurveySubmissionDetailsScreen', () => {
 
     expect(getByLabelText('Đóng xem phóng to')).toBeTruthy();
   });
+
+  it('displays candidate confidence and timestamp without rounding', async () => {
+    mockStatusData = {
+      submission: sampleCompletedSubmission,
+      mediaFiles: sampleCompletedSubmission.mediaFiles,
+      candidates: [
+        {
+          id: 'cand-frac-1',
+          signCode: 'P.102',
+          confidence: 0.954,
+          timestamp_ms: 12500,
+        },
+        {
+          id: 'cand-frac-2',
+          signCode: 'W.201',
+          confidenceScore: 88.75,
+          timestampSec: 65.4,
+        },
+      ],
+    };
+
+    const { getByText } = await render(
+      <SurveySubmissionDetailsScreen submissionId="sub-comp-1234567890" />,
+    );
+
+    expect(getByText('Độ tin cậy: 95.4%')).toBeTruthy();
+    expect(getByText('Thời điểm: 0:12.5 (12.5s)')).toBeTruthy();
+    expect(getByText('Độ tin cậy: 88.75%')).toBeTruthy();
+    expect(getByText('Thời điểm: 1:05.4 (65.4s)')).toBeTruthy();
+  });
 });
