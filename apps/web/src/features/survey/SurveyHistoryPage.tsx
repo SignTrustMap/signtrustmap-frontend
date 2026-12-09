@@ -1,14 +1,13 @@
 import { useState, useMemo, useEffect } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import {
   CheckCircle,
   Plus,
   Coins,
   VideoCamera,
   MapPin,
-  Eye,
-  Camera,
-  ClockCounterClockwise,
+  CircleNotch,
+  ArrowLeft,
 } from '@phosphor-icons/react'
 import { useTheme } from '@/context/ThemeContext'
 import { usePersistedPageSize, STANDARD_PAGE_SIZE_OPTIONS } from '@shared/ui'
@@ -20,13 +19,19 @@ import {
 import { submissionsService } from '@/api/services/submissions.service'
 import { SurveyDetailModal } from './components'
 import { DataFilterBar } from '@/components/common/DataFilterBar'
+import { CustomSelect } from '@/components/common/CustomSelect'
 import { Pagination } from '@/components/common/Pagination'
 import { PageHeader } from '@/components/common/PageHeader'
 
+interface SurveyHistoryRow extends SurveySubmissionItem {
+  createdAtMs: number
+}
+
 export default function SurveyHistoryPage() {
   const { isDark } = useTheme()
-  const { t } = useTranslation('common')
-  const [submissions, setSubmissions] = useState<SurveySubmissionItem[]>([])
+  const { t, i18n } = useTranslation('common')
+  const navigate = useNavigate()
+  const [submissions, setSubmissions] = useState<SurveyHistoryRow[]>([])
   const [isLoading, setIsLoading] = useState(true)
 
   useEffect(() => {
@@ -37,9 +42,11 @@ export default function SurveyHistoryPage() {
       .then((res) => {
         if (!active) return
         if (res?.items && res.items.length > 0) {
-          const mapped: SurveySubmissionItem[] = res.items.map((sub) => {
+          const dateLocale = i18n.language?.startsWith('en') ? 'en-US' : 'vi-VN'
+          const mapped: SurveyHistoryRow[] = res.items.map((sub) => {
             const isVideo = sub.submissionType === 'VIDEO_GPX'
-            const statusMap: Record<string, any> = {
+            const createdMs = sub.createdAt ? new Date(sub.createdAt).getTime() : 0
+            const statusMap: Record<string, SurveySubmissionItem['status']> = {
               COMPLETED: 'Completed',
               QUEUED: 'Processing',
               SYNCHRONIZING: 'Processing',
@@ -64,15 +71,16 @@ export default function SurveyHistoryPage() {
 
             return {
               id: sub.id,
-              tripName: sub.note || (isVideo ? 'Khảo sát camera hành trình' : 'Khảo sát ảnh chụp đường bộ'),
-              route: sub.latitude && sub.longitude ? `${sub.latitude.toFixed(4)}, ${sub.longitude.toFixed(4)}` : 'Tọa độ khảo sát',
+              tripName: sub.note || (isVideo ? t('survey.history_video_default') : t('survey.history_photo_default')),
+              route: sub.latitude && sub.longitude ? `${sub.latitude.toFixed(4)}, ${sub.longitude.toFixed(4)}` : t('survey.history_coord_default'),
               mediaType: isVideo ? 'video_gpx' : 'photo_gps',
               videoFileName: isVideo ? 'dashcam_trip.mp4' : undefined,
               photoFileName: !isVideo ? 'sign_photo.jpg' : undefined,
               fileSizeMb: isVideo ? 245.5 : 3.8,
               durationSec: isVideo ? 600 : undefined,
               distanceKm: isVideo ? 5.2 : undefined,
-              uploadDate: new Date(sub.createdAt).toLocaleString('vi-VN'),
+              uploadDate: new Date(sub.createdAt).toLocaleString(dateLocale),
+              createdAtMs: Number.isFinite(createdMs) ? createdMs : 0,
               status: statusMap[sub.status] || 'Processing',
               stage: stageMap[sub.status] || 'sync',
               progressPercent: sub.status === 'COMPLETED' ? 100 : 50,
@@ -156,6 +164,21 @@ export default function SurveyHistoryPage() {
     }
   }
 
+  const getStatusTextClass = (status: SurveySubmissionItem['status']) => {
+    switch (status) {
+      case 'Completed':
+        return 'text-emerald-700 dark:text-emerald-400'
+      case 'Processing':
+        return 'text-[#007b8b] dark:text-[#00c4de]'
+      case 'PartiallyProcessed':
+        return 'text-amber-700 dark:text-amber-400'
+      case 'Failed':
+        return 'text-red-700 dark:text-red-400'
+      default:
+        return 'text-gray-500 dark:text-gray-400'
+    }
+  }
+
   // Filtered and Sorted submissions
   const filteredSubmissions = useMemo(() => {
     const list = submissions.filter((sub) => {
@@ -167,15 +190,14 @@ export default function SurveyHistoryPage() {
       if (!matchSearch) return false
 
       if (statusFilter === 'all') return true
-      if (statusFilter === 'Failed') return sub.status === 'Failed' || sub.status === 'PartiallyProcessed'
       return sub.status === statusFilter
     })
 
     // Apply sorting
-    return list.sort((a, b) => {
+    return [...list].sort((a, b) => {
       switch (sortBy) {
         case 'date_asc':
-          return a.uploadDate.localeCompare(b.uploadDate)
+          return a.createdAtMs - b.createdAtMs
         case 'signs_desc':
           return b.detectedSignsCount - a.detectedSignsCount
         case 'credits_desc':
@@ -184,7 +206,7 @@ export default function SurveyHistoryPage() {
           return a.tripName.localeCompare(b.tripName)
         case 'date_desc':
         default:
-          return b.uploadDate.localeCompare(a.uploadDate)
+          return b.createdAtMs - a.createdAtMs
       }
     })
   }, [submissions, searchQuery, statusFilter, sortBy])
@@ -200,25 +222,38 @@ export default function SurveyHistoryPage() {
     return { totalTrips, totalDetected, totalValidated, totalCredits, approvalRate }
   }, [submissions])
 
-  // Filter categories config
-  const categories = [
-    { id: 'all', label: t('survey.filter_all'), count: submissions.length },
-    {
-      id: 'Completed',
-      label: t('survey.filter_completed'),
-      count: submissions.filter((s) => s.status === 'Completed').length,
-    },
-    {
-      id: 'Processing',
-      label: t('survey.filter_processing'),
-      count: submissions.filter((s) => s.status === 'Processing').length,
-    },
-    {
-      id: 'Failed',
-      label: t('survey.filter_failed'),
-      count: submissions.filter((s) => s.status === 'Failed' || s.status === 'PartiallyProcessed').length,
-    },
-  ]
+  // Status dropdown options (placed inside DataFilterBar like ops)
+  const statusOptions = useMemo(
+    () => [
+      { value: 'all', label: t('survey.filter_all_statuses'), count: submissions.length },
+      {
+        value: 'Completed',
+        label: t('survey.status_completed'),
+        count: submissions.filter((s) => s.status === 'Completed').length,
+      },
+      {
+        value: 'Processing',
+        label: t('survey.status_processing'),
+        count: submissions.filter((s) => s.status === 'Processing').length,
+      },
+      {
+        value: 'PartiallyProcessed',
+        label: t('survey.status_partial'),
+        count: submissions.filter((s) => s.status === 'PartiallyProcessed').length,
+      },
+      {
+        value: 'NoSignDetected',
+        label: t('survey.status_no_sign'),
+        count: submissions.filter((s) => s.status === 'NoSignDetected').length,
+      },
+      {
+        value: 'Failed',
+        label: t('survey.status_failed'),
+        count: submissions.filter((s) => s.status === 'Failed').length,
+      },
+    ],
+    [submissions, t],
+  )
 
   // Sort options
   const sortOptions = [
@@ -250,54 +285,36 @@ export default function SurveyHistoryPage() {
 
   return (
     <div
-      className={`w-full min-h-[calc(100vh-80px)] py-8 sm:py-12 transition-colors ${
-        isDark ? 'bg-[#030708] text-gray-100' : 'bg-[#F8F7F7] text-gray-900'
+      className={`w-full min-h-[calc(100vh-80px)] py-6 sm:py-8 transition-colors ${
+        isDark ? 'text-gray-100' : 'text-gray-900'
       }`}
     >
-      <div className="mx-auto max-w-5xl px-4 sm:px-6 lg:px-8 space-y-6">
+      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 space-y-6">
         {/* ─── Page Header (Standardized via PageHeader) ───────────────────── */}
         <PageHeader
-          title={t('survey.history_title')}
-          subtitle={t('survey.history_subtitle')}
           bordered
-          actions={
-            <>
-              <Link
-                to="/survey/revalidation"
-                className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold border transition-colors cursor-pointer shadow-xs ${
+          title={
+            <span className="inline-flex items-center gap-3 flex-wrap">
+              <button
+                type="button"
+                onClick={() => navigate('/workspace')}
+                className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold border tracking-normal transition-colors cursor-pointer ${
                   isDark
-                    ? 'bg-[#00c4de]/10 hover:bg-[#00c4de]/20 border-[#00c4de]/30 text-[#00c4de]'
-                    : 'bg-teal-50 hover:bg-teal-100 border-teal-200 text-[#007b8b]'
+                    ? 'bg-white/5 border-white/10 text-gray-200 hover:bg-white/10'
+                    : 'bg-white border-gray-200 text-gray-700 hover:bg-gray-50 shadow-xs'
                 }`}
               >
-                <ClockCounterClockwise size={16} weight="bold" />
-                <span>{t('survey.btn_revalidation')}</span>
-              </Link>
-
-              <Link
-                to="/survey"
-                className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all shadow-xs cursor-pointer ${
-                  isDark
-                    ? 'bg-[#00c4de] hover:bg-[#38dbf1] text-black'
-                    : 'bg-[#007b8b] hover:bg-[#00606d] text-white'
-                }`}
-              >
-                <Plus size={16} weight="bold" />
-                <span>{t('survey.btn_new_survey')}</span>
-              </Link>
-            </>
+                <ArrowLeft size={15} weight="bold" />
+                <span>{t('reviewer.bounty.btn_back')}</span>
+              </button>
+              <span>{t('survey.history_title')}</span>
+            </span>
           }
         />
 
         {/* ─── 4 Clean, Unified KPI Summary Cards ──────────────────────────── */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-          <div
-            className={`p-5 rounded-2xl border transition-colors ${
-              isDark
-                ? 'bg-[#071317] border-white/10 shadow-lg shadow-black/40'
-                : 'bg-white border-[#E8E4E3] shadow-xs'
-            }`}
-          >
+          <div className="p-5 rounded-2xl border bg-white dark:bg-[#0A171C] border-[#E8E4E3] dark:border-white/10 shadow-xs transition-colors">
             <div className="flex items-center justify-between text-gray-500 dark:text-gray-400 mb-2">
               <span className="text-xs font-semibold uppercase tracking-wider">
                 {t('survey.stat_total_trips')}
@@ -309,13 +326,7 @@ export default function SurveyHistoryPage() {
             </span>
           </div>
 
-          <div
-            className={`p-5 rounded-2xl border transition-colors ${
-              isDark
-                ? 'bg-[#071317] border-white/10 shadow-lg shadow-black/40'
-                : 'bg-white border-[#E8E4E3] shadow-xs'
-            }`}
-          >
+          <div className="p-5 rounded-2xl border bg-white dark:bg-[#0A171C] border-[#E8E4E3] dark:border-white/10 shadow-xs transition-colors">
             <div className="flex items-center justify-between text-gray-500 dark:text-gray-400 mb-2">
               <span className="text-xs font-semibold uppercase tracking-wider">
                 {t('survey.stat_total_detected')}
@@ -327,13 +338,7 @@ export default function SurveyHistoryPage() {
             </span>
           </div>
 
-          <div
-            className={`p-5 rounded-2xl border transition-colors ${
-              isDark
-                ? 'bg-[#071317] border-white/10 shadow-lg shadow-black/40'
-                : 'bg-white border-[#E8E4E3] shadow-xs'
-            }`}
-          >
+          <div className="p-5 rounded-2xl border bg-white dark:bg-[#0A171C] border-[#E8E4E3] dark:border-white/10 shadow-xs transition-colors">
             <div className="flex items-center justify-between text-gray-500 dark:text-gray-400 mb-2">
               <span className="text-xs font-semibold uppercase tracking-wider">
                 {t('survey.stat_total_verified')}
@@ -350,13 +355,7 @@ export default function SurveyHistoryPage() {
             </div>
           </div>
 
-          <div
-            className={`p-5 rounded-2xl border transition-colors ${
-              isDark
-                ? 'bg-[#071317] border-white/10 shadow-lg shadow-black/40'
-                : 'bg-white border-[#E8E4E3] shadow-xs'
-            }`}
-          >
+          <div className="p-5 rounded-2xl border bg-white dark:bg-[#0A171C] border-[#E8E4E3] dark:border-white/10 shadow-xs transition-colors">
             <div className="flex items-center justify-between text-gray-500 dark:text-gray-400 mb-2">
               <span className="text-xs font-semibold uppercase tracking-wider">
                 {t('survey.stat_total_rewards')}
@@ -369,193 +368,188 @@ export default function SurveyHistoryPage() {
           </div>
         </div>
 
-        {/* ─── Main Submissions Card (Clean, Spacious, Full-Width) ─────────── */}
-        <div
-          className={`rounded-2xl border overflow-hidden transition-colors ${
-            isDark
-              ? 'bg-[#071317] border-white/10 shadow-lg shadow-black/40'
-              : 'bg-white border-[#E8E4E3] shadow-xs'
-          }`}
+        {/* ─── Ops-style Filter & Sort Bar ─────────────────────────────────── */}
+        <DataFilterBar
+          searchQuery={searchQuery}
+          onSearchChange={(q) => {
+            setSearchQuery(q)
+            setCurrentPage(1)
+          }}
+          searchPlaceholder={t('survey.search_placeholder')}
+          sortOptions={sortOptions}
+          selectedSort={sortBy}
+          onSelectSort={(sort) => {
+            setSortBy(sort)
+            setCurrentPage(1)
+          }}
         >
-          {/* Card Header & Universal DataFilterBar */}
-          <div className="p-5 sm:p-6 border-b border-gray-200 dark:border-white/10 space-y-4">
-            <div className="flex items-center justify-between">
-              <div>
-                <div className="flex items-center gap-2">
-                  <h2 className="text-lg sm:text-xl font-extrabold text-gray-900 dark:text-white">
-                    {t('survey.history_list_title')}
-                  </h2>
-                  <span className="text-xs font-bold px-2 py-0.5 rounded-md bg-gray-100 dark:bg-white/10 text-gray-700 dark:text-gray-300">
-                    {filteredSubmissions.length}
-                  </span>
-                </div>
-                <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
-                  {t('survey.history_desc_manage')}
-                </p>
-              </div>
-            </div>
+          <CustomSelect
+            value={statusFilter}
+            onChange={(val) => {
+              setStatusFilter(val)
+              setCurrentPage(1)
+            }}
+            size="sm"
+            options={statusOptions}
+            className="w-full sm:w-48"
+          />
+        </DataFilterBar>
 
-            {/* Reusable DataFilterBar Component */}
-            <DataFilterBar
-              searchQuery={searchQuery}
-              onSearchChange={(q) => {
-                setSearchQuery(q)
-                setCurrentPage(1)
-              }}
-              searchPlaceholder={t('survey.search_placeholder')}
-              categories={categories}
-              selectedCategory={statusFilter}
-              onSelectCategory={(cat) => {
-                setStatusFilter(cat)
-                setCurrentPage(1)
-              }}
-              sortOptions={sortOptions}
-              selectedSort={sortBy}
-              onSelectSort={(sort) => {
-                setSortBy(sort)
-                setCurrentPage(1)
-              }}
-            />
-          </div>
-
-          {/* List of Submissions */}
-          <div className="divide-y divide-gray-200 dark:divide-white/10">
-            {isLoading ? (
-              <div className="py-20 flex flex-col items-center justify-center gap-3">
-                <div className="w-8 h-8 border-4 border-[#00c4de] border-t-transparent rounded-full animate-spin" />
-                <p className="text-xs text-gray-500 font-medium">Đang tải lịch sử khảo sát...</p>
-              </div>
-            ) : paginatedSubmissions.length > 0 ? (
-              paginatedSubmissions.map((sub) => {
-                const badge = getStatusBadge(sub.status)
-
-                return (
-                  <div
-                    key={sub.id}
-                    onClick={() => setModalSubmission(sub)}
-                    className={`p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 transition-colors cursor-pointer ${
-                      isDark ? 'hover:bg-white/[0.04]' : 'hover:bg-gray-50/80'
-                    }`}
-                  >
-                    <div className="flex items-start gap-4 min-w-0">
-                      {/* Media type icon */}
-                      <div
-                        className={`w-11 h-11 rounded-xl border shrink-0 mt-0.5 flex items-center justify-center ${
-                          isDark
-                            ? 'bg-white/5 border-white/10 text-gray-300'
-                            : 'bg-gray-100 border-gray-200 text-gray-700'
-                        }`}
-                      >
-                        {sub.mediaType === 'video_gpx' ? <VideoCamera size={20} /> : <Camera size={20} />}
+        {/* ─── Ops-style Submissions Table ─────────────────────────────────── */}
+        <div className="bg-white dark:bg-[#0A171C] border border-[#E8E4E3] dark:border-white/10 rounded-2xl shadow-xs overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead className="bg-gray-50/80 dark:bg-white/5 text-gray-500 dark:text-gray-400 font-mono border-b border-gray-200 dark:border-white/10">
+                <tr>
+                  <th className="py-3 px-4 font-semibold">{t('survey.col_id')}</th>
+                  <th className="py-3 px-4 font-semibold">{t('survey.col_trip')}</th>
+                  <th className="py-3 px-4 font-semibold">{t('survey.col_location')}</th>
+                  <th className="py-3 px-4 font-semibold">{t('survey.col_type')}</th>
+                  <th className="py-3 px-4 font-semibold">{t('survey.col_status')}</th>
+                  <th className="py-3 px-4 font-semibold text-center">{t('survey.col_signs')}</th>
+                  <th className="py-3 px-4 font-semibold text-right">{t('survey.col_credits')}</th>
+                  <th className="py-3 px-4 font-semibold">{t('survey.col_created_at')}</th>
+                  <th className="py-3 px-4 font-semibold text-center">{t('survey.col_actions')}</th>
+                </tr>
+              </thead>
+              <tbody
+                className={`divide-y divide-gray-100 dark:divide-white/5 transition-opacity ${
+                  isLoading && paginatedSubmissions.length > 0 ? 'opacity-60 pointer-events-none' : ''
+                }`}
+              >
+                {isLoading ? (
+                  <tr>
+                    <td colSpan={9} className="py-12 text-center text-gray-400 font-medium">
+                      <div className="inline-flex items-center gap-2 text-neutral-500">
+                        <CircleNotch size={18} className="animate-spin text-[#007b8b] dark:text-[#00c4de]" />
+                        <span>{t('survey.history_loading')}</span>
                       </div>
+                    </td>
+                  </tr>
+                ) : paginatedSubmissions.length > 0 ? (
+                  paginatedSubmissions.map((sub) => {
+                    const badge = getStatusBadge(sub.status)
+                    const isVideo = sub.mediaType === 'video_gpx'
 
-                      <div className="min-w-0 space-y-1">
-                        <div className="flex items-center gap-2.5 flex-wrap">
-                          <h3 className="font-extrabold text-base sm:text-lg text-gray-900 dark:text-white">
-                            {sub.tripName}
-                          </h3>
+                    return (
+                      <tr
+                        key={sub.id}
+                        onClick={() => setModalSubmission(sub)}
+                        className="hover:bg-neutral-50/80 dark:hover:bg-white/[0.03] transition-colors cursor-pointer group"
+                      >
+                        <td className="py-3.5 px-4 font-mono font-semibold text-[#007b8b] dark:text-[#00c4de] whitespace-nowrap">
+                          <span className="group-hover:underline" title={sub.id}>
+                            #{sub.id.slice(0, 8)}
+                          </span>
+                        </td>
+
+                        <td className="py-3.5 px-4">
                           <span
-                            className={`text-xs font-bold px-2.5 py-0.5 rounded-full border ${badge.bg}`}
+                            className="font-semibold text-gray-900 dark:text-gray-100 truncate block max-w-[240px]"
+                            title={sub.tripName}
                           >
+                            {sub.tripName}
+                          </span>
+                        </td>
+
+                        <td className="py-3.5 px-4 font-mono text-gray-600 dark:text-gray-300 whitespace-nowrap">
+                          <span className="truncate block max-w-[200px]" title={sub.route}>
+                            {sub.route}
+                          </span>
+                        </td>
+
+                        <td className="py-3.5 px-4 whitespace-nowrap text-gray-600 dark:text-gray-300 font-medium">
+                          {isVideo ? t('survey.media_video') : t('survey.media_photo')}
+                        </td>
+
+                        <td className="py-3.5 px-4 whitespace-nowrap">
+                          <span className={`font-medium ${getStatusTextClass(sub.status)}`}>
                             {badge.label}
                           </span>
-                        </div>
+                        </td>
 
-                        <p className="text-xs text-gray-600 dark:text-gray-400 flex items-center gap-1.5 font-medium">
-                          <MapPin size={13} className="text-[#007b8b] dark:text-[#00c4de] shrink-0" />
-                          <span>{sub.route}</span>
-                          <span className="text-gray-300 dark:text-gray-600">•</span>
-                          <span>{sub.uploadDate}</span>
-                        </p>
-                      </div>
-                    </div>
-
-                    {/* Stats & Actions */}
-                    <div className="flex items-center gap-6 sm:gap-8 self-end sm:self-center shrink-0">
-                      <div className="text-right">
-                        <span className="text-[11px] uppercase font-bold tracking-wider text-gray-600 dark:text-gray-400 block">
-                          {t('survey.lbl_signs_stat')}
-                        </span>
-                        <div className="font-extrabold text-sm sm:text-base text-gray-900 dark:text-white">
+                        <td className="py-3.5 px-4 text-center font-mono font-semibold whitespace-nowrap">
                           <span className="text-[#007b8b] dark:text-[#00c4de]">{sub.detectedSignsCount}</span>
                           <span className="text-gray-400 font-normal"> / </span>
                           <span className="text-emerald-700 dark:text-emerald-400">{sub.validatedSignsCount}</span>
+                        </td>
+
+                        <td className="py-3.5 px-4 text-right font-mono font-semibold whitespace-nowrap">
+                          <span className={sub.rewardCredits > 0 ? 'text-amber-600 dark:text-amber-400' : 'text-gray-500 dark:text-gray-400'}>
+                            +{sub.rewardCredits}
+                          </span>
+                        </td>
+
+                        <td className="py-3.5 px-4 whitespace-nowrap text-gray-500 dark:text-gray-400 font-mono">
+                          {sub.uploadDate}
+                        </td>
+
+                        <td
+                          className="py-3.5 px-4 text-center whitespace-nowrap"
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          <button
+                            type="button"
+                            onClick={() => setModalSubmission(sub)}
+                            className="px-3 py-1 rounded-lg text-xs font-semibold bg-gray-100 hover:bg-[#007b8b] hover:text-white dark:bg-white/10 dark:hover:bg-[#00c4de] dark:hover:text-black transition-all cursor-pointer"
+                          >
+                            {t('survey.btn_inspect_detail')}
+                          </button>
+                        </td>
+                      </tr>
+                    )
+                  })
+                ) : submissions.length === 0 ? (
+                  <tr>
+                    <td colSpan={9} className="py-14 px-6 text-center">
+                      <div className="space-y-3">
+                        <div className="w-12 h-12 mx-auto rounded-2xl bg-[#007b8b]/10 dark:bg-[#00c4de]/10 text-[#007b8b] dark:text-[#00c4de] flex items-center justify-center">
+                          <VideoCamera size={24} weight="duotone" />
                         </div>
+                        <div className="max-w-md mx-auto space-y-1">
+                          <h3 className="text-sm font-bold text-gray-900 dark:text-white">
+                            {t('survey.history_empty_title')}
+                          </h3>
+                          <p className="text-xs text-gray-500 leading-relaxed">
+                            {t('survey.history_empty_desc')}
+                          </p>
+                        </div>
+                        <Link
+                          to="/survey/upload"
+                          className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
+                            isDark
+                              ? 'bg-[#00c4de] text-black hover:bg-[#00c4de]/90'
+                              : 'bg-[#007b8b] text-white hover:bg-[#007b8b]/90'
+                          }`}
+                        >
+                          <Plus size={15} weight="bold" />
+                          <span>{t('survey.history_create_new')}</span>
+                        </Link>
                       </div>
-
-                      <div className="text-right min-w-18">
-                        <span className="text-[11px] uppercase font-bold tracking-wider text-gray-600 dark:text-gray-400 block">
-                          Credits
-                        </span>
-                        <span className="font-extrabold text-sm sm:text-base text-amber-600 dark:text-amber-400 flex items-center justify-end gap-1">
-                          <Coins size={15} weight="fill" />
-                          +{sub.rewardCredits}
-                        </span>
-                      </div>
-
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation()
-                          setModalSubmission(sub)
-                        }}
-                        className={`p-2.5 rounded-xl border text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
-                          isDark
-                            ? 'bg-white/5 hover:bg-white/10 border-white/15 text-gray-200'
-                            : 'bg-white hover:bg-gray-100 border-gray-200 text-gray-800 shadow-xs'
-                        }`}
-                      >
-                        <Eye size={14} />
-                        <span>{t('survey.btn_inspect_detail')}</span>
-                      </button>
-                    </div>
-                  </div>
-                )
-              })
-            ) : submissions.length === 0 ? (
-              <div className="py-16 px-6 text-center space-y-4">
-                <div className="w-14 h-14 mx-auto rounded-2xl bg-[#007b8b]/10 dark:bg-[#00c4de]/10 text-[#007b8b] dark:text-[#00c4de] flex items-center justify-center">
-                  <VideoCamera size={30} weight="duotone" />
-                </div>
-                <div className="max-w-md mx-auto space-y-1">
-                  <h3 className="text-base font-bold text-gray-900 dark:text-white">
-                    Chưa có khảo sát nào
-                  </h3>
-                  <p className="text-xs text-gray-500 leading-relaxed">
-                    Bạn chưa có bản ghi khảo sát nào được nộp. Hãy tải lên video hành trình hoặc ảnh chụp biển báo kèm GPS để bắt đầu đóng góp dữ liệu.
-                  </p>
-                </div>
-                <Link
-                  to="/survey"
-                  className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
-                    isDark
-                      ? 'bg-[#00c4de] text-black hover:bg-[#00c4de]/90 font-black'
-                      : 'bg-[#007b8b] text-white hover:bg-[#007b8b]/90 font-black'
-                  }`}
-                >
-                  <Plus size={16} weight="bold" />
-                  <span>Tạo khảo sát mới</span>
-                </Link>
-              </div>
-            ) : (
-              <div className="p-12 text-center text-gray-500 dark:text-gray-400 text-sm space-y-2">
-                <p>{t('survey.no_trips_found')}</p>
-                {hasActiveFilters && (
-                  <button
-                    type="button"
-                    onClick={handleResetFilters}
-                    className="text-xs font-bold text-[#007b8b] dark:text-[#00c4de] hover:underline cursor-pointer"
-                  >
-                    {t('survey.btn_reset_all_filters')}
-                  </button>
+                    </td>
+                  </tr>
+                ) : (
+                  <tr>
+                    <td colSpan={9} className="py-12 px-6 text-center text-gray-500 dark:text-gray-400 text-xs space-y-2">
+                      <p>{t('survey.no_trips_found')}</p>
+                      {hasActiveFilters && (
+                        <button
+                          type="button"
+                          onClick={handleResetFilters}
+                          className="text-xs font-bold text-[#007b8b] dark:text-[#00c4de] hover:underline cursor-pointer"
+                        >
+                          {t('survey.btn_reset_all_filters')}
+                        </button>
+                      )}
+                    </td>
+                  </tr>
                 )}
-              </div>
-            )}
+              </tbody>
+            </table>
           </div>
 
-          {/* ─── Shared Pagination ────────────────────────────────────────── */}
           {filteredSubmissions.length > 0 && (
-            <div className="p-4 sm:px-6">
+            <div className="px-6 py-4 border-t border-gray-100 dark:border-white/5">
               <Pagination
                 currentPage={currentPage}
                 totalItems={filteredSubmissions.length}

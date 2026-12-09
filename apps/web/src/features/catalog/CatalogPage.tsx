@@ -18,7 +18,7 @@ import { PageHeader } from '@/components/common/PageHeader'
 import { CatalogGridView } from './components/CatalogGridView'
 import { resolveImageUrl } from '@/features/product/utils/signUrlHelpers'
 
-const PAGE_SIZE_OPTIONS = [6, 12, 24]
+const PAGE_SIZE_OPTIONS = [9, 18, 45]
 const CATALOG_RETURN_STORAGE_KEY = 'stm_web_catalog_return'
 
 function parsePositiveInt(raw: string | null, fallback: number): number {
@@ -28,8 +28,8 @@ function parsePositiveInt(raw: string | null, fallback: number): number {
 }
 
 function parsePageSize(raw: string | null): number {
-  const n = parsePositiveInt(raw, 6)
-  return PAGE_SIZE_OPTIONS.includes(n) ? n : 6
+  const n = parsePositiveInt(raw, 9)
+  return PAGE_SIZE_OPTIONS.includes(n) ? n : 9
 }
 
 /**
@@ -120,7 +120,7 @@ export default function CatalogPage() {
           }
 
           if (updates.size !== undefined) {
-            if (updates.size !== 6 && PAGE_SIZE_OPTIONS.includes(updates.size)) {
+            if (updates.size !== 9 && PAGE_SIZE_OPTIONS.includes(updates.size)) {
               next.set('size', String(updates.size))
             } else {
               next.delete('size')
@@ -262,7 +262,7 @@ export default function CatalogPage() {
   return (
     <div
       className={`w-full min-h-[calc(100vh-80px)] py-6 sm:py-8 transition-colors ${
-        isDark ? 'bg-[#030708] text-gray-100' : 'bg-[#F8F7F7] text-gray-900'
+        isDark ? 'text-gray-100' : 'text-gray-900'
       }`}
     >
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 space-y-6">
@@ -275,7 +275,7 @@ export default function CatalogPage() {
                 disabled={isLoading}
                 onClick={fetchCatalogData}
                 className="h-10 w-10 flex items-center justify-center border border-neutral-200 dark:border-white/15 bg-white dark:bg-white/5 hover:bg-neutral-50 dark:hover:bg-white/10 text-neutral-700 dark:text-neutral-200 rounded-xl transition-colors cursor-pointer shrink-0 disabled:opacity-50"
-                title={isEnglish ? 'Refresh catalog' : 'Làm mới danh mục'}
+                title={t('catalog.refresh')}
               >
                 <ArrowClockwise size={16} weight="bold" className={isLoading ? 'animate-spin' : ''} />
               </button>
@@ -306,7 +306,7 @@ export default function CatalogPage() {
           onSearchChange={(q) => setSearchQuery(q)}
           searchPlaceholder={t('catalog.search_placeholder')}
           categoryFilterMode="select"
-          categorySelectLabel={t('catalog.filter_category_label', 'Phân loại')}
+          categorySelectLabel={t('catalog.filter_category_label')}
           categories={filterCategories.map((c) => ({
             id: c.id,
             label: c.label,
@@ -330,7 +330,7 @@ export default function CatalogPage() {
           <div className="py-16 px-6 text-center space-y-3 rounded-2xl border border-gray-200 dark:border-white/10 bg-white dark:bg-[#0A171C] shadow-xs">
             <CircleNotch size={28} className="animate-spin text-[#007b8b] dark:text-[#00c4de] mx-auto" />
             <p className="text-xs text-neutral-500 font-medium">
-              {isEnglish ? 'Loading traffic sign catalog...' : 'Đang tải danh mục biển báo QCVN 41:2019...'}
+              {t('catalog.loading')}
             </p>
           </div>
         ) : errorMsg ? (
@@ -360,7 +360,7 @@ export default function CatalogPage() {
         ) : isDebouncing && filteredSigns.length === 0 ? (
           <div className="py-16 px-6 text-center space-y-3 rounded-2xl border border-gray-200 dark:border-white/10 bg-white dark:bg-[#0A171C] shadow-xs">
             <CircleNotch size={28} className="animate-spin text-[#007b8b] dark:text-[#00c4de] mx-auto" />
-            <p className="text-xs text-gray-500 font-medium">{t('common.searching', 'Đang tìm kiếm biển báo...')}</p>
+            <p className="text-xs text-gray-500 font-medium">{t('common.searching')}</p>
           </div>
         ) : filteredSigns.length === 0 ? (
           <div className="py-12 px-6 text-center rounded-2xl border border-[#E8E4E3] dark:border-white/10 bg-white dark:bg-[#0A171C] shadow-xs">

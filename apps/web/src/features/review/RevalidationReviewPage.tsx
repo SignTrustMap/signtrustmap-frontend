@@ -1,464 +1,416 @@
 import { useState, useEffect, useCallback } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import {
   ShieldCheck,
-  CheckCircle,
-  WarningCircle,
   ClockCounterClockwise,
   ArrowLeft,
   ArrowRight,
-  Eye,
   Check,
   XCircle,
   ArrowClockwise,
   Question,
+  CircleNotch,
 } from '@phosphor-icons/react'
 import { useTheme } from '@/context/ThemeContext'
 import { useToast } from '@/context/ToastContext'
 import { useTranslation } from 'react-i18next'
-import { mockRevalidationCandidates, type RevalidationCandidate } from '@/data'
+import { revalidationService } from '@/api/services/revalidation.service'
 import { PageHeader } from '@shared/ui'
+import { resolveImageUrl } from '@/features/product/utils/signUrlHelpers'
+import { TrafficSignGraphic } from '@/features/catalog/components/TrafficSignGraphic'
 
 type ImageViewMode = 'crop' | 'context'
+type RevalDecision = 'STILL_ACTIVE' | 'CHANGED' | 'REMOVED' | 'CANNOT_VERIFY'
+
+interface RevalQueueItem {
+  id: string
+  evidenceId: string
+  taskId: string
+  signCode: string
+  signName: string
+  address: string
+  histCropUrl: string
+  histContextUrl: string
+  histDate: string
+  newMediaUrl: string
+  newDate: string
+  surveyorNote?: string
+  status: 'Pending' | 'Voted'
+}
+
+function mapQueueItem(raw: any): RevalQueueItem {
+  const vs = raw.verifiedSign || {}
+  const ev = raw.evidence || {}
+  const task = raw.task || {}
+  const signCode = vs.signCode || vs.sign_code || task.signCode || task.sign_code || 'QCVN'
+  const signName = vs.nameVi || vs.name_vi || vs.nameEn || vs.name_en || signCode
+
+  const rawCrop = vs.signCropUrl || vs.sign_crop_url
+  const rawContext = vs.actualFrameUrl || vs.frameUrl || vs.bestFrameUrl || rawCrop
+  const rawNew = ev.mediaUrl || ev.media_url
+
+  const lat = ev.latitude ?? vs.latitude ?? task.latitude
+  const lng = ev.longitude ?? vs.longitude ?? task.longitude
+  const address =
+    vs.displayAddress ||
+    vs.roadName ||
+    task.displayAddress ||
+    task.roadName ||
+    (lat != null && lng != null ? `${Number(lat).toFixed(5)}, ${Number(lng).toFixed(5)}` : '—')
+
+  return {
+    id: ev.id || raw.id || task.id,
+    evidenceId: ev.id || raw.evidenceId || raw.id,
+    taskId: task.id || ev.taskId || raw.taskId || '',
+    signCode,
+    signName,
+    address,
+    histCropUrl: resolveImageUrl(rawCrop, signCode),
+    histContextUrl: resolveImageUrl(rawContext, signCode),
+    histDate: vs.lastVerifiedAt || vs.createdAt || '',
+    newMediaUrl: resolveImageUrl(rawNew, signCode),
+    newDate: ev.capturedAt || ev.createdAt || '',
+    surveyorNote: ev.note || task.reason || '',
+    status: 'Pending',
+  }
+}
 
 export function RevalidationReviewPage() {
   const { t } = useTranslation('common')
   const { isDark } = useTheme()
   const toast = useToast()
+  const [searchParams] = useSearchParams()
 
-  const [candidates, setCandidates] = useState<RevalidationCandidate[]>(mockRevalidationCandidates)
+  const taskIdParam = searchParams.get('taskId') || undefined
+  const questClaimIdParam = searchParams.get('questClaimId') || undefined
+
+  const [items, setItems] = useState<RevalQueueItem[]>([])
+  const [isLoading, setIsLoading] = useState(true)
+  const [isSubmitting, setIsSubmitting] = useState(false)
   const [currentIndex, setCurrentIndex] = useState(0)
-
   const [histView, setHistView] = useState<ImageViewMode>('crop')
-  const [newView, setNewView] = useState<ImageViewMode>('crop')
+  const [histImgError, setHistImgError] = useState(false)
+  const [newImgError, setNewImgError] = useState(false)
 
-  const currentCandidate = candidates[currentIndex] || null
-
-  const getViewBadgeLabel = (view: ImageViewMode) => {
-    if (view === 'crop') {
-      return t('reviewer.badge_crop')
+  const loadQueue = useCallback(async () => {
+    setIsLoading(true)
+    try {
+      const res = await revalidationService.getEvidenceQueue({
+        page: 1,
+        pageSize: 20,
+        taskId: taskIdParam,
+      })
+      setItems((res.items || []).map(mapQueueItem))
+      setCurrentIndex(0)
+    } catch (err) {
+      console.warn('[RevalidationReviewPage] Failed to load evidence queue:', err)
+      setItems([])
+    } finally {
+      setIsLoading(false)
     }
-    return t('reviewer.badge_context')
-  }
+  }, [taskIdParam])
 
-  const getHistoricalImageUrl = (view: ImageViewMode) => {
-    if (!currentCandidate) return ''
-    if (view === 'crop') {
-      return currentCandidate.historicalRecord.cropImageUrl
-    }
-    return currentCandidate.historicalRecord.contextImageUrl
-  }
+  useEffect(() => {
+    void loadQueue()
+  }, [loadQueue])
 
-  const getNewSurveyImageUrl = (view: ImageViewMode) => {
-    if (!currentCandidate) return ''
-    if (view === 'crop') {
-      return currentCandidate.newSurveyRecord.cropImageUrl
-    }
-    return currentCandidate.newSurveyRecord.contextImageUrl
-  }
+  const currentItem = items[currentIndex] || null
+
+  useEffect(() => {
+    setHistImgError(false)
+    setNewImgError(false)
+  }, [currentItem?.id, histView])
 
   const getToggleTabClass = (active: boolean) => {
     if (active) {
-      if (isDark) {
-        return 'bg-[#00c4de] text-black font-black shadow-xs'
-      }
-      return 'bg-[#007b8b] text-white font-black shadow-xs'
+      return isDark
+        ? 'bg-[#00c4de] text-black font-black shadow-xs'
+        : 'bg-[#007b8b] text-white font-black shadow-xs'
     }
     return 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white'
   }
 
   const handleRevalDecision = useCallback(
-    (action: 'confirm' | 'update' | 'retire' | 'unclear') => {
-      if (!currentCandidate) return
+    async (action: 'confirm' | 'update' | 'retire' | 'unclear') => {
+      if (!currentItem || isSubmitting) return
 
-      let newStatus: 'Confirmed' | 'Updated' | 'Retired' | 'Unclear' = 'Confirmed'
-      if (action === 'update') {
-        newStatus = 'Updated'
-      } else if (action === 'retire') {
-        newStatus = 'Retired'
-      } else if (action === 'unclear') {
-        newStatus = 'Unclear'
+      const decisionMap: Record<typeof action, RevalDecision> = {
+        confirm: 'STILL_ACTIVE',
+        update: 'CHANGED',
+        retire: 'REMOVED',
+        unclear: 'CANNOT_VERIFY',
       }
 
-      setCandidates((prev) =>
-        prev.map((c) =>
-          c.id === currentCandidate.id
-            ? { ...c, status: newStatus }
-            : c
+      setIsSubmitting(true)
+      try {
+        await revalidationService.voteOnEvidence(currentItem.evidenceId, {
+          decision: decisionMap[action],
+          questClaimId: questClaimIdParam,
+        })
+
+        toast.success(
+          t('reviewer.reval_toast_voted', {
+            code: currentItem.signCode,
+          })
         )
-      )
 
-      if (action === 'confirm') {
-        toast.success(`${t('reviewer.toast_reval_confirm')} ${currentCandidate.code}`)
-      } else if (action === 'update') {
-        toast.info(`${t('reviewer.toast_reval_update')} ${currentCandidate.code}`)
-      } else if (action === 'retire') {
-        toast.warning(`${t('reviewer.toast_reval_retire')} ${currentCandidate.code}`)
-      } else if (action === 'unclear') {
-        toast.info(`${t('reviewer.toast_reval_unclear')} ${currentCandidate.code}`)
-      }
-
-      // Advance
-      if (currentIndex < candidates.length - 1) {
-        setCurrentIndex((i) => i + 1)
+        setItems((prev) => prev.filter((item) => item.id !== currentItem.id))
+        setCurrentIndex((idx) => Math.max(0, Math.min(idx, items.length - 2)))
+      } catch (err: any) {
+        toast.error(err?.message || t('reviewer.reval_toast_error'))
+      } finally {
+        setIsSubmitting(false)
       }
     },
-    [currentCandidate, currentIndex, candidates.length, toast, t]
+    [currentItem, isSubmitting, questClaimIdParam, items.length, t, toast]
   )
 
-  // Hotkey listener (1: Confirm, 2: Update, 3: Retire, 4: Unclear)
   useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
+    const onKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement
-      if (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA') return
-
-      if (e.key === '1' || e.key === 'c' || e.key === 'C') {
+      if (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable) return
+      if (!currentItem || isSubmitting) return
+      if (e.key === '1') {
         e.preventDefault()
-        handleRevalDecision('confirm')
-      } else if (e.key === '2' || e.key === 'u' || e.key === 'U') {
+        void handleRevalDecision('confirm')
+      } else if (e.key === '2') {
         e.preventDefault()
-        handleRevalDecision('update')
-      } else if (e.key === '3' || e.key === 'd' || e.key === 'D') {
+        void handleRevalDecision('update')
+      } else if (e.key === '3') {
         e.preventDefault()
-        handleRevalDecision('retire')
-      } else if (e.key === '4' || e.key === '?') {
+        void handleRevalDecision('retire')
+      } else if (e.key === '4') {
         e.preventDefault()
-        handleRevalDecision('unclear')
-      } else if (e.key === 'ArrowRight') {
-        e.preventDefault()
-        if (currentIndex < candidates.length - 1) setCurrentIndex((i) => i + 1)
-      } else if (e.key === 'ArrowLeft') {
-        e.preventDefault()
-        if (currentIndex > 0) setCurrentIndex((i) => i - 1)
+        void handleRevalDecision('unclear')
+      } else if (e.key === 'ArrowRight' && currentIndex < items.length - 1) {
+        setCurrentIndex((i) => i + 1)
+      } else if (e.key === 'ArrowLeft' && currentIndex > 0) {
+        setCurrentIndex((i) => i - 1)
       }
     }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [currentItem, isSubmitting, currentIndex, items.length, handleRevalDecision])
 
-    window.addEventListener('keydown', handleKeyDown)
-    return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [currentIndex, candidates.length, handleRevalDecision])
+  const historicalSrc = currentItem
+    ? histView === 'crop'
+      ? currentItem.histCropUrl
+      : currentItem.histContextUrl
+    : ''
 
   return (
-    <div
-      className={`min-h-[calc(100vh-80px)] py-4 sm:py-6 transition-colors ${
-        isDark ? 'bg-[#030708] text-gray-100' : 'bg-[#F8F7F7] text-gray-900'
-      }`}
-    >
-      <div className="mx-auto max-w-7xl px-3 sm:px-6 lg:px-8 space-y-4 text-left">
-        {/* ─── Top Bar: Navigation & Progress (Standardized via PageHeader) ───── */}
+    <div className="min-h-screen pb-12 transition-colors">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 space-y-6">
         <PageHeader
           title={
-            <div className="flex items-center gap-3">
+            <span className="inline-flex items-center gap-3 flex-wrap">
               <Link
-                to="/review"
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-bold transition-all cursor-pointer shadow-xs active:scale-[0.98] ${
+                to="/review/bounty?tab=claimed"
+                className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border text-xs font-bold tracking-normal transition-colors ${
                   isDark
-                    ? 'bg-white/5 hover:bg-white/10 text-gray-300 border-white/10 hover:text-white'
-                    : 'bg-white hover:bg-gray-100 text-gray-700 border-gray-200'
+                    ? 'bg-white/5 hover:bg-white/10 border-white/10 text-gray-200'
+                    : 'bg-white hover:bg-gray-50 border-gray-200 text-gray-700 shadow-xs'
                 }`}
               >
                 <ArrowLeft size={15} weight="bold" />
-                <span>{t('reviewer.btn_back_to_hub')}</span>
+                <span>{t('reviewer.bounty.btn_back')}</span>
               </Link>
-
-              <div className="h-4 w-px bg-gray-200 dark:bg-white/10 hidden sm:block" />
-
-              <div className="flex items-center gap-2">
-                <span className="font-mono font-extrabold text-xs px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-800 dark:text-emerald-400 border border-emerald-500/30">
-                  {t('reviewer.queue_reval_badge')}
-                </span>
-                <span className="text-sm font-bold text-gray-900 dark:text-gray-100 font-mono">
-                  {t('reviewer.progress_counter', {
-                    current: candidates.length > 0 ? currentIndex + 1 : 0,
-                    total: candidates.length,
-                  })}
-                </span>
-              </div>
-            </div>
+              <span>{t('reviewer.reval_page_title')}</span>
+            </span>
           }
           actions={
-            <div className="flex items-center gap-2 text-xs font-medium text-gray-600 dark:text-gray-400">
-              <span className="inline-flex items-center gap-1.5 bg-gray-100 dark:bg-white/5 px-3 py-1 rounded-lg border border-gray-200 dark:border-white/10 font-mono text-[11px]">
-                {t('reviewer.reval_hotkey_tip')}
-              </span>
-            </div>
-          }
-          bordered
-        />
-
-        {/* ─── Main Comparison Screen (Split View) ───────────────────────────── */}
-        {!currentCandidate ? (
-          <div
-            className={`p-12 text-center rounded-2xl border space-y-4 ${
-              isDark ? 'bg-[#071317] border-white/10' : 'bg-white border-[#E8E4E3]'
-            }`}
-          >
-            <div className="w-16 h-16 rounded-full bg-emerald-500/20 text-emerald-500 mx-auto flex items-center justify-center">
-              <CheckCircle size={32} weight="fill" />
-            </div>
-            <h3 className="text-xl font-black text-gray-900 dark:text-white">
-              {t('reviewer.reval_queue_clear_title')}
-            </h3>
-            <p className="text-sm text-gray-600 dark:text-gray-400 max-w-md mx-auto">
-              {t('reviewer.reval_queue_clear_desc')}
-            </p>
-            <Link
-              to="/review"
-              className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl bg-[#007b8b] text-white font-bold text-sm"
-            >
-              <ArrowLeft size={16} />
-              <span>{t('reviewer.btn_back_to_hub')}</span>
-            </Link>
-          </div>
-        ) : (
-          <div
-            className={`rounded-2xl border overflow-hidden transition-all shadow-sm ${
-              isDark ? 'bg-[#071317] border-white/10' : 'bg-white border-[#E8E4E3]'
-            }`}
-          >
-            {/* Header: Sign Details */}
-            <div className="px-5 py-3 border-b border-gray-200 dark:border-white/10 bg-gray-50/70 dark:bg-black/30 flex items-center justify-between flex-wrap gap-2 text-xs">
-              <div className="flex items-center gap-3">
-                <span className="px-2.5 py-1 rounded-md font-mono font-black bg-red-100 text-red-950 border border-red-300 dark:bg-red-500/20 dark:text-red-300 dark:border-red-500/30 text-xs">
-                  {currentCandidate.code}
-                </span>
-                <strong className="text-sm sm:text-base text-gray-900 dark:text-white font-black">
-                  {currentCandidate.name}
-                </strong>
-                <span className="text-gray-600 dark:text-gray-400 font-semibold hidden sm:inline">
-                  • {currentCandidate.roadName}
-                </span>
-              </div>
-
-              <div className="font-mono text-gray-700 dark:text-gray-300 font-black text-xs">
-                {currentIndex + 1} / {candidates.length}
-              </div>
-            </div>
-
-            {/* Split Comparison View Grid (2 Columns) */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6 p-5 sm:p-6">
-              {/* Left Column: Historical Verified Record */}
-              <div
-                className={`p-5 rounded-2xl border flex flex-col justify-between space-y-4 ${
-                  isDark ? 'bg-white/[0.02] border-white/10' : 'bg-gray-50/70 border-gray-200'
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => void loadQueue()}
+                className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border text-xs font-bold transition-colors cursor-pointer ${
+                  isDark
+                    ? 'bg-white/5 hover:bg-white/10 border-white/10 text-gray-300'
+                    : 'bg-white hover:bg-gray-100 border-gray-200 text-gray-700 shadow-xs'
                 }`}
               >
-                <div className="flex items-center justify-between flex-wrap gap-2">
-                  <div className="flex items-center gap-2">
-                    <span className="px-3 py-1 rounded-lg text-xs font-mono font-black bg-emerald-500/15 text-emerald-800 dark:text-emerald-400 border border-emerald-500/30 flex items-center gap-1.5">
-                      <ShieldCheck size={15} weight="bold" />
-                      <span>{t('reviewer.reval_hist_label')}</span>
-                    </span>
-                    <span className="text-xs text-gray-600 dark:text-gray-400 font-mono font-semibold">
-                      {currentCandidate.historicalRecord.verifiedDate}
-                    </span>
-                  </div>
+                <ClockCounterClockwise size={15} />
+                <span>{t('reviewer.btn_refresh_queue')}</span>
+              </button>
+            </div>
+          }
+        />
 
-                  <div
-                    className={`flex rounded-xl p-1 border text-xs font-semibold ${
-                      isDark ? 'bg-white/5 border-white/10' : 'bg-gray-200 border-gray-300'
-                    }`}
-                  >
+        {isLoading ? (
+          <div className="p-16 rounded-2xl border border-gray-200 dark:border-white/10 bg-white dark:bg-[#071317] flex flex-col items-center justify-center gap-3">
+            <CircleNotch size={32} className="animate-spin text-[#007b8b] dark:text-[#00c4de]" />
+            <span className="text-sm font-semibold text-gray-500">
+              {t('reviewer.loading_reval_queue')}
+            </span>
+          </div>
+        ) : !currentItem ? (
+          <div className="p-16 rounded-2xl border border-gray-200 dark:border-white/10 bg-white dark:bg-[#071317] text-center space-y-4">
+            <ShieldCheck size={36} className="mx-auto text-emerald-500" weight="duotone" />
+            <h3 className="text-base font-bold text-gray-900 dark:text-white">
+              {t('reviewer.reval_queue_empty')}
+            </h3>
+            <div className="flex justify-center gap-3">
+              <Link
+                to="/review/bounty"
+                className="px-4 py-2 rounded-xl text-xs font-bold bg-[#007b8b] text-white dark:bg-[#00c4de] dark:text-black"
+              >
+                {t('reviewer.btn_back_bounty')}
+              </Link>
+            </div>
+          </div>
+        ) : (
+          <div className="rounded-2xl border border-gray-200 dark:border-white/10 bg-white dark:bg-[#071317] p-5 sm:p-6 shadow-sm space-y-6">
+            <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-gray-100 dark:border-white/10">
+              <div className="flex items-center gap-2.5 flex-wrap">
+                <span className="font-mono font-extrabold text-xs px-2.5 py-1 rounded-lg bg-[#007b8b]/12 text-[#007b8b] dark:bg-[#00c4de]/15 dark:text-[#00c4de]">
+                  {currentItem.signCode}
+                </span>
+                <span className="text-base font-bold text-gray-900 dark:text-white">
+                  {currentItem.signName}
+                </span>
+                <span className="text-xs text-gray-500 dark:text-gray-400">
+                  {currentItem.address}
+                </span>
+              </div>
+              <span className="text-xs font-mono font-semibold text-gray-500">
+                {currentIndex + 1} / {items.length}
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              {/* Left: Historical Baseline */}
+              <div className="space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-bold text-emerald-700 dark:text-emerald-400">
+                    {t('reviewer.reval_hist_label')}
+                    {currentItem.histDate
+                      ? ` · ${new Date(currentItem.histDate).toLocaleDateString('vi-VN')}`
+                      : ''}
+                  </span>
+                  <div className="inline-flex p-0.5 rounded-lg border border-gray-200 dark:border-white/10 text-[11px]">
                     <button
                       type="button"
                       onClick={() => setHistView('crop')}
-                      className={`px-3 py-1 rounded-lg transition-all cursor-pointer ${getToggleTabClass(
-                        histView === 'crop'
-                      )}`}
+                      className={`px-2.5 py-1 rounded-md cursor-pointer ${getToggleTabClass(histView === 'crop')}`}
                     >
-                      {t('reviewer.btn_view_crop')}
+                      {t('reviewer.badge_crop')}
                     </button>
                     <button
                       type="button"
                       onClick={() => setHistView('context')}
-                      className={`px-3 py-1 rounded-lg transition-all cursor-pointer ${getToggleTabClass(
-                        histView === 'context'
-                      )}`}
+                      className={`px-2.5 py-1 rounded-md cursor-pointer ${getToggleTabClass(histView === 'context')}`}
                     >
-                      {t('reviewer.btn_view_context')}
+                      {t('reviewer.badge_context')}
                     </button>
                   </div>
                 </div>
 
-                <div
-                  className={`relative h-[260px] sm:h-[300px] rounded-xl overflow-hidden border flex items-center justify-center ${
-                    isDark ? 'bg-gray-950 border-white/10 shadow-inner' : 'bg-gray-950 border-gray-300 shadow-inner'
-                  }`}
-                >
-                  <img
-                    src={getHistoricalImageUrl(histView)}
-                    alt="Historical"
-                    className="w-full h-full object-contain"
-                  />
-                  <div className="absolute top-3 left-3 px-2.5 py-1 rounded-lg bg-black/80 text-white text-[11px] font-mono flex items-center gap-1.5 border border-white/20">
-                    <Eye size={13} className="text-emerald-400" />
-                    <span>{getViewBadgeLabel(histView)}</span>
-                  </div>
-                </div>
-
-                <div className="text-xs space-y-2 pt-3 border-t border-gray-200 dark:border-white/10">
-                  <div className="flex items-center justify-between">
-                    <span className="flex items-center gap-1.5 text-gray-600 dark:text-gray-400 font-semibold">
-                      <ShieldCheck size={16} className="text-emerald-500" weight="bold" />
-                      <span>{t('reviewer.reval_trust_label')}:</span>
-                    </span>
-                    <strong className="text-emerald-600 dark:text-emerald-400 font-mono font-black text-sm">
-                      {currentCandidate.historicalRecord.trustScore}%
-                    </strong>
-                  </div>
-                  <p className="text-xs text-gray-700 dark:text-gray-300 leading-relaxed font-medium">
-                    {currentCandidate.historicalRecord.condition}
-                  </p>
+                <div className="aspect-video rounded-xl overflow-hidden bg-gray-100 dark:bg-black/40 border border-gray-200 dark:border-white/10 flex items-center justify-center">
+                  {historicalSrc && !histImgError ? (
+                    <img
+                      src={historicalSrc}
+                      alt={currentItem.signName}
+                      onError={() => setHistImgError(true)}
+                      className="w-full h-full object-contain"
+                    />
+                  ) : (
+                    <TrafficSignGraphic sign={{ code: currentItem.signCode }} size={88} />
+                  )}
                 </div>
               </div>
 
-              {/* Right Column: New Survey Capture */}
-              <div
-                className={`p-5 rounded-2xl border flex flex-col justify-between space-y-4 ${
-                  isDark ? 'bg-white/[0.02] border-white/10' : 'bg-gray-50/70 border-gray-200'
-                }`}
-              >
-                <div className="flex items-center justify-between flex-wrap gap-2">
-                  <div className="flex items-center gap-2">
-                    <span className="px-3 py-1 rounded-lg text-xs font-mono font-black bg-cyan-500/15 text-[#007b8b] dark:text-[#00c4de] border border-[#007b8b]/30 dark:border-[#00c4de]/30 flex items-center gap-1.5">
-                      <ClockCounterClockwise size={15} weight="bold" />
-                      <span>{t('reviewer.reval_new_label')}</span>
-                    </span>
-                    <span className="text-xs text-gray-600 dark:text-gray-400 font-mono font-semibold">
-                      {currentCandidate.newSurveyRecord.surveyDate} ({currentCandidate.newSurveyRecord.tripId})
-                    </span>
-                  </div>
-
-                  <div
-                    className={`flex rounded-xl p-1 border text-xs font-semibold ${
-                      isDark ? 'bg-white/5 border-white/10' : 'bg-gray-200 border-gray-300'
-                    }`}
-                  >
-                    <button
-                      type="button"
-                      onClick={() => setNewView('crop')}
-                      className={`px-3 py-1 rounded-lg transition-all cursor-pointer ${getToggleTabClass(
-                        newView === 'crop'
-                      )}`}
-                    >
-                      {t('reviewer.btn_view_crop')}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setNewView('context')}
-                      className={`px-3 py-1 rounded-lg transition-all cursor-pointer ${getToggleTabClass(
-                        newView === 'context'
-                      )}`}
-                    >
-                      {t('reviewer.btn_view_context')}
-                    </button>
-                  </div>
+              {/* Right: New Submitted Evidence */}
+              <div className="space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-bold text-[#007b8b] dark:text-[#00c4de]">
+                    {t('reviewer.reval_new_label')}
+                    {currentItem.newDate
+                      ? ` · ${new Date(currentItem.newDate).toLocaleDateString('vi-VN')}`
+                      : ''}
+                  </span>
                 </div>
 
-                <div
-                  className={`relative h-[260px] sm:h-[300px] rounded-xl overflow-hidden border flex items-center justify-center ${
-                    isDark ? 'bg-gray-950 border-white/10 shadow-inner' : 'bg-gray-950 border-gray-300 shadow-inner'
-                  }`}
-                >
-                  <img
-                    src={getNewSurveyImageUrl(newView)}
-                    alt="New Survey"
-                    className="w-full h-full object-contain"
-                  />
-                  <div className="absolute top-3 left-3 px-2.5 py-1 rounded-lg bg-black/80 text-white text-[11px] font-mono flex items-center gap-1.5 border border-white/20">
-                    <Eye size={13} className="text-cyan-400" />
-                    <span>{getViewBadgeLabel(newView)}</span>
-                  </div>
+                <div className="aspect-video rounded-xl overflow-hidden bg-gray-100 dark:bg-black/40 border border-gray-200 dark:border-white/10 flex items-center justify-center">
+                  {currentItem.newMediaUrl && !newImgError ? (
+                    <img
+                      src={currentItem.newMediaUrl}
+                      alt="Submitted evidence"
+                      onError={() => setNewImgError(true)}
+                      className="w-full h-full object-contain"
+                    />
+                  ) : (
+                    <span className="text-xs text-gray-500">
+                      {t('reviewer.reval_no_new_photo')}
+                    </span>
+                  )}
                 </div>
 
-                <div className="text-xs space-y-2 pt-3 border-t border-gray-200 dark:border-white/10">
-                  <div className="flex items-center justify-between">
-                    <span className="flex items-center gap-1.5 text-gray-600 dark:text-gray-400 font-semibold">
-                      <WarningCircle size={16} className="text-[#007b8b] dark:text-[#00c4de]" weight="bold" />
-                      <span>{t('reviewer.reval_surveyor_score')}:</span>
-                    </span>
-                    <strong className="text-[#007b8b] dark:text-[#00c4de] font-mono font-black text-sm">
-                      {currentCandidate.newSurveyRecord.surveyorTrustScore}%
-                    </strong>
-                  </div>
-                  <p className="text-xs text-gray-700 dark:text-gray-300 leading-relaxed font-medium">
-                    {currentCandidate.newSurveyRecord.observedChange}
+                {currentItem.surveyorNote && (
+                  <p className="text-xs text-gray-600 dark:text-gray-400">
+                    {currentItem.surveyorNote}
                   </p>
-                </div>
+                )}
               </div>
             </div>
 
-            {/* Decision Bar */}
-            <div className="p-5 border-t border-gray-200 dark:border-white/10 bg-gray-50/60 dark:bg-black/30 flex items-center justify-between flex-wrap gap-3">
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-gray-100 dark:border-white/10">
               <div className="flex items-center gap-2">
                 <button
                   type="button"
                   disabled={currentIndex === 0}
                   onClick={() => setCurrentIndex((i) => Math.max(0, i - 1))}
-                  className="inline-flex items-center gap-1 px-3.5 py-2 rounded-xl border text-xs font-bold disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer transition-all shadow-xs active:scale-[0.98]"
+                  className="px-3 py-2 rounded-xl border border-gray-200 dark:border-white/10 text-xs font-bold text-gray-600 dark:text-gray-300 disabled:opacity-40 cursor-pointer flex items-center gap-1"
                 >
                   <ArrowLeft size={14} />
                   <span>{t('reviewer.btn_prev')}</span>
                 </button>
-
                 <button
                   type="button"
-                  disabled={currentIndex >= candidates.length - 1}
-                  onClick={() => setCurrentIndex((i) => Math.min(candidates.length - 1, i + 1))}
-                  className="inline-flex items-center gap-1 px-3.5 py-2 rounded-xl border text-xs font-bold disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer transition-all shadow-xs active:scale-[0.98]"
+                  disabled={currentIndex >= items.length - 1}
+                  onClick={() => setCurrentIndex((i) => Math.min(items.length - 1, i + 1))}
+                  className="px-3 py-2 rounded-xl border border-gray-200 dark:border-white/10 text-xs font-bold text-gray-600 dark:text-gray-300 disabled:opacity-40 cursor-pointer flex items-center gap-1"
                 >
                   <span>{t('reviewer.btn_next')}</span>
                   <ArrowRight size={14} />
                 </button>
               </div>
 
-              {/* 4 Action Decision Buttons */}
-              <div className="flex items-center gap-2.5 flex-wrap">
-                {/* 1. Confirm (Still exists) */}
+              <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
-                  onClick={() => handleRevalDecision('confirm')}
-                  className="px-4 py-2.5 rounded-xl font-black text-xs sm:text-sm bg-emerald-600 hover:bg-emerald-700 text-white shadow-md shadow-emerald-600/25 flex items-center gap-2 cursor-pointer active:scale-[0.98] transition-all"
+                  disabled={isSubmitting}
+                  onClick={() => void handleRevalDecision('confirm')}
+                  className="px-4 py-2 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer disabled:opacity-50 flex items-center gap-1.5"
                 >
-                  <Check size={16} weight="bold" />
-                  <span>{t('reviewer.btn_reval_confirm')}</span>
-                  <kbd className="px-1.5 py-0.5 rounded bg-white/25 text-[10px] font-mono">1</kbd>
+                  <Check size={14} weight="bold" />
+                  <span>{t('reviewer.reval_btn_confirm')}</span>
                 </button>
-
-                {/* 2. Update (Modified/Replaced) */}
                 <button
                   type="button"
-                  onClick={() => handleRevalDecision('update')}
-                  className="px-4 py-2.5 rounded-xl font-black text-xs sm:text-sm bg-[#007b8b] hover:bg-[#006977] text-white shadow-md shadow-[#007b8b]/25 flex items-center gap-2 cursor-pointer active:scale-[0.98] transition-all"
+                  disabled={isSubmitting}
+                  onClick={() => void handleRevalDecision('update')}
+                  className="px-4 py-2 rounded-xl text-xs font-bold bg-[#007b8b] hover:bg-[#00606d] text-white cursor-pointer disabled:opacity-50 flex items-center gap-1.5"
                 >
-                  <ArrowClockwise size={16} weight="bold" />
-                  <span>{t('reviewer.btn_reval_update')}</span>
-                  <kbd className="px-1.5 py-0.5 rounded bg-white/25 text-[10px] font-mono">2</kbd>
+                  <ArrowClockwise size={14} weight="bold" />
+                  <span>{t('reviewer.reval_btn_update')}</span>
                 </button>
-
-                {/* 3. Retire (Removed/Dismantled) */}
                 <button
                   type="button"
-                  onClick={() => handleRevalDecision('retire')}
-                  className="px-4 py-2.5 rounded-xl font-black text-xs sm:text-sm bg-rose-600 hover:bg-rose-700 text-white shadow-md shadow-rose-600/25 flex items-center gap-2 cursor-pointer active:scale-[0.98] transition-all"
+                  disabled={isSubmitting}
+                  onClick={() => void handleRevalDecision('retire')}
+                  className="px-4 py-2 rounded-xl text-xs font-bold bg-rose-600 hover:bg-rose-700 text-white cursor-pointer disabled:opacity-50 flex items-center gap-1.5"
                 >
-                  <XCircle size={16} weight="bold" />
-                  <span>{t('reviewer.btn_reval_retire')}</span>
-                  <kbd className="px-1.5 py-0.5 rounded bg-white/25 text-[10px] font-mono">3</kbd>
+                  <XCircle size={14} weight="bold" />
+                  <span>{t('reviewer.reval_btn_retire')}</span>
                 </button>
-
-                {/* 4. Unclear (Need revisit) */}
                 <button
                   type="button"
-                  onClick={() => handleRevalDecision('unclear')}
-                  className={`px-4 py-2.5 rounded-xl font-bold text-xs sm:text-sm border flex items-center gap-2 cursor-pointer active:scale-[0.98] transition-all ${
-                    isDark
-                      ? 'bg-white/5 hover:bg-white/10 text-gray-300 border-white/15'
-                      : 'bg-gray-100 hover:bg-gray-200 text-gray-700 border-gray-300'
-                  }`}
+                  disabled={isSubmitting}
+                  onClick={() => void handleRevalDecision('unclear')}
+                  className="px-4 py-2 rounded-xl text-xs font-bold border border-gray-300 dark:border-white/15 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-white/5 cursor-pointer disabled:opacity-50 flex items-center gap-1.5"
                 >
-                  <Question size={16} weight="bold" />
-                  <span>{t('reviewer.btn_reval_unclear')}</span>
-                  <kbd className="px-1.5 py-0.5 rounded bg-black/10 dark:bg-white/10 text-[10px] font-mono">4</kbd>
+                  <Question size={14} weight="bold" />
+                  <span>{t('reviewer.reval_btn_unclear')}</span>
                 </button>
               </div>
             </div>

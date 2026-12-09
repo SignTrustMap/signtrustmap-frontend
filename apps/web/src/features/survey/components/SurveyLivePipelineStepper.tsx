@@ -1,4 +1,5 @@
 import { CheckCircle, Clock, WarningCircle, XCircle } from '@phosphor-icons/react'
+import { useTranslation } from 'react-i18next'
 import type { SubmissionStatus } from '@shared/types'
 
 interface SurveyLivePipelineStepperProps {
@@ -9,18 +10,18 @@ interface SurveyLivePipelineStepperProps {
 
 interface PipelineStep {
   key: string
-  label: string
-  sublabel: string
+  labelKey: string
+  sublabelKey: string
 }
 
 const PIPELINE_STEPS: PipelineStep[] = [
-  { key: 'QUEUED', label: 'Hàng đợi', sublabel: 'Chờ phân bổ worker' },
-  { key: 'SYNCHRONIZING', label: 'Đồng bộ', sublabel: 'Khớp Video & GPX' },
-  { key: 'DETECTING', label: 'Phát hiện', sublabel: 'YOLO12 AI Scanner' },
-  { key: 'TRACKING', label: 'Tracking', sublabel: 'BoT-SORT Best Frame' },
-  { key: 'ESTIMATING', label: 'Chiếu toạ độ', sublabel: 'Camera Projection' },
-  { key: 'CLASSIFYING', label: 'Phân loại', sublabel: 'CLIP VLM Embeddings' },
-  { key: 'COMPLETED', label: 'Hoàn thành', sublabel: 'Sẵn sàng thẩm định' },
+  { key: 'QUEUED', labelKey: 'survey.stage_queued', sublabelKey: 'survey.stage_queued_sub' },
+  { key: 'SYNCHRONIZING', labelKey: 'survey.stage_sync', sublabelKey: 'survey.stage_sync_sub' },
+  { key: 'DETECTING', labelKey: 'survey.stage_detect', sublabelKey: 'survey.stage_detect_sub' },
+  { key: 'TRACKING', labelKey: 'Tracking', sublabelKey: 'BoT-SORT Best Frame' },
+  { key: 'ESTIMATING', labelKey: 'survey.stage_estimate', sublabelKey: 'survey.stage_estimate_sub' },
+  { key: 'CLASSIFYING', labelKey: 'survey.stage_classify', sublabelKey: 'survey.stage_classify_sub' },
+  { key: 'COMPLETED', labelKey: 'survey.stage_completed', sublabelKey: 'survey.stage_completed_sub' },
 ]
 
 const STAGE_ORDER: Record<string, number> = {
@@ -43,6 +44,7 @@ export function SurveyLivePipelineStepper({
   isDark,
   failureReason,
 }: SurveyLivePipelineStepperProps) {
+  const { t } = useTranslation('common')
   const currentStepIndex = STAGE_ORDER[status] ?? 1
   const isFailed = status === 'FAILED' || status === 'REJECTED'
   const isPendingCorrection = status === 'PENDING_CORRECTION'
@@ -52,10 +54,10 @@ export function SurveyLivePipelineStepper({
       <div className="flex items-center justify-between pb-4 border-b border-gray-100 dark:border-white/10 mb-4">
         <div>
           <h4 className="text-sm font-bold text-gray-900 dark:text-white">
-            Tiến trình trích xuất AI
+            {t('survey.pipeline_title')}
           </h4>
           <p className="text-xs text-gray-500">
-            Trạng thái hiện tại:{' '}
+            {t('survey.pipeline_current_status')}{' '}
             <strong className="text-[#007b8b] dark:text-[#00c4de] uppercase font-mono">
               {status}
             </strong>
@@ -64,19 +66,19 @@ export function SurveyLivePipelineStepper({
 
         {isFailed ? (
           <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-rose-500/10 text-rose-500 border border-rose-500/30">
-            <XCircle size={14} weight="bold" /> Xử lý thất bại
+            <XCircle size={14} weight="bold" /> {t('survey.pipeline_failed')}
           </span>
         ) : isPendingCorrection ? (
           <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-amber-500/10 text-amber-500 border border-amber-500/30">
-            <WarningCircle size={14} weight="bold" /> Cần hiệu chỉnh
+            <WarningCircle size={14} weight="bold" /> {t('survey.pipeline_needs_review')}
           </span>
         ) : status === 'COMPLETED' ? (
           <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-500/10 text-emerald-500 border border-emerald-500/30">
-            <CheckCircle size={14} weight="bold" /> Trích xuất hoàn tất
+            <CheckCircle size={14} weight="bold" /> {t('survey.pipeline_done')}
           </span>
         ) : (
           <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-cyan-500/10 text-cyan-500 border border-cyan-500/30">
-            <Clock size={14} weight="bold" /> Đang chạy ngầm
+            <Clock size={14} weight="bold" /> {t('survey.pipeline_running')}
           </span>
         )}
       </div>
@@ -114,8 +116,12 @@ export function SurveyLivePipelineStepper({
                   <span className="text-xs font-mono font-bold">{stepNumber}</span>
                 )}
               </div>
-              <p className="text-xs font-bold truncate">{step.label}</p>
-              <p className="text-[10px] text-gray-500 truncate mt-0.5">{step.sublabel}</p>
+              <p className="text-xs font-bold truncate">
+                {step.labelKey.startsWith('survey.') ? t(step.labelKey) : step.labelKey}
+              </p>
+              <p className="text-[10px] text-gray-500 truncate mt-0.5">
+                {step.sublabelKey.startsWith('survey.') ? t(step.sublabelKey) : step.sublabelKey}
+              </p>
             </div>
           )
         })}
@@ -123,7 +129,7 @@ export function SurveyLivePipelineStepper({
 
       {failureReason && (
         <div className="mt-4 p-3 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-400 text-xs">
-          <strong>Chi tiết lỗi:</strong> {failureReason}
+          <strong>{t('survey.pipeline_error_detail')}</strong> {failureReason}
         </div>
       )}
     </div>

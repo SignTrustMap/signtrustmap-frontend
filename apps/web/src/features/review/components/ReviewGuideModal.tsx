@@ -1,4 +1,5 @@
 import React from 'react'
+import { useTranslation } from 'react-i18next'
 import {
   X,
   Keyboard,
@@ -26,29 +27,30 @@ export const ReviewGuideModal: React.FC<ReviewGuideModalProps> = ({
   onClose,
   isDark,
 }) => {
+  const { t } = useTranslation('common')
   if (!isOpen) return null
 
   const workflowSteps = [
     {
       step: '1',
-      title: 'Quan sát & Đối chiếu ảnh',
-      desc: 'Xem ảnh chi tiết (vết cắt biển báo) và ảnh toàn cảnh dashcam để đối chiếu với loại biển báo AI đang dự đoán.',
+      title: t('reviewer.guide_modal.step1_title'),
+      desc: t('reviewer.guide_modal.step1_desc'),
       icon: Eye,
       colorClass: 'text-[#007b8b] dark:text-[#00c4de]',
       bgClass: 'bg-[#007b8b]/10 dark:bg-[#00c4de]/10 border-[#007b8b]/20 dark:border-[#00c4de]/20',
     },
     {
       step: '2',
-      title: 'Kiểm tra vị trí trên bản đồ',
-      desc: 'Xác minh tọa độ GPS và tuyến đường khảo sát trên bản đồ số để đảm bảo biển báo nằm đúng vị trí lưu thông.',
+      title: t('reviewer.guide_modal.step2_title'),
+      desc: t('reviewer.guide_modal.step2_desc'),
       icon: MapPin,
       colorClass: 'text-amber-600 dark:text-amber-400',
       bgClass: 'bg-amber-500/10 border-amber-500/20',
     },
     {
       step: '3',
-      title: 'Xác nhận hoặc Sửa biển báo',
-      desc: 'Bấm Duyệt nếu AI nhận diện đúng; nếu AI đoán nhầm, chọn nhanh mã biển hoặc tra cứu danh mục QCVN 41 để sửa.',
+      title: t('reviewer.guide_modal.step3_title'),
+      desc: t('reviewer.guide_modal.step3_desc'),
       icon: Sparkle,
       colorClass: 'text-emerald-600 dark:text-emerald-400',
       bgClass: 'bg-emerald-500/10 border-emerald-500/20',
@@ -58,57 +60,57 @@ export const ReviewGuideModal: React.FC<ReviewGuideModalProps> = ({
   const hotkeysList = [
     {
       keys: ['4'],
-      label: 'Duyệt',
-      desc: 'Xác nhận biển báo do AI nhận diện là chính xác',
+      label: t('reviewer.guide_modal.hk_approve'),
+      desc: t('reviewer.guide_modal.hk_approve_desc'),
       icon: CheckCircle,
       accentClass: 'text-[#007b8b] dark:text-[#00c4de]',
     },
     {
       keys: ['3'],
-      label: 'Từ chối',
-      desc: 'Mở hộp thoại chọn lý do từ chối như không có biển, ảnh quá mờ',
+      label: t('reviewer.guide_modal.hk_reject'),
+      desc: t('reviewer.guide_modal.hk_reject_desc'),
       icon: XCircle,
       accentClass: 'text-red-500 dark:text-red-400',
     },
     {
       keys: ['2'],
-      label: 'Danh mục',
-      desc: 'Mở bảng tra cứu toàn bộ 417 biển báo chuẩn QCVN 41',
+      label: t('reviewer.guide_modal.hk_catalog'),
+      desc: t('reviewer.guide_modal.hk_catalog_desc'),
       icon: BookOpen,
       accentClass: 'text-blue-500 dark:text-blue-400',
     },
     {
       keys: ['1'],
-      label: 'Bỏ qua',
-      desc: 'Chuyển sang ca tiếp theo mà không lưu đánh giá',
+      label: t('reviewer.guide_modal.hk_skip'),
+      desc: t('reviewer.guide_modal.hk_skip_desc'),
       icon: ArrowBendUpRight,
       accentClass: 'text-gray-500 dark:text-gray-400',
     },
     {
       keys: ['E'],
-      label: 'Báo lỗi',
-      desc: 'Gắn cờ báo cáo sai lệch tọa độ GPS, ảnh gian lận hoặc lỗi kỹ thuật',
+      label: t('reviewer.guide_modal.hk_flag'),
+      desc: t('reviewer.guide_modal.hk_flag_desc'),
       icon: Flag,
       accentClass: 'text-amber-500 dark:text-amber-400',
     },
     {
       keys: ['Space'],
-      label: 'Đổi góc nhìn',
-      desc: 'Chuyển đổi giữa ảnh chi tiết và ảnh toàn cảnh dashcam',
+      label: t('reviewer.guide_modal.hk_view'),
+      desc: t('reviewer.guide_modal.hk_view_desc'),
       icon: ArrowsLeftRight,
       accentClass: 'text-purple-500 dark:text-purple-400',
     },
     {
       keys: ['Ctrl + Z'],
-      label: 'Hoàn tác',
-      desc: 'Thu hồi quyết định đánh giá của ca biển báo gần nhất',
+      label: t('reviewer.guide_modal.hk_undo'),
+      desc: t('reviewer.guide_modal.hk_undo_desc'),
       icon: ArrowUUpLeft,
       accentClass: 'text-gray-500 dark:text-gray-400',
     },
     {
       keys: ['?'],
-      label: 'Trợ giúp',
-      desc: 'Mở lại bảng hướng dẫn và danh sách phím tắt này bất kỳ lúc nào',
+      label: t('reviewer.guide_modal.hk_guide'),
+      desc: t('reviewer.guide_modal.hk_guide_desc'),
       icon: Keyboard,
       accentClass: 'text-[#007b8b] dark:text-[#00c4de]',
     },
@@ -137,10 +139,10 @@ export const ReviewGuideModal: React.FC<ReviewGuideModalProps> = ({
             </div>
             <div>
               <h3 className="font-extrabold text-lg sm:text-xl text-gray-900 dark:text-white leading-snug">
-                Hướng dẫn thẩm định & Phím tắt
+                {t('reviewer.guide_modal.title')}
               </h3>
               <p className="text-xs text-gray-500 dark:text-gray-400">
-                Quy trình chuẩn và thao tác phím tắt nhanh cho cộng tác viên thẩm định
+                {t('reviewer.guide_modal.subtitle')}
               </p>
             </div>
           </div>
@@ -161,7 +163,7 @@ export const ReviewGuideModal: React.FC<ReviewGuideModalProps> = ({
         {/* Section 1: Workflow Steps */}
         <div className="space-y-3">
           <h4 className="text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">
-            Quy trình thẩm định biển báo
+            {t('reviewer.guide_modal.workflow_title')}
           </h4>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             {workflowSteps.map((step) => {
@@ -197,9 +199,9 @@ export const ReviewGuideModal: React.FC<ReviewGuideModalProps> = ({
         <div className="space-y-3">
           <div className="flex items-center justify-between">
             <h4 className="text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">
-              Phím tắt thao tác nhanh
+              {t('reviewer.guide_modal.hotkeys_title')}
             </h4>
-            <span className="text-[11px] font-mono text-gray-400">Không cần bấm chuột</span>
+            <span className="text-[11px] font-mono text-gray-400">{t('reviewer.guide_modal.hotkeys_hint')}</span>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -255,7 +257,7 @@ export const ReviewGuideModal: React.FC<ReviewGuideModalProps> = ({
                 : 'bg-[#007b8b] hover:bg-[#006876] text-white'
             }`}
           >
-            Đã hiểu, bắt đầu thẩm định
+            {t('reviewer.guide_modal.btn_start')}
           </button>
         </div>
       </div>

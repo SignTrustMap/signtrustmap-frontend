@@ -145,7 +145,7 @@ export function ActiveLearningBenchmarkView() {
             <button
               type="button"
               disabled={isBusy}
-              onClick={() => triggerBenchmark(buildPayload(true))}
+              onClick={() => triggerBenchmark(buildPayload(false))}
               className="px-4 py-1.5 bg-[#007b8b] hover:bg-[#00606d] text-white rounded-lg font-bold transition-colors flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
             >
               {isBusy && <CircleNotch size={13} className="animate-spin" />}

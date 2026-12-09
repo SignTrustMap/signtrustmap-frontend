@@ -103,7 +103,9 @@ export function Pagination({
             <CustomSelect
               size="sm"
               direction="up"
-              value={String(pageSize)}
+              value={String(
+                pageSizeOptions.includes(pageSize) ? pageSize : (pageSizeOptions[0] ?? pageSize)
+              )}
               onChange={(val) => onPageSizeChange(Number(val))}
               options={pageSizeOptions.map((size) => ({
                 value: String(size),

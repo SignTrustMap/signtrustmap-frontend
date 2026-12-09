@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, useCallback } from 'react'
+import { useTranslation } from 'react-i18next'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import { Crosshair, Minus, Plus } from '@phosphor-icons/react'
@@ -64,6 +65,7 @@ export function ReviewerMiniMap({
   heightClassName = 'h-[280px] sm:h-[320px]',
 }: ReviewerMiniMapProps) {
   const { isDark } = useTheme()
+  const { t } = useTranslation('common')
   const mapContainerRef = useRef<HTMLDivElement>(null)
   const mapInstanceRef = useRef<L.Map | null>(null)
   const tileLayerRef = useRef<L.MaplibreGL | null>(null)
@@ -241,7 +243,7 @@ export function ReviewerMiniMap({
               ? 'bg-[#071317]/90 hover:bg-[#0c1e24] border-white/10'
               : 'bg-white hover:bg-gray-50 border-gray-200'
           }`}
-          title="Căn giữa vị trí biển báo"
+          title={t('reviewer.map_recenter')}
         >
           <Crosshair size={18} weight="bold" />
         </button>
@@ -260,7 +262,7 @@ export function ReviewerMiniMap({
             className={`w-9 h-9 flex items-center justify-center transition-colors cursor-pointer active:bg-gray-200 dark:active:bg-white/20 ${
               isDark ? 'hover:bg-white/10' : 'hover:bg-gray-100'
             }`}
-            title="Phóng to"
+            title={t('reviewer.map_zoom_in')}
           >
             <Plus size={16} weight="bold" />
           </button>
@@ -273,7 +275,7 @@ export function ReviewerMiniMap({
             className={`w-9 h-9 flex items-center justify-center transition-colors cursor-pointer active:bg-gray-200 dark:active:bg-white/20 ${
               isDark ? 'hover:bg-white/10' : 'hover:bg-gray-100'
             }`}
-            title="Thu nhỏ"
+            title={t('reviewer.map_zoom_out')}
           >
             <Minus size={16} weight="bold" />
           </button>

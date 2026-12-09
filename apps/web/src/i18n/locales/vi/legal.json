@@ -5,10 +5,10 @@
     "last_updated": "Hiệu lực từ: 08 tháng 12, 2026",
     "toc_title": "Mục lục",
     "print_btn": "In văn bản",
-    "badge": "SignTrustMap Pháp lý",
+    "badge": "SignTrustMap pháp lý",
     "alert_disclaimer": "Dữ liệu bản đồ chỉ mang tính tham khảo. Người tham gia giao thông luôn phải tuân thủ biển báo và hiệu lệnh thực tế.",
-    "copyright": "SignTrustMap © {{year}} — Bảo lưu mọi quyền",
-    "view_privacy": "Xem Chính sách bảo mật →",
+    "copyright": "SignTrustMap © {{year}} — bảo lưu mọi quyền",
+    "view_privacy": "Xem chính sách bảo mật →",
     "sections": [
       {
         "id": "scope",
@@ -60,10 +60,10 @@
     "last_updated": "Hiệu lực từ: 08 tháng 12, 2026",
     "toc_title": "Mục lục",
     "print_btn": "In văn bản",
-    "badge": "SignTrustMap Bảo mật & Quyền riêng tư",
+    "badge": "SignTrustMap bảo mật & Quyền riêng tư",
     "alert_anonymization": "Chỉ vùng ảnh biển báo và dữ liệu không gian phục vụ bản đồ được công khai; tệp gốc khảo sát được kiểm soát truy cập chặt chẽ.",
-    "copyright": "SignTrustMap © {{year}} — Bảo lưu mọi quyền",
-    "view_terms": "Xem Điều khoản dịch vụ →",
+    "copyright": "SignTrustMap © {{year}} — bảo lưu mọi quyền",
+    "view_terms": "Xem điều khoản dịch vụ →",
     "sections": [
       {
         "id": "collection",

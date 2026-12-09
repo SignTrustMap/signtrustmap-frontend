@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import { useTranslation } from 'react-i18next'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import { ArrowsOutSimple, Plus, Minus } from '@phosphor-icons/react'
@@ -15,6 +16,7 @@ interface PhotoLocationPickerProps {
   endLat?: number
   endLng?: number
   routeCoordinates?: [number, number][]
+  signDirection?: number
   onChangeLocation?: (lat: number, lng: number) => void
   onChangeEndLocation?: (lat: number, lng: number) => void
   height?: string
@@ -27,12 +29,15 @@ export function PhotoLocationPicker({
   endLat,
   endLng,
   routeCoordinates,
+  signDirection,
   height = '320px',
 }: PhotoLocationPickerProps) {
   const { isDark } = useTheme()
+  const { t } = useTranslation('common')
   const mapContainerRef = useRef<HTMLDivElement>(null)
   const mapInstanceRef = useRef<L.Map | null>(null)
   const startMarkerRef = useRef<L.Marker | null>(null)
+  const directionMarkerRef = useRef<L.Marker | null>(null)
   const endMarkerRef = useRef<L.Marker | null>(null)
   const polylineRef = useRef<L.Polyline | null>(null)
   const lastCenterRef = useRef<[number, number] | null>(null)
@@ -65,6 +70,7 @@ export function PhotoLocationPicker({
       map.remove()
       mapInstanceRef.current = null
       startMarkerRef.current = null
+      directionMarkerRef.current = null
       endMarkerRef.current = null
       polylineRef.current = null
     }
@@ -82,6 +88,10 @@ export function PhotoLocationPicker({
       if (startMarkerRef.current) {
         startMarkerRef.current.remove()
         startMarkerRef.current = null
+      }
+      if (directionMarkerRef.current) {
+        directionMarkerRef.current.remove()
+        directionMarkerRef.current = null
       }
       if (endMarkerRef.current) {
         endMarkerRef.current.remove()
@@ -167,6 +177,48 @@ export function PhotoLocationPicker({
     } else {
       startMarkerRef.current.setIcon(startIcon)
       startMarkerRef.current.setLatLng([effectiveLat, effectiveLng])
+    }
+
+    // 1b. Sign Direction Arrow Marker (Photo Mode)
+    if (!isVideo && signDirection != null && Number.isFinite(signDirection)) {
+      const accent = isDark ? '#00c4de' : '#007b8b'
+      const arrowHtml = `
+        <div style="
+          width: 84px;
+          height: 84px;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          pointer-events: none;
+          transform: rotate(${Math.round(signDirection)}deg);
+          transition: transform 0.2s ease;
+        ">
+          <svg width="84" height="84" viewBox="0 0 84 84" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <circle cx="42" cy="42" r="22" fill="${accent}" fill-opacity="0.14" stroke="${accent}" stroke-opacity="0.35" stroke-width="1.5" />
+            <line x1="42" y1="42" x2="42" y2="10" stroke="${accent}" stroke-width="3.2" stroke-linecap="round" />
+            <path d="M42 4L50 15H34L42 4Z" fill="${accent}" />
+          </svg>
+        </div>
+      `
+      const dirIcon = L.divIcon({
+        className: 'survey-direction-arrow-marker',
+        html: arrowHtml,
+        iconSize: [84, 84],
+        iconAnchor: [42, 42],
+      })
+      if (!directionMarkerRef.current) {
+        directionMarkerRef.current = L.marker([effectiveLat, effectiveLng], {
+          icon: dirIcon,
+          interactive: false,
+          zIndexOffset: -50,
+        }).addTo(map)
+      } else {
+        directionMarkerRef.current.setIcon(dirIcon)
+        directionMarkerRef.current.setLatLng([effectiveLat, effectiveLng])
+      }
+    } else if (directionMarkerRef.current) {
+      directionMarkerRef.current.remove()
+      directionMarkerRef.current = null
     }
 
     // 2. End Marker & Polyline (For Video Mode: Google Maps Destination Pin from /product/map)
@@ -267,7 +319,7 @@ export function PhotoLocationPicker({
     }
 
     map.off('click')
-  }, [mode, lat, lng, endLat, endLng, routeCoordinates, isDark])
+  }, [mode, lat, lng, endLat, endLng, routeCoordinates, signDirection, isDark])
 
   const handleZoomIn = (e: React.MouseEvent) => {
     e.preventDefault()
@@ -316,7 +368,7 @@ export function PhotoLocationPicker({
           <button
             type="button"
             onClick={handleResetView}
-            title="Thu phóng toàn tuyến"
+            title={t('survey.map_fit_route')}
             className={`w-9 h-9 rounded-xl border shadow-md flex items-center justify-center transition-colors cursor-pointer active:scale-95 ${
               isDark
                 ? 'bg-[#071317] border-white/10 text-gray-200 hover:bg-white/10'
@@ -341,7 +393,7 @@ export function PhotoLocationPicker({
             className={`w-9 h-8 flex items-center justify-center transition-colors cursor-pointer active:bg-gray-200 dark:active:bg-white/20 ${
               isDark ? 'hover:bg-white/10' : 'hover:bg-gray-100'
             }`}
-            title="Phóng to"
+            title={t('survey.map_zoom_in')}
           >
             <Plus size={16} weight="bold" />
           </button>
@@ -354,7 +406,7 @@ export function PhotoLocationPicker({
             className={`w-9 h-8 flex items-center justify-center transition-colors cursor-pointer active:bg-gray-200 dark:active:bg-white/20 ${
               isDark ? 'hover:bg-white/10' : 'hover:bg-gray-100'
             }`}
-            title="Thu nhỏ"
+            title={t('survey.map_zoom_out')}
           >
             <Minus size={16} weight="bold" />
           </button>

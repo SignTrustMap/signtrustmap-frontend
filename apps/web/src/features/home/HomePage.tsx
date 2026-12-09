@@ -8,13 +8,11 @@ import {
   DeviceMobile,
   CheckCircle,
   ArrowsClockwise,
-  Coins,
 } from '@phosphor-icons/react'
 import { TopographicContour } from '@/components/common/TopographicContour'
 import { useTheme } from '@/context/ThemeContext'
 import { useTranslation } from 'react-i18next'
 import { sponsorList } from '@/data'
-import { docsExternalUrl } from '@/config/env'
 
 /* ─── 1. AI & TECH ECOSYSTEM LOGO MARQUEE (Infinite Loop) ─────────── */
 function AiMarqueeLogos() {
@@ -297,7 +295,7 @@ function HeroSection() {
               <h3 className={`text-base font-bold mb-2 ${isDark ? 'text-white' : 'text-gray-900'}`}>
                 {item.title}
               </h3>
-              <p className={`text-sm leading-relaxed ${isDark ? 'text-gray-300' : 'text-gray-600'}`}>
+              <p className={`text-sm leading-relaxed text-justify ${isDark ? 'text-gray-300' : 'text-gray-600'}`}>
                 {item.desc}
               </p>
             </motion.div>
@@ -372,32 +370,23 @@ function TopographicTransitionSection() {
               }`}
             >
               <div>
-                <div className="flex items-center justify-between mb-4">
+                <div className="flex items-center gap-3.5 mb-3.5">
                   <div
-                    className={`w-12 h-12 rounded-xl flex items-center justify-center ${
+                    className={`w-12 h-12 rounded-xl flex items-center justify-center shrink-0 ${
                       isDark ? 'bg-[#007b8b]/20' : 'bg-teal-100/60'
                     }`}
                   >
                     {card.icon}
                   </div>
-                  <span
-                    className={`text-xs font-mono font-semibold px-2.5 py-1 rounded-full border ${
-                      isDark
-                        ? 'bg-white/5 text-gray-300 border-white/10'
-                        : 'bg-white text-gray-700 border-gray-200 shadow-xs'
+                  <h3
+                    className={`text-base sm:text-lg font-bold leading-snug transition-colors ${
+                      isDark ? 'text-white group-hover:text-[#00c4de]' : 'text-gray-900 group-hover:text-[#007b8b]'
                     }`}
                   >
-                    {card.tag}
-                  </span>
+                    {card.title}
+                  </h3>
                 </div>
-                <h3
-                  className={`text-lg font-bold mb-2.5 transition-colors ${
-                    isDark ? 'text-white group-hover:text-[#00c4de]' : 'text-gray-900 group-hover:text-[#007b8b]'
-                  }`}
-                >
-                  {card.title}
-                </h3>
-                <p className={`text-sm leading-relaxed ${isDark ? 'text-gray-300' : 'text-gray-600'}`}>
+                <p className={`text-sm leading-relaxed text-justify ${isDark ? 'text-gray-300' : 'text-gray-600'}`}>
                   {card.body}
                 </p>
               </div>
@@ -434,7 +423,7 @@ function MapPreviewSection() {
             <h2 className={`text-3xl sm:text-4xl font-bold tracking-tight leading-tight mb-4 ${isDark ? 'text-white' : 'text-gray-900'}`}>
               {t('map_preview.title')}
             </h2>
-            <p className={`text-base leading-relaxed mb-6 ${isDark ? 'text-gray-300' : 'text-gray-600'}`}>
+            <p className={`text-base leading-relaxed text-justify mb-6 ${isDark ? 'text-gray-300' : 'text-gray-600'}`}>
               {t('map_preview.subtitle')}
             </p>
 
@@ -514,7 +503,7 @@ function MobileDownloadSection() {
               <h2 className={`text-3xl sm:text-4xl font-bold tracking-tight leading-tight mb-4 ${isDark ? 'text-white' : 'text-gray-900'}`}>
                 {t('mobile_cta.title')}
               </h2>
-              <p className={`text-base leading-relaxed mb-8 ${isDark ? 'text-gray-300' : 'text-gray-600'}`}>
+              <p className={`text-base leading-relaxed text-justify mb-8 ${isDark ? 'text-gray-300' : 'text-gray-600'}`}>
                 {t('mobile_cta.subtitle')}
               </p>
 
@@ -530,19 +519,6 @@ function MobileDownloadSection() {
                   <DeviceMobile size={18} />
                   <span>{t('mobile_cta.cta_app')}</span>
                 </Link>
-                <a
-                  href={docsExternalUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className={`px-5 sm:px-6 py-3 sm:py-3.5 rounded-full font-medium text-xs sm:text-sm transition-all flex items-center justify-center gap-2 whitespace-nowrap active:scale-[0.98] ${
-                    isDark
-                      ? 'text-gray-300 hover:text-white bg-white/5 hover:bg-white/10 border border-white/10'
-                      : 'text-gray-800 hover:text-black bg-white hover:bg-gray-100 border border-gray-300 shadow-xs'
-                  }`}
-                >
-                  <Coins size={18} className={isDark ? 'text-[#00c4de]' : 'text-[#007b8b]'} />
-                  <span>{t('mobile_cta.cta_credit')}</span>
-                </a>
               </div>
             </div>
 
@@ -565,7 +541,7 @@ function MobileDownloadSection() {
                   <h4 className={`text-sm font-bold mb-1 ${isDark ? 'text-[#00c4de]' : 'text-[#007b8b]'}`}>
                     {b.title}
                   </h4>
-                  <p className={`text-xs ${isDark ? 'text-gray-400' : 'text-gray-600'}`}>{b.desc}</p>
+                  <p className={`text-xs text-justify ${isDark ? 'text-gray-400' : 'text-gray-600'}`}>{b.desc}</p>
                 </div>
               ))}
             </div>

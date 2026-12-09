@@ -48,6 +48,10 @@ export const API_ENDPOINTS = {
     CHUNKS: (sessionId: string) => `/api/v1/submissions/uploads/${encodeURIComponent(sessionId)}/chunks`,
     COMPLETE: (sessionId: string) => `/api/v1/submissions/uploads/${encodeURIComponent(sessionId)}/complete`,
     SUBMIT: (id: string) => `/api/v1/submissions/${encodeURIComponent(id)}/submit`,
+    MANUAL_ANNOTATION: (id: string) =>
+      `/api/v1/submissions/${encodeURIComponent(id)}/manual-annotation`,
+    MEDIA_FILES: (id: string) =>
+      `/api/v1/submissions/${encodeURIComponent(id)}/media-files`,
     DETAIL: (id: string) => `/api/v1/submissions/${encodeURIComponent(id)}`,
   },
   REVIEWS: {
@@ -57,10 +61,19 @@ export const API_ENDPOINTS = {
     REPORT: (candidateId: string) => `/api/v1/reviews/candidates/${encodeURIComponent(candidateId)}/report`,
     CAN_NOT_IDENTIFY: (candidateId: string) => `/api/v1/reviews/candidates/${encodeURIComponent(candidateId)}/can-not-identify`,
     CANDIDATE_DETAIL: (candidateId: string) => `/api/v1/reviews/candidates/${encodeURIComponent(candidateId)}`,
+    CHECK_IN: (candidateId: string) => `/api/v1/reviews/candidates/${encodeURIComponent(candidateId)}/check-in`,
     STATS: '/api/v1/reviews/me/stats',
     HISTORY: '/api/v1/reviews/me/history',
     TEST_REVIEW: '/api/v1/reviews/test-review',
     TEST_ASSIGN: '/api/v1/reviews/test-assign',
+    MY_RECAPTURES: '/api/v1/reviews/me/recaptures',
+    SUBMIT_RECAPTURE: (candidateId: string) =>
+      `/api/v1/reviews/candidates/${encodeURIComponent(candidateId)}/recapture`,
+    BOUNTY_AVAILABLE: '/api/v1/reviews/bounty-board/available',
+    BOUNTY_MY_CLAIMS: '/api/v1/reviews/bounty-board/my-claims',
+    BOUNTY_CLAIM: '/api/v1/reviews/bounty-board/claim',
+    BOUNTY_ABANDON: (claimId: string) =>
+      `/api/v1/reviews/bounty-board/${encodeURIComponent(claimId)}/abandon`,
   },
   WALLET: {
     BASE: '/api/v1/wallet',
@@ -82,6 +95,16 @@ export const API_ENDPOINTS = {
   TASKS: {
     REVALIDATION_LIST: '/api/v1/tasks/revalidations',
     SUBMIT_VOTE: (taskId: string) => `/api/v1/tasks/revalidations/${taskId}/vote`,
+  },
+  REVALIDATION: {
+    TASKS: '/api/v1/revalidation/tasks',
+    TASKS_MAP: '/api/v1/revalidation/tasks/map',
+    TASK_DETAIL: (id: string) => `/api/v1/revalidation/tasks/${encodeURIComponent(id)}`,
+    CHECK_IN: (id: string) => `/api/v1/revalidation/tasks/${encodeURIComponent(id)}/check-in`,
+    EVIDENCE: (id: string) => `/api/v1/revalidation/tasks/${encodeURIComponent(id)}/evidence`,
+    EVIDENCE_QUEUE: '/api/v1/revalidation/evidence/queue',
+    VOTE_EVIDENCE: (evidenceId: string) =>
+      `/api/v1/revalidation/evidence/${encodeURIComponent(evidenceId)}/vote`,
   },
   NAVIGATION: {
     ROUTING_DIRECTIONS: '/api/v1/routing/directions',

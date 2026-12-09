@@ -13,7 +13,6 @@ import {
   walletService,
   type TopUpPackage,
   type WalletTransaction,
-  DEFAULT_TOP_UP_PACKAGES,
 } from '@/api/services/wallet.service'
 import {
   dailyTasksService,
@@ -38,11 +37,30 @@ export default function WalletPage() {
   const vnpayHandledRef = useRef(false)
 
   // ─── Top-level Tab Navigation ─────────────────────────────────────────────
-  const [activeTab, setActiveTab] = useState<WalletTab>('TOPUP')
+  const resolveTabFromParam = (param: string | null): WalletTab =>
+    param?.toLowerCase() === 'missions' ? 'MISSIONS' : 'TOPUP'
+
+  const [activeTab, setActiveTab] = useState<WalletTab>(() =>
+    resolveTabFromParam(searchParams.get('tab'))
+  )
+
+  useEffect(() => {
+    const paramTab = searchParams.get('tab')
+    if (paramTab) {
+      setActiveTab(resolveTabFromParam(paramTab))
+    }
+  }, [searchParams])
+
+  const handleSelectTab = (tab: WalletTab) => {
+    setActiveTab(tab)
+    const next = new URLSearchParams(searchParams)
+    next.set('tab', tab === 'MISSIONS' ? 'missions' : 'topup')
+    setSearchParams(next, { replace: true })
+  }
 
   // ─── Top-up Packages & Custom Amount State ───────────────────────────────
-  const [packages, setPackages] = useState<TopUpPackage[]>(DEFAULT_TOP_UP_PACKAGES)
-  const [isLoadingPackages, setIsLoadingPackages] = useState(false)
+  const [packages, setPackages] = useState<TopUpPackage[]>([])
+  const [isLoadingPackages, setIsLoadingPackages] = useState(true)
   const [selectedPkgId, setSelectedPkgId] = useState<number | null>(null)
   const [isCustomMode, setIsCustomMode] = useState<boolean>(false)
   const [customCredits, setCustomCredits] = useState<number>(50)
@@ -65,8 +83,8 @@ export default function WalletPage() {
 
   // Active selected package
   const selectedPackage = useMemo(() => {
-    if (isCustomMode) return null
-    return packages.find((p) => p.id === selectedPkgId) || packages[0] || null
+    if (isCustomMode || selectedPkgId === null) return null
+    return packages.find((p) => p.id === selectedPkgId) || null
   }, [packages, selectedPkgId, isCustomMode])
 
   // Calculated Credits & VND (no fake bonusCredits; matches backend TopupPackage & 1000 VND/credit custom rate)
@@ -83,20 +101,17 @@ export default function WalletPage() {
     try {
       setIsLoadingPackages(true)
       const pkgs = await walletService.getTopupPackages()
-      setPackages(pkgs)
-      if (pkgs.length > 0 && selectedPkgId === null) {
-        setSelectedPkgId(pkgs[0].id)
-      }
+      const sorted = [...pkgs].sort((a, b) => Number(a.priceVnd || 0) - Number(b.priceVnd || 0))
+      setPackages(sorted)
+      setSelectedPkgId((prev) => (prev !== null && sorted.some((p) => p.id === prev) ? prev : null))
     } catch (err) {
       console.warn('[WalletPage] Failed to fetch top-up packages:', err)
-      setPackages(DEFAULT_TOP_UP_PACKAGES)
-      if (selectedPkgId === null) {
-        setSelectedPkgId(DEFAULT_TOP_UP_PACKAGES[0].id)
-      }
+      setPackages([])
+      setSelectedPkgId(null)
     } finally {
       setIsLoadingPackages(false)
     }
-  }, [selectedPkgId])
+  }, [])
 
   // ─── 2. Fetch Transactions from Backend ───────────────────────────────────
   const fetchTransactions = useCallback(async (page: number, size: number) => {
@@ -146,11 +161,11 @@ export default function WalletPage() {
       await dailyTasksService.claim(task.id)
       const reward = task.rewardCredits || 10
       claimDailyBonus(reward)
-      toast.success(`+${reward} Credits cho nhiệm vụ ${task.name}`)
+      toast.success(t('wallet.toast_claim_success', { reward, name: task.name }))
       await fetchDailyTasks()
       await fetchTransactions(currentPage, pageSize)
     } catch (err: any) {
-      toast.error(err.message || 'Chưa thể nhận thưởng nhiệm vụ lúc này')
+      toast.error(err.message || t('wallet.toast_claim_error'))
     } finally {
       setClaimingTaskId(null)
     }
@@ -184,21 +199,21 @@ export default function WalletPage() {
         const result = await walletService.verifyVnpayReturn(vnpParams)
         if (result.success) {
           const creditsText = result.creditAmount
-            ? `+${result.creditAmount.toLocaleString('vi-VN')} Credits`
+            ? `+${result.creditAmount.toLocaleString('vi-VN')} Credit`
             : ''
           toast.success(
             creditsText
-              ? `Thanh toán VNPay thành công (${creditsText})`
-              : result.message || 'Thanh toán VNPay thành công',
+              ? t('wallet.vnpay_success_with_credits', { credits: creditsText })
+              : t('wallet.vnpay_success'),
           )
           await syncWalletBalance()
           await fetchTransactions(1, pageSize)
           setCurrentPage(1)
         } else {
-          toast.error(result.message || 'Thanh toán VNPay không thành công.')
+          toast.error(t('wallet.vnpay_failed'))
         }
       } catch (err: any) {
-        toast.error(err?.message || 'Không thể xác thực kết quả thanh toán VNPay.')
+        toast.error(err?.message || t('wallet.vnpay_verify_error'))
       } finally {
         setSearchParams(nextParams, { replace: true })
       }
@@ -213,10 +228,10 @@ export default function WalletPage() {
 
     // 1. Map known types or description text to clean Vietnamese without parentheses
     if (tUpper === 'REVIEW_REWARD' || raw.toLowerCase().includes('review reward')) {
-      return 'Thưởng duyệt biển báo đồng thuận'
+      return t('wallet.tx_review_reward')
     }
     if (tUpper === 'SURVEY_REWARD' || raw.toLowerCase().includes('survey reward')) {
-      return 'Thưởng khảo sát biển báo'
+      return t('wallet.tx_survey_reward')
     }
     if (
       tUpper === 'TOPUP' ||
@@ -225,7 +240,7 @@ export default function WalletPage() {
       raw.toLowerCase().includes('top-up') ||
       raw.toLowerCase().includes('nạp')
     ) {
-      return 'Nạp Credits vào ví'
+      return t('wallet.tx_topup')
     }
     if (
       tUpper === 'DAILY_CLAIM' ||
@@ -233,13 +248,13 @@ export default function WalletPage() {
       raw.toLowerCase().includes('daily') ||
       raw.toLowerCase().includes('nhiệm vụ')
     ) {
-      return 'Thưởng nhiệm vụ đóng góp'
+      return t('wallet.tx_mission_reward')
     }
     if (tUpper === 'NAVIGATION_FEE' || raw.toLowerCase().includes('navigation')) {
-      return 'Phí điều hướng thông minh'
+      return t('wallet.tx_nav_fee')
     }
     if (tUpper === 'ADMIN_ADJUSTMENT' || raw.toLowerCase().includes('admin')) {
-      return 'Điều chỉnh số dư từ quản trị'
+      return t('wallet.tx_admin_adjust')
     }
 
     // 2. If description has content, strip any parentheses and explanations inside them
@@ -248,7 +263,7 @@ export default function WalletPage() {
       if (sanitized.length > 0) return sanitized
     }
 
-    return type ? type.replace(/_/g, ' ') : 'Giao dịch Credits'
+    return type ? type.replace(/_/g, ' ') : t('wallet.tx_default')
   }
 
   const filteredTransactions = useMemo(() => {
@@ -262,21 +277,20 @@ export default function WalletPage() {
   return (
     <div
       className={`w-full min-h-[calc(100vh-80px)] py-6 sm:py-10 transition-colors ${
-        isDark ? 'bg-[#030708] text-gray-100' : 'bg-[#F8F7F7] text-gray-900'
+        isDark ? 'text-gray-100' : 'text-gray-900'
       }`}
     >
       <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 space-y-7">
         {/* ─── Page Header ───────────────────────────────────────────── */}
         <PageHeader
           title={t('wallet.title')}
-          subtitle={t('wallet.subtitle')}
         />
 
         {/* ─── Top-level Navigation Tabs (Cách 1) ──────────────────────── */}
         <div className="flex border-b border-gray-200 dark:border-white/10 gap-6 sm:gap-8">
           <button
             type="button"
-            onClick={() => setActiveTab('TOPUP')}
+            onClick={() => handleSelectTab('TOPUP')}
             className={`pb-3 text-sm font-extrabold transition-all relative cursor-pointer ${
               activeTab === 'TOPUP'
                 ? isDark
@@ -285,7 +299,7 @@ export default function WalletPage() {
                 : 'text-gray-500 hover:text-gray-800 dark:hover:text-gray-300'
             }`}
           >
-            <span>Nạp Credits</span>
+            <span>{t('wallet.tab_topup')}</span>
             {activeTab === 'TOPUP' && (
               <span
                 className={`absolute bottom-0 left-0 right-0 h-0.5 rounded-full ${
@@ -297,7 +311,7 @@ export default function WalletPage() {
 
           <button
             type="button"
-            onClick={() => setActiveTab('MISSIONS')}
+            onClick={() => handleSelectTab('MISSIONS')}
             className={`pb-3 text-sm font-extrabold transition-all relative flex items-center gap-2 cursor-pointer ${
               activeTab === 'MISSIONS'
                 ? isDark
@@ -306,10 +320,10 @@ export default function WalletPage() {
                 : 'text-gray-500 hover:text-gray-800 dark:hover:text-gray-300'
             }`}
           >
-            <span>Nhiệm vụ đóng góp</span>
+            <span>{t('wallet.tab_missions')}</span>
             {currentStreak > 0 && (
               <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20">
-                {currentStreak} ngày chuỗi
+                {t('wallet.streak_days', { count: currentStreak })}
               </span>
             )}
             {activeTab === 'MISSIONS' && (
@@ -335,7 +349,7 @@ export default function WalletPage() {
                 <div className="space-y-5">
                   <div className="flex items-center justify-between">
                     <h3 className="font-extrabold text-base text-gray-900 dark:text-white">
-                      Chọn gói nạp
+                      {t('wallet.choose_package')}
                     </h3>
                     {isLoadingPackages && (
                       <CircleNotch
@@ -373,7 +387,7 @@ export default function WalletPage() {
                             {pkg.packageName}
                           </span>
                           <span className="font-mono font-extrabold text-sm block mt-1">
-                            {Math.round(Number(pkg.priceVnd)).toLocaleString('vi-VN')} đ
+                            {t('wallet.currency_vnd', { amount: Math.round(Number(pkg.priceVnd)).toLocaleString('vi-VN') })}
                           </span>
                           <span className="text-xs font-bold text-amber-500 dark:text-amber-400 block mt-0.5">
                             +{pkg.creditAmount.toLocaleString('vi-VN')} Credits
@@ -387,10 +401,10 @@ export default function WalletPage() {
                   <div className="pt-4 border-t border-gray-100 dark:border-white/10">
                     <div className="flex items-center justify-between mb-2">
                       <span className="text-xs font-bold text-gray-600 dark:text-gray-300">
-                        Hoặc nhập số Credits tùy ý
+                        {t('wallet.custom_amount_title')}
                       </span>
                       <span className="text-xs font-medium text-gray-400">
-                        1.000 đ / 1 Credit
+                        {t('wallet.custom_rate_hint')}
                       </span>
                     </div>
 
@@ -406,7 +420,7 @@ export default function WalletPage() {
                           setIsCustomMode(true)
                           setCustomCredits(Math.max(0, parseInt(e.target.value, 10) || 0))
                         }}
-                        placeholder="Từ 10 đến 10.000"
+                        placeholder={t('wallet.custom_placeholder')}
                         className={`w-full pl-4 pr-16 py-2.5 rounded-xl text-sm font-bold border transition-colors outline-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none ${
                           isCustomMode
                             ? isDark
@@ -435,22 +449,22 @@ export default function WalletPage() {
               >
                 <div className="space-y-4">
                   <h3 className="text-base font-extrabold text-gray-900 dark:text-white pb-3 border-b border-gray-100 dark:border-white/10">
-                    Xác nhận đơn nạp
+                    {t('wallet.confirm_order')}
                   </h3>
 
                   {/* Order Line Items */}
                   <div className="space-y-3 text-xs">
                     <div className="flex justify-between items-center text-gray-600 dark:text-gray-300">
-                      <span>Gói đã chọn</span>
+                      <span>{t('wallet.selected_package_lbl')}</span>
                       <span className="font-bold text-gray-900 dark:text-white">
                         {isCustomMode
-                          ? 'Số lượng tùy chỉnh'
-                          : selectedPackage?.packageName || ''}
+                          ? t('wallet.custom_quantity')
+                          : selectedPackage?.packageName || t('wallet.not_selected')}
                       </span>
                     </div>
 
                     <div className="flex justify-between items-center text-gray-600 dark:text-gray-300">
-                      <span>Số lượng nhận</span>
+                      <span>{t('wallet.receive_amount')}</span>
                       <span className="font-black text-amber-500 dark:text-amber-400 text-sm">
                         +{effectiveCredits.toLocaleString('vi-VN')} Credits
                       </span>
@@ -458,10 +472,10 @@ export default function WalletPage() {
 
                     <div className="border-t border-gray-100 dark:border-white/10 pt-3 flex justify-between items-baseline">
                       <span className="text-sm font-bold text-gray-900 dark:text-white">
-                        Tổng thanh toán
+                        {t('wallet.total_payment')}
                       </span>
                       <span className="text-xl font-mono font-black text-[#007b8b] dark:text-[#00c4de]">
-                        {effectivePriceVnd.toLocaleString('vi-VN')} đ
+                        {t('wallet.currency_vnd', { amount: effectivePriceVnd.toLocaleString('vi-VN') })}
                       </span>
                     </div>
                   </div>
@@ -470,7 +484,11 @@ export default function WalletPage() {
                 <div className="pt-4">
                   <button
                     type="button"
-                    disabled={isCustomMode ? customCredits < 10 || customCredits > 10000 : effectiveCredits <= 0}
+                    disabled={
+                      isCustomMode
+                        ? customCredits < 10 || customCredits > 10000
+                        : !selectedPackage || effectiveCredits <= 0
+                    }
                     onClick={() => setIsCheckoutModalOpen(true)}
                     className={`w-full py-3 rounded-xl font-extrabold text-sm transition-all shadow-md cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
                       isDark
@@ -478,7 +496,7 @@ export default function WalletPage() {
                         : 'bg-[#007b8b] hover:bg-[#00606d] text-white active:scale-98'
                     }`}
                   >
-                    Tiến hành thanh toán
+                    {t('wallet.proceed_payment')}
                   </button>
                 </div>
               </div>
@@ -502,16 +520,16 @@ export default function WalletPage() {
                     <div className="flex items-center justify-between text-xs">
                       <div className="flex items-center gap-2">
                         <h3 className="font-extrabold text-sm sm:text-base text-gray-900 dark:text-white">
-                          {missions?.streak?.title || 'Chuỗi đóng góp 7 ngày'}
+                          {missions?.streak?.title || t('wallet.streak_default_title')}
                         </h3>
                         {missions?.streak?.badgeEarned && (
                           <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-500/10 text-amber-600 dark:text-amber-400">
-                            Đã đạt huy hiệu
+                            {t('wallet.badge_achieved')}
                           </span>
                         )}
                       </div>
                       <span className="font-bold text-amber-500 dark:text-amber-400">
-                        +{missions?.streak?.bonusCredits || 50} Credits thưởng
+                        {t('wallet.streak_bonus', { credits: missions?.streak?.bonusCredits || 50 })}
                       </span>
                     </div>
 
@@ -541,12 +559,19 @@ export default function WalletPage() {
 
                     <div className="flex items-center justify-between text-xs text-gray-500 dark:text-gray-400 pt-1">
                       <span>
-                        Tiến độ: <strong className="text-gray-900 dark:text-white">{currentStreak} / {missions?.streak?.requiredDays || 7} ngày</strong>
+                        <strong className="text-gray-900 dark:text-white">
+                          {t('wallet.progress_days', {
+                            current: currentStreak,
+                            target: missions?.streak?.requiredDays || 7,
+                          })}
+                        </strong>
                       </span>
                       <span>
                         {currentStreak >= (missions?.streak?.requiredDays || 7)
-                          ? 'Đã đạt mốc thưởng'
-                          : `Còn ${(missions?.streak?.requiredDays || 7) - (currentStreak % (missions?.streak?.requiredDays || 7))} ngày`}
+                          ? t('wallet.streak_milestone_reached')
+                          : t('wallet.streak_days_left', {
+                              days: (missions?.streak?.requiredDays || 7) - (currentStreak % (missions?.streak?.requiredDays || 7)),
+                            })}
                       </span>
                     </div>
                   </div>
@@ -559,7 +584,7 @@ export default function WalletPage() {
                           {missions.weekly.title}
                         </h4>
                         <span className="font-bold text-amber-500 dark:text-amber-400">
-                          +{missions.weekly.bonusCredits} Credits tuần
+                          {t('wallet.weekly_bonus', { credits: missions.weekly.bonusCredits })}
                         </span>
                       </div>
 
@@ -585,9 +610,16 @@ export default function WalletPage() {
 
                       <div className="flex items-center justify-between text-xs text-gray-400">
                         <span>
-                          Tiến độ tuần: {missions.weekly.completedMissions} / {missions.weekly.target} nhiệm vụ
+                          {t('wallet.weekly_progress', {
+                            completed: missions.weekly.completedMissions,
+                            target: missions.weekly.target,
+                          })}
                         </span>
-                        <span>{missions.weekly.completed ? 'Đã hoàn thành' : 'Đang thực hiện'}</span>
+                        <span>
+                          {missions.weekly.completed
+                            ? t('wallet.status_completed')
+                            : t('wallet.status_in_progress')}
+                        </span>
                       </div>
                     </div>
                   )}
@@ -605,12 +637,15 @@ export default function WalletPage() {
                 <div className="space-y-4">
                   <div className="flex items-center justify-between">
                     <h3 className="font-extrabold text-base text-gray-900 dark:text-white">
-                      Nhiệm vụ hằng ngày
+                      {t('wallet.daily_missions_title')}
                     </h3>
                     <span className="text-xs text-gray-500 font-medium">
                       {dailyTasks.length > 0
-                        ? `${dailyTasks.filter((t) => t.isCompleted).length} / ${dailyTasks.length} hoàn thành`
-                        : 'Đóng góp nhận Credits'}
+                        ? t('wallet.daily_progress', {
+                            done: dailyTasks.filter((t) => t.isCompleted).length,
+                            total: dailyTasks.length,
+                          })
+                        : t('wallet.contribute_earn')}
                     </span>
                   </div>
 
@@ -654,7 +689,10 @@ export default function WalletPage() {
 
                               <div className="flex items-center justify-between text-[11px] text-gray-400 mt-1">
                                 <span>
-                                  Tiến độ: {task.progress} / {task.targetCount}
+                                  {t('wallet.task_progress', {
+                                    progress: task.progress,
+                                    target: task.targetCount,
+                                  })}
                                 </span>
                               </div>
                             </div>
@@ -667,16 +705,20 @@ export default function WalletPage() {
                                   onClick={() => handleClaimTaskReward(task)}
                                   className="px-3.5 py-1.5 rounded-lg font-bold text-xs bg-amber-500 hover:bg-amber-600 text-white transition-colors cursor-pointer"
                                 >
-                                  {claimingTaskId === task.id ? 'Đang nhận...' : 'Nhận thưởng'}
+                                  {claimingTaskId === task.id
+                                    ? t('wallet.btn_claiming')
+                                    : t('wallet.btn_claim_reward')}
                                 </button>
                               ) : task.isClaimed ? (
-                                <span className="text-emerald-500 font-bold text-xs px-2">Đã nhận</span>
+                                <span className="text-emerald-500 font-bold text-xs px-2">
+                                  {t('wallet.btn_claimed')}
+                                </span>
                               ) : (
                                 <Link
                                   to={task.activityType === 'SURVEY' ? '/studio' : '/reviews/candidates'}
                                   className="inline-block px-3 py-1.5 rounded-lg font-bold text-xs border border-[#007b8b]/30 text-[#007b8b] hover:bg-[#007b8b]/10 dark:border-[#00c4de]/30 dark:text-[#00c4de] dark:hover:bg-[#00c4de]/10 transition-colors"
                                 >
-                                  Làm ngay
+                                  {t('wallet.btn_do_now')}
                                 </Link>
                               )}
                             </div>
@@ -689,25 +731,25 @@ export default function WalletPage() {
                       <div className="p-3 rounded-xl border border-gray-100 dark:border-white/5 bg-gray-50/50 dark:bg-white/5 flex justify-between items-center">
                         <div>
                           <span className="font-bold text-amber-600 dark:text-amber-400 block">+20 Credits</span>
-                          <span className="text-gray-500 text-[11px]">Khảo sát video Dashcam</span>
+                          <span className="text-gray-500 text-[11px]">{t('wallet.quick_survey_desc')}</span>
                         </div>
                         <Link
                           to="/studio"
                           className="px-3 py-1 rounded-lg font-bold text-xs border border-[#007b8b]/30 text-[#007b8b] hover:bg-[#007b8b]/10 dark:border-[#00c4de]/30 dark:text-[#00c4de]"
                         >
-                          Khảo sát
+                          {t('wallet.quick_survey_btn')}
                         </Link>
                       </div>
                       <div className="p-3 rounded-xl border border-gray-100 dark:border-white/5 bg-gray-50/50 dark:bg-white/5 flex justify-between items-center">
                         <div>
                           <span className="font-bold text-emerald-600 dark:text-emerald-400 block">+5 Credits</span>
-                          <span className="text-gray-500 text-[11px]">Duyệt biển báo AI phát hiện</span>
+                          <span className="text-gray-500 text-[11px]">{t('wallet.quick_review_desc')}</span>
                         </div>
                         <Link
                           to="/reviews/candidates"
                           className="px-3 py-1 rounded-lg font-bold text-xs border border-[#007b8b]/30 text-[#007b8b] hover:bg-[#007b8b]/10 dark:border-[#00c4de]/30 dark:text-[#00c4de]"
                         >
-                          Duyệt biển
+                          {t('wallet.quick_review_btn')}
                         </Link>
                       </div>
                     </div>
@@ -745,7 +787,7 @@ export default function WalletPage() {
                     : 'text-gray-500 hover:text-gray-900 dark:hover:text-white'
                 }`}
               >
-                Tất cả
+                {t('wallet.filter_all')}
               </button>
               <button
                 type="button"
@@ -756,7 +798,7 @@ export default function WalletPage() {
                     : 'text-gray-500 hover:text-gray-900 dark:hover:text-white'
                 }`}
               >
-                Cộng điểm
+                {t('wallet.filter_in')}
               </button>
               <button
                 type="button"
@@ -767,7 +809,7 @@ export default function WalletPage() {
                     : 'text-gray-500 hover:text-gray-900 dark:hover:text-white'
                 }`}
               >
-                Khấu trừ
+                {t('wallet.filter_out')}
               </button>
             </div>
           </div>
@@ -781,11 +823,11 @@ export default function WalletPage() {
                     isDark ? 'text-[#00c4de]' : 'text-[#007b8b]'
                   }`}
                 />
-                <p className="text-xs">Đang tải lịch sử giao dịch...</p>
+                <p className="text-xs">{t('wallet.loading_tx')}</p>
               </div>
             ) : filteredTransactions.length === 0 ? (
               <div className="p-10 text-center text-gray-400 text-sm">
-                Chưa có giao dịch nào được ghi nhận.
+                {t('wallet.empty_tx')}
               </div>
             ) : (
               filteredTransactions.map((tx) => {
@@ -816,9 +858,7 @@ export default function WalletPage() {
                         <h4 className="font-bold text-sm text-gray-900 dark:text-white truncate">
                           {formatTxType(tx.transactionType, tx.description)}
                         </h4>
-                        <div className="flex items-center gap-2 text-xs text-gray-400 font-mono mt-0.5">
-                          <span className="truncate max-w-[120px]">{tx.id}</span>
-                          <span>•</span>
+                        <div className="text-xs text-gray-400 font-mono mt-0.5">
                           <span>{new Date(tx.createdAt).toLocaleString('vi-VN')}</span>
                         </div>
                       </div>
@@ -832,13 +872,8 @@ export default function WalletPage() {
                             : 'text-rose-600 dark:text-rose-400'
                         }`}
                       >
-                        {isPositive ? `+${tx.amount}` : tx.amount} Credits
+                        {isPositive ? `+${tx.amount}` : tx.amount} Credit
                       </span>
-                      {tx.balanceAfter !== undefined && tx.balanceAfter !== null && (
-                        <span className="text-[11px] text-gray-400 block font-mono">
-                          Số dư: {tx.balanceAfter}
-                        </span>
-                      )}
                     </div>
                   </div>
                 )

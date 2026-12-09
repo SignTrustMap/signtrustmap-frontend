@@ -89,7 +89,7 @@ export default function Login() {
             joinDate: new Date().toLocaleDateString('vi-VN'),
           }
           localStorage.setItem('stm_web_user', JSON.stringify(userObj))
-          toast.success(t('auth.login.success', { defaultValue: 'Đăng nhập thành công' }))
+          toast.success(t('auth.login.success'))
           window.location.replace('/')
         })
         .catch((err) => {
@@ -153,7 +153,7 @@ export default function Login() {
     } else {
       const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
       if (!emailRegex.test(cleanEmail)) {
-        setEmailError(t('auth.login.email_invalid', { defaultValue: 'Địa chỉ email không đúng định dạng.' }))
+        setEmailError(t('auth.login.email_invalid'))
         hasError = true
       } else {
         setEmailError(null)
@@ -161,7 +161,7 @@ export default function Login() {
     }
 
     if (!password) {
-      setPasswordError(t('auth.login.password_required', { defaultValue: 'Vui lòng nhập mật khẩu.' }))
+      setPasswordError(t('auth.login.password_required'))
       hasError = true
     } else {
       setPasswordError(null)
@@ -182,20 +182,20 @@ export default function Login() {
           src="/images/hero-wireframe.jpg"
           alt="3D Wireframe Terrain Mesh"
           className={`w-full h-full object-cover object-bottom transition-all ${isDark
-              ? 'opacity-45 brightness-[0.75] contrast-[1.2] mix-blend-screen'
-              : 'opacity-30 mix-blend-multiply filter invert hue-rotate-180 brightness-95 contrast-125'
+            ? 'opacity-45 brightness-[0.75] contrast-[1.2] mix-blend-screen'
+            : 'opacity-30 mix-blend-multiply filter invert hue-rotate-180 brightness-95 contrast-125'
             }`}
         />
         <div
           className={`absolute top-0 left-1/2 -translate-x-1/2 w-[750px] h-[350px] blur-[130px] ${isDark
-              ? 'bg-gradient-to-b from-[#00c4de]/15 via-[#007b8b]/6 to-transparent'
-              : 'bg-gradient-to-b from-[#007b8b]/15 via-[#d3f7ff]/30 to-transparent'
+            ? 'bg-gradient-to-b from-[#00c4de]/15 via-[#007b8b]/6 to-transparent'
+            : 'bg-gradient-to-b from-[#007b8b]/15 via-[#d3f7ff]/30 to-transparent'
             }`}
         />
         <div
           className={`absolute inset-0 bg-gradient-to-b ${isDark
-              ? 'from-[#030708]/90 via-[#030708]/60 to-[#030708]'
-              : 'from-[#F8F7F7]/90 via-[#F8F7F7]/60 to-[#F8F7F7]'
+            ? 'from-[#030708]/90 via-[#030708]/60 to-[#030708]'
+            : 'from-[#F8F7F7]/90 via-[#F8F7F7]/60 to-[#F8F7F7]'
             }`}
         />
         <div
@@ -210,8 +210,8 @@ export default function Login() {
 
       <div
         className={`fixed left-0 top-1/2 -translate-y-1/2 z-30 hidden md:flex flex-col border-y border-r transition-all duration-300 ${isRevealed
-            ? 'border-[#00c4de]/50 bg-black/40 backdrop-blur-sm shadow-[0_0_20px_rgba(0,196,222,0.25)]'
-            : 'border-transparent hover:border-[#00c4de]/20'
+          ? 'border-[#00c4de]/50 bg-black/40 backdrop-blur-sm shadow-[0_0_20px_rgba(0,196,222,0.25)]'
+          : 'border-transparent hover:border-[#00c4de]/20'
           }`}
         title="Demo Account Grid Cells (Ctrl x5 to toggle)"
       >
@@ -221,15 +221,15 @@ export default function Login() {
             type="button"
             onClick={() => handleSecretFill(acc)}
             className={`group relative w-12 h-12 border transition-all duration-200 flex items-center justify-center cursor-pointer select-none ${isRevealed
-                ? 'border-[#00c4de]/30 bg-[#00c4de]/10 hover:border-[#00c4de] hover:bg-[#00c4de]/25 hover:shadow-[inset_0_0_16px_rgba(0,196,222,0.35)]'
-                : 'border-transparent hover:border-[#007b8b]/60 dark:hover:border-[#00c4de]/60 hover:bg-[#00c4de]/10 hover:shadow-[inset_0_0_16px_rgba(0,196,222,0.25)]'
+              ? 'border-[#00c4de]/30 bg-[#00c4de]/10 hover:border-[#00c4de] hover:bg-[#00c4de]/25 hover:shadow-[inset_0_0_16px_rgba(0,196,222,0.35)]'
+              : 'border-transparent hover:border-[#007b8b]/60 dark:hover:border-[#00c4de]/60 hover:bg-[#00c4de]/10 hover:shadow-[inset_0_0_16px_rgba(0,196,222,0.25)]'
               }`}
             aria-label={`${acc.label} (${acc.role.toUpperCase()})`}
           >
             <span
               className={`text-xl select-none transition-all duration-200 pointer-events-none ${isRevealed
-                  ? 'opacity-100 scale-100 group-hover:scale-110'
-                  : 'opacity-0 group-hover:opacity-100 group-hover:scale-110'
+                ? 'opacity-100 scale-100 group-hover:scale-110'
+                : 'opacity-0 group-hover:opacity-100 group-hover:scale-110'
                 }`}
             >
               {acc.icon}
@@ -247,8 +247,8 @@ export default function Login() {
 
       <div
         className={`fixed right-0 top-1/2 -translate-y-1/2 z-30 hidden md:flex flex-col border-y border-l transition-all duration-300 ${isRevealed
-            ? 'border-[#00c4de]/50 bg-black/40 backdrop-blur-sm shadow-[0_0_20px_rgba(0,196,222,0.25)]'
-            : 'border-transparent hover:border-[#00c4de]/20'
+          ? 'border-[#00c4de]/50 bg-black/40 backdrop-blur-sm shadow-[0_0_20px_rgba(0,196,222,0.25)]'
+          : 'border-transparent hover:border-[#00c4de]/20'
           }`}
         title="Demo Account Grid Cells (Ctrl x5 to toggle)"
       >
@@ -258,15 +258,15 @@ export default function Login() {
             type="button"
             onClick={() => handleSecretFill(acc)}
             className={`group relative w-12 h-12 border transition-all duration-200 flex items-center justify-center cursor-pointer select-none ${isRevealed
-                ? 'border-[#00c4de]/30 bg-[#00c4de]/10 hover:border-[#00c4de] hover:bg-[#00c4de]/25 hover:shadow-[inset_0_0_16px_rgba(0,196,222,0.35)]'
-                : 'border-transparent hover:border-[#007b8b]/60 dark:hover:border-[#00c4de]/60 hover:bg-[#00c4de]/10 hover:shadow-[inset_0_0_16px_rgba(0,196,222,0.25)]'
+              ? 'border-[#00c4de]/30 bg-[#00c4de]/10 hover:border-[#00c4de] hover:bg-[#00c4de]/25 hover:shadow-[inset_0_0_16px_rgba(0,196,222,0.35)]'
+              : 'border-transparent hover:border-[#007b8b]/60 dark:hover:border-[#00c4de]/60 hover:bg-[#00c4de]/10 hover:shadow-[inset_0_0_16px_rgba(0,196,222,0.25)]'
               }`}
             aria-label={`${acc.label} (${acc.role.toUpperCase()})`}
           >
             <span
               className={`text-xl select-none transition-all duration-200 pointer-events-none ${isRevealed
-                  ? 'opacity-100 scale-100 group-hover:scale-110'
-                  : 'opacity-0 group-hover:opacity-100 group-hover:scale-110'
+                ? 'opacity-100 scale-100 group-hover:scale-110'
+                : 'opacity-0 group-hover:opacity-100 group-hover:scale-110'
                 }`}
             >
               {acc.icon}
@@ -285,8 +285,8 @@ export default function Login() {
       <div className="w-full max-w-md relative z-10 mx-auto">
         <div
           className={`rounded-3xl p-6 sm:p-8 border shadow-2xl text-left transition-all ${isDark
-              ? 'glass-panel border-white/15 bg-[#061417]/95 backdrop-blur-2xl'
-              : 'bg-white border-[#E8E4E3] shadow-gray-200/80'
+            ? 'glass-panel border-white/15 bg-[#061417]/95 backdrop-blur-2xl'
+            : 'bg-white border-[#E8E4E3] shadow-gray-200/80'
             }`}
         >
           <div className="flex flex-col items-center text-center mb-6">
@@ -312,9 +312,8 @@ export default function Login() {
             <div>
               <label
                 htmlFor="login-email"
-                className={`text-xs font-bold uppercase tracking-wide font-mono mb-1.5 block ${
-                  isDark ? 'text-gray-300' : 'text-gray-700'
-                }`}
+                className={`text-xs font-bold uppercase tracking-wide font-mono mb-1.5 block ${isDark ? 'text-gray-300' : 'text-gray-700'
+                  }`}
               >
                 {t('auth.login.email_label')}
               </label>
@@ -329,15 +328,14 @@ export default function Login() {
                 placeholder="name@company.com"
                 aria-invalid={!!emailError}
                 aria-describedby={emailError ? 'login-email-error' : undefined}
-                className={`w-full px-4 py-3 rounded-xl border text-sm transition-all outline-none ${
-                  emailError
-                    ? isDark
-                      ? 'bg-white/5 border-rose-500 text-white placeholder:text-gray-500 focus:border-rose-500 focus:ring-2 focus:ring-rose-500/20'
-                      : 'bg-white border-rose-500 text-gray-900 placeholder:text-gray-400 focus:border-rose-500 focus:ring-2 focus:ring-rose-500/20 shadow-xs'
-                    : isDark
-                      ? 'bg-white/5 border-white/10 text-white placeholder:text-gray-500 focus:border-[#00c4de] focus:ring-1 focus:ring-[#00c4de]'
-                      : 'bg-white border-gray-300 text-gray-900 placeholder:text-gray-400 focus:border-[#007b8b] focus:ring-2 focus:ring-[#007b8b]/20 shadow-xs'
-                }`}
+                className={`w-full px-4 py-3 rounded-xl border text-sm transition-all outline-none ${emailError
+                  ? isDark
+                    ? 'bg-white/5 border-rose-500 text-white placeholder:text-gray-500 focus:border-rose-500 focus:ring-2 focus:ring-rose-500/20'
+                    : 'bg-white border-rose-500 text-gray-900 placeholder:text-gray-400 focus:border-rose-500 focus:ring-2 focus:ring-rose-500/20 shadow-xs'
+                  : isDark
+                    ? 'bg-white/5 border-white/10 text-white placeholder:text-gray-500 focus:border-[#00c4de] focus:ring-1 focus:ring-[#00c4de]'
+                    : 'bg-white border-gray-300 text-gray-900 placeholder:text-gray-400 focus:border-[#007b8b] focus:ring-2 focus:ring-[#007b8b]/20 shadow-xs'
+                  }`}
               />
               {emailError && (
                 <p
@@ -354,9 +352,8 @@ export default function Login() {
               <div className="flex items-center justify-between mb-1.5">
                 <label
                   htmlFor="login-password"
-                  className={`text-xs font-bold uppercase tracking-wide font-mono ${
-                    isDark ? 'text-gray-300' : 'text-gray-700'
-                  }`}
+                  className={`text-xs font-bold uppercase tracking-wide font-mono ${isDark ? 'text-gray-300' : 'text-gray-700'
+                    }`}
                 >
                   {t('auth.login.password_label')}
                 </label>
@@ -381,15 +378,14 @@ export default function Login() {
                   placeholder="••••••••"
                   aria-invalid={!!passwordError}
                   aria-describedby={passwordError ? 'login-password-error' : undefined}
-                  className={`w-full px-4 py-3 pr-12 rounded-xl border text-sm transition-all outline-none ${
-                    passwordError
-                      ? isDark
-                        ? 'bg-white/5 border-rose-500 text-white placeholder:text-gray-500 focus:border-rose-500 focus:ring-2 focus:ring-rose-500/20'
-                        : 'bg-white border-rose-500 text-gray-900 placeholder:text-gray-400 focus:border-rose-500 focus:ring-2 focus:ring-rose-500/20 shadow-xs'
-                      : isDark
-                        ? 'bg-white/5 border-white/10 text-white placeholder:text-gray-500 focus:border-[#00c4de] focus:ring-1 focus:ring-[#00c4de]'
-                        : 'bg-white border-gray-300 text-gray-900 placeholder:text-gray-400 focus:border-[#007b8b] focus:ring-2 focus:ring-[#007b8b]/20 shadow-xs'
-                  }`}
+                  className={`w-full px-4 py-3 pr-12 rounded-xl border text-sm transition-all outline-none ${passwordError
+                    ? isDark
+                      ? 'bg-white/5 border-rose-500 text-white placeholder:text-gray-500 focus:border-rose-500 focus:ring-2 focus:ring-rose-500/20'
+                      : 'bg-white border-rose-500 text-gray-900 placeholder:text-gray-400 focus:border-rose-500 focus:ring-2 focus:ring-rose-500/20 shadow-xs'
+                    : isDark
+                      ? 'bg-white/5 border-white/10 text-white placeholder:text-gray-500 focus:border-[#00c4de] focus:ring-1 focus:ring-[#00c4de]'
+                      : 'bg-white border-gray-300 text-gray-900 placeholder:text-gray-400 focus:border-[#007b8b] focus:ring-2 focus:ring-[#007b8b]/20 shadow-xs'
+                    }`}
                 />
                 <button
                   type="button"
@@ -418,11 +414,10 @@ export default function Login() {
                   id="login-remember-me"
                   checked={rememberMe}
                   onChange={(e) => setRememberMe(e.target.checked)}
-                  className={`w-4 h-4 rounded transition-colors cursor-pointer ${
-                    isDark
-                      ? 'border-white/20 bg-white/5 accent-[#00c4de]'
-                      : 'border-gray-300 accent-[#007b8b]'
-                  }`}
+                  className={`w-4 h-4 rounded transition-colors cursor-pointer ${isDark
+                    ? 'border-white/20 bg-white/5 accent-[#00c4de]'
+                    : 'border-gray-300 accent-[#007b8b]'
+                    }`}
                 />
                 <span className={isDark ? 'text-gray-300' : 'text-gray-600'}>
                   {t('auth.login.remember_me')}
@@ -434,8 +429,8 @@ export default function Login() {
               type="submit"
               disabled={isLoading}
               className={`w-full py-3.5 px-4 rounded-full font-bold text-sm tracking-wide transition-all shadow-md active:scale-[0.98] flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${isDark
-                  ? 'bg-[#00c4de] hover:bg-[#38dbf1] text-black shadow-[#00c4de]/25'
-                  : 'bg-[#007b8b] hover:bg-[#00606d] text-white shadow-[#007b8b]/20'
+                ? 'bg-[#00c4de] hover:bg-[#38dbf1] text-black shadow-[#00c4de]/25'
+                : 'bg-[#007b8b] hover:bg-[#00606d] text-white shadow-[#007b8b]/20'
                 }`}
             >
               {isLoading ? (
@@ -466,8 +461,8 @@ export default function Login() {
               type="button"
               onClick={handleGoogleLogin}
               className={`w-full flex items-center justify-center gap-3 py-3 px-4 rounded-full border text-sm font-semibold transition-all shadow-xs active:scale-[0.98] cursor-pointer ${isDark
-                  ? 'border-white/15 bg-white/5 hover:bg-white/10 text-white'
-                  : 'border-gray-300 bg-white hover:bg-gray-50 text-gray-800 shadow-gray-200/50'
+                ? 'border-white/15 bg-white/5 hover:bg-white/10 text-white'
+                : 'border-gray-300 bg-white hover:bg-gray-50 text-gray-800 shadow-gray-200/50'
                 }`}
             >
               <img src="/brand/google-g.png" alt="Google" className="w-5 h-5 object-contain" />
@@ -498,8 +493,8 @@ export default function Login() {
                 type="button"
                 onClick={() => handleSecretFill(acc)}
                 className={`w-8 h-8 rounded-lg border flex items-center justify-center transition-all ${isRevealed
-                    ? 'border-[#00c4de]/40 bg-[#00c4de]/15 opacity-100'
-                    : 'border-transparent active:border-[#00c4de]/40 active:bg-[#00c4de]/10 opacity-10 hover:opacity-100'
+                  ? 'border-[#00c4de]/40 bg-[#00c4de]/15 opacity-100'
+                  : 'border-transparent active:border-[#00c4de]/40 active:bg-[#00c4de]/10 opacity-10 hover:opacity-100'
                   }`}
                 title={acc.label}
               >
@@ -514,8 +509,8 @@ export default function Login() {
                 type="button"
                 onClick={() => handleSecretFill(acc)}
                 className={`w-8 h-8 rounded-lg border flex items-center justify-center transition-all ${isRevealed
-                    ? 'border-[#00c4de]/40 bg-[#00c4de]/15 opacity-100'
-                    : 'border-transparent active:border-[#00c4de]/40 active:bg-[#00c4de]/10 opacity-10 hover:opacity-100'
+                  ? 'border-[#00c4de]/40 bg-[#00c4de]/15 opacity-100'
+                  : 'border-transparent active:border-[#00c4de]/40 active:bg-[#00c4de]/10 opacity-10 hover:opacity-100'
                   }`}
                 title={acc.label}
               >

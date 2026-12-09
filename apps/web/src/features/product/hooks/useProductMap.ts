@@ -411,18 +411,13 @@ export function useProductMap({
       }
     }
 
-    // ─── Marker Rendering (Collision Thinning in Explore mode, 100% in Route mode) ──
-    // When navigating a route (activeRoute is active), preserve and display 100% of the
-    // corridor signs returned by the backend for traffic safety.
-    // In free exploration mode, dynamically cull overlapping signs via Collision Thinning.
-    const signsToRender = activeRoute
-      ? visibleSigns
-      : filterSignsByCollision(
-        visibleSigns,
-        mapInstanceRef.current,
-        currentMarkers,
-        focusedSignIdRef.current
-      )
+    // ─── Marker Rendering (Collision Thinning in both Explore and Route modes) ──
+    const signsToRender = filterSignsByCollision(
+      visibleSigns,
+      mapInstanceRef.current,
+      currentMarkers,
+      focusedSignIdRef.current
+    )
 
     const newSignIds = new Set(signsToRender.map((s) => s.id))
 

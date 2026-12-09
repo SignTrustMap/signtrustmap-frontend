@@ -52,21 +52,13 @@ export function Navbar() {
     return () => document.removeEventListener('keydown', handleKey)
   }, [])
 
-  const getRoleLabel = (role: string) => {
-    const r = (role || '').trim().toLowerCase()
-    switch (r) {
-      case 'admin':
-        return 'Admin'
-      case 'staff':
-        return 'Staff'
-      case 'reviewer':
-        return 'Reviewer'
-      case 'surveyor':
-        return 'Surveyor'
-      default:
-        return 'Driver'
-    }
-  }
+  const userRoles = Array.from(
+    new Set(
+      (Array.isArray(user?.roles) && user.roles.length > 0 ? user.roles : [user?.role])
+        .map((r) => String(r || '').trim().toLowerCase())
+        .filter(Boolean),
+    ),
+  )
 
   const getShortName = (fullName: string) => {
     if (!fullName) return ''
@@ -200,16 +192,13 @@ export function Navbar() {
                       <AvatarFallback>{getInitials(user.name)}</AvatarFallback>
                     </Avatar>
 
-                    {/* Name (Top, 2 words) & Role (Bottom) - Full name in tooltip */}
+                    {/* Name (2 words) - Full name in tooltip */}
                     <div
                       className="text-left flex flex-col justify-center leading-none"
                       title={user.name}
                     >
                       <span className={`text-xs font-bold block leading-none truncate max-w-32 ${isDark ? 'text-white' : 'text-gray-900'}`}>
                         {getShortName(user.name)}
-                      </span>
-                      <span className={`text-[10px] font-mono capitalize block leading-none mt-0.5 ${isDark ? 'text-gray-400' : 'text-gray-500'}`}>
-                        {getRoleLabel(user.role)}
                       </span>
                     </div>
 
@@ -287,34 +276,16 @@ export function Navbar() {
               >
                 📖 {t('nav.catalog')}
               </Link>
-              {isAuthenticated && user?.role === 'surveyor' && (
-                <>
-                  <Link
-                    to="/survey"
-                    onClick={() => setMobileOpen(false)}
-                    className="px-3 py-2 text-sm font-semibold rounded-xl hover:bg-white/10"
-                  >
-                    📹 {t('nav.survey_studio')}
-                  </Link>
-                  <Link
-                    to="/survey/revalidation"
-                    onClick={() => setMobileOpen(false)}
-                    className="px-3 py-2 text-sm font-semibold rounded-xl hover:bg-white/10"
-                  >
-                    🔄 {t('nav.survey_revalidation')}
-                  </Link>
-                </>
-              )}
-              {isAuthenticated && user?.role === 'reviewer' && (
+              {isAuthenticated && (userRoles.includes('surveyor') || userRoles.includes('reviewer')) && (
                 <Link
-                  to="/review"
+                  to="/workspace"
                   onClick={() => setMobileOpen(false)}
                   className="px-3 py-2 text-sm font-semibold rounded-xl hover:bg-white/10"
                 >
-                  ⚖️ {t('nav.review_queue')}
+                  {t('nav.workspace')}
                 </Link>
               )}
-              {isAuthenticated && ['driver', 'surveyor', 'reviewer'].includes(user?.role || '') && (
+              {isAuthenticated && userRoles.some((r) => ['driver', 'surveyor', 'reviewer'].includes(r)) && (
                 <Link
                   to="/wallet"
                   onClick={() => setMobileOpen(false)}
@@ -365,7 +336,7 @@ export function Navbar() {
                       <UserCircle size={18} />
                       <span>{user.name}</span>
                     </div>
-                    <span className="font-mono text-[10px] uppercase text-[#00c4de]">{user.role}</span>
+                    <span className="font-mono text-[10px] uppercase text-[#00c4de]">{userRoles.join(', ')}</span>
                   </button>
                   <button
                     type="button"

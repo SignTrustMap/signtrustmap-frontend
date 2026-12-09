@@ -48,27 +48,27 @@ export function SubmissionSummaryView({
     switch (action) {
       case 'Approved':
         return {
-          label: t('reviewer.action_approved', 'Đã duyệt'),
+          label: t('reviewer.action_approved'),
           badgeCls: 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30',
         }
       case 'Corrected':
         return {
-          label: t('reviewer.action_corrected', 'Đã sửa mã'),
+          label: t('reviewer.action_corrected'),
           badgeCls: 'bg-sky-500/15 text-sky-600 dark:text-sky-400 border-sky-500/30',
         }
       case 'Rejected':
         return {
-          label: t('reviewer.action_declined', 'Từ chối'),
+          label: t('reviewer.action_declined'),
           badgeCls: 'bg-rose-500/15 text-rose-600 dark:text-rose-400 border-rose-500/30',
         }
       case 'Flagged':
         return {
-          label: t('reviewer.action_reported', 'Báo cờ'),
+          label: t('reviewer.action_reported'),
           badgeCls: 'bg-amber-500/15 text-amber-600 dark:text-amber-400 border-amber-500/30',
         }
       default:
         return {
-          label: t('reviewer.action_skipped', 'Bỏ qua'),
+          label: t('reviewer.action_skipped'),
           badgeCls: 'bg-gray-500/15 text-gray-600 dark:text-gray-400 border-gray-500/30',
         }
     }
@@ -82,14 +82,10 @@ export function SubmissionSummaryView({
           <Check size={24} weight="bold" />
         </div>
         <h2 className="text-xl sm:text-2xl font-bold text-gray-900 dark:text-white tracking-tight">
-          {t('reviewer.summary_complete_title', 'Hoàn tất phiên thẩm định')}
+          {t('reviewer.summary_complete_title')}
         </h2>
         <p className="text-xs sm:text-sm text-gray-500 dark:text-gray-400">
-          {t(
-            'reviewer.summary_complete_desc',
-            'Đã xử lý xong {{count}} biển báo. Dữ liệu đã được đồng bộ vào hệ thống bản đồ.',
-            { count: historyItems.length }
-          )}
+          {t('reviewer.summary_complete_desc', { count: historyItems.length })}
         </p>
       </div>
 
@@ -106,7 +102,7 @@ export function SubmissionSummaryView({
             <span className="text-xl font-bold font-mono">{counts.approved}</span>
           </div>
           <p className="text-[11px] font-semibold text-gray-500 dark:text-gray-400">
-            {t('reviewer.action_approved', 'Đã duyệt')}
+            {t('reviewer.action_approved')}
           </p>
         </div>
 
@@ -121,7 +117,7 @@ export function SubmissionSummaryView({
             <span className="text-xl font-bold font-mono">{counts.corrected}</span>
           </div>
           <p className="text-[11px] font-semibold text-gray-500 dark:text-gray-400">
-            {t('reviewer.action_corrected', 'Đã sửa mã')}
+            {t('reviewer.action_corrected')}
           </p>
         </div>
 
@@ -136,7 +132,7 @@ export function SubmissionSummaryView({
             <span className="text-xl font-bold font-mono">{counts.declined}</span>
           </div>
           <p className="text-[11px] font-semibold text-gray-500 dark:text-gray-400">
-            {t('reviewer.action_declined', 'Từ chối')}
+            {t('reviewer.action_declined')}
           </p>
         </div>
 
@@ -151,7 +147,7 @@ export function SubmissionSummaryView({
             <span className="text-xl font-bold font-mono">{counts.reported}</span>
           </div>
           <p className="text-[11px] font-semibold text-gray-500 dark:text-gray-400">
-            {t('reviewer.action_reported', 'Báo cờ')}
+            {t('reviewer.action_reported')}
           </p>
         </div>
 
@@ -166,7 +162,7 @@ export function SubmissionSummaryView({
             <span className="text-xl font-bold font-mono">{counts.skipped}</span>
           </div>
           <p className="text-[11px] font-semibold text-gray-500 dark:text-gray-400">
-            {t('reviewer.action_skipped', 'Bỏ qua')}
+            {t('reviewer.action_skipped')}
           </p>
         </div>
       </div>
@@ -179,10 +175,10 @@ export function SubmissionSummaryView({
       >
         <div className="py-3 px-4 border-b border-gray-100 dark:border-white/10 flex items-center justify-between">
           <h4 className="text-xs sm:text-sm font-bold text-gray-900 dark:text-white">
-            {t('reviewer.summary_list_title', 'Chi tiết đánh giá trong phiên')}
+            {t('reviewer.summary_list_title')}
           </h4>
           <span className="text-xs font-mono font-semibold text-gray-500">
-            {historyItems.length} {t('reviewer.queue_progress_unit', 'biển báo')}
+            {historyItems.length} {t('reviewer.queue_progress_unit')}
           </span>
         </div>
 
@@ -226,7 +222,7 @@ export function SubmissionSummaryView({
                         className={`p-1 rounded-md border text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 transition-colors cursor-pointer ${
                           isDark ? 'border-white/10 hover:bg-white/10' : 'border-gray-200 hover:bg-gray-100'
                         }`}
-                        title={t('reviewer.btn_undo_item', 'Hoàn tác mục này')}
+                        title={t('reviewer.btn_undo_item')}
                       >
                         <ArrowUUpLeft size={13} weight="bold" />
                       </button>
@@ -237,7 +233,7 @@ export function SubmissionSummaryView({
             })
           ) : (
             <div className="p-6 text-center text-xs text-gray-500">
-              {t('reviewer.summary_list_empty', 'Chưa có quyết định nào trong phiên này.')}
+              {t('reviewer.summary_list_empty')}
             </div>
           )}
         </div>
@@ -251,7 +247,7 @@ export function SubmissionSummaryView({
           onClick={onNextBatch || onRecheckSubmission}
           leftIcon={<ArrowClockwise size={16} weight="bold" />}
         >
-          {t('reviewer.btn_next_batch', 'Thẩm định đợt tiếp theo')}
+          {t('reviewer.btn_next_batch')}
         </Button>
         <Button
           variant="outline"
@@ -259,7 +255,7 @@ export function SubmissionSummaryView({
           onClick={onRecheckSubmission}
           leftIcon={<ArrowCounterClockwise size={16} weight="bold" />}
         >
-          {t('reviewer.btn_check_submission', 'Kiểm tra lại phiên')}
+          {t('reviewer.btn_check_submission')}
         </Button>
         <Button
           variant="ghost"
@@ -267,7 +263,7 @@ export function SubmissionSummaryView({
           onClick={() => navigate('/review')}
           leftIcon={<House size={16} weight="bold" />}
         >
-          {t('reviewer.btn_done_return_hub', 'Hoàn tất & Về Hub')}
+          {t('reviewer.btn_done_return_hub')}
         </Button>
       </div>
     </div>

@@ -127,14 +127,13 @@ export function ReviewerHubPage() {
   return (
     <div
       className={`min-h-[calc(100vh-80px)] py-8 transition-colors ${
-        isDark ? 'bg-[#030708] text-gray-100' : 'bg-[#F8F7F7] text-gray-900'
+        isDark ? 'text-gray-100' : 'text-gray-900'
       }`}
     >
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 space-y-8">
         {/* ─── 1. Page Header (Standardized via PageHeader) ─────────────────── */}
         <PageHeader
           title={t('reviewer.hub_title')}
-          subtitle={t('reviewer.hub_subtitle')}
           bordered
           actions={
             <div className="flex items-center gap-3 self-start sm:self-auto flex-wrap">
@@ -460,7 +459,7 @@ export function ReviewerHubPage() {
             </div>
           ) : (
             <div className="py-8 text-center text-xs text-gray-500">
-              {t('reviewer.no_history_in_session', 'Chưa có hoạt động thẩm định nào trong phiên này.')}
+              {t('reviewer.no_history_in_session')}
             </div>
           )}
         </div>

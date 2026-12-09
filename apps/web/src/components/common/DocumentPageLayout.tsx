@@ -1,4 +1,5 @@
 import { useEffect, useState, useRef, type ReactNode } from 'react'
+import { useTranslation } from 'react-i18next'
 import { useTheme } from '@/context/ThemeContext'
 import { CaretRight } from '@phosphor-icons/react'
 import { PageHeader } from '@shared/ui'
@@ -25,10 +26,12 @@ export function DocumentPageLayout({
   subtitle,
   badge,
   actions,
-  tocTitle = 'Mục lục',
+  tocTitle,
   sections,
   className = '',
 }: DocumentPageLayoutProps) {
+  const { t } = useTranslation('common')
+  const resolvedTocTitle = tocTitle ?? t('common.toc_title')
   const { isDark } = useTheme()
   const [activeSection, setActiveSection] = useState<string>(sections[0]?.id || '')
   const isClickingRef = useRef(false)
@@ -146,7 +149,7 @@ export function DocumentPageLayout({
   return (
     <div
       className={`w-full min-h-screen pt-6 sm:pt-8 pb-16 transition-colors ${
-        isDark ? 'bg-[#030708] text-white' : 'bg-[#F8F7F7] text-gray-900'
+        isDark ? 'text-white' : 'text-gray-900'
       } ${className}`}
     >
       <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
@@ -163,7 +166,7 @@ export function DocumentPageLayout({
                   isDark ? 'text-[#00c4de]' : 'text-[#007b8b]'
                 }`}
               >
-                {tocTitle}
+                {resolvedTocTitle}
               </p>
               <nav className="flex flex-col gap-1">
                 {sections.map((section) => {
@@ -200,7 +203,7 @@ export function DocumentPageLayout({
           {/* Right Main Content */}
           <main className="lg:col-span-9">
             <PageHeader
-              className="mb-10 text-left"
+              className="mb-8 text-left"
               badge={badge}
               title={title}
               subtitle={subtitle}

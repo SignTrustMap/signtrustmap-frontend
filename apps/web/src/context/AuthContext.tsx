@@ -15,6 +15,7 @@ interface AuthContextValue {
   updateProfile: (updatedData: Partial<DemoUserAccount>) => Promise<void> | void
   claimDailyBonus: (amount?: number) => number
   syncWalletBalance: () => Promise<number | null>
+  toggleAccountRole: (role: 'surveyor' | 'reviewer', enabled: boolean) => Promise<void>
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null)
@@ -320,6 +321,34 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [])
 
+  const toggleAccountRole = useCallback(
+    async (role: 'surveyor' | 'reviewer', enabled: boolean): Promise<void> => {
+      const res = await authService.toggleRole(
+        role.toUpperCase() as 'SURVEYOR' | 'REVIEWER',
+        enabled,
+      )
+      const isLocal = !!localStorage.getItem(TOKEN_STORAGE_KEY)
+      const storage = isLocal ? localStorage : sessionStorage
+      if (res?.accessToken) {
+        storage.setItem(TOKEN_STORAGE_KEY, res.accessToken)
+      }
+      const nextRawRoles = Array.isArray(res?.user?.roles) ? res.user.roles : []
+      const nextPrimaryRole = normalizeBackendRole(nextRawRoles)
+      setUser((prev) => {
+        if (!prev) return null
+        const updated: DemoUserAccount = {
+          ...prev,
+          role: nextPrimaryRole,
+          roles: nextRawRoles.length > 0 ? nextRawRoles : [nextPrimaryRole],
+          label: nextPrimaryRole.charAt(0).toUpperCase() + nextPrimaryRole.slice(1),
+        }
+        storage.setItem(USER_STORAGE_KEY, JSON.stringify(updated))
+        return updated
+      })
+    },
+    [],
+  )
+
   return (
     <AuthContext.Provider
       value={{
@@ -333,6 +362,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         updateProfile,
         claimDailyBonus,
         syncWalletBalance,
+        toggleAccountRole,
       }}
     >
       {children}
