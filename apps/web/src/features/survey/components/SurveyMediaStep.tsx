@@ -130,7 +130,8 @@ export function SurveyMediaStep({
               {videoFile ? videoFile.name : t('survey.drop_video_title')}
             </span>
             <span className="text-xs text-gray-500 mt-1">{t('survey.video_format_hint')}</span>
-            <label className="mt-4 px-4 py-2 rounded-xl text-xs font-bold cursor-pointer transition-colors bg-white/10 hover:bg-white/15 border border-white/10">
+            <label className="mt-4 inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold cursor-pointer transition-colors bg-[#007b8b] text-white hover:bg-[#006673] dark:bg-[#00c4de] dark:text-black dark:hover:bg-[#00b0c8]">
+              <Plus size={14} weight="bold" />
               <span>{videoFile ? t('survey.btn_change_video') : t('survey.btn_select_video')}</span>
               <input
                 type="file"
@@ -204,36 +205,38 @@ export function SurveyMediaStep({
             }`}
           >
             {photoItems.length > 0 ? (
-              <div className="w-full space-y-4">
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="w-full space-y-3">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
                   {photoItems.map((item) => (
                     <div
                       key={item.id}
-                      className={`relative rounded-xl overflow-hidden border text-left ${
-                        isDark ? 'bg-[#0b181d] border-white/10' : 'bg-white border-gray-200'
+                      className={`relative rounded-xl overflow-hidden border text-left flex flex-col ${
+                        isDark ? 'bg-[#0b181d] border-white/10' : 'bg-white border-gray-200 shadow-xs'
                       }`}
                     >
-                      <img
-                        src={item.preview}
-                        alt={item.file.name}
-                        className="w-full h-36 object-cover"
-                      />
-                      {onRemovePhoto && (
-                        <button
-                          type="button"
-                          onClick={() => onRemovePhoto(item.id)}
-                          aria-label={t('survey.btn_remove_photo')}
-                          className="absolute top-2 right-2 w-7 h-7 rounded-full bg-black/70 text-white flex items-center justify-center hover:bg-red-600 transition-colors cursor-pointer"
-                        >
-                          <X size={14} weight="bold" />
-                        </button>
-                      )}
-                      <div className="p-2.5 space-y-1">
+                      <div className="relative aspect-[16/10] w-full bg-black/10">
+                        <img
+                          src={item.preview}
+                          alt={item.file.name}
+                          className="w-full h-full object-cover"
+                        />
+                        {onRemovePhoto && (
+                          <button
+                            type="button"
+                            onClick={() => onRemovePhoto(item.id)}
+                            aria-label={t('survey.btn_remove_photo')}
+                            className="absolute top-2 right-2 w-7 h-7 rounded-full bg-black/70 text-white flex items-center justify-center hover:bg-red-600 transition-colors cursor-pointer"
+                          >
+                            <X size={14} weight="bold" />
+                          </button>
+                        )}
+                      </div>
+                      <div className="p-2.5 space-y-1.5">
                         <p className="text-xs font-semibold truncate text-gray-900 dark:text-white">
                           {item.file.name}
                         </p>
                         <span
-                          className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold ${
+                          className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-mono font-semibold ${
                             item.hasGps
                               ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
                               : 'bg-amber-500/15 text-amber-600 dark:text-amber-400'
@@ -246,6 +249,37 @@ export function SurveyMediaStep({
                       </div>
                     </div>
                   ))}
+
+                  {photoItems.length < 3 && (
+                    <label
+                      className={`min-h-[184px] rounded-xl border-2 border-dashed flex flex-col items-center justify-center p-4 gap-2 cursor-pointer transition-colors ${
+                        isDark
+                          ? 'border-white/20 hover:border-[#00c4de] bg-white/[0.02] hover:bg-[#00c4de]/5 text-gray-300'
+                          : 'border-gray-300 hover:border-[#007b8b] bg-white/70 hover:bg-[#007b8b]/5 text-gray-700'
+                      }`}
+                    >
+                      <span className="w-10 h-10 rounded-full bg-[#007b8b] dark:bg-[#00c4de] text-white dark:text-black flex items-center justify-center shadow-xs">
+                        <Plus size={18} weight="bold" />
+                      </span>
+                      <span className="text-xs font-bold">{t('survey.btn_add_more_photo')}</span>
+                      <input
+                        type="file"
+                        multiple
+                        accept="image/jpeg,image/png,image/webp"
+                        className="hidden"
+                        onChange={(e) => {
+                          const files = Array.from(e.target.files || [])
+                          if (files.length === 0) return
+                          if (onPhotosSelect) {
+                            onPhotosSelect(files)
+                          } else {
+                            onPhotoSelect(files[0])
+                          }
+                          e.target.value = ''
+                        }}
+                      />
+                    </label>
+                  )}
                 </div>
                 <p className="text-xs text-gray-500 dark:text-gray-400">
                   {t('survey.selected_photos_limit', { count: photoItems.length })}
@@ -271,78 +305,52 @@ export function SurveyMediaStep({
                 <span className="text-xs text-gray-500 mt-1">
                   {t('survey.photo_multi_hint')}
                 </span>
+                <label className="mt-4 inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold cursor-pointer transition-colors bg-[#007b8b] text-white hover:bg-[#006673] dark:bg-[#00c4de] dark:text-black dark:hover:bg-[#00b0c8]">
+                  <Plus size={14} weight="bold" />
+                  <span>{t('survey.btn_select_photo')}</span>
+                  <input
+                    type="file"
+                    multiple
+                    accept="image/jpeg,image/png,image/webp"
+                    className="hidden"
+                    onChange={(e) => {
+                      const files = Array.from(e.target.files || [])
+                      if (files.length === 0) return
+                      if (onPhotosSelect) {
+                        onPhotosSelect(files)
+                      } else {
+                        onPhotoSelect(files[0])
+                      }
+                      e.target.value = ''
+                    }}
+                  />
+                </label>
               </>
-            )}
-
-            {photoItems.length < 3 && (
-              <label className="mt-4 inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold cursor-pointer transition-colors bg-[#007b8b] text-white hover:bg-[#006673] dark:bg-[#00c4de] dark:text-black dark:hover:bg-[#00b0c8]">
-                <Plus size={14} weight="bold" />
-                <span>
-                  {effectivePhotosCount > 0
-                    ? t('survey.btn_add_more_photo')
-                    : t('survey.btn_select_photo')}
-                </span>
-                <input
-                  type="file"
-                  multiple
-                  accept="image/jpeg,image/png,image/webp"
-                  className="hidden"
-                  onChange={(e) => {
-                    const files = Array.from(e.target.files || [])
-                    if (files.length === 0) return
-                    if (onPhotosSelect) {
-                      onPhotosSelect(files)
-                    } else {
-                      onPhotoSelect(files[0])
-                    }
-                    e.target.value = ''
-                  }}
-                />
-              </label>
             )}
           </div>
 
-          {/* Photo EXIF GPS Card */}
+          {/* Photo EXIF GPS Card (only show while analyzing or when GPS is missing) */}
           {effectivePhotosCount > 0 && (
             isAnalyzingGps ? (
               <div className="p-3.5 sm:p-4 rounded-xl border flex items-center gap-3 transition-colors bg-[#007b8b]/5 dark:bg-[#00c4de]/5 border-[#007b8b]/20 dark:border-[#00c4de]/20 text-[#007b8b] dark:text-[#00c4de]">
                 <CircleNotch size={20} className="animate-spin shrink-0" />
                 <p className="text-xs font-bold">{t('survey.checking_gps_title')}</p>
               </div>
-            ) : (
+            ) : !hasRequiredGps ? (
               <div
                 className={`p-3.5 sm:p-4 rounded-xl border flex items-start gap-3 transition-colors ${
-                  hasRequiredGps
-                    ? isDark
-                      ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-400'
-                      : 'bg-emerald-50 border-emerald-200 text-emerald-800'
-                    : isDark
+                  isDark
                     ? 'bg-amber-500/10 border-amber-500/30 text-amber-300'
                     : 'bg-amber-50 border-amber-200 text-amber-800'
                 }`}
               >
-                {hasRequiredGps ? (
-                  <CheckCircle size={22} weight="bold" className="shrink-0 mt-0.5 text-emerald-500" />
-                ) : (
-                  <WarningCircle size={20} weight="bold" className="shrink-0 mt-0.5 text-amber-500" />
-                )}
+                <WarningCircle size={20} weight="bold" className="shrink-0 mt-0.5 text-amber-500" />
                 <div className="flex-1 text-xs">
-                  <p className="font-bold">
-                    {hasRequiredGps
-                      ? t('survey.gps_detected_title')
-                      : t('survey.photo_no_gps_title')}
-                  </p>
-                  <p className="opacity-90 mt-0.5 leading-relaxed">
-                    {hasRequiredGps
-                      ? t('survey.gps_detected_desc', {
-                          lat: photoLat != null ? photoLat.toFixed(5) : '',
-                          lng: photoLng != null ? photoLng.toFixed(5) : '',
-                        })
-                      : t('survey.photo_no_gps_desc')}
-                  </p>
+                  <p className="font-bold">{t('survey.photo_no_gps_title')}</p>
+                  <p className="opacity-90 mt-0.5 leading-relaxed">{t('survey.photo_no_gps_desc')}</p>
                 </div>
               </div>
-            )
+            ) : null
           )}
         </div>
       )}

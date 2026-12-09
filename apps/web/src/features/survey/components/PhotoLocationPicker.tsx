@@ -16,6 +16,7 @@ interface PhotoLocationPickerProps {
   endLat?: number
   endLng?: number
   routeCoordinates?: [number, number][]
+  signDirection?: number
   onChangeLocation?: (lat: number, lng: number) => void
   onChangeEndLocation?: (lat: number, lng: number) => void
   height?: string
@@ -28,6 +29,7 @@ export function PhotoLocationPicker({
   endLat,
   endLng,
   routeCoordinates,
+  signDirection,
   height = '320px',
 }: PhotoLocationPickerProps) {
   const { isDark } = useTheme()
@@ -35,6 +37,7 @@ export function PhotoLocationPicker({
   const mapContainerRef = useRef<HTMLDivElement>(null)
   const mapInstanceRef = useRef<L.Map | null>(null)
   const startMarkerRef = useRef<L.Marker | null>(null)
+  const directionMarkerRef = useRef<L.Marker | null>(null)
   const endMarkerRef = useRef<L.Marker | null>(null)
   const polylineRef = useRef<L.Polyline | null>(null)
   const lastCenterRef = useRef<[number, number] | null>(null)
@@ -67,6 +70,7 @@ export function PhotoLocationPicker({
       map.remove()
       mapInstanceRef.current = null
       startMarkerRef.current = null
+      directionMarkerRef.current = null
       endMarkerRef.current = null
       polylineRef.current = null
     }
@@ -84,6 +88,10 @@ export function PhotoLocationPicker({
       if (startMarkerRef.current) {
         startMarkerRef.current.remove()
         startMarkerRef.current = null
+      }
+      if (directionMarkerRef.current) {
+        directionMarkerRef.current.remove()
+        directionMarkerRef.current = null
       }
       if (endMarkerRef.current) {
         endMarkerRef.current.remove()
@@ -169,6 +177,48 @@ export function PhotoLocationPicker({
     } else {
       startMarkerRef.current.setIcon(startIcon)
       startMarkerRef.current.setLatLng([effectiveLat, effectiveLng])
+    }
+
+    // 1b. Sign Direction Arrow Marker (Photo Mode)
+    if (!isVideo && signDirection != null && Number.isFinite(signDirection)) {
+      const accent = isDark ? '#00c4de' : '#007b8b'
+      const arrowHtml = `
+        <div style="
+          width: 84px;
+          height: 84px;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          pointer-events: none;
+          transform: rotate(${Math.round(signDirection)}deg);
+          transition: transform 0.2s ease;
+        ">
+          <svg width="84" height="84" viewBox="0 0 84 84" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <circle cx="42" cy="42" r="22" fill="${accent}" fill-opacity="0.14" stroke="${accent}" stroke-opacity="0.35" stroke-width="1.5" />
+            <line x1="42" y1="42" x2="42" y2="10" stroke="${accent}" stroke-width="3.2" stroke-linecap="round" />
+            <path d="M42 4L50 15H34L42 4Z" fill="${accent}" />
+          </svg>
+        </div>
+      `
+      const dirIcon = L.divIcon({
+        className: 'survey-direction-arrow-marker',
+        html: arrowHtml,
+        iconSize: [84, 84],
+        iconAnchor: [42, 42],
+      })
+      if (!directionMarkerRef.current) {
+        directionMarkerRef.current = L.marker([effectiveLat, effectiveLng], {
+          icon: dirIcon,
+          interactive: false,
+          zIndexOffset: -50,
+        }).addTo(map)
+      } else {
+        directionMarkerRef.current.setIcon(dirIcon)
+        directionMarkerRef.current.setLatLng([effectiveLat, effectiveLng])
+      }
+    } else if (directionMarkerRef.current) {
+      directionMarkerRef.current.remove()
+      directionMarkerRef.current = null
     }
 
     // 2. End Marker & Polyline (For Video Mode: Google Maps Destination Pin from /product/map)
@@ -269,7 +319,7 @@ export function PhotoLocationPicker({
     }
 
     map.off('click')
-  }, [mode, lat, lng, endLat, endLng, routeCoordinates, isDark])
+  }, [mode, lat, lng, endLat, endLng, routeCoordinates, signDirection, isDark])
 
   const handleZoomIn = (e: React.MouseEvent) => {
     e.preventDefault()

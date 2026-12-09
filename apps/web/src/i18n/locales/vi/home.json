@@ -1,12 +1,12 @@
 {
   "hero": {
-    "badge_ai": "Nền tảng Crowd-AI & Bản đồ",
+    "badge_ai": "Nền tảng crowd-AI & Bản đồ",
     "badge_standard": "Chuẩn QCVN 41:2019/BGTVT",
     "title": "SignTrustMap",
     "subtitle": "Nền tảng kết hợp AI và cộng đồng để xây dựng cơ sở dữ liệu biển báo giao thông tin cậy.",
     "cta_map": "Khám phá bản đồ",
     "cta_app": "Tải ứng dụng mobile",
-    "marquee_label": "Tương thích và hỗ trợ phát triển bởi các mô hình AI & công cụ lập trình hàng đầu",
+    "marquee_label": "Tương thích và hỗ trợ phát triển bởi các mô hình AI & Công cụ lập trình hàng đầu",
     "stats": {
       "s1_stat": "QCVN 41",
       "s1_title": "Nhận diện bằng AI",
@@ -25,7 +25,7 @@
     "subtitle": "Giải pháp toàn diện giải quyết độ trễ và sự thay đổi liên tục của biển báo giao thông tại Việt Nam.",
     "cards": {
       "c1_tag": "Thu thập dữ liệu",
-      "c1_title": "Khảo sát thực địa với Video & GPS",
+      "c1_title": "Khảo sát thực địa với video & GPS",
       "c1_body": "Surveyor ghi lại video hành trình hoặc chụp ảnh biển báo kèm tọa độ GPS trên tuyến đường di chuyển.",
       "c2_tag": "Xử lý AI",
       "c2_title": "Nhận diện & Phân loại chuẩn QCVN",
@@ -37,9 +37,9 @@
   },
   "map_preview": {
     "eyebrow": "// BẢN ĐỒ BIỂN BÁO TƯƠNG TÁC",
-    "title": "Tra cứu & phân loại biển báo chuẩn QCVN 41",
+    "title": "Tra cứu & Phân loại biển báo chuẩn QCVN 41",
     "subtitle": "Bản đồ tương tác trực quan hỗ trợ tìm kiếm, lọc phân cụm, xem lịch sử cập nhật và hình ảnh chụp thực tế.",
-    "feature_1": "Phân loại 5 nhóm: Biển cấm, Biển hiệu lệnh, Biển cảnh báo, Biển chỉ dẫn, Biển phụ",
+    "feature_1": "Phân loại 5 nhóm: biển cấm, biển hiệu lệnh, biển cảnh báo, biển chỉ dẫn, biển phụ",
     "feature_2": "Hiển thị góc hướng áp dụng lưu thông chi tiết",
     "feature_3": "Xem điểm tin cậy và nguồn dữ liệu cộng đồng",
     "cta": "Mở bản đồ toàn màn hình"

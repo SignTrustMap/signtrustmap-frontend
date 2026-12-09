@@ -13,7 +13,6 @@ import {
   walletService,
   type TopUpPackage,
   type WalletTransaction,
-  DEFAULT_TOP_UP_PACKAGES,
 } from '@/api/services/wallet.service'
 import {
   dailyTasksService,
@@ -107,13 +106,8 @@ export default function WalletPage() {
       setSelectedPkgId((prev) => (prev !== null && sorted.some((p) => p.id === prev) ? prev : null))
     } catch (err) {
       console.warn('[WalletPage] Failed to fetch top-up packages:', err)
-      const sortedDefaults = [...DEFAULT_TOP_UP_PACKAGES].sort(
-        (a, b) => Number(a.priceVnd || 0) - Number(b.priceVnd || 0),
-      )
-      setPackages(sortedDefaults)
-      setSelectedPkgId((prev) =>
-        prev !== null && sortedDefaults.some((p) => p.id === prev) ? prev : null,
-      )
+      setPackages([])
+      setSelectedPkgId(null)
     } finally {
       setIsLoadingPackages(false)
     }

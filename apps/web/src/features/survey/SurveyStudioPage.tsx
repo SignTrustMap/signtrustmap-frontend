@@ -1,10 +1,11 @@
 import { useState, useRef, useEffect } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { ClockCounterClockwise, WarningCircle } from '@phosphor-icons/react'
+import { ArrowLeft, WarningCircle } from '@phosphor-icons/react'
 import { useTheme } from '@/context/ThemeContext'
 import { useToast } from '@/context/ToastContext'
 import { useTranslation } from 'react-i18next'
-import { PageHeader, Button } from '@shared/ui'
+import { PageHeader } from '@shared/ui'
+import { FullScreenDropzone } from '@/components/common/FullScreenDropzone'
 import type { CoordinateSource } from '@shared/types'
 import { submissionsService, type ChunkedUploadProgress } from '@/api/services/submissions.service'
 import {
@@ -54,6 +55,7 @@ export default function SurveyStudioPage() {
   const [endLng, setEndLng] = useState<number | undefined>(undefined)
   const [durationSeconds, setDurationSeconds] = useState(60)
   const [note, setNote] = useState('')
+  const [signDirection, setSignDirection] = useState<number | undefined>(undefined)
   const [hasAutoGps, setHasAutoGps] = useState(false)
   const [isAnalyzingGps, setIsAnalyzingGps] = useState(false)
   const [gpxPointsCount, setGpxPointsCount] = useState<number | undefined>()
@@ -106,9 +108,9 @@ export default function SurveyStudioPage() {
         setCurrentStep('details')
       } else {
         if (mode === 'photo_gps' && photoFile && !hasAutoGps) {
-          toast.warning('Ảnh không chứa toạ độ GPS trong dữ liệu EXIF.')
+          toast.warning(t('survey.err_photo_no_exif'))
         } else if (mode === 'video_gpx' && videoFile && !hasAutoGps) {
-          toast.warning('Video không chứa dữ liệu toạ độ GPS trong metadata/telemetry.')
+          toast.warning(t('survey.err_video_no_gps'))
         }
       }
       return
@@ -353,7 +355,7 @@ export default function SurveyStudioPage() {
   const handleGpxSelect = async (file: File) => {
     try {
       if (!file.name.toLowerCase().endsWith('.gpx') && !file.type.includes('gpx')) {
-        toast.warning('Vui lòng chọn tệp hành trình định dạng .gpx')
+        toast.warning(t('survey.err_gpx_format'))
         return
       }
 
@@ -376,13 +378,13 @@ export default function SurveyStudioPage() {
           setCapturedAt(parsed.startTime)
         }
         toast.success(
-          `Đã phân tích ${parsed.totalPoints} toạ độ hành trình từ file GPX`,
-          'GPX Hợp lệ'
+          t('survey.gpx_parsed_msg', { count: parsed.totalPoints }),
+          t('survey.gpx_valid_title')
         )
       }
     } catch (err) {
       console.warn('[SurveyStudio] Failed to parse GPX file:', err)
-      toast.error('Không thể đọc file toạ độ GPX. Vui lòng kiểm tra định dạng.')
+      toast.error(t('survey.err_gpx_read'))
     }
   }
 
@@ -393,40 +395,40 @@ export default function SurveyStudioPage() {
 
     if (!hasRequiredGps) {
       if (mode === 'photo_gps') {
-        setError('Ảnh bắt buộc phải có dữ liệu toạ độ GPS (EXIF) để nộp.')
-        toast.warning('Ảnh không chứa toạ độ GPS trong dữ liệu EXIF.')
+        setError(t('survey.err_photo_gps_required'))
+        toast.warning(t('survey.err_photo_no_exif'))
       } else {
-        setError('Video bắt buộc phải có dữ liệu toạ độ GPS (telemetry) để nộp.')
-        toast.warning('Video không chứa dữ liệu toạ độ GPS trong metadata/telemetry.')
+        setError(t('survey.err_video_gps_required'))
+        toast.warning(t('survey.err_video_no_gps'))
       }
       setCurrentStep('media')
       return
     }
 
     if (photoLat == null || photoLng == null) {
-      setError('Vui lòng chọn hoặc nhập toạ độ vị trí khảo sát trước khi gửi.')
-      toast.warning('Vui lòng chọn hoặc nhập toạ độ vị trí khảo sát')
+      setError(t('survey.err_coord_required'))
+      toast.warning(t('survey.err_coord_required_short'))
       setCurrentStep('details')
       return
     }
 
     const captureTimestamp = capturedAt ? new Date(capturedAt).getTime() : NaN
     if (!Number.isFinite(captureTimestamp)) {
-      setError('Thời gian ghi nhận không hợp lệ.')
-      toast.warning('Thời gian ghi nhận không hợp lệ.')
+      setError(t('survey.err_captured_at_invalid'))
+      toast.warning(t('survey.err_captured_at_invalid'))
       setCurrentStep('details')
       return
     }
     const now = Date.now()
     if (captureTimestamp > now + 5 * 60 * 1000) {
-      setError('Thời gian ghi nhận không thể ở tương lai.')
-      toast.warning('Thời gian ghi nhận không thể ở tương lai.')
+      setError(t('survey.captured_at_future'))
+      toast.warning(t('survey.captured_at_future'))
       setCurrentStep('details')
       return
     }
     if (captureTimestamp < now - 30 * 86400 * 1000) {
-      setError('Thời gian ghi nhận không được quá 30 ngày so với hiện tại.')
-      toast.warning('Thời gian ghi nhận không được quá 30 ngày so với hiện tại.')
+      setError(t('survey.captured_at_too_old'))
+      toast.warning(t('survey.captured_at_too_old'))
       setCurrentStep('details')
       return
     }
@@ -492,6 +494,15 @@ export default function SurveyStudioPage() {
                 },
               ]
 
+        const trimmedNote = note.trim()
+        const directionTag =
+          signDirection != null ? `[TrafficDirection: ${Math.round(signDirection)}°]` : ''
+        const finalPhotoNote = directionTag
+          ? trimmedNote
+            ? `${trimmedNote}\n${directionTag}`
+            : directionTag
+          : trimmedNote || undefined
+
         let lastResult: { submissionId: string; status: string } | null = null
         for (let i = 0; i < photosToUpload.length; i++) {
           const item = photosToUpload[i]
@@ -502,7 +513,7 @@ export default function SurveyStudioPage() {
             submissionType: 'SINGLE_IMAGE',
             capturedAt: item.capturedAt || capturedAt || new Date().toISOString(),
             coordinateSource: source,
-            note: note.trim() || undefined,
+            note: finalPhotoNote,
             latitude: item.lat ?? photoLat,
             longitude: item.lng ?? photoLng,
             durationSeconds: 60,
@@ -524,13 +535,13 @@ export default function SurveyStudioPage() {
       toast.success(t('survey.upload_success_title'))
     } catch (err: any) {
       if (abortController.signal.aborted) {
-        toast.info('Đã hủy tải lên')
+        toast.info(t('survey.info_upload_cancelled'))
         setCurrentStep('details')
         return
       }
       console.error('[SurveyStudio] Upload error:', err)
-      setError(err.message || 'Lỗi tải lên tệp. Vui lòng thử lại.')
-      toast.error(err.message || 'Tải lên thất bại')
+      setError(err.message || t('survey.err_upload_retry'))
+      toast.error(err.message || t('survey.err_upload_failed'))
       setCurrentStep('details')
     } finally {
       setIsUploading(false)
@@ -551,24 +562,65 @@ export default function SurveyStudioPage() {
     setEndLat(undefined)
     setEndLng(undefined)
     setNote('')
+    setSignDirection(undefined)
     setChunkProgress({ step: 'initializing', percent: 0 })
     setError('')
   }
 
+  const handleGlobalDropFiles = (fileList: FileList) => {
+    const files = Array.from(fileList)
+    if (files.length === 0) return
+
+    const imageFiles = files.filter(
+      (f) => f.type.startsWith('image/') || /\.(jpe?g|png|webp)$/i.test(f.name),
+    )
+    const videoFiles = files.filter(
+      (f) => f.type.startsWith('video/') || /\.(mp4|mov|mkv)$/i.test(f.name),
+    )
+    const gpxFiles = files.filter((f) => /\.gpx$/i.test(f.name))
+
+    if (imageFiles.length > 0 && (mode === 'photo_gps' || videoFiles.length === 0)) {
+      if (mode !== 'photo_gps') setMode('photo_gps')
+      void handlePhotosSelect(imageFiles)
+      return
+    }
+    if (videoFiles.length > 0) {
+      if (mode !== 'video_gpx') setMode('video_gpx')
+      void handleVideoSelect(videoFiles[0])
+      return
+    }
+    if (gpxFiles.length > 0) {
+      if (mode !== 'video_gpx') setMode('video_gpx')
+      void handleGpxSelect(gpxFiles[0])
+    }
+  }
+
   return (
     <div className="min-h-screen pb-16 transition-colors">
+      <FullScreenDropzone
+        enabled={currentStep === 'media' && !isUploading}
+        onDropFiles={handleGlobalDropFiles}
+        label={t('survey.dropzone_label')}
+      />
       <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 space-y-6">
         <PageHeader
-          title={t('survey.title_studio', t('survey.title'))}
-          actions={
-            <Button
-              variant="outline"
-              size="md"
-              onClick={() => navigate('/survey/history')}
-              leftIcon={<ClockCounterClockwise size={18} weight="bold" />}
-            >
-              {t('nav.survey_history')}
-            </Button>
+          bordered
+          title={
+            <span className="inline-flex items-center gap-3 flex-wrap">
+              <button
+                type="button"
+                onClick={() => navigate('/workspace?tab=survey')}
+                className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold border tracking-normal transition-colors cursor-pointer ${
+                  isDark
+                    ? 'bg-white/5 border-white/10 text-gray-200 hover:bg-white/10'
+                    : 'bg-white border-gray-200 text-gray-700 hover:bg-gray-50 shadow-xs'
+                }`}
+              >
+                <ArrowLeft size={15} weight="bold" />
+                <span>{t('reviewer.bounty.btn_back')}</span>
+              </button>
+              <span>{t('survey.title')}</span>
+            </span>
           }
         />
 
@@ -617,7 +669,7 @@ export default function SurveyStudioPage() {
               type="button"
               onClick={() => handleStepClick('details')}
               disabled={!isMediaValid || isUploading}
-              title={isMediaValid ? t('survey.stepper_details') : 'Vui lòng chọn phương tiện trước'}
+              title={isMediaValid ? t('survey.stepper_details') : t('survey.stepper_select_media_first')}
               className={`flex items-center gap-2 px-3 py-2 rounded-xl transition-all ${currentStep === 'details'
                 ? isDark
                   ? 'bg-[#00c4de]/10 text-[#00c4de]'
@@ -709,9 +761,9 @@ export default function SurveyStudioPage() {
                   setCurrentStep('details')
                 } else {
                   if (mode === 'photo_gps' && photoFile && !hasAutoGps) {
-                    toast.warning('Ảnh không chứa toạ độ GPS trong dữ liệu EXIF.')
+                    toast.warning(t('survey.err_photo_no_exif'))
                   } else if (mode === 'video_gpx' && videoFile && !hasAutoGps) {
-                    toast.warning('Video không chứa dữ liệu toạ độ GPS trong metadata/telemetry.')
+                    toast.warning(t('survey.err_video_no_gps'))
                   }
                 }
               }}
@@ -725,6 +777,7 @@ export default function SurveyStudioPage() {
               videoFile={videoFile}
               photoFile={photoFile}
               photoPreview={photoPreview}
+              photoItems={photoItems}
               capturedAt={capturedAt}
               note={note}
               lat={photoLat}
@@ -734,10 +787,12 @@ export default function SurveyStudioPage() {
               routeCoordinates={routeCoordinates}
               durationSeconds={durationSeconds}
               hasAutoGps={hasAutoGps}
+              signDirection={signDirection}
               isUploading={isUploading}
               isDark={isDark}
               onCapturedAtChange={setCapturedAt}
               onNoteChange={setNote}
+              onSignDirectionChange={setSignDirection}
               onBack={() => setCurrentStep('media')}
               onSubmit={handleUpload}
             />

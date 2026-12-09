@@ -1,4 +1,5 @@
 import { useEffect, useState, useRef, type ReactNode } from 'react'
+import { useTranslation } from 'react-i18next'
 import { useTheme } from '@/context/ThemeContext'
 import { CaretRight } from '@phosphor-icons/react'
 import { PageHeader } from '@shared/ui'
@@ -25,10 +26,12 @@ export function DocumentPageLayout({
   subtitle,
   badge,
   actions,
-  tocTitle = 'Mục lục',
+  tocTitle,
   sections,
   className = '',
 }: DocumentPageLayoutProps) {
+  const { t } = useTranslation('common')
+  const resolvedTocTitle = tocTitle ?? t('common.toc_title')
   const { isDark } = useTheme()
   const [activeSection, setActiveSection] = useState<string>(sections[0]?.id || '')
   const isClickingRef = useRef(false)
@@ -163,7 +166,7 @@ export function DocumentPageLayout({
                   isDark ? 'text-[#00c4de]' : 'text-[#007b8b]'
                 }`}
               >
-                {tocTitle}
+                {resolvedTocTitle}
               </p>
               <nav className="flex flex-col gap-1">
                 {sections.map((section) => {

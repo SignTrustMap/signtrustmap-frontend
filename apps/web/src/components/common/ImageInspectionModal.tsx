@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { X, Crop, ImageSquare, MapPin, Compass, Calendar, DownloadSimple } from '@phosphor-icons/react'
 import { Modal } from './Modal'
 
@@ -27,6 +28,7 @@ export function ImageInspectionModal({
   heading,
   verifiedAt,
 }: ImageInspectionModalProps) {
+  const { t } = useTranslation('common')
   const [activeTab, setActiveTab] = useState<'crop' | 'scene'>('crop')
 
   const currentImageUrl = activeTab === 'crop'
@@ -47,7 +49,7 @@ export function ImageInspectionModal({
                 {signName}
               </h3>
               <p className="text-xs text-gray-500 dark:text-gray-400">
-                Hình ảnh thực tế tại vị trí tọa độ GPS
+                {t('image_modal.subtitle')}
               </p>
             </div>
           </div>
@@ -73,7 +75,7 @@ export function ImageInspectionModal({
               }`}
             >
               <Crop size={14} weight="bold" />
-              <span>Biển Báo (Crop)</span>
+              <span>{t('image_modal.tab_crop')}</span>
             </button>
             <button
               type="button"
@@ -85,7 +87,7 @@ export function ImageInspectionModal({
               }`}
             >
               <ImageSquare size={14} weight="bold" />
-              <span>Toàn Cảnh Hiện Trường (Scene)</span>
+              <span>{t('image_modal.tab_scene')}</span>
             </button>
           </div>
         )}
@@ -101,7 +103,7 @@ export function ImageInspectionModal({
           ) : (
             <div className="text-gray-400 text-xs flex flex-col items-center gap-2">
               <ImageSquare size={36} />
-              <span>Chưa có hình ảnh kiểm định thực tế tại tọa độ này</span>
+              <span>{t('image_modal.empty')}</span>
             </div>
           )}
 
@@ -112,10 +114,10 @@ export function ImageInspectionModal({
               rel="noreferrer"
               download
               className="absolute bottom-3 right-3 p-2 rounded-lg bg-black/60 hover:bg-black/80 text-white/80 hover:text-white backdrop-blur-sm transition-colors text-xs flex items-center gap-1.5"
-              title="Mở ảnh gốc trong tab mới"
+              title={t('image_modal.open_original_title')}
             >
               <DownloadSimple size={15} />
-              <span className="hidden sm:inline">Mở ảnh gốc</span>
+              <span className="hidden sm:inline">{t('image_modal.open_original')}</span>
             </a>
           )}
         </div>
@@ -132,13 +134,13 @@ export function ImageInspectionModal({
             {heading !== undefined && (
               <span className="flex items-center gap-1 font-mono">
                 <Compass size={14} className="text-[#007b8b] dark:text-[#00c4de]" />
-                Góc hướng: {heading}°
+                {t('image_modal.heading', { heading })}
               </span>
             )}
             {verifiedAt && (
               <span className="flex items-center gap-1">
                 <Calendar size={14} className="text-[#007b8b] dark:text-[#00c4de]" />
-                Thời gian: {verifiedAt}
+                {t('image_modal.captured_time', { time: verifiedAt })}
               </span>
             )}
           </div>
@@ -148,7 +150,7 @@ export function ImageInspectionModal({
             onClick={onClose}
             className="px-4 py-1.5 rounded-lg border border-gray-300 dark:border-white/15 text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-white/10 font-bold transition-colors cursor-pointer"
           >
-            Đóng
+            {t('image_modal.close')}
           </button>
         </div>
       </div>

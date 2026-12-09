@@ -1,18 +1,11 @@
-import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useTheme } from '@/context/ThemeContext'
 import { ErrorBoundary } from '@shared/ui'
-import { mockSigns } from '@/data'
 import { useProductMap } from '@/features/product/hooks/useProductMap'
 import {
   ProductMapFloatingControls,
   CropImagePreviewModal,
 } from '@/features/product/components'
-import {
-  resolveRepresentativeSignUrl,
-  determineSignCategory,
-} from '@/features/product/utils/signUrlHelpers'
-import type { RouteSign } from '@shared/types'
 
 /**
  * Interactive Traffic Sign Preview Map on Home Page
@@ -23,19 +16,6 @@ import type { RouteSign } from '@shared/types'
 export function HomeMiniMap() {
   const { isDark } = useTheme()
   const { t } = useTranslation('product')
-
-  // Convert mockSigns to RouteSign format so markers render immediately on homepage
-  const initialSigns: RouteSign[] = useMemo(() => {
-    return mockSigns.map((s) => ({
-      id: s.id,
-      coordinate: [s.lng, s.lat] as [number, number],
-      imageUrl: resolveRepresentativeSignUrl('', s.code),
-      actualCropUrl: s.actualCropUrl,
-      name: s.name,
-      signCode: s.code,
-      category: determineSignCategory(s.code),
-    }))
-  }, [])
 
   const {
     mapContainerRef,
@@ -49,7 +29,6 @@ export function HomeMiniMap() {
   } = useProductMap({
     isDark,
     t,
-    initialSigns,
     scrollWheelZoom: false,
   })
 

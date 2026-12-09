@@ -141,9 +141,20 @@ export default function CandidateDetailPage() {
     setLoadError(null)
     try {
       const res = await candidatesService.getCandidateDetail(id.replace(/^#/, ''))
+      const resolvedSignTypeId = res?.candidate?.selectedSignType?.id ?? res?.candidate?.predictedSignType?.id
+      let fetchedCatalogSign: CatalogSignTypeItem | null = null
+      if (resolvedSignTypeId) {
+        try {
+          fetchedCatalogSign = await catalogService.getSignTypeById(resolvedSignTypeId)
+        } catch {
+          fetchedCatalogSign = null
+        }
+      }
+      setCatalogSign(fetchedCatalogSign)
       setData(res)
     } catch (err: any) {
       setLoadError(err?.response?.data?.message || err?.message || t('ops:mgmt_i18n.candidate_load_error'))
+      setCatalogSign(null)
       setData(null)
     } finally {
       setIsLoading(false)
@@ -153,26 +164,6 @@ export default function CandidateDetailPage() {
   useEffect(() => {
     fetchCandidateDetail()
   }, [fetchCandidateDetail])
-
-  const signTypeId = data?.candidate?.selectedSignType?.id ?? data?.candidate?.predictedSignType?.id
-  useEffect(() => {
-    if (!signTypeId) {
-      setCatalogSign(null)
-      return
-    }
-    let active = true
-    catalogService
-      .getSignTypeById(signTypeId)
-      .then((res) => {
-        if (active) setCatalogSign(res)
-      })
-      .catch(() => {
-        if (active) setCatalogSign(null)
-      })
-    return () => {
-      active = false
-    }
-  }, [signTypeId])
 
   useEffect(() => {
     if (!lightboxUrl) return

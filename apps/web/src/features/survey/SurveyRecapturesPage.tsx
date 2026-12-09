@@ -1,5 +1,5 @@
-import { useState, useEffect, useCallback } from 'react'
-import { Link } from 'react-router-dom'
+import { useState, useEffect, useCallback, useMemo } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import {
   Camera,
@@ -7,39 +7,50 @@ import {
   UploadSimple,
   X,
   CircleNotch,
-  Plus,
   CheckCircle,
+  ArrowLeft,
 } from '@phosphor-icons/react'
 import { useTheme } from '@/context/ThemeContext'
 import { useToast } from '@/context/ToastContext'
 import { reviewsService, type SurveyorRecaptureItem } from '@/api/services/reviews.service'
+import { resolveImageUrl } from '@/features/product/utils/signUrlHelpers'
 import { PageHeader } from '@/components/common/PageHeader'
+import { DataFilterBar } from '@/components/common/DataFilterBar'
+import { CustomSelect } from '@/components/common/CustomSelect'
 import { Modal } from '@/components/common/Modal'
 import { Pagination } from '@/components/common/Pagination'
-import { usePersistedPageSize, STANDARD_PAGE_SIZE_OPTIONS } from '@shared/ui'
+import { usePersistedPageSize } from '@shared/ui'
 import { extractImageFileMetadata } from './utils/imageExif'
 
-const REASON_STYLE_MAP: Record<string, string> = {
-  MISSING_TYPE_RECAPTURE_REQUESTED: 'bg-[#007b8b]/15 text-[#007b8b] dark:bg-[#00c4de]/15 dark:text-[#00c4de]',
-  BLURRY: 'bg-red-500/15 text-red-600 dark:text-red-400',
-  POOR_LIGHTING: 'bg-amber-500/15 text-amber-600 dark:text-amber-400',
-  WRONG_ANGLE: 'bg-amber-500/15 text-amber-600 dark:text-amber-400',
-  OCCLUDED: 'bg-purple-500/15 text-purple-600 dark:text-purple-400',
-  MISSING_CONTEXT: 'bg-blue-500/15 text-blue-600 dark:text-blue-400',
-  OTHER: 'bg-gray-500/15 text-gray-600 dark:text-gray-400',
+const REASON_TEXT_MAP: Record<string, string> = {
+  MISSING_TYPE_RECAPTURE_REQUESTED: 'text-[#007b8b] dark:text-[#00c4de]',
+  BLURRY: 'text-red-700 dark:text-red-400',
+  POOR_LIGHTING: 'text-amber-700 dark:text-amber-400',
+  WRONG_ANGLE: 'text-amber-700 dark:text-amber-400',
+  OCCLUDED: 'text-purple-700 dark:text-purple-400',
+  MISSING_CONTEXT: 'text-blue-700 dark:text-blue-400',
+  OTHER: 'text-gray-600 dark:text-gray-400',
 }
+
+const RECAPTURE_PAGE_SIZE_OPTIONS = [9, 18, 45] as const
 
 export default function SurveyRecapturesPage() {
   const { t } = useTranslation('common')
   const { isDark } = useTheme()
   const toast = useToast()
+  const navigate = useNavigate()
 
   const [items, setItems] = useState<SurveyorRecaptureItem[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [page, setPage] = useState(1)
   const [rawPageSize, setPageSize] = usePersistedPageSize('web:survey-recaptures')
-  const pageSize = STANDARD_PAGE_SIZE_OPTIONS.includes(rawPageSize as any) ? rawPageSize : 10
+  const pageSize = (RECAPTURE_PAGE_SIZE_OPTIONS as readonly number[]).includes(rawPageSize)
+    ? rawPageSize
+    : 9
   const [total, setTotal] = useState(0)
+  const [searchQuery, setSearchQuery] = useState('')
+  const [statusFilter, setStatusFilter] = useState<'all' | 'pending' | 'completed'>('all')
+  const [sortBy, setSortBy] = useState<'date_desc' | 'date_asc' | 'sign_asc'>('date_desc')
 
   // Recapture upload modal
   const [selectedItem, setSelectedItem] = useState<SurveyorRecaptureItem | null>(null)
@@ -123,240 +134,337 @@ export default function SurveyRecapturesPage() {
     return translated === key ? t('survey.recaptures.reasons.OTHER') : translated
   }
 
+  const filteredItems = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase()
+    const list = items.filter((item) => {
+      if (q) {
+        const coord = `${item.latitude.toFixed(5)}, ${item.longitude.toFixed(5)}`
+        const match =
+          (item.sign_code || '').toLowerCase().includes(q) ||
+          (item.name_vi || '').toLowerCase().includes(q) ||
+          (item.name_en || '').toLowerCase().includes(q) ||
+          (item.note || '').toLowerCase().includes(q) ||
+          coord.includes(q)
+        if (!match) return false
+      }
+      const isCompleted = Boolean(item.completed_at)
+      if (statusFilter === 'pending') return !isCompleted
+      if (statusFilter === 'completed') return isCompleted
+      return true
+    })
+
+    return [...list].sort((a, b) => {
+      if (sortBy === 'date_asc') {
+        return new Date(a.requested_at).getTime() - new Date(b.requested_at).getTime()
+      }
+      if (sortBy === 'sign_asc') {
+        return (a.sign_code || '').localeCompare(b.sign_code || '')
+      }
+      return new Date(b.requested_at).getTime() - new Date(a.requested_at).getTime()
+    })
+  }, [items, searchQuery, statusFilter, sortBy])
+
   return (
     <div className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 flex flex-col gap-6 text-left transition-colors">
       <PageHeader
-        title={t('survey.recaptures.page_title')}
-        actions={
-          <div className="flex items-center gap-3 shrink-0">
-            <div
-              className={`px-3.5 py-2 rounded-2xl border text-center min-w-28 ${
-                isDark ? 'bg-[#071317] border-white/10' : 'bg-white border-[#E8E4E3] shadow-xs'
+        bordered
+        title={
+          <span className="inline-flex items-center gap-3 flex-wrap">
+            <button
+              type="button"
+              onClick={() => navigate('/workspace')}
+              className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold border tracking-normal transition-colors cursor-pointer ${
+                isDark
+                  ? 'bg-white/5 border-white/10 text-gray-200 hover:bg-white/10'
+                  : 'bg-white border-gray-200 text-gray-700 hover:bg-gray-50 shadow-xs'
               }`}
             >
-              <span className="text-[10px] font-bold uppercase text-gray-500 dark:text-gray-400 tracking-wider block">
-                {t('survey.recaptures.total_label')}
-              </span>
-              <span className="text-base font-extrabold font-mono text-[#007b8b] dark:text-[#00c4de]">
-                {total}
-              </span>
-            </div>
-
-            <Link
-              to="/survey?mode=photo_gps"
-              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-bold bg-[#007b8b] hover:bg-[#00606d] dark:bg-[#00c4de] dark:hover:bg-[#38dbf1] text-white dark:text-black shadow-sm transition-colors"
-            >
-              <Plus size={15} weight="bold" />
-              <span>{t('survey.btn_add_photo')}</span>
-            </Link>
-          </div>
+              <ArrowLeft size={15} weight="bold" />
+              <span>{t('reviewer.bounty.btn_back')}</span>
+            </button>
+            <span>{t('survey.recaptures.page_title')}</span>
+          </span>
         }
       />
 
-      {isLoading ? (
-        <div
-          className={`p-12 rounded-2xl border flex flex-col items-center justify-center gap-3 ${
-            isDark ? 'bg-[#071317] border-white/10 text-gray-300' : 'bg-white border-[#E8E4E3] text-gray-600'
-          }`}
-        >
-          <CircleNotch size={28} className="animate-spin text-[#007b8b] dark:text-[#00c4de]" />
-          <span className="text-sm font-semibold">{t('survey.recaptures.loading')}</span>
-        </div>
-      ) : items.length === 0 ? (
-        <div
-          className={`p-12 rounded-2xl border text-center ${
-            isDark ? 'bg-[#071317] border-white/10 text-gray-400' : 'bg-white border-[#E8E4E3] text-gray-600'
-          }`}
-        >
-          <CheckCircle size={32} className="mx-auto mb-3 text-emerald-500" weight="bold" />
-          <p className="text-base font-bold text-gray-900 dark:text-white">
-            {t('survey.recaptures.empty_title')}
-          </p>
-        </div>
-      ) : (
-        <>
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {items.map((item) => {
-              const imageUrl = item.sign_crop_url || item.best_frame_url
-              const reasonStyle = REASON_STYLE_MAP[item.reason] || REASON_STYLE_MAP.OTHER
-              const isCompleted = Boolean(item.completed_at)
-              return (
-                <div
-                  key={item.request_id}
-                  className={`p-5 rounded-2xl border flex flex-col justify-between transition-all ${
-                    isDark
-                      ? 'bg-[#071317] border-white/10 hover:border-white/20'
-                      : 'bg-white border-[#E8E4E3] hover:shadow-md'
-                  }`}
-                >
-                  <div>
-                    <div className="flex items-start justify-between gap-2 mb-3">
-                      <span className="font-mono font-extrabold text-xs px-2.5 py-1 rounded-md bg-[#007b8b]/15 dark:bg-[#00c4de]/15 text-[#007b8b] dark:text-[#00c4de]">
-                        {item.sign_code || t('survey.recaptures.unknown_sign')}
-                      </span>
-                      <span className={`text-xs font-bold px-2.5 py-0.5 rounded-full ${reasonStyle}`}>
-                        {getReasonLabel(item.reason)}
-                      </span>
+      <DataFilterBar
+        searchQuery={searchQuery}
+        onSearchChange={(q) => setSearchQuery(q)}
+        searchPlaceholder={t('survey.recaptures.search_placeholder')}
+        sortOptions={[
+          { id: 'date_desc', label: t('survey.sort_date_desc') },
+          { id: 'date_asc', label: t('survey.sort_date_asc') },
+          { id: 'sign_asc', label: t('survey.recaptures.sort_sign_asc') },
+        ]}
+        selectedSort={sortBy}
+        onSelectSort={(val) => setSortBy(val as 'date_desc' | 'date_asc' | 'sign_asc')}
+      >
+        <CustomSelect
+          value={statusFilter}
+          onChange={(val) => setStatusFilter(val as 'all' | 'pending' | 'completed')}
+          size="sm"
+          options={[
+            { value: 'all', label: t('survey.filter_all_statuses') },
+            { value: 'pending', label: t('survey.recaptures.status_pending') },
+            { value: 'completed', label: t('survey.recaptures.status_completed') },
+          ]}
+          className="w-full sm:w-48"
+        />
+      </DataFilterBar>
+
+      <div className="bg-white dark:bg-[#0A171C] border border-[#E8E4E3] dark:border-white/10 rounded-2xl shadow-xs overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-xs">
+            <thead className="bg-gray-50/80 dark:bg-white/5 text-gray-500 dark:text-gray-400 font-mono border-b border-gray-200 dark:border-white/10">
+              <tr>
+                <th className="py-3 px-4 font-semibold">{t('survey.recaptures.col_sign')}</th>
+                <th className="py-3 px-4 font-semibold">{t('survey.recaptures.col_location')}</th>
+                <th className="py-3 px-4 font-semibold">{t('survey.recaptures.col_reason')}</th>
+                <th className="py-3 px-4 font-semibold">{t('survey.recaptures.col_status')}</th>
+                <th className="py-3 px-4 font-semibold">{t('survey.recaptures.col_requested_at')}</th>
+                <th className="py-3 px-4 font-semibold text-center">{t('survey.recaptures.col_actions')}</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-gray-100 dark:divide-white/5">
+              {isLoading ? (
+                <tr>
+                  <td colSpan={6} className="py-12 text-center text-gray-400 font-medium">
+                    <div className="inline-flex items-center gap-2 text-neutral-500">
+                      <CircleNotch size={18} className="animate-spin text-[#007b8b] dark:text-[#00c4de]" />
+                      <span>{t('survey.recaptures.loading')}</span>
                     </div>
-
-                    <h3 className="text-base font-bold text-gray-900 dark:text-white mb-1.5">
-                      {item.name_vi || item.name_en || t('survey.recaptures.sign_fallback')}
-                    </h3>
-
-                    <p className="text-xs text-gray-500 dark:text-gray-400 flex items-center gap-1.5 mb-3 font-mono">
-                      <MapPin size={14} className="shrink-0 text-[#007b8b] dark:text-[#00c4de]" />
-                      <span>
-                        {item.latitude.toFixed(5)}, {item.longitude.toFixed(5)}
-                      </span>
+                  </td>
+                </tr>
+              ) : filteredItems.length === 0 ? (
+                <tr>
+                  <td colSpan={6} className="py-14 px-6 text-center">
+                    <CheckCircle size={28} className="mx-auto mb-2 text-emerald-500" weight="bold" />
+                    <p className="text-sm font-bold text-gray-900 dark:text-white">
+                      {t('survey.recaptures.empty_title')}
                     </p>
+                  </td>
+                </tr>
+              ) : (
+                filteredItems.map((item) => {
+                  const rawImg = item.sign_crop_url || item.best_frame_url
+                  const imageUrl = rawImg ? resolveImageUrl(rawImg, item.sign_code || undefined) : ''
+                  const reasonTextClass = REASON_TEXT_MAP[item.reason] || REASON_TEXT_MAP.OTHER
+                  const isCompleted = Boolean(item.completed_at)
+                  const signName = item.name_vi || item.name_en || t('survey.recaptures.sign_fallback')
 
-                    {imageUrl && (
-                      <div className="rounded-xl overflow-hidden aspect-video mb-3 bg-black/20 border border-white/10">
-                        <img
-                          src={imageUrl}
-                          alt={item.sign_code || 'Recapture'}
-                          className="w-full h-full object-cover"
-                        />
-                      </div>
-                    )}
-
-                    {item.note && (
-                      <p className="text-xs text-gray-600 dark:text-gray-400 mb-3 line-clamp-2">
-                        {item.note}
-                      </p>
-                    )}
-                  </div>
-
-                  <div className="flex items-center justify-between pt-3 border-t border-gray-200 dark:border-white/10">
-                    <span className="text-xs text-gray-500 dark:text-gray-400">
-                      {new Date(item.requested_at).toLocaleDateString('vi-VN')}
-                    </span>
-
-                    <button
-                      type="button"
-                      disabled={isCompleted}
+                  return (
+                    <tr
+                      key={item.request_id}
                       onClick={() => handleOpenUpload(item)}
-                      className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-colors cursor-pointer flex items-center gap-1.5 ${
-                        isCompleted
-                          ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
-                          : isDark
-                            ? 'bg-[#00c4de] hover:bg-[#38dbf1] text-black'
-                            : 'bg-[#007b8b] hover:bg-[#00606d] text-white'
-                      }`}
+                      className="hover:bg-neutral-50/80 dark:hover:bg-white/[0.03] transition-colors cursor-pointer group"
                     >
-                      <Camera size={14} weight="bold" />
-                      <span>
-                        {isCompleted
-                          ? t('survey.recaptures.btn_submitted')
-                          : t('survey.recaptures.btn_upload_new')}
-                      </span>
-                    </button>
-                  </div>
-                </div>
-              )
-            })}
-          </div>
+                      <td className="py-3.5 px-4">
+                        <div className="flex items-center gap-2.5">
+                          <div className="w-9 h-9 rounded-lg bg-gray-50 dark:bg-white/5 border border-gray-100 dark:border-white/10 overflow-hidden shrink-0 flex items-center justify-center">
+                            {imageUrl ? (
+                              <img src={imageUrl} alt={signName} className="w-full h-full object-cover" />
+                            ) : (
+                              <Camera size={16} className="text-gray-400" />
+                            )}
+                          </div>
+                          <div className="min-w-0 max-w-[240px]">
+                            <span className="font-mono font-bold text-[#007b8b] dark:text-[#00c4de] text-[11px] block">
+                              {item.sign_code || t('survey.recaptures.unknown_sign')}
+                            </span>
+                            <span className="font-semibold text-gray-900 dark:text-white truncate block" title={signName}>
+                              {signName}
+                            </span>
+                          </div>
+                        </div>
+                      </td>
 
-          {total > 0 && (
+                      <td className="py-3.5 px-4 font-mono text-gray-600 dark:text-gray-300 whitespace-nowrap">
+                        {item.latitude.toFixed(5)}, {item.longitude.toFixed(5)}
+                      </td>
+
+                      <td className="py-3.5 px-4 whitespace-nowrap">
+                        <span className={`font-medium ${reasonTextClass}`}>
+                          {getReasonLabel(item.reason)}
+                        </span>
+                      </td>
+
+                      <td className="py-3.5 px-4 whitespace-nowrap">
+                        <span
+                          className={`font-medium ${
+                            isCompleted
+                              ? 'text-emerald-700 dark:text-emerald-400'
+                              : 'text-amber-700 dark:text-amber-400'
+                          }`}
+                        >
+                          {isCompleted
+                            ? t('survey.recaptures.status_completed')
+                            : t('survey.recaptures.status_pending')}
+                        </span>
+                      </td>
+
+                      <td className="py-3.5 px-4 whitespace-nowrap text-gray-500 dark:text-gray-400 font-mono">
+                        {new Date(item.requested_at).toLocaleDateString('vi-VN')}
+                      </td>
+
+                      <td
+                        className="py-3.5 px-4 text-center whitespace-nowrap"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        <button
+                          type="button"
+                          disabled={isCompleted}
+                          onClick={() => handleOpenUpload(item)}
+                          className="px-3 py-1 rounded-lg text-xs font-semibold bg-gray-100 hover:bg-[#007b8b] hover:text-white dark:bg-white/10 dark:hover:bg-[#00c4de] dark:hover:text-black transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                        >
+                          {isCompleted
+                            ? t('survey.recaptures.btn_submitted')
+                            : t('survey.recaptures.btn_upload_new')}
+                        </button>
+                      </td>
+                    </tr>
+                  )
+                })
+              )}
+            </tbody>
+          </table>
+        </div>
+
+        {!isLoading && total > 0 && (
+          <div className="px-6 py-4 border-t border-gray-100 dark:border-white/5">
             <Pagination
               currentPage={page}
               totalItems={total}
               pageSize={pageSize}
-              pageSizeOptions={STANDARD_PAGE_SIZE_OPTIONS}
+              pageSizeOptions={[...RECAPTURE_PAGE_SIZE_OPTIONS]}
               onPageChange={setPage}
               onPageSizeChange={(size) => {
                 setPageSize(size)
                 setPage(1)
               }}
             />
-          )}
-        </>
-      )}
+          </div>
+        )}
+      </div>
 
+      {/* Recapture Detail & Upload Modal */}
       <Modal
         isOpen={Boolean(selectedItem)}
         onClose={() => setSelectedItem(null)}
         maxWidth="max-w-lg"
       >
-        {selectedItem && (
-          <div
-            className={`w-full rounded-2xl border p-6 shadow-2xl text-left ${
-              isDark ? 'bg-[#071317] border-white/15 text-white' : 'bg-white border-[#E8E4E3] text-gray-900'
-            }`}
-          >
-            <div className="flex items-start justify-between gap-3 pb-4 border-b border-gray-200 dark:border-white/10">
-              <div>
-                <h2 className="text-lg font-bold">{t('survey.recaptures.modal_title')}</h2>
-                <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
-                  {selectedItem.name_vi || selectedItem.sign_code || t('survey.recaptures.sign_fallback')}
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setSelectedItem(null)}
-                className="p-1.5 rounded-lg text-gray-400 hover:text-white hover:bg-white/10 cursor-pointer"
-              >
-                <X size={18} weight="bold" />
-              </button>
-            </div>
+        {selectedItem && (() => {
+          const rawImg = selectedItem.sign_crop_url || selectedItem.best_frame_url
+          const currentImgUrl = rawImg ? resolveImageUrl(rawImg, selectedItem.sign_code || undefined) : ''
+          const isCompleted = Boolean(selectedItem.completed_at)
+          const reasonTextClass = REASON_TEXT_MAP[selectedItem.reason] || REASON_TEXT_MAP.OTHER
 
-            <form onSubmit={handleSubmit} className="mt-4 space-y-4">
-              <div
-                className={`border-2 border-dashed rounded-xl p-5 text-center cursor-pointer transition-colors relative ${
-                  isDark
-                    ? 'border-white/20 hover:border-[#00c4de]/60 bg-white/5'
-                    : 'border-gray-300 hover:border-[#007b8b]/60 bg-gray-50'
-                }`}
-              >
-                <input
-                  type="file"
-                  accept="image/*"
-                  required
-                  onChange={handleFileChange}
-                  className="absolute inset-0 opacity-0 cursor-pointer"
-                />
-                {preview ? (
-                  <div className="flex flex-col items-center gap-2">
-                    <img
-                      src={preview}
-                      alt="Recapture preview"
-                      className="max-h-52 rounded-lg object-contain border border-white/15"
-                    />
-                    <span className="text-xs text-emerald-500 font-bold">{file?.name}</span>
-                  </div>
-                ) : (
-                  <div className="flex flex-col items-center justify-center py-4 text-gray-400">
-                    <UploadSimple size={28} className="mb-2 text-[#007b8b] dark:text-[#00c4de]" />
-                    <span className="text-xs font-bold text-gray-700 dark:text-gray-300">
-                      {t('survey.recaptures.upload_cta')}
-                    </span>
-                  </div>
-                )}
-              </div>
-
-              <div className="flex items-center justify-between gap-3 pt-3 border-t border-gray-200 dark:border-white/10">
+          return (
+            <div
+              className={`w-full rounded-2xl border shadow-2xl text-left max-h-[88vh] overflow-hidden flex flex-col ${
+                isDark ? 'bg-[#071317] border-white/15 text-white' : 'bg-white border-[#E8E4E3] text-gray-900'
+              }`}
+            >
+              <div className="px-6 py-4 border-b border-gray-200 dark:border-white/10 flex items-start justify-between gap-3 shrink-0">
+                <div>
+                  <h2 className="text-base font-extrabold">{t('survey.recaptures.modal_title')}</h2>
+                  <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
+                    {selectedItem.sign_code ? `${selectedItem.sign_code} • ` : ''}
+                    {selectedItem.name_vi || selectedItem.name_en || t('survey.recaptures.sign_fallback')}
+                  </p>
+                </div>
                 <button
                   type="button"
                   onClick={() => setSelectedItem(null)}
-                  className="px-4 py-2 text-xs font-semibold text-gray-500 hover:text-gray-800 dark:hover:text-gray-200 cursor-pointer"
+                  className="p-1.5 rounded-lg text-gray-400 hover:text-gray-700 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-white/10 cursor-pointer"
                 >
-                  {t('survey.recaptures.btn_cancel')}
-                </button>
-                <button
-                  type="submit"
-                  disabled={isSubmitting || !file}
-                  className={`px-5 py-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-                    isDark
-                      ? 'bg-[#00c4de] hover:bg-[#38dbf1] text-black disabled:opacity-40'
-                      : 'bg-[#007b8b] hover:bg-[#00606d] text-white disabled:opacity-40'
-                  }`}
-                >
-                  {isSubmitting ? t('survey.recaptures.btn_submitting') : t('survey.recaptures.btn_submit')}
+                  <X size={18} weight="bold" />
                 </button>
               </div>
-            </form>
-          </div>
-        )}
+
+              <form onSubmit={handleSubmit} className="px-6 py-5 space-y-4 overflow-y-auto flex-1">
+                {currentImgUrl && (
+                  <div className="rounded-xl overflow-hidden border border-gray-200 dark:border-white/10 bg-black/10 max-h-48">
+                    <img
+                      src={currentImgUrl}
+                      alt={selectedItem.sign_code || 'Recapture'}
+                      className="w-full h-44 object-contain mx-auto"
+                    />
+                  </div>
+                )}
+
+                <div
+                  className={`rounded-xl p-3.5 border text-xs space-y-1.5 ${
+                    isDark ? 'bg-white/[0.03] border-white/10' : 'bg-gray-50 border-gray-200'
+                  }`}
+                >
+                  <div className={`font-bold ${reasonTextClass}`}>
+                    {getReasonLabel(selectedItem.reason)}
+                  </div>
+                  <div className="flex items-center gap-1.5 font-mono text-gray-600 dark:text-gray-300">
+                    <MapPin size={13} className="text-[#007b8b] dark:text-[#00c4de] shrink-0" />
+                    <span>
+                      {selectedItem.latitude.toFixed(5)}, {selectedItem.longitude.toFixed(5)}
+                    </span>
+                  </div>
+                  {selectedItem.note && (
+                    <p className="text-gray-600 dark:text-gray-400 pt-1">{selectedItem.note}</p>
+                  )}
+                </div>
+
+                {!isCompleted && (
+                  <>
+                    <div
+                      className={`border-2 border-dashed rounded-xl p-5 text-center cursor-pointer transition-colors relative ${
+                        isDark
+                          ? 'border-white/20 hover:border-[#00c4de]/60 bg-white/5'
+                          : 'border-gray-300 hover:border-[#007b8b]/60 bg-gray-50'
+                      }`}
+                    >
+                      <input
+                        type="file"
+                        accept="image/*"
+                        required
+                        onChange={handleFileChange}
+                        className="absolute inset-0 opacity-0 cursor-pointer"
+                      />
+                      {preview ? (
+                        <div className="flex flex-col items-center gap-2">
+                          <img
+                            src={preview}
+                            alt="Recapture preview"
+                            className="max-h-48 rounded-lg object-contain border border-white/15"
+                          />
+                          <span className="text-xs text-emerald-500 font-bold">{file?.name}</span>
+                        </div>
+                      ) : (
+                        <div className="flex flex-col items-center justify-center py-4 text-gray-400">
+                          <UploadSimple size={28} className="mb-2 text-[#007b8b] dark:text-[#00c4de]" />
+                          <span className="text-xs font-bold text-gray-700 dark:text-gray-300">
+                            {t('survey.recaptures.upload_cta')}
+                          </span>
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="flex items-center justify-end gap-3 pt-2 border-t border-gray-200 dark:border-white/10">
+                      <button
+                        type="submit"
+                        disabled={isSubmitting || !file}
+                        className={`px-5 py-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                          isDark
+                            ? 'bg-[#00c4de] hover:bg-[#38dbf1] text-black disabled:opacity-40'
+                            : 'bg-[#007b8b] hover:bg-[#00606d] text-white disabled:opacity-40'
+                        }`}
+                      >
+                        {isSubmitting ? t('survey.recaptures.btn_submitting') : t('survey.recaptures.btn_submit')}
+                      </button>
+                    </div>
+                  </>
+                )}
+              </form>
+            </div>
+          )
+        })()}
       </Modal>
     </div>
   )

@@ -176,7 +176,7 @@ export const walletService = {
       // use default fallback
     }
 
-    return sortPackagesByPrice(DEFAULT_TOP_UP_PACKAGES)
+    return []
   },
 
   /**

@@ -56,6 +56,7 @@ export interface SubmitRevalidationEvidenceDto {
   accuracyMeters?: number
   capturedAt?: string
   suggestedSignTypeId?: number
+  note?: string
   file?: File
 }
 
@@ -214,6 +215,9 @@ export const revalidationService = {
     if (dto.capturedAt) formData.append('capturedAt', dto.capturedAt)
     if (dto.suggestedSignTypeId != null) {
       formData.append('suggestedSignTypeId', String(dto.suggestedSignTypeId))
+    }
+    if (dto.note) {
+      formData.append('note', dto.note)
     }
     if (dto.file) {
       formData.append('file', dto.file)

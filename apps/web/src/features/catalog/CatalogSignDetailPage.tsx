@@ -48,7 +48,7 @@ export default function CatalogSignDetailPage() {
 
   const fetchDetail = useCallback(async () => {
     if (!id) {
-      setLoadError(isEnglish ? 'Sign ID not found' : 'Không tìm thấy mã biển báo')
+      setLoadError(t('catalog.not_found'))
       setIsLoading(false)
       return
     }

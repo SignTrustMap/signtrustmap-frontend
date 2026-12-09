@@ -69,6 +69,26 @@ export const authService = {
   },
 
   /**
+   * Toggle an optional community role (SURVEYOR / REVIEWER) on the current account
+   * Corresponds to POST /api/v1/auth/me/roles
+   */
+  toggleRole: (
+    role: 'SURVEYOR' | 'REVIEWER',
+    enabled: boolean,
+  ): Promise<{
+    accessToken: string
+    user: {
+      id: string
+      email: string
+      fullName: string
+      roles: string[]
+      registeredRoles?: string[]
+    }
+  }> => {
+    return http.post(`${API_ENDPOINTS.AUTH.ME}/roles`, { role, enabled })
+  },
+
+  /**
    * Authenticate or auto-register using Google ID Token
    * @param token Google ID Token (JWT)
    */

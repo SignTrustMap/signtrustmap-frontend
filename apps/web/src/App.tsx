@@ -20,14 +20,13 @@ const ProductApp = lazy(() => import('@/features/product/ProductAppPage'))
 const Login = lazy(() => import('@/features/auth/LoginPage'))
 const Signup = lazy(() => import('@/features/auth/SignupPage'))
 const AboutPage = lazy(() => import('@/features/about/AboutPage'))
-const SurveyWorkspacePage = lazy(() => import('@/features/survey/SurveyWorkspacePage'))
 const SurveyStudioPage = lazy(() => import('@/features/survey/SurveyStudioPage'))
+const WorkspacePage = lazy(() => import('@/features/workspace/WorkspacePage'))
 const SurveyHistoryPage = lazy(() => import('@/features/survey/SurveyHistoryPage'))
 const SurveyRevalidationPage = lazy(() => import('@/features/survey/SurveyRevalidationPage'))
 const SurveyRecapturesPage = lazy(() => import('@/features/survey/SurveyRecapturesPage'))
 const SurveyReturnedListPage = lazy(() => import('@/features/survey/SurveyReturnedListPage'))
 const SurveyReturnedDetailPage = lazy(() => import('@/features/survey/SurveyReturnedDetailPage'))
-const ReviewWorkspacePage = lazy(() => import('@/features/review/ReviewWorkspacePage'))
 const ReviewBountyPage = lazy(() => import('@/features/review/ReviewBountyPage'))
 const ReviewHistoryPage = lazy(() => import('@/features/review/ReviewHistoryPage'))
 const ReviewStatsPage = lazy(() => import('@/features/review/ReviewStatsPage'))
@@ -87,9 +86,13 @@ function RoleRoute({
     return <Navigate to="/login" state={{ from: location.pathname }} replace />
   }
 
-  const role = user?.role?.trim().toLowerCase() as AppRole | undefined
+  const userRoles = (
+    Array.isArray(user?.roles) && user.roles.length > 0 ? user.roles : [user?.role]
+  )
+    .map((r) => String(r || '').trim().toLowerCase() as AppRole)
+    .filter(Boolean)
 
-  if (!role || !allow.includes(role)) {
+  if (userRoles.length === 0 || !userRoles.some((r) => allow.includes(r))) {
     // In-place render: Keep original URL in address bar (standard practice for easy access sharing & refresh)
     return <Forbidden403Page />
   }
@@ -165,7 +168,7 @@ function OpsRouteRedirectHandler() {
 function AppLayout() {
   const { pathname } = useLocation()
   const { isDark } = useTheme()
-  const isFullscreenMap = pathname === '/product/map'
+  const isFullscreenMap = pathname === '/product/map' || pathname === '/survey/revalidation'
   const showGlobalWireframe =
     !isFullscreenMap && pathname !== '/' && pathname !== '/login' && pathname !== '/signup'
 
@@ -263,12 +266,30 @@ function AppLayout() {
               element={<ResetPasswordPage />}
             />
 
+            {/* Unified Workspace Route */}
+            <Route
+              path="/workspace"
+              element={
+                <RoleRoute allow={['surveyor', 'reviewer']}>
+                  <WorkspacePage />
+                </RoleRoute>
+              }
+            />
+
             {/* Surveyor Workspace Routes */}
             <Route
               path="/survey/workspace"
               element={
+                <RoleRoute allow={['surveyor', 'reviewer']}>
+                  <Navigate to="/workspace?tab=survey" replace />
+                </RoleRoute>
+              }
+            />
+            <Route
+              path="/survey/upload"
+              element={
                 <RoleRoute allow={['surveyor']}>
-                  <SurveyWorkspacePage />
+                  <SurveyStudioPage />
                 </RoleRoute>
               }
             />
@@ -276,7 +297,7 @@ function AppLayout() {
               path="/survey"
               element={
                 <RoleRoute allow={['surveyor']}>
-                  <SurveyStudioPage />
+                  <Navigate to="/survey/upload" replace />
                 </RoleRoute>
               }
             />
@@ -325,8 +346,8 @@ function AppLayout() {
             <Route
               path="/review/workspace"
               element={
-                <RoleRoute allow={['reviewer']}>
-                  <ReviewWorkspacePage />
+                <RoleRoute allow={['surveyor', 'reviewer']}>
+                  <Navigate to="/workspace?tab=review" replace />
                 </RoleRoute>
               }
             />

@@ -1,45 +1,46 @@
 import { useEffect } from 'react'
+import { useTranslation } from 'react-i18next'
 import { useTheme } from '@/context/ThemeContext'
 import { CheckCircle, Sparkle } from '@phosphor-icons/react'
 
 interface Person {
   name: string
-  role: string
+  roleKey: string
   isLead?: boolean
 }
 
 const SUPERVISORS: Person[] = [
   {
     name: 'ThS. Đặng Ngọc Minh Đức',
-    role: 'Giảng viên hướng dẫn',
+    roleKey: 'about_page.role_supervisor',
   },
   {
     name: 'ThS. Thân Thị Ngọc Vân',
-    role: 'Giảng viên đồng hướng dẫn',
+    roleKey: 'about_page.role_co_supervisor',
   },
 ]
 
 const TEAM_MEMBERS: Person[] = [
   {
     name: 'Phan Tài Đức',
-    role: 'Trưởng nhóm',
+    roleKey: 'about_page.role_lead',
     isLead: true,
   },
   {
     name: 'Nguyễn Phúc Khang',
-    role: 'Thành viên',
+    roleKey: 'about_page.role_member',
   },
   {
     name: 'Lương Minh Nhật',
-    role: 'Thành viên',
+    roleKey: 'about_page.role_member',
   },
   {
     name: 'Nguyễn Lê Quang Hưng',
-    role: 'Thành viên',
+    roleKey: 'about_page.role_member',
   },
   {
     name: 'Nguyễn Long Vũ',
-    role: 'Thành viên',
+    roleKey: 'about_page.role_member',
   },
 ]
 
@@ -52,14 +53,15 @@ function getShortInitials(fullName: string): string {
 
 export default function AboutPage() {
   const { isDark } = useTheme()
+  const { t } = useTranslation('common')
 
   useEffect(() => {
     const prevTitle = document.title
-    document.title = 'Giới thiệu - SignTrustMap'
+    document.title = t('about_page.page_title')
     return () => {
       document.title = prevTitle
     }
-  }, [])
+  }, [t])
 
   const cardSurface = isDark
     ? 'bg-[#071317]/95 backdrop-blur-md border-white/15 hover:border-[#00c4de]/45 shadow-xl shadow-black/40'
@@ -105,9 +107,9 @@ export default function AboutPage() {
 
         <div className="flex flex-wrap items-center justify-center gap-2.5 sm:gap-3 text-xs sm:text-sm">
           {[
-            { label: 'Mã đồ án', value: 'FA26SE003' },
-            { label: 'Mã nhóm', value: 'GFA26SE83' },
-            { label: 'Học kỳ', value: 'Fall 2026' },
+            { label: t('about_page.meta_project_code'), value: 'FA26SE003' },
+            { label: t('about_page.meta_group_code'), value: 'GFA26SE83' },
+            { label: t('about_page.meta_semester'), value: 'Fall 2026' },
           ].map((meta) => (
             <span
               key={meta.label}
@@ -137,15 +139,11 @@ export default function AboutPage() {
                 <Sparkle size={22} weight="duotone" />
               </div>
               <h2 className="text-lg sm:text-xl font-bold text-gray-900 dark:text-white">
-                Bối cảnh và Động lực
+                {t('about_page.context_title')}
               </h2>
             </div>
             <p className="text-sm sm:text-base leading-relaxed text-justify text-gray-600 dark:text-gray-300">
-              Biển báo giao thông tại Việt Nam thường xuyên được bổ sung, điều chỉnh hoặc hư hại theo thời gian.
-              Phương pháp khảo sát định kỳ bằng xe chuyên dụng hoặc thiết bị quét đắt đỏ rất khó đáp ứng trên quy mô
-              mạng lưới đường bộ rộng lớn. Việc ứng dụng dữ liệu đóng góp từ camera hành trình của người lái xe mang
-              lại tiềm năng thu thập quy mô lớn nhưng đối mặt với thách thức về nhiễu GPS, ảnh trùng lặp và tính
-              chính xác của vị trí.
+              {t('about_page.context_desc')}
             </p>
           </div>
 
@@ -159,15 +157,11 @@ export default function AboutPage() {
                 <CheckCircle size={22} weight="duotone" />
               </div>
               <h2 className="text-lg sm:text-xl font-bold text-gray-900 dark:text-white">
-                Mục tiêu Giải pháp
+                {t('about_page.goal_title')}
               </h2>
             </div>
             <p className="text-sm sm:text-base leading-relaxed text-justify text-gray-600 dark:text-gray-300">
-              SignTrustMap giải quyết bài toán này bằng mô hình cộng tác giữa cộng đồng và trí tuệ nhân tạo.
-              Hệ thống tự động phát hiện, định vị không gian và trích xuất biển báo từ hình ảnh hành trình,
-              sau đó chuyển giao đến cơ chế thẩm định đồng thuận của các kiểm duyệt viên độc lập.
-              Kho dữ liệu biển báo chuẩn hóa được duy trì liên tục và phục vụ trực tiếp cho dịch vụ bản đồ số,
-              dẫn đường thông minh và nghiên cứu giao thông vận tải.
+              {t('about_page.goal_desc')}
             </p>
           </div>
         </div>
@@ -182,10 +176,10 @@ export default function AboutPage() {
                 isDark ? 'text-[#00c4de]' : 'text-[#007b8b] font-bold'
               }`}
             >
-              // ĐỘI NGŨ THỰC HIỆN
+              {t('about_page.team_eyebrow')}
             </p>
             <h2 className="text-2xl sm:text-3xl font-bold text-gray-900 dark:text-white">
-              Đội ngũ Phát triển
+              {t('about_page.team_title')}
             </h2>
           </div>
 
@@ -196,7 +190,7 @@ export default function AboutPage() {
                 isDark ? 'text-[#00c4de]' : 'text-[#007b8b]'
               }`}
             >
-              Giảng viên hướng dẫn
+              {t('about_page.supervisors_title')}
             </h3>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-5">
               {SUPERVISORS.map((sup) => (
@@ -222,7 +216,7 @@ export default function AboutPage() {
                       {sup.name}
                     </h4>
                     <p className={`text-xs sm:text-sm font-medium mt-0.5 ${isDark ? 'text-[#00c4de]' : 'text-[#007b8b]'}`}>
-                      {sup.role}
+                      {t(sup.roleKey)}
                     </p>
                   </div>
                 </div>
@@ -237,7 +231,7 @@ export default function AboutPage() {
                 isDark ? 'text-[#00c4de]' : 'text-[#007b8b]'
               }`}
             >
-              Thành viên nhóm
+              {t('about_page.members_title')}
             </h3>
             <div className="flex flex-wrap justify-center gap-4">
               {TEAM_MEMBERS.map((member) => (
@@ -275,7 +269,7 @@ export default function AboutPage() {
                           : 'text-gray-500 dark:text-gray-400'
                       }`}
                     >
-                      {member.role}
+                      {t(member.roleKey)}
                     </p>
                   </div>
                 </div>

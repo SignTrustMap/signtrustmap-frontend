@@ -58,82 +58,54 @@ export function UserDropdownMenu({ isOpen, onClose }: UserDropdownMenuProps) {
   const roleBadges = roleList.map((r) => ({ key: r, ...getRoleBadgeStyle(r) }))
 
   const getRoleNavLinks = () => {
-    const r = (user.role || '').trim().toLowerCase()
-    switch (r) {
-      case 'surveyor':
-        return [
-          {
-            label: t('nav.survey_workspace'),
-            href: '/survey/workspace',
-            icon: <SquaresFour size={18} weight="duotone" className="text-[#007b8b] dark:text-[#00c4de]" />,
-          },
-          {
-            label: t('nav.catalog'),
-            href: '/catalog',
-            icon: <BookOpen size={18} weight="duotone" className="text-purple-600 dark:text-purple-400" />,
-          },
-          {
-            label: t('nav.wallet'),
-            href: '/wallet',
-            icon: <Coins size={18} weight="duotone" className="text-amber-500 dark:text-amber-400" />,
-          },
-        ]
+    const links: Array<{
+      label: string
+      href: string
+      icon: React.ReactNode
+      isExternal?: boolean
+    }> = []
 
-      case 'reviewer':
-        return [
-          {
-            label: t('nav.review_workspace'),
-            href: '/review/workspace',
-            icon: <SquaresFour size={18} weight="duotone" className="text-[#007b8b] dark:text-[#00c4de]" />,
-          },
-          {
-            label: t('nav.catalog'),
-            href: '/catalog',
-            icon: <BookOpen size={18} weight="duotone" className="text-purple-600 dark:text-purple-400" />,
-          },
-          {
-            label: t('nav.wallet'),
-            href: '/wallet',
-            icon: <Coins size={18} weight="duotone" className="text-amber-500 dark:text-amber-400" />,
-          },
-        ]
-
-      case 'staff':
-      case 'admin':
-        return [
-          {
-            label: t('profile.workspace_ops_title'),
-            href: `${opsPortalUrl}/overview`,
-            isExternal: true,
-            icon: <ShieldCheck size={18} weight="duotone" className="text-blue-500 dark:text-blue-400" />,
-          },
-          {
-            label: t('nav.catalog'),
-            href: '/catalog',
-            icon: <BookOpen size={18} weight="duotone" className="text-purple-600 dark:text-purple-400" />,
-          },
-          {
-            label: t('nav.docs'),
-            href: docsExternalUrl,
-            isExternal: true,
-            icon: <FileText size={18} weight="duotone" className="text-blue-600 dark:text-blue-400" />,
-          },
-        ]
-
-      default: // Driver
-        return [
-          {
-            label: t('nav.catalog'),
-            href: '/catalog',
-            icon: <BookOpen size={18} weight="duotone" className="text-purple-600 dark:text-purple-400" />,
-          },
-          {
-            label: t('nav.wallet'),
-            href: '/wallet',
-            icon: <Coins size={18} weight="duotone" className="text-amber-500 dark:text-amber-400" />,
-          },
-        ]
+    if (roleList.includes('surveyor') || roleList.includes('reviewer')) {
+      links.push({
+        label: t('nav.workspace'),
+        href: '/workspace',
+        icon: <SquaresFour size={18} weight="duotone" className="text-[#007b8b] dark:text-[#00c4de]" />,
+      })
     }
+
+    if (roleList.includes('staff') || roleList.includes('admin')) {
+      links.push({
+        label: t('profile.workspace_ops_title'),
+        href: `${opsPortalUrl}/overview`,
+        isExternal: true,
+        icon: <ShieldCheck size={18} weight="duotone" className="text-blue-500 dark:text-blue-400" />,
+      })
+    }
+
+    links.push({
+      label: t('nav.catalog'),
+      href: '/catalog',
+      icon: <BookOpen size={18} weight="duotone" className="text-purple-600 dark:text-purple-400" />,
+    })
+
+    if (roleList.some((r) => ['driver', 'surveyor', 'reviewer'].includes(r))) {
+      links.push({
+        label: t('nav.wallet'),
+        href: '/wallet',
+        icon: <Coins size={18} weight="duotone" className="text-amber-500 dark:text-amber-400" />,
+      })
+    }
+
+    if (roleList.includes('staff') || roleList.includes('admin')) {
+      links.push({
+        label: t('nav.docs'),
+        href: docsExternalUrl,
+        isExternal: true,
+        icon: <FileText size={18} weight="duotone" className="text-blue-600 dark:text-blue-400" />,
+      })
+    }
+
+    return links
   }
 
   const roleLinks = getRoleNavLinks()
@@ -192,7 +164,7 @@ export function UserDropdownMenu({ isOpen, onClose }: UserDropdownMenuProps) {
         )}
 
         {/* Quick Stats Pill (Credits & Trust Score) */}
-        {user.role !== 'staff' && user.role !== 'admin' && (
+        {roleList.some((r) => r !== 'staff' && r !== 'admin') && (
           <div className="flex items-center justify-between gap-2 mt-3 pt-3 border-t border-gray-200 dark:border-white/10 text-xs">
             <Link
               to="/wallet"

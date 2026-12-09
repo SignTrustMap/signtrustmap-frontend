@@ -14,7 +14,6 @@ import {
   type BackendCatalogSignType,
   type BackendSignCategory,
 } from '@/api/services/catalog.service'
-import { mockTrafficCatalog } from '@/data'
 
 export interface ReviewerCatalogModalProps {
   isOpen: boolean
@@ -89,36 +88,14 @@ export function ReviewerCatalogModal({
         if (signsRes?.items && signsRes.items.length > 0) {
           setSignTypes(signsRes.items)
         } else {
-          const fallbackSigns: BackendCatalogSignType[] = mockTrafficCatalog.map((s, idx) => ({
-            id: Number(s.code.replace(/\D/g, '')) || idx + 100,
-            categoryId: 1,
-            signCode: s.code,
-            nameVi: s.nameVi,
-            nameEn: s.nameEn,
-            description: s.standardRef,
-            shape: s.shape,
-            colorScheme: s.color,
-            isActive: true,
-          }))
-          setSignTypes(fallbackSigns)
+          setSignTypes([])
         }
         setHasLoaded(true)
       })
       .catch((err) => {
-        console.warn('[ReviewerCatalogModal] Failed to fetch live catalog, using fallback:', err)
+        console.warn('[ReviewerCatalogModal] Failed to fetch live catalog:', err)
         if (active) {
-          const fallbackSigns: BackendCatalogSignType[] = mockTrafficCatalog.map((s, idx) => ({
-            id: Number(s.code.replace(/\D/g, '')) || idx + 100,
-            categoryId: 1,
-            signCode: s.code,
-            nameVi: s.nameVi,
-            nameEn: s.nameEn,
-            description: s.standardRef,
-            shape: s.shape,
-            colorScheme: s.color,
-            isActive: true,
-          }))
-          setSignTypes(fallbackSigns)
+          setSignTypes([])
           setHasLoaded(true)
         }
       })
