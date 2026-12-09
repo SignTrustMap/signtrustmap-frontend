@@ -3,7 +3,7 @@ import {
   CheckCircle,
   Coins,
   DeviceMobile,
-  GooglePlayLogo,
+  DownloadSimple,
   NavigationArrow,
   VideoCamera,
 } from '@phosphor-icons/react'
@@ -75,7 +75,7 @@ export default function ProductApp() {
   return (
     <div
       className={`w-full min-h-[calc(100vh-80px)] py-8 sm:py-12 transition-colors ${
-        isDark ? 'bg-[#030708] text-gray-100' : 'bg-[#F8F7F7] text-gray-900'
+        isDark ? 'text-gray-100' : 'text-gray-900'
       }`}
     >
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 space-y-12">
@@ -127,10 +127,6 @@ export default function ProductApp() {
                 </span>
               </h1>
 
-              <p className="text-sm sm:text-base text-gray-600 dark:text-gray-300 mt-4 leading-relaxed max-w-xl">
-                {t('app_page.subtitle')}
-              </p>
-
               <ul className="mt-6 space-y-3">
                 {checklistItems.map((item) => (
                   <li key={item} className="flex items-start gap-3 text-xs sm:text-sm">
@@ -148,25 +144,17 @@ export default function ProductApp() {
 
               <div className="flex flex-wrap items-center gap-3 mt-8">
                 <a
-                  href="#download-android"
-                  onClick={(e) => e.preventDefault()}
-                  className={`inline-flex items-center gap-3.5 px-6 py-3 rounded-xl text-xs sm:text-sm font-bold shadow-md transition-all cursor-pointer ${
+                  href="https://github.com/SignTrustMap/signtrustmap-frontend/releases/download/build-826324f/signtrustmap-arm64-v8a.apk"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className={`inline-flex items-center gap-2.5 px-6 py-3.5 rounded-xl text-xs sm:text-sm font-bold shadow-md transition-all cursor-pointer ${
                     isDark
                       ? 'bg-[#00c4de] hover:bg-[#38dbf1] text-black shadow-[#00c4de]/20'
                       : 'bg-[#007b8b] hover:bg-[#00606d] text-white shadow-[#007b8b]/20'
                   }`}
                 >
-                  <GooglePlayLogo size={24} weight="fill" className="shrink-0" />
-                  <div className="text-left leading-none">
-                    <p
-                      className={`text-[10px] mb-1 ${
-                        isDark ? 'text-black/75' : 'text-white/80'
-                      }`}
-                    >
-                      {t('app_page.download_on')}
-                    </p>
-                    <p className="text-sm font-extrabold">{t('app_page.download_android')}</p>
-                  </div>
+                  <DownloadSimple size={20} weight="bold" className="shrink-0" />
+                  <span>{t('app_page.download_android')}</span>
                 </a>
               </div>
             </div>

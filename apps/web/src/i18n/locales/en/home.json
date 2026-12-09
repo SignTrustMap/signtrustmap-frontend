@@ -8,15 +8,15 @@
     "cta_app": "Download mobile app",
     "marquee_label": "Compatible with and powered by leading AI models & dev tools",
     "stats": {
-      "s1_stat": "98.5%",
-      "s1_title": "AI Recognition Accuracy",
-      "s1_desc": "YOLO12 vision model combined with CLIP accurately classifies traffic signs per QCVN 41:2019 standards.",
-      "s2_stat": "150m+",
-      "s2_title": "Direction-Aware Alerts",
-      "s2_desc": "Automatically filters reverse direction signs, alerting drivers only to signage relevant to their current lane.",
-      "s3_stat": "100%",
-      "s3_title": "Verified Community Data",
-      "s3_desc": "Every traffic sign undergoes peer-review verification and consensus before official map publication."
+      "s1_stat": "QCVN 41",
+      "s1_title": "AI Sign Recognition",
+      "s1_desc": "Automatically detects and classifies traffic signs from field videos and photos under Vietnam standards.",
+      "s2_stat": "Direction-Aware",
+      "s2_title": "Route-Aware Alerts",
+      "s2_desc": "Filters traffic signs by travel direction and upcoming distance during navigation.",
+      "s3_stat": "Consensus",
+      "s3_title": "Community Verification",
+      "s3_desc": "Signs are reviewed, voted on by the community, and periodically revalidated before publication."
     }
   },
   "topo": {
@@ -25,11 +25,11 @@
     "subtitle": "A comprehensive pipeline solving the data latency and constant change of traffic signs in Vietnam.",
     "cards": {
       "c1_tag": "Data Collection",
-      "c1_title": "Field Survey with Dashcam & GPX",
-      "c1_body": "Drivers and contributors record trip footage paired with accurate GPS telemetry on real-world routes.",
+      "c1_title": "Field Survey with Video & GPS",
+      "c1_body": "Surveyors record trip videos or capture sign photos with GPS coordinates along real-world routes.",
       "c2_tag": "AI Pipeline",
       "c2_title": "QCVN Detection & Classification",
-      "c2_body": "Automated pipeline detects sign candidate regions, crops optimal frames, and maps visual vectors.",
+      "c2_body": "The AI pipeline detects sign regions, crops frames, and predicts QCVN 41:2019 sign codes.",
       "c3_tag": "Review & Navigation",
       "c3_title": "Fast Consensus & Smart Guidance",
       "c3_body": "Reviewers quickly validate data, pushing trusted road signage into the live direction-aware map."
@@ -47,16 +47,16 @@
   "mobile_cta": {
     "eyebrow": "// CONTRIBUTE & EARN",
     "title": "Survey the field, earn Credit rewards",
-    "subtitle": "Use the SignTrustMap app to record trips (Video + GPX) or capture new signs. Earn transparent credit rewards when your contributions pass community review.",
+    "subtitle": "Use the SignTrustMap Android app to record trips, capture new signs, or complete revalidation tasks and earn Credit rewards when approved.",
     "cta_app": "Download mobile app",
     "cta_credit": "Credit economy mechanism →",
-    "badge_1_title": "Video & GPX Sync",
-    "badge_1_desc": "Precise trajectory synchronization",
+    "badge_1_title": "Video & GPS",
+    "badge_1_desc": "Record trip footage with accurate GPS coordinates",
     "badge_2_title": "Direction Alerts",
     "badge_2_desc": "Sign alerts matching your travel direction",
     "badge_3_title": "Revalidation Tasks",
     "badge_3_desc": "Receive tasks to refresh outdated signs",
     "badge_4_title": "Credit Wallet",
-    "badge_4_desc": "Transparent credit wallet & reward history"
+    "badge_4_desc": "Track Credit balance and transaction history"
   }
 }

@@ -1,15 +1,13 @@
 import { Link } from 'react-router-dom'
 import {
   BookOpen,
-  VideoCamera,
-  ClockCounterClockwise,
   Coins,
   ShieldCheck,
   UserCircle,
   SignOut,
   FileText,
-  CheckCircle,
   ArrowSquareOut,
+  SquaresFour,
 } from '@phosphor-icons/react'
 import { useAuth } from '@/context/AuthContext'
 import { useTheme } from '@/context/ThemeContext'
@@ -65,14 +63,9 @@ export function UserDropdownMenu({ isOpen, onClose }: UserDropdownMenuProps) {
       case 'surveyor':
         return [
           {
-            label: t('nav.survey_studio'),
-            href: '/survey',
-            icon: <VideoCamera size={18} weight="duotone" className="text-amber-500 dark:text-amber-400" />,
-          },
-          {
-            label: t('nav.survey_revalidation'),
-            href: '/survey/revalidation',
-            icon: <ClockCounterClockwise size={18} weight="duotone" className="text-teal-600 dark:text-teal-400" />,
+            label: t('nav.survey_workspace'),
+            href: '/survey/workspace',
+            icon: <SquaresFour size={18} weight="duotone" className="text-[#007b8b] dark:text-[#00c4de]" />,
           },
           {
             label: t('nav.catalog'),
@@ -89,9 +82,9 @@ export function UserDropdownMenu({ isOpen, onClose }: UserDropdownMenuProps) {
       case 'reviewer':
         return [
           {
-            label: t('nav.review_queue'),
-            href: '/review',
-            icon: <CheckCircle size={18} weight="duotone" className="text-emerald-600 dark:text-emerald-400" />,
+            label: t('nav.review_workspace'),
+            href: '/review/workspace',
+            icon: <SquaresFour size={18} weight="duotone" className="text-[#007b8b] dark:text-[#00c4de]" />,
           },
           {
             label: t('nav.catalog'),

@@ -6,22 +6,16 @@ import { Modal } from '@/components/common/Modal'
 import { Button } from '@shared/ui'
 import type { FlagReasonCode } from '@/data'
 
+export type MobileReportIssueType = 'missing_type' | 'other'
+
 interface FlagCandidateModalProps {
   isOpen: boolean
   onClose: () => void
   candidateId: string
   signCode: string
   isDark?: boolean
-  onConfirmFlag: (reason: FlagReasonCode, notes: string) => void
+  onConfirmFlag: (reason: FlagReasonCode, notes: string, issueType?: MobileReportIssueType) => void
   isSubmitting?: boolean
-}
-
-interface ReasonOption {
-  code: FlagReasonCode
-  labelKey: string
-  defaultLabel: string
-  descKey: string
-  defaultDesc: string
 }
 
 export function FlagCandidateModal({
@@ -37,63 +31,33 @@ export function FlagCandidateModal({
   const { isDark: themeDark } = useTheme()
   const isDark = propIsDark !== undefined ? propIsDark : themeDark
 
-  const [selectedReason, setSelectedReason] = useState<FlagReasonCode>('blurry_lighting')
+  const [issueType, setIssueType] = useState<MobileReportIssueType>('missing_type')
   const [notes, setNotes] = useState('')
 
   if (!isOpen) return null
 
-  const reasons: ReasonOption[] = [
+  const options: Array<{ id: MobileReportIssueType; label: string }> = [
     {
-      code: 'blurry_lighting',
-      labelKey: 'reviewer.flag_reason_blurry',
-      defaultLabel: 'Ảnh mờ / Thiếu sáng / Chói',
-      descKey: 'reviewer.flag_reason_blurry_desc',
-      defaultDesc: 'Ảnh chụp không đủ độ nét hoặc tối để nhận dạng biển',
+      id: 'missing_type',
+      label: t('reviewer.report_missing_type'),
     },
     {
-      code: 'obstructed',
-      labelKey: 'reviewer.flag_reason_obstructed',
-      defaultLabel: 'Biển bị che khuất',
-      descKey: 'reviewer.flag_reason_obstructed_desc',
-      defaultDesc: 'Bị cây cối, xe cộ hoặc chướng ngại vật chắn một phần',
-    },
-    {
-      code: 'gps_spoofing',
-      labelKey: 'reviewer.flag_reason_gps',
-      defaultLabel: 'Sai lệch tọa độ GPS',
-      descKey: 'reviewer.flag_reason_gps_desc',
-      defaultDesc: 'Vị trí ghi nhận không khớp với đoạn đường thực tế',
-    },
-    {
-      code: 'duplicate',
-      labelKey: 'reviewer.flag_reason_duplicate',
-      defaultLabel: 'Trùng lặp với biển lân cận',
-      descKey: 'reviewer.flag_reason_duplicate_desc',
-      defaultDesc: 'Đã có biển tương tự được duyệt cách đây vài mét',
-    },
-    {
-      code: 'qcvn_non_compliant',
-      labelKey: 'reviewer.flag_reason_qcvn',
-      defaultLabel: 'Không đạt chuẩn QCVN 41',
-      descKey: 'reviewer.flag_reason_qcvn_desc',
-      defaultDesc: 'Biển tự chế, sai quy cách màu sắc hoặc kích thước',
-    },
-    {
-      code: 'fraud_suspicious',
-      labelKey: 'reviewer.flag_reason_fraud',
-      defaultLabel: 'Nghi vấn gian lận dữ liệu',
-      descKey: 'reviewer.flag_reason_fraud_desc',
-      defaultDesc: 'Hành trình bất thường hoặc ảnh chụp từ màn hình khác',
+      id: 'other',
+      label: t('reviewer.report_other_issue'),
     },
   ]
 
+  const isOther = issueType === 'other'
+  const canSubmit = !isSubmitting && (!isOther || notes.trim().length > 0)
+
   const handleSubmit = () => {
-    if (isSubmitting) return
-    onConfirmFlag(selectedReason, notes.trim())
+    if (!canSubmit) return
+    const mappedReason = (
+      issueType === 'missing_type' ? 'qcvn_non_compliant' : 'other'
+    ) as FlagReasonCode
+    const finalNote = notes.trim()
+    onConfirmFlag(mappedReason, finalNote, issueType)
     setNotes('')
-    if (isSubmitting === undefined) {
-      onClose()
-    }
   }
 
   return (
@@ -111,11 +75,11 @@ export function FlagCandidateModal({
                 <Flag size={18} weight="fill" />
               </span>
               <h3 className="font-extrabold text-base sm:text-lg text-gray-900 dark:text-white">
-                {t('reviewer.flag_modal_title', 'Báo lỗi biển báo')}
+                {t('reviewer.flag_modal_title')}
               </h3>
             </div>
-            <p className="text-xs text-gray-500 dark:text-gray-400">
-              #{candidateId.length > 12 ? candidateId.slice(0, 8) : candidateId} • {signCode}
+            <p className="text-xs text-gray-500 dark:text-gray-400 font-mono">
+              #{candidateId.length > 12 ? candidateId.slice(0, 8) : candidateId} · {signCode}
             </p>
           </div>
           <button
@@ -127,86 +91,76 @@ export function FlagCandidateModal({
           </button>
         </div>
 
-        {/* Reason options */}
+        {/* Mobile-parity 2 Radio Options */}
         <div className="space-y-2.5">
-          <p className="text-xs font-semibold text-gray-600 dark:text-gray-400">
-            {t('reviewer.flag_prompt', 'Chọn lý do báo lỗi ứng viên biển báo này:')}
-          </p>
-
-          <div className="space-y-2 max-h-72 overflow-y-auto pr-0.5">
-            {reasons.map((r) => {
-              const isSelected = selectedReason === r.code
-
-              return (
-                <div
-                  key={r.code}
-                  onClick={() => setSelectedReason(r.code)}
-                  className={`p-3 rounded-xl border transition-all cursor-pointer ${
-                    isSelected
-                      ? isDark
-                        ? 'bg-[#00c4de]/10 border-[#00c4de] text-white ring-1 ring-[#00c4de]/30'
-                        : 'bg-teal-50/70 border-[#007b8b] text-gray-900 ring-1 ring-[#007b8b]/30'
-                      : isDark
+          {options.map((opt) => {
+            const isSelected = issueType === opt.id
+            return (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => setIssueType(opt.id)}
+                className={`w-full px-4 py-3 rounded-xl border flex items-center justify-between gap-3 text-left transition-all cursor-pointer ${
+                  isSelected
+                    ? isDark
+                      ? 'bg-[#00c4de]/10 border-[#00c4de] text-white'
+                      : 'bg-teal-50/70 border-[#007b8b] text-gray-900'
+                    : isDark
                       ? 'bg-white/[0.02] border-white/10 hover:bg-white/[0.05] text-gray-300'
                       : 'bg-gray-50/70 border-gray-200 hover:bg-gray-100/70 text-gray-800'
+                }`}
+              >
+                <span className="text-xs sm:text-sm font-bold">{opt.label}</span>
+                <div
+                  className={`w-4 h-4 rounded-full border flex items-center justify-center shrink-0 transition-colors ${
+                    isSelected
+                      ? isDark
+                        ? 'border-[#00c4de] bg-[#00c4de]'
+                        : 'border-[#007b8b] bg-[#007b8b]'
+                      : 'border-gray-400 dark:border-gray-600'
                   }`}
                 >
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs sm:text-sm font-bold">{t(r.labelKey, r.defaultLabel)}</span>
-                    <div
-                      className={`w-4 h-4 rounded-full border flex items-center justify-center shrink-0 transition-colors ${
-                        isSelected
-                          ? isDark
-                            ? 'border-[#00c4de] bg-[#00c4de]'
-                            : 'border-[#007b8b] bg-[#007b8b]'
-                          : 'border-gray-400 dark:border-gray-600'
-                      }`}
-                    >
-                      {isSelected && (
-                        <div className={`w-1.5 h-1.5 rounded-full ${isDark ? 'bg-black' : 'bg-white'}`} />
-                      )}
-                    </div>
-                  </div>
-                  <p className="text-[11px] text-gray-500 dark:text-gray-400 mt-0.5">{t(r.descKey, r.defaultDesc)}</p>
+                  {isSelected && (
+                    <div className={`w-1.5 h-1.5 rounded-full ${isDark ? 'bg-black' : 'bg-white'}`} />
+                  )}
                 </div>
-              )
-            })}
-          </div>
+              </button>
+            )
+          })}
 
-          {/* Details input */}
-          <div className="pt-1 space-y-1.5">
-            <label className="text-xs font-bold text-gray-700 dark:text-gray-300">
-              {t('reviewer.flag_notes_label', 'Ghi chú thêm (Tùy chọn)')}
-            </label>
-            <textarea
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-              rows={2}
-              placeholder={t('reviewer.flag_notes_placeholder', 'Nhập thêm thông tin mô tả chi tiết nếu cần...')}
-              className={`w-full p-2.5 text-xs rounded-xl border outline-none transition-all ${
-                isDark
-                  ? 'bg-black/40 border-white/15 text-white placeholder-gray-500 focus:border-[#00c4de]'
-                  : 'bg-white border-gray-300 text-gray-900 placeholder-gray-400 focus:border-[#007b8b]'
-              }`}
-            />
-          </div>
+          {isOther && (
+            <div className="pt-2 space-y-1.5">
+              <label className="text-xs font-bold text-gray-700 dark:text-gray-300 block">
+                {t('reviewer.flag_notes_label')}{' '}
+                <span className="text-rose-500">*</span>
+              </label>
+              <textarea
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+                rows={3}
+                placeholder={t('reviewer.flag_notes_placeholder')}
+                className={`w-full p-3 text-xs rounded-xl border outline-none transition-all ${
+                  isDark
+                    ? 'bg-black/40 border-white/15 text-white placeholder-gray-500 focus:border-[#00c4de]'
+                    : 'bg-white border-gray-300 text-gray-900 placeholder-gray-400 focus:border-[#007b8b]'
+                }`}
+              />
+            </div>
+          )}
         </div>
 
         {/* Footer actions */}
-        <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-gray-100 dark:border-white/10">
-          <Button variant="outline" size="md" disabled={isSubmitting} onClick={onClose}>
-            {t('common.cancel', 'Hủy bỏ')}
-          </Button>
+        <div className="flex items-center justify-end pt-3 border-t border-gray-100 dark:border-white/10">
           <Button
             variant="primary"
             size="md"
-            disabled={isSubmitting}
+            disabled={!canSubmit}
             isLoading={isSubmitting}
             onClick={handleSubmit}
           >
             {isSubmitting
-              ? t('reviewer.btn_flagging', 'Đang báo lỗi...')
-              : t('reviewer.btn_confirm_flag', 'Xác nhận báo lỗi')}
+              ? t('reviewer.btn_flagging')
+              : t('reviewer.btn_confirm_flag')}
           </Button>
         </div>
       </div>

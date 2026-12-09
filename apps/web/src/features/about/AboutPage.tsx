@@ -5,6 +5,7 @@ import { CheckCircle, Sparkle } from '@phosphor-icons/react'
 interface Person {
   name: string
   role: string
+  isLead?: boolean
 }
 
 const SUPERVISORS: Person[] = [
@@ -22,6 +23,7 @@ const TEAM_MEMBERS: Person[] = [
   {
     name: 'Phan Tài Đức',
     role: 'Trưởng nhóm',
+    isLead: true,
   },
   {
     name: 'Nguyễn Phúc Khang',
@@ -41,6 +43,13 @@ const TEAM_MEMBERS: Person[] = [
   },
 ]
 
+function getShortInitials(fullName: string): string {
+  const parts = fullName.trim().split(/\s+/)
+  if (parts.length === 0) return 'ST'
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase()
+  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase()
+}
+
 export default function AboutPage() {
   const { isDark } = useTheme()
 
@@ -52,142 +61,86 @@ export default function AboutPage() {
     }
   }, [])
 
+  const cardSurface = isDark
+    ? 'bg-[#071317]/95 backdrop-blur-md border-white/15 hover:border-[#00c4de]/45 shadow-xl shadow-black/40'
+    : 'bg-white backdrop-blur-md border-[#E8E4E3] hover:border-[#007b8b]/45 shadow-md hover:shadow-lg'
+
+  const sectionContainer = isDark
+    ? 'bg-[#071317]/92 backdrop-blur-md border-white/12 shadow-xl shadow-black/40'
+    : 'bg-white/95 backdrop-blur-md border-[#E8E4E3] shadow-md'
+
   return (
     <div
-      className={`min-h-screen w-full transition-colors ${
-        isDark ? 'bg-[#0f172a] text-slate-100' : 'bg-slate-50 text-slate-800'
+      className={`w-full min-h-[calc(100vh-80px)] transition-colors ${
+        isDark ? 'text-gray-100' : 'text-gray-900'
       }`}
     >
-      {/* ─── Hero Section ────────────────────────────────────────── */}
-      <section className="relative overflow-hidden border-b border-slate-200/80 dark:border-slate-800">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-16 sm:py-20">
-          <div className="flex flex-col items-center text-center">
-            <h1 className="text-3xl sm:text-5xl lg:text-6xl font-bold tracking-tight mb-4 text-slate-900 dark:text-white">
-              SignTrustMap
-            </h1>
+      {/* ─── Header & Project Metadata ───────────────────────────── */}
+      <section className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-12 pb-6 text-center">
+        <p
+          className={`text-xs font-mono uppercase tracking-widest mb-3 ${
+            isDark ? 'text-[#00c4de]' : 'text-[#007b8b] font-bold'
+          }`}
+        >
+          // ĐỒ ÁN TỐT NGHIỆP
+        </p>
 
-            <p className="max-w-3xl text-base sm:text-xl text-slate-600 dark:text-slate-300 leading-relaxed font-normal mb-8">
-              Nền tảng kiểm kê biển báo giao thông tin cậy kết hợp sức mạnh cộng đồng và trí tuệ nhân tạo
-            </p>
+        <h1
+          className={`text-4xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight mb-6 ${
+            isDark ? 'text-white' : 'text-gray-900'
+          }`}
+        >
+          Sign
+          <span
+            className={`text-transparent bg-clip-text ${
+              isDark
+                ? 'bg-gradient-to-r from-[#00c4de] via-[#d3f7ff] to-[#007b8b]'
+                : 'bg-gradient-to-r from-[#007b8b] to-[#00c4de]'
+            }`}
+          >
+            Trust
+          </span>
+          Map
+        </h1>
 
-            {/* Project Metadata Chips */}
-            <div className="flex flex-wrap items-center justify-center gap-3 text-xs sm:text-sm">
-              <span
-                className={`px-3.5 py-1.5 rounded-lg border font-mono font-medium ${
-                  isDark
-                    ? 'bg-slate-800/80 border-slate-700 text-slate-300'
-                    : 'bg-white border-slate-200 text-slate-700 shadow-xs'
-                }`}
-              >
-                Mã đồ án: FA26SE003
-              </span>
-              <span
-                className={`px-3.5 py-1.5 rounded-lg border font-mono font-medium ${
-                  isDark
-                    ? 'bg-slate-800/80 border-slate-700 text-slate-300'
-                    : 'bg-white border-slate-200 text-slate-700 shadow-xs'
-                }`}
-              >
-                Mã nhóm: GFA26SE83
-              </span>
-              <span
-                className={`px-3.5 py-1.5 rounded-lg border font-medium ${
-                  isDark
-                    ? 'bg-slate-800/80 border-slate-700 text-slate-300'
-                    : 'bg-white border-slate-200 text-slate-700 shadow-xs'
-                }`}
-              >
-                Học kỳ: Fall 2026
-              </span>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* ─── Project Team ────────────────────────────────────────── */}
-      <section className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-14">
-        <div className="text-center mb-10">
-          <h2 className="text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white">
-            Đội ngũ Phát triển
-          </h2>
-        </div>
-
-        {/* Supervisors */}
-        <div className="mb-10">
-          <h3 className="text-sm font-semibold uppercase tracking-wider text-teal-600 dark:text-teal-400 mb-4 text-center sm:text-left">
-            Giảng viên hướng dẫn
-          </h3>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-6">
-            {SUPERVISORS.map((sup) => (
-              <div
-                key={sup.name}
-                className={`p-5 sm:p-6 rounded-2xl border transition-colors ${
-                  isDark
-                    ? 'bg-slate-800/40 border-slate-800'
-                    : 'bg-white border-slate-200 shadow-xs'
-                }`}
-              >
-                <h4 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white">
-                  {sup.name}
-                </h4>
-                <p className="text-xs sm:text-sm font-medium text-teal-600 dark:text-teal-400 mt-1">
-                  {sup.role}
-                </p>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        {/* Team Members */}
-        <div>
-          <h3 className="text-sm font-semibold uppercase tracking-wider text-teal-600 dark:text-teal-400 mb-4 text-center sm:text-left">
-            Thành viên nhóm
-          </h3>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
-            {TEAM_MEMBERS.map((member) => (
-              <div
-                key={member.name}
-                className={`p-5 sm:p-6 rounded-2xl border transition-colors ${
-                  isDark
-                    ? 'bg-slate-800/40 border-slate-800'
-                    : 'bg-white border-slate-200 shadow-xs'
-                }`}
-              >
-                <h4 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white">
-                  {member.name}
-                </h4>
-                <p className="text-xs sm:text-sm font-semibold text-teal-600 dark:text-teal-400 mt-1">
-                  {member.role}
-                </p>
-              </div>
-            ))}
-          </div>
+        <div className="flex flex-wrap items-center justify-center gap-2.5 sm:gap-3 text-xs sm:text-sm">
+          {[
+            { label: 'Mã đồ án', value: 'FA26SE003' },
+            { label: 'Mã nhóm', value: 'GFA26SE83' },
+            { label: 'Học kỳ', value: 'Fall 2026' },
+          ].map((meta) => (
+            <span
+              key={meta.label}
+              className={`px-4 py-1.5 rounded-full border font-mono text-xs font-semibold shadow-sm ${
+                isDark
+                  ? 'bg-[#071317]/95 border-white/15 text-gray-200'
+                  : 'bg-white border-[#E8E4E3] text-gray-700'
+              }`}
+            >
+              <span className={isDark ? 'text-gray-400' : 'text-gray-500'}>{meta.label}: </span>
+              <span className={isDark ? 'text-[#00c4de]' : 'text-[#007b8b]'}>{meta.value}</span>
+            </span>
+          ))}
         </div>
       </section>
 
       {/* ─── Project Vision & Background ─────────────────────────── */}
-      <section className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-4 pb-20">
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-          <div
-            className={`p-6 sm:p-8 rounded-2xl border transition-colors ${
-              isDark
-                ? 'bg-slate-800/50 border-slate-800'
-                : 'bg-white border-slate-200 shadow-xs'
-            }`}
-          >
-            <div className="flex items-center gap-3 mb-4">
+      <section className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 lg:gap-8">
+          <div className={`p-6 sm:p-8 rounded-2xl border transition-all ${cardSurface}`}>
+            <div className="flex items-center gap-3.5 mb-4">
               <div
-                className={`p-2.5 rounded-xl ${
-                  isDark ? 'bg-amber-500/10 text-amber-400' : 'bg-amber-50 text-amber-700'
+                className={`w-11 h-11 rounded-xl flex items-center justify-center shrink-0 ${
+                  isDark ? 'bg-[#007b8b]/20 text-[#00c4de]' : 'bg-teal-100/70 text-[#007b8b]'
                 }`}
               >
-                <Sparkle size={22} />
+                <Sparkle size={22} weight="duotone" />
               </div>
-              <h2 className="text-xl font-bold text-slate-900 dark:text-white">
+              <h2 className="text-lg sm:text-xl font-bold text-gray-900 dark:text-white">
                 Bối cảnh và Động lực
               </h2>
             </div>
-            <p className="text-sm sm:text-base leading-relaxed text-slate-600 dark:text-slate-300">
+            <p className="text-sm sm:text-base leading-relaxed text-justify text-gray-600 dark:text-gray-300">
               Biển báo giao thông tại Việt Nam thường xuyên được bổ sung, điều chỉnh hoặc hư hại theo thời gian.
               Phương pháp khảo sát định kỳ bằng xe chuyên dụng hoặc thiết bị quét đắt đỏ rất khó đáp ứng trên quy mô
               mạng lưới đường bộ rộng lớn. Việc ứng dụng dữ liệu đóng góp từ camera hành trình của người lái xe mang
@@ -196,32 +149,138 @@ export default function AboutPage() {
             </p>
           </div>
 
-          <div
-            className={`p-6 sm:p-8 rounded-2xl border transition-colors ${
-              isDark
-                ? 'bg-slate-800/50 border-slate-800'
-                : 'bg-white border-slate-200 shadow-xs'
-            }`}
-          >
-            <div className="flex items-center gap-3 mb-4">
+          <div className={`p-6 sm:p-8 rounded-2xl border transition-all ${cardSurface}`}>
+            <div className="flex items-center gap-3.5 mb-4">
               <div
-                className={`p-2.5 rounded-xl ${
-                  isDark ? 'bg-teal-500/10 text-teal-400' : 'bg-teal-50 text-teal-700'
+                className={`w-11 h-11 rounded-xl flex items-center justify-center shrink-0 ${
+                  isDark ? 'bg-[#007b8b]/20 text-[#00c4de]' : 'bg-teal-100/70 text-[#007b8b]'
                 }`}
               >
-                <CheckCircle size={22} />
+                <CheckCircle size={22} weight="duotone" />
               </div>
-              <h2 className="text-xl font-bold text-slate-900 dark:text-white">
+              <h2 className="text-lg sm:text-xl font-bold text-gray-900 dark:text-white">
                 Mục tiêu Giải pháp
               </h2>
             </div>
-            <p className="text-sm sm:text-base leading-relaxed text-slate-600 dark:text-slate-300">
+            <p className="text-sm sm:text-base leading-relaxed text-justify text-gray-600 dark:text-gray-300">
               SignTrustMap giải quyết bài toán này bằng mô hình cộng tác giữa cộng đồng và trí tuệ nhân tạo.
               Hệ thống tự động phát hiện, định vị không gian và trích xuất biển báo từ hình ảnh hành trình,
               sau đó chuyển giao đến cơ chế thẩm định đồng thuận của các kiểm duyệt viên độc lập.
               Kho dữ liệu biển báo chuẩn hóa được duy trì liên tục và phục vụ trực tiếp cho dịch vụ bản đồ số,
               dẫn đường thông minh và nghiên cứu giao thông vận tải.
             </p>
+          </div>
+        </div>
+      </section>
+
+      {/* ─── Project Team ────────────────────────────────────────── */}
+      <section className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-4 pb-20">
+        <div className={`rounded-3xl border p-6 sm:p-8 lg:p-10 space-y-8 ${sectionContainer}`}>
+          <div className="text-center">
+            <p
+              className={`text-xs font-mono uppercase tracking-widest mb-2 ${
+                isDark ? 'text-[#00c4de]' : 'text-[#007b8b] font-bold'
+              }`}
+            >
+              // ĐỘI NGŨ THỰC HIỆN
+            </p>
+            <h2 className="text-2xl sm:text-3xl font-bold text-gray-900 dark:text-white">
+              Đội ngũ Phát triển
+            </h2>
+          </div>
+
+          {/* Supervisors */}
+          <div>
+            <h3
+              className={`text-xs font-mono font-bold uppercase tracking-wider mb-4 ${
+                isDark ? 'text-[#00c4de]' : 'text-[#007b8b]'
+              }`}
+            >
+              Giảng viên hướng dẫn
+            </h3>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-5">
+              {SUPERVISORS.map((sup) => (
+                <div
+                  key={sup.name}
+                  className={`p-5 rounded-2xl border flex items-center gap-4 transition-all ${
+                    isDark
+                      ? 'bg-white/[0.03] border-white/10 hover:border-[#00c4de]/40'
+                      : 'bg-[#F8F7F7]/80 border-[#E8E4E3] hover:border-[#007b8b]/40'
+                  }`}
+                >
+                  <div
+                    className={`w-12 h-12 rounded-xl flex items-center justify-center font-mono font-extrabold text-sm shrink-0 ${
+                      isDark
+                        ? 'bg-[#007b8b]/25 text-[#00c4de] border border-[#00c4de]/30'
+                        : 'bg-teal-50 text-[#007b8b] border border-teal-200'
+                    }`}
+                  >
+                    GV
+                  </div>
+                  <div className="min-w-0">
+                    <h4 className="text-base sm:text-lg font-bold text-gray-900 dark:text-white truncate">
+                      {sup.name}
+                    </h4>
+                    <p className={`text-xs sm:text-sm font-medium mt-0.5 ${isDark ? 'text-[#00c4de]' : 'text-[#007b8b]'}`}>
+                      {sup.role}
+                    </p>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* Team Members */}
+          <div className="pt-2 border-t border-gray-200/70 dark:border-white/10">
+            <h3
+              className={`text-xs font-mono font-bold uppercase tracking-wider mb-4 ${
+                isDark ? 'text-[#00c4de]' : 'text-[#007b8b]'
+              }`}
+            >
+              Thành viên nhóm
+            </h3>
+            <div className="flex flex-wrap justify-center gap-4">
+              {TEAM_MEMBERS.map((member) => (
+                <div
+                  key={member.name}
+                  className={`w-full sm:w-[calc(50%-0.5rem)] lg:w-[calc(33.333%-0.667rem)] p-4 sm:p-5 rounded-2xl border flex items-center gap-3.5 transition-all ${
+                    isDark
+                      ? 'bg-white/[0.03] border-white/10 hover:border-[#00c4de]/40'
+                      : 'bg-[#F8F7F7]/80 border-[#E8E4E3] hover:border-[#007b8b]/40'
+                  }`}
+                >
+                  <div
+                    className={`w-11 h-11 rounded-xl flex items-center justify-center font-mono font-bold text-xs shrink-0 ${
+                      member.isLead
+                        ? isDark
+                          ? 'bg-[#00c4de] text-black'
+                          : 'bg-[#007b8b] text-white'
+                        : isDark
+                          ? 'bg-white/5 text-gray-300 border border-white/10'
+                          : 'bg-white text-gray-700 border border-gray-200'
+                    }`}
+                  >
+                    {getShortInitials(member.name)}
+                  </div>
+                  <div className="min-w-0">
+                    <h4 className="text-sm sm:text-base font-bold text-gray-900 dark:text-white truncate">
+                      {member.name}
+                    </h4>
+                    <p
+                      className={`text-xs font-semibold mt-0.5 ${
+                        member.isLead
+                          ? isDark
+                            ? 'text-[#00c4de]'
+                            : 'text-[#007b8b]'
+                          : 'text-gray-500 dark:text-gray-400'
+                      }`}
+                    >
+                      {member.role}
+                    </p>
+                  </div>
+                </div>
+              ))}
+            </div>
           </div>
         </div>
       </section>

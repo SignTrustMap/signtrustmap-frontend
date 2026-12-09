@@ -2,7 +2,7 @@ import { useEffect, lazy, Suspense } from 'react'
 import { BrowserRouter, Routes, Route, useLocation, Navigate } from 'react-router-dom'
 import { I18nextProvider, useTranslation } from 'react-i18next'
 import i18n from '@/i18n'
-import { ThemeProvider } from '@/context/ThemeContext'
+import { ThemeProvider, useTheme } from '@/context/ThemeContext'
 import { I18nProvider } from '@/context/I18nContext'
 import { AuthProvider, useAuth } from '@/context/AuthContext'
 import { ToastProvider } from '@/context/ToastContext'
@@ -20,9 +20,17 @@ const ProductApp = lazy(() => import('@/features/product/ProductAppPage'))
 const Login = lazy(() => import('@/features/auth/LoginPage'))
 const Signup = lazy(() => import('@/features/auth/SignupPage'))
 const AboutPage = lazy(() => import('@/features/about/AboutPage'))
+const SurveyWorkspacePage = lazy(() => import('@/features/survey/SurveyWorkspacePage'))
 const SurveyStudioPage = lazy(() => import('@/features/survey/SurveyStudioPage'))
 const SurveyHistoryPage = lazy(() => import('@/features/survey/SurveyHistoryPage'))
 const SurveyRevalidationPage = lazy(() => import('@/features/survey/SurveyRevalidationPage'))
+const SurveyRecapturesPage = lazy(() => import('@/features/survey/SurveyRecapturesPage'))
+const SurveyReturnedListPage = lazy(() => import('@/features/survey/SurveyReturnedListPage'))
+const SurveyReturnedDetailPage = lazy(() => import('@/features/survey/SurveyReturnedDetailPage'))
+const ReviewWorkspacePage = lazy(() => import('@/features/review/ReviewWorkspacePage'))
+const ReviewBountyPage = lazy(() => import('@/features/review/ReviewBountyPage'))
+const ReviewHistoryPage = lazy(() => import('@/features/review/ReviewHistoryPage'))
+const ReviewStatsPage = lazy(() => import('@/features/review/ReviewStatsPage'))
 const CandidateReviewPage = lazy(() =>
   import('@/features/review/CandidateReviewPage').then((m) => ({ default: m.CandidateReviewPage }))
 )
@@ -48,7 +56,7 @@ function PageLoadingFallback() {
       <div className="flex flex-col items-center gap-3">
         <div className="w-8 h-8 rounded-full border-2 border-[#00c4de]/20 border-t-[#00c4de] animate-spin" />
         <span className="text-xs text-gray-400 dark:text-gray-500 font-mono tracking-wider">
-          {t('common.loading_page', 'Đang tải trang...')}
+          {t('common.loading_page')}
         </span>
       </div>
     </div>
@@ -156,7 +164,10 @@ function OpsRouteRedirectHandler() {
 
 function AppLayout() {
   const { pathname } = useLocation()
+  const { isDark } = useTheme()
   const isFullscreenMap = pathname === '/product/map'
+  const showGlobalWireframe =
+    !isFullscreenMap && pathname !== '/' && pathname !== '/login' && pathname !== '/signup'
 
   return (
     <div
@@ -165,16 +176,48 @@ function AppLayout() {
       }`}
     >
       <div className="sticky top-0 z-[1100] w-full shrink-0">
-          <AnnouncementBar />
-          <Navbar />
-        </div>
+        <AnnouncementBar />
+        <Navbar />
+      </div>
       <main
-        className={`flex-1 w-full flex flex-col ${
-          isFullscreenMap ? 'min-h-0 overflow-hidden' : ''
+        className={`flex-1 w-full flex flex-col relative transition-colors ${
+          isFullscreenMap
+            ? 'min-h-0 overflow-hidden'
+            : isDark
+              ? 'bg-[#030708] text-white'
+              : 'bg-[#F8F7F7] text-gray-900'
         }`}
       >
-        <ErrorBoundary variant="full-page">
-          <Suspense fallback={<PageLoadingFallback />}>
+        {showGlobalWireframe && (
+          <div className="absolute inset-0 pointer-events-none z-0 overflow-hidden">
+            <img
+              src="/images/hero-wireframe.jpg"
+              alt="3D Wireframe Terrain Mesh"
+              className={`w-full h-full object-cover object-bottom transition-all ${
+                isDark
+                  ? 'opacity-35 brightness-[0.75] contrast-[1.2] mix-blend-screen'
+                  : 'opacity-30 mix-blend-multiply filter invert hue-rotate-180 brightness-95 contrast-125'
+              }`}
+            />
+            <div
+              className={`absolute top-0 left-1/2 -translate-x-1/2 w-[850px] h-[420px] blur-[130px] ${
+                isDark
+                  ? 'bg-gradient-to-b from-[#00c4de]/15 via-[#007b8b]/6 to-transparent'
+                  : 'bg-gradient-to-b from-[#007b8b]/12 via-[#d3f7ff]/25 to-transparent'
+              }`}
+            />
+            <div
+              className={`absolute inset-0 bg-gradient-to-b ${
+                isDark
+                  ? 'from-[#030708]/70 via-transparent to-[#030708]/85'
+                  : 'from-[#F8F7F7]/75 via-transparent to-[#F8F7F7]/85'
+              }`}
+            />
+          </div>
+        )}
+        <div className={`relative z-10 flex-1 w-full flex flex-col ${isFullscreenMap ? 'min-h-0 overflow-hidden' : ''}`}>
+          <ErrorBoundary variant="full-page">
+            <Suspense fallback={<PageLoadingFallback />}>
             <Routes>
             {/* Public & Information Routes */}
             <Route path="/" element={<Home />} />
@@ -222,6 +265,14 @@ function AppLayout() {
 
             {/* Surveyor Workspace Routes */}
             <Route
+              path="/survey/workspace"
+              element={
+                <RoleRoute allow={['surveyor']}>
+                  <SurveyWorkspacePage />
+                </RoleRoute>
+              }
+            />
+            <Route
               path="/survey"
               element={
                 <RoleRoute allow={['surveyor']}>
@@ -245,8 +296,64 @@ function AppLayout() {
                 </RoleRoute>
               }
             />
+            <Route
+              path="/survey/recaptures"
+              element={
+                <RoleRoute allow={['surveyor']}>
+                  <SurveyRecapturesPage />
+                </RoleRoute>
+              }
+            />
+            <Route
+              path="/survey/returned"
+              element={
+                <RoleRoute allow={['surveyor']}>
+                  <SurveyReturnedListPage />
+                </RoleRoute>
+              }
+            />
+            <Route
+              path="/survey/returned/:id"
+              element={
+                <RoleRoute allow={['surveyor']}>
+                  <SurveyReturnedDetailPage />
+                </RoleRoute>
+              }
+            />
 
             {/* Reviewer Workspace Routes - Direct Focus Mode */}
+            <Route
+              path="/review/workspace"
+              element={
+                <RoleRoute allow={['reviewer']}>
+                  <ReviewWorkspacePage />
+                </RoleRoute>
+              }
+            />
+            <Route
+              path="/review/bounty"
+              element={
+                <RoleRoute allow={['reviewer']}>
+                  <ReviewBountyPage />
+                </RoleRoute>
+              }
+            />
+            <Route
+              path="/review/history"
+              element={
+                <RoleRoute allow={['reviewer']}>
+                  <ReviewHistoryPage />
+                </RoleRoute>
+              }
+            />
+            <Route
+              path="/review/stats"
+              element={
+                <RoleRoute allow={['reviewer']}>
+                  <ReviewStatsPage />
+                </RoleRoute>
+              }
+            />
             <Route
               path="/review"
               element={
@@ -303,9 +410,10 @@ function AppLayout() {
             {/* Fallback Catch-all: Unmatched routes display dedicated 404 page */}
             <Route path="*" element={<NotFound404Page />} />
           </Routes>
-        </Suspense>
-      </ErrorBoundary>
-    </main>
+          </Suspense>
+          </ErrorBoundary>
+        </div>
+      </main>
       {!isFullscreenMap && <Footer />}
       {!isFullscreenMap && <ScrollToTop />}
     </div>

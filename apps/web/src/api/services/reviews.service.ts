@@ -75,6 +75,23 @@ export const reviewsService = {
   },
 
   /**
+   * Check whether reviewer's current GPS position is near the candidate sign.
+   */
+  checkInCandidate: (
+    candidateId: string,
+    coords: { lat: number; lon: number; accuracyMeters?: number }
+  ): Promise<{ eligible?: boolean; isNearby?: boolean; distanceMeters?: number; maxDistanceMeters?: number; message?: string }> => {
+    const query = new URLSearchParams({
+      lat: String(coords.lat),
+      lon: String(coords.lon),
+    })
+    if (coords.accuracyMeters != null) {
+      query.set('accuracyMeters', String(coords.accuracyMeters))
+    }
+    return http.get(`${API_ENDPOINTS.REVIEWS.CHECK_IN(candidateId)}?${query.toString()}`)
+  },
+
+  /**
    * Cast an evaluation vote on a traffic sign candidate.
    *
    * @param candidateId - UUID of the candidate.
@@ -142,4 +159,176 @@ export const reviewsService = {
     const queryString = query.toString() ? `?${query.toString()}` : ''
     return http.get<MyReviewHistoryResponse>(`${API_ENDPOINTS.REVIEWS.HISTORY}${queryString}`)
   },
+
+  /**
+   * Retrieve paginated recapture requests assigned to the current surveyor.
+   */
+  getMyRecaptures: (params?: { page?: number; pageSize?: number }): Promise<MyRecapturesResponse> => {
+    const query = new URLSearchParams({
+      page: String(params?.page ?? 1),
+      pageSize: String(params?.pageSize ?? 20),
+    })
+    return http.get<MyRecapturesResponse>(`${API_ENDPOINTS.REVIEWS.MY_RECAPTURES}?${query.toString()}`)
+  },
+
+  /**
+   * Submit a recaptured image for a candidate flagged by reviewers/staff.
+   */
+  submitCandidateRecapture: (
+    candidateId: string,
+    formData: FormData
+  ): Promise<{ success: boolean; message?: string }> => {
+    return http.post<{ success: boolean; message?: string }>(
+      API_ENDPOINTS.REVIEWS.SUBMIT_RECAPTURE(candidateId),
+      formData,
+      { timeout: 60000 }
+    )
+  },
+
+  /**
+   * Fetch available bounty quests for the reviewer.
+   */
+  getAvailableQuests: (params?: {
+    latitude?: number
+    longitude?: number
+    radiusKm?: number
+    targetType?: QuestTargetType
+  }): Promise<BountyQuestItem[]> => {
+    const query = new URLSearchParams()
+    if (params?.latitude != null) query.set('latitude', String(params.latitude))
+    if (params?.longitude != null) query.set('longitude', String(params.longitude))
+    if (params?.radiusKm != null) query.set('radiusKm', String(params.radiusKm))
+    if (params?.targetType) query.set('targetType', params.targetType)
+    const qs = query.toString()
+    return http.get<BountyQuestItem[]>(`${API_ENDPOINTS.REVIEWS.BOUNTY_AVAILABLE}${qs ? `?${qs}` : ''}`)
+  },
+
+  /**
+   * Fetch reviewer's claimed quests.
+   */
+  getMyClaims: (params?: {
+    status?: QuestClaimStatus
+    targetType?: QuestTargetType
+    latitude?: number
+    longitude?: number
+  }): Promise<ReviewerQuestClaim[]> => {
+    const query = new URLSearchParams()
+    if (params?.status) query.set('status', params.status)
+    if (params?.targetType) query.set('targetType', params.targetType)
+    if (params?.latitude != null) query.set('latitude', String(params.latitude))
+    if (params?.longitude != null) query.set('longitude', String(params.longitude))
+    const qs = query.toString()
+    return http.get<ReviewerQuestClaim[]>(`${API_ENDPOINTS.REVIEWS.BOUNTY_MY_CLAIMS}${qs ? `?${qs}` : ''}`)
+  },
+
+  /**
+   * Claim a bounty quest.
+   */
+  claimQuest: (dto: { targetType: QuestTargetType; targetId: string }): Promise<ReviewerQuestClaim> => {
+    return http.post<ReviewerQuestClaim>(API_ENDPOINTS.REVIEWS.BOUNTY_CLAIM, dto)
+  },
+
+  /**
+   * Abandon a claimed bounty quest.
+   */
+  abandonQuest: (claimId: string, reason?: string): Promise<ReviewerQuestClaim> => {
+    return http.post<ReviewerQuestClaim>(API_ENDPOINTS.REVIEWS.BOUNTY_ABANDON(claimId), { reason })
+  },
+}
+
+export type QuestTargetType = 'CANDIDATE_VALIDATION' | 'REVALIDATION_TASK'
+export type QuestClaimStatus = 'CLAIMED' | 'COMPLETED' | 'EXPIRED' | 'ABANDONED'
+
+export interface BountyQuestItem {
+  targetType: QuestTargetType
+  targetId: string
+  timeLimitMinutes?: number | null
+  targetStatus?: string | null
+  title: string
+  signTypeId?: number | null
+  signCode: string | null
+  signName: string | null
+  signCropUrl: string | null
+  bestFrameUrl?: string | null
+  roadName?: string | null
+  displayAddress?: string | null
+  nearestLocation?: string | null
+  latitude: number | null
+  longitude: number | null
+  distanceMeters: number | null
+  votesCount: number
+  isPromoted: boolean
+  baseRewardCredits: number
+  escalatedBonusCredits: number
+  totalRewardCredits: number
+  createdAt?: string | null
+  capturedAt?: string | null
+}
+
+export interface ReviewerQuestClaim {
+  id: string
+  reviewerId: string
+  targetType: QuestTargetType
+  targetId: string
+  status: QuestClaimStatus
+  timeLimitMinutes: number
+  claimedAt: string
+  expiresAt: string
+  completedAt: string | null
+  baseRewardCredits: number
+  escalatedBonusCredits: number
+  totalRewardCredits?: number
+  remainingSeconds?: number
+  isExpired?: boolean
+  title?: string
+  signTypeId?: number | null
+  signCode?: string | null
+  signName?: string | null
+  signNameEn?: string | null
+  signCropUrl?: string | null
+  bestFrameUrl?: string | null
+  latitude?: number | null
+  longitude?: number | null
+  distanceMeters?: number | null
+  roadName?: string | null
+  displayAddress?: string | null
+  nearestLocation?: string | null
+  isPromoted?: boolean
+  createdAt?: string | null
+  capturedAt?: string | null
+}
+
+export type RecaptureReason =
+  | 'MISSING_TYPE_RECAPTURE_REQUESTED'
+  | 'BLURRY'
+  | 'POOR_LIGHTING'
+  | 'WRONG_ANGLE'
+  | 'OCCLUDED'
+  | 'MISSING_CONTEXT'
+  | 'OTHER'
+
+export interface SurveyorRecaptureItem {
+  request_id: string
+  candidate_id: string
+  reason: RecaptureReason | string
+  note: string | null
+  missing_type_report_id: string | null
+  completed_at: string | null
+  requested_at: string
+  sign_crop_url: string | null
+  best_frame_url: string | null
+  confidence_score: number | null
+  sign_code: string | null
+  name_vi: string | null
+  name_en: string | null
+  longitude: number
+  latitude: number
+}
+
+export interface MyRecapturesResponse {
+  items: SurveyorRecaptureItem[]
+  total: number
+  page: number
+  pageSize: number
+  totalPages: number
 }

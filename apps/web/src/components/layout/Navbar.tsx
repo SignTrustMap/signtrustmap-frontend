@@ -288,30 +288,21 @@ export function Navbar() {
                 📖 {t('nav.catalog')}
               </Link>
               {isAuthenticated && user?.role === 'surveyor' && (
-                <>
-                  <Link
-                    to="/survey"
-                    onClick={() => setMobileOpen(false)}
-                    className="px-3 py-2 text-sm font-semibold rounded-xl hover:bg-white/10"
-                  >
-                    📹 {t('nav.survey_studio')}
-                  </Link>
-                  <Link
-                    to="/survey/revalidation"
-                    onClick={() => setMobileOpen(false)}
-                    className="px-3 py-2 text-sm font-semibold rounded-xl hover:bg-white/10"
-                  >
-                    🔄 {t('nav.survey_revalidation')}
-                  </Link>
-                </>
-              )}
-              {isAuthenticated && user?.role === 'reviewer' && (
                 <Link
-                  to="/review"
+                  to="/survey/workspace"
                   onClick={() => setMobileOpen(false)}
                   className="px-3 py-2 text-sm font-semibold rounded-xl hover:bg-white/10"
                 >
-                  ⚖️ {t('nav.review_queue')}
+                  {t('nav.survey_workspace')}
+                </Link>
+              )}
+              {isAuthenticated && user?.role === 'reviewer' && (
+                <Link
+                  to="/review/workspace"
+                  onClick={() => setMobileOpen(false)}
+                  className="px-3 py-2 text-sm font-semibold rounded-xl hover:bg-white/10"
+                >
+                  {t('nav.review_workspace')}
                 </Link>
               )}
               {isAuthenticated && ['driver', 'surveyor', 'reviewer'].includes(user?.role || '') && (

@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { PageHeader } from '@shared/ui'
-import { ClockCounterClockwise, Sparkle } from '@phosphor-icons/react'
+import { ArrowLeft, ClockCounterClockwise } from '@phosphor-icons/react'
 import { useTheme } from '@/context/ThemeContext'
 import { useToast } from '@/context/ToastContext'
 import { useTranslation } from 'react-i18next'
@@ -10,13 +11,15 @@ import {
   type ReviewHistoryItem,
 } from '@/data'
 import { reviewsService } from '@/api/services/reviews.service'
-import type { BackendCatalogSignType } from '@/api/services/catalog.service'
+import { catalogService, type BackendCatalogSignType } from '@/api/services/catalog.service'
 import { resolveMediaUrl } from './utils/resolveMediaUrl'
 import { useReviewHotkeys } from './hooks/useReviewHotkeys'
 import {
   CandidateWorkspaceCard,
+  type CandidateExtraMeta,
   ReviewerCatalogModal,
   FlagCandidateModal,
+  type MobileReportIssueType,
   DeclineCandidateModal,
   SubmissionSummaryView,
   ReviewGuideModal,
@@ -33,14 +36,16 @@ export function CandidateReviewPage() {
   const { t } = useTranslation('common')
   const { isDark } = useTheme()
   const toast = useToast()
+  const navigate = useNavigate()
 
   const [candidates, setCandidates] = useState<CandidateToReview[]>([])
+  const [extraMetaById, setExtraMetaById] = useState<Record<string, CandidateExtraMeta>>({})
   const [currentIndex, setCurrentIndex] = useState(0)
   const [activeView, setActiveView] = useState<'crop' | 'context'>('crop')
   const [isLoading, setIsLoading] = useState(true)
-  const [isAssigning, setIsAssigning] = useState(false)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [submittingAction, setSubmittingAction] = useState<'approve' | 'reject' | 'skip' | 'flag' | null>(null)
+  const [isGpsBlocked, setIsGpsBlocked] = useState(false)
 
   // Session History for Submission Summary
   const [sessionHistory, setSessionHistory] = useState<ReviewHistoryItem[]>([])
@@ -135,7 +140,8 @@ export function CandidateReviewPage() {
             }
           }
 
-          const mapped: CandidateToReview[] = res.items.map((item, index) => {
+          const metaMap: Record<string, CandidateExtraMeta> = {}
+          const mapped: CandidateToReview[] = res.items.map((item: any, index) => {
             const type = item.predictedSignType
             const crop = resolveMediaUrl(item.signCropUrl)
             const frame = resolveMediaUrl(item.bestFrameUrl)
@@ -144,6 +150,19 @@ export function CandidateReviewPage() {
               surveyBaseCoords = parsedCoords
             }
             const coords = parsedCoords || surveyBaseCoords
+            const realRoadName =
+              item.locationContext?.displayAddress ||
+              item.locationContext?.roadName ||
+              item.displayAddress ||
+              item.roadName ||
+              ''
+
+            metaMap[item.id] = {
+              capturedAt: item.capturedAt || item.submission?.capturedAt || item.createdAt,
+              votesCount: typeof item.votesCount === 'number' ? item.votesCount : undefined,
+              note: item.submission?.note || item.note || undefined,
+              cardinalDirection: item.cardinalDirection || item.locationContext?.cardinalDirection || undefined,
+            }
 
             return {
               id: item.id,
@@ -155,7 +174,7 @@ export function CandidateReviewPage() {
               confidence: item.confidenceScore ?? 0.88,
               lat: coords.lat,
               lng: coords.lng,
-              roadName: 'Đường khảo sát (Camera GPS)',
+              roadName: realRoadName,
               directionHeading: 45,
               trafficFlowDirection: 'Northbound',
               estimatedDistanceMeters: 12.5,
@@ -164,6 +183,7 @@ export function CandidateReviewPage() {
               status: 'Pending',
             }
           })
+          setExtraMetaById(metaMap)
           setCandidates(mapped)
         } else {
           setCandidates([])
@@ -286,21 +306,6 @@ export function CandidateReviewPage() {
       })
   }, [])
 
-  // Quick Action: Test Assign / Reset queue with test candidates
-  const handleTestAssign = useCallback(async () => {
-    setIsAssigning(true)
-    try {
-      const res = await reviewsService.testAssign()
-      toast.success(res?.message || t('reviewer.toast_batch_loaded', 'Đã nạp đợt thẩm định mới!'))
-      handleRefreshQueue()
-    } catch (err: any) {
-      console.warn('[CandidateReviewPage] Test assign failed:', err)
-      toast.error(err?.message || 'Không thể nạp ứng viên test')
-    } finally {
-      setIsAssigning(false)
-    }
-  }, [handleRefreshQueue, t, toast])
-
 
   // 1. Approve Handler (uses testReview with fallback to castVote)
   const handleApprove = useCallback(async () => {
@@ -314,12 +319,12 @@ export function CandidateReviewPage() {
         candidateId,
         vote: 1,
       })
-      toast.success(`${t('reviewer.toast_approved', 'Đã duyệt biển báo')} ${currentCandidate.code}`)
+      toast.success(`${t('reviewer.toast_approved')} ${currentCandidate.code}`)
     } catch (err) {
       console.warn('[CandidateReviewPage] testReview failed, trying fallback vote:', err)
       try {
         await reviewsService.castVote(candidateId, { vote: 1 })
-        toast.success(`${t('reviewer.toast_approved', 'Đã duyệt biển báo')} ${currentCandidate.code}`)
+        toast.success(`${t('reviewer.toast_approved')} ${currentCandidate.code}`)
       } catch (err2) {
         console.warn('[CandidateReviewPage] API vote failed:', err2)
       }
@@ -363,7 +368,7 @@ export function CandidateReviewPage() {
           declineReason: reason,
           declineNote: detail,
         })
-        toast.error(`${t('reviewer.toast_rejected', 'Đã từ chối')} ${candidateId.slice(0, 8)}`)
+        toast.error(`${t('reviewer.toast_rejected')} ${candidateId.slice(0, 8)}`)
       } catch (err) {
         console.warn('[CandidateReviewPage] testReview decline failed, trying fallback:', err)
         try {
@@ -372,7 +377,7 @@ export function CandidateReviewPage() {
             declineReason: reason,
             declineNote: detail,
           })
-          toast.error(`${t('reviewer.toast_rejected', 'Đã từ chối')} ${candidateId.slice(0, 8)}`)
+          toast.error(`${t('reviewer.toast_rejected')} ${candidateId.slice(0, 8)}`)
         } catch (err2) {
           console.warn('[CandidateReviewPage] API decline failed:', err2)
         }
@@ -414,7 +419,7 @@ export function CandidateReviewPage() {
 
     try {
       await reviewsService.skipCandidate(candidateId)
-      toast.info(t('reviewer.toast_skipped', 'Đã bỏ qua biển báo'))
+      toast.info(t('reviewer.toast_skipped'))
     } catch (err) {
       console.warn('[CandidateReviewPage] API skip failed:', err)
     } finally {
@@ -457,7 +462,7 @@ export function CandidateReviewPage() {
           declineReason: 'Incorrect Sign Type',
           declineNote: `Corrected to ${signCode} (${resolvedName})`,
         })
-        toast.success(`${t('reviewer.toast_corrected', 'Đã sửa loại biển báo và duyệt')} ${signCode}`)
+        toast.success(`${t('reviewer.toast_corrected')} ${signCode}`)
       } catch (err) {
         console.warn('[CandidateReviewPage] testReview suggest failed, trying fallback:', err)
         try {
@@ -467,7 +472,7 @@ export function CandidateReviewPage() {
             declineReason: 'Incorrect Sign Type',
             declineNote: `Corrected to ${signCode} (${resolvedName})`,
           })
-          toast.success(`${t('reviewer.toast_corrected', 'Đã sửa loại biển báo và duyệt')} ${signCode}`)
+          toast.success(`${t('reviewer.toast_corrected')} ${signCode}`)
         } catch (err2) {
           console.warn('[CandidateReviewPage] API suggest vote failed:', err2)
         }
@@ -504,18 +509,96 @@ export function CandidateReviewPage() {
   )
 
   // 5. Flag / Report Submission
+  const buildAutoMissingSignReportPayload = (params: {
+    candidateId: string
+    address?: string | null
+    latitude?: number | null
+    longitude?: number | null
+    aiTitle?: string | null
+    customNote?: string | null
+  }) => {
+    const shortId = params.candidateId.slice(0, 6).toUpperCase()
+    const note = params.customNote?.trim() || ''
+    const cleanAddress = params.address?.trim() || ''
+    const hasCoords =
+      params.latitude != null &&
+      params.longitude != null &&
+      Number.isFinite(params.latitude) &&
+      Number.isFinite(params.longitude)
+    const coordText = hasCoords
+      ? `${params.latitude!.toFixed(4)}, ${params.longitude!.toFixed(4)}`
+      : ''
+    const locationLabel = cleanAddress || coordText
+
+    let proposedName = note
+      ? note
+      : locationLabel
+        ? `Biển mới tại ${locationLabel}`
+        : 'Biển mới ngoài danh mục'
+
+    if (proposedName.length > 255) {
+      proposedName = proposedName.slice(0, 255).trim()
+    }
+
+    let description = note
+    if (!description) {
+      const rawAiTitle = params.aiTitle?.trim() || ''
+      const aiLabel =
+        rawAiTitle && rawAiTitle.toLowerCase() !== 'unidentified sign' ? rawAiTitle : ''
+
+      const parts = [
+        locationLabel
+          ? `Reviewer báo cáo biển báo chưa có trong danh mục tại ${locationLabel}.`
+          : 'Reviewer báo cáo biển báo thực tế chưa có trong danh mục.',
+        aiLabel ? `AI nhận diện: ${aiLabel}.` : '',
+        `Mã Candidate #${shortId}.`,
+      ].filter(Boolean)
+
+      description = parts.join(' ')
+    }
+
+    return {
+      candidateId: params.candidateId,
+      proposedName,
+      description,
+    }
+  }
+
   const handleConfirmFlag = useCallback(
-    async (reason: FlagReasonCode, notes: string) => {
+    async (reason: FlagReasonCode, notes: string, issueType?: MobileReportIssueType) => {
       if (!currentCandidate || isSubmitting) return
       const candidateId = currentCandidate.id
       setIsSubmitting(true)
       setSubmittingAction('flag')
 
+      let historyDetails = `${reason}: ${notes}`
+
       try {
-        await reviewsService.reportCandidate(candidateId, {
-          reason: `${reason}: ${notes || 'Flagged by reviewer'}`,
-        })
-        toast.warning(`${t('reviewer.toast_flagged', 'Đã gắn cờ báo lỗi biển báo')} ${currentCandidate.code}`)
+        if (issueType === 'missing_type') {
+          const aiTitle = [currentCandidate.code, currentCandidate.suggestedName]
+            .filter(Boolean)
+            .join(' - ')
+          const autoReport = buildAutoMissingSignReportPayload({
+            candidateId,
+            address: currentCandidate.roadName,
+            latitude: currentCandidate.lat,
+            longitude: currentCandidate.lng,
+            aiTitle,
+            customNote: notes,
+          })
+          await catalogService.proposeNewSign(autoReport)
+          historyDetails = autoReport.description
+          toast.success(
+            t('reviewer.toast_reported_missing_type')
+          )
+        } else {
+          const cleanNote = notes.trim() || 'Reported by reviewer'
+          await reviewsService.reportCandidate(candidateId, {
+            reason: cleanNote,
+          })
+          historyDetails = cleanNote
+          toast.warning(`${t('reviewer.toast_flagged')} ${currentCandidate.code}`)
+        }
       } catch (err) {
         console.warn('[CandidateReviewPage] API report failed:', err)
       } finally {
@@ -532,7 +615,7 @@ export function CandidateReviewPage() {
           signName: currentCandidate.suggestedName,
           action: 'Flagged',
           timestamp: new Date().toLocaleTimeString('vi-VN'),
-          details: `${reason}: ${notes}`,
+          details: historyDetails,
           mode: 'candidate',
         },
         ...prev,
@@ -565,7 +648,7 @@ export function CandidateReviewPage() {
     if (currentIndex > 0) {
       setCurrentIndex((i) => i - 1)
     }
-    toast.info(`${t('reviewer.toast_undone', 'Đã hoàn tác đánh giá cho ca')} ${lastItem.signCode}`)
+    toast.info(`${t('reviewer.toast_undone')} ${lastItem.signCode}`)
   }, [currentIndex, sessionHistory, t, toast])
 
   // 7. Undo item directly from Submission Summary View list
@@ -581,7 +664,7 @@ export function CandidateReviewPage() {
       setCandidates((prev) =>
         prev.map((c) => (c.id === candidateId ? { ...c, status: 'Pending' } : c))
       )
-      toast.info(t('reviewer.toast_undone', 'Đã hoàn tác đánh giá cho ca'))
+      toast.info(t('reviewer.toast_undone'))
     },
     [t, toast]
   )
@@ -592,7 +675,7 @@ export function CandidateReviewPage() {
     try {
       const res = await reviewsService.testAssign()
       if (res?.assignedCount) {
-        toast.success(t('reviewer.toast_batch_loaded', 'Đã nạp đợt thẩm định mới!'))
+        toast.success(t('reviewer.toast_batch_loaded'))
       }
     } catch {
       // fallback
@@ -606,11 +689,11 @@ export function CandidateReviewPage() {
   const isModalOpen = showCatalogModal || showFlagModal || showDeclineModal || showGuideModal
   useReviewHotkeys(
     {
-      onApprove: handleApprove,
-      onReject: () => !isSubmitting && setShowDeclineModal(true),
-      onSuggest: () => !isSubmitting && setShowCatalogModal(true),
+      onApprove: () => !isGpsBlocked && handleApprove(),
+      onReject: () => !isSubmitting && !isGpsBlocked && setShowDeclineModal(true),
+      onSuggest: () => !isSubmitting && !isGpsBlocked && setShowCatalogModal(true),
       onSkip: handleSkip,
-      onFlag: () => !isSubmitting && setShowFlagModal(true),
+      onFlag: () => !isSubmitting && !isGpsBlocked && setShowFlagModal(true),
       onToggleView: () => setActiveView((v) => (v === 'crop' ? 'context' : 'crop')),
       onUndo: handleUndo,
       onOpenGuide: () => setShowGuideModal(true),
@@ -619,27 +702,28 @@ export function CandidateReviewPage() {
   )
 
   return (
-    <div className={`min-h-screen pb-12 transition-colors ${isDark ? 'bg-[#030708]' : 'bg-[#F8F7F7]'}`}>
+    <div className="min-h-screen pb-12 transition-colors">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 space-y-6">
         <PageHeader
-          title={t('reviewer.title_page', 'Thẩm định Biển báo')}
-          subtitle={t('reviewer.subtitle_page', 'Xác thực các biển báo do AI nhận diện từ video/ảnh khảo sát')}
-          actions={
-            <div className="flex items-center gap-2">
+          title={
+            <span className="inline-flex items-center gap-3 flex-wrap">
               <button
                 type="button"
-                onClick={handleTestAssign}
-                disabled={isAssigning}
-                className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border text-xs font-bold transition-colors cursor-pointer ${
+                onClick={() => navigate('/review/bounty?tab=claimed')}
+                className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold border tracking-normal transition-colors cursor-pointer ${
                   isDark
-                    ? 'bg-amber-500/10 hover:bg-amber-500/20 border-amber-500/30 text-amber-300'
-                    : 'bg-amber-50 hover:bg-amber-100 border-amber-300 text-amber-800 shadow-xs'
+                    ? 'bg-white/5 border-white/10 text-gray-200 hover:bg-white/10'
+                    : 'bg-white border-gray-200 text-gray-700 hover:bg-gray-50 shadow-xs'
                 }`}
-                title={t('reviewer.btn_test_assign', 'Nạp test')}
               >
-                <Sparkle size={15} className={isAssigning ? 'animate-spin' : ''} />
-                <span>{isAssigning ? t('reviewer.btn_test_assigning', 'Đang nạp...') : t('reviewer.btn_test_assign', 'Nạp test')}</span>
+                <ArrowLeft size={15} weight="bold" />
+                <span>{t('reviewer.bounty.btn_back')}</span>
               </button>
+              <span>{t('reviewer.title_page')}</span>
+            </span>
+          }
+          actions={
+            <div className="flex items-center gap-2">
               <button
                 type="button"
                 onClick={handleRefreshQueue}
@@ -650,7 +734,7 @@ export function CandidateReviewPage() {
                 }`}
               >
                 <ClockCounterClockwise size={15} />
-                <span>{t('reviewer.btn_refresh_queue', 'Làm mới')}</span>
+                <span>{t('reviewer.btn_refresh_queue')}</span>
               </button>
             </div>
           }
@@ -665,8 +749,8 @@ export function CandidateReviewPage() {
           >
             <div className="flex items-center justify-between text-xs font-mono font-bold">
               <span className="text-gray-600 dark:text-gray-400">
-                {t('reviewer.queue_progress_label', 'Tiến trình thẩm định:')}{' '}
-                <strong className="text-gray-900 dark:text-white">{currentIndex + 1}</strong> / {candidates.length} {t('reviewer.queue_progress_unit', 'biển báo')}
+                {t('reviewer.queue_progress_label')}{' '}
+                <strong className="text-gray-900 dark:text-white">{currentIndex + 1}</strong> / {candidates.length} {t('reviewer.queue_progress_unit')}
               </span>
               <span className="text-[#007b8b] dark:text-[#00c4de] font-black">
                 {Math.round(((currentIndex + 1) / candidates.length) * 100)}%
@@ -685,13 +769,14 @@ export function CandidateReviewPage() {
           <div className="h-96 flex flex-col items-center justify-center gap-3">
             <div className="w-8 h-8 border-4 border-[#00c4de] border-t-transparent rounded-full animate-spin" />
             <p className="text-xs text-gray-500 font-medium">
-              {t('reviewer.queue_loading', 'Đang tải danh sách biển báo chờ duyệt...')}
+              {t('reviewer.queue_loading')}
             </p>
           </div>
         ) : currentCandidate ? (
           <CandidateWorkspaceCard
             key={currentCandidate.id}
             candidate={currentCandidate}
+            extraMeta={extraMetaById[currentCandidate.id]}
             currentIndex={currentIndex}
             totalCandidates={candidates.length}
             activeView={activeView}
@@ -708,6 +793,7 @@ export function CandidateReviewPage() {
             onOpenGuide={() => setShowGuideModal(true)}
             isSubmitting={isSubmitting}
             submittingAction={submittingAction}
+            onGpsBlockedChange={setIsGpsBlocked}
           />
         ) : sessionHistory.length > 0 ? (
           <SubmissionSummaryView
@@ -725,26 +811,13 @@ export function CandidateReviewPage() {
           >
             <div className="max-w-md mx-auto space-y-1">
               <h3 className="text-base font-bold text-gray-900 dark:text-white">
-                {t('reviewer.queue_empty_title', 'Hàng đợi thẩm định đang trống')}
+                {t('reviewer.queue_empty_title')}
               </h3>
               <p className="text-xs text-gray-500 leading-relaxed">
-                {t('reviewer.queue_empty_desc', 'Hiện tại không có biển báo nào cần thẩm định. Khi có dữ liệu khảo sát mới được tải lên và phân tích bởi AI, các biển báo sẽ hiển thị tại đây.')}
+                {t('reviewer.queue_empty_desc')}
               </p>
             </div>
             <div className="flex flex-wrap items-center justify-center gap-2.5">
-              <button
-                type="button"
-                onClick={handleTestAssign}
-                disabled={isAssigning}
-                className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold border transition-colors cursor-pointer ${
-                  isDark
-                    ? 'bg-amber-500/10 hover:bg-amber-500/20 border-amber-500/30 text-amber-300'
-                    : 'bg-amber-50 hover:bg-amber-100 border-amber-300 text-amber-800 shadow-xs'
-                }`}
-              >
-                <Sparkle size={15} className={isAssigning ? 'animate-spin' : ''} />
-                <span>{isAssigning ? t('reviewer.btn_test_assigning', 'Đang nạp...') : t('reviewer.btn_test_assign', 'Nạp test')}</span>
-              </button>
               <button
                 type="button"
                 onClick={handleRefreshQueue}
@@ -755,7 +828,7 @@ export function CandidateReviewPage() {
                 }`}
               >
                 <ClockCounterClockwise size={15} />
-                <span>{t('reviewer.btn_check_queue_again', 'Kiểm tra lại hàng đợi')}</span>
+                <span>{t('reviewer.btn_check_queue_again')}</span>
               </button>
             </div>
           </div>
@@ -770,6 +843,10 @@ export function CandidateReviewPage() {
             signCode={currentCandidate.code}
             isDark={isDark}
             onConfirmDecline={handleConfirmDecline}
+            onSelectRemedySign={(code) => {
+              setShowDeclineModal(false)
+              void handleSelectCorrectedSign(code)
+            }}
             onOpenCatalog={() => setShowCatalogModal(true)}
             isSubmitting={isSubmitting && submittingAction === 'reject'}
           />

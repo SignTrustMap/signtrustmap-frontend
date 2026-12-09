@@ -132,8 +132,8 @@ export const CatalogDetailModal: React.FC<CatalogDetailModalProps> = ({
                 }`}
               >
                 {sign.isActive
-                  ? isEnglish ? 'Active' : 'Hoạt động'
-                  : isEnglish ? 'Inactive' : 'Ngừng áp dụng'}
+                  ? t('catalog.status_active')
+                  : t('catalog.status_inactive')}
               </span>
             </div>
 
@@ -285,7 +285,7 @@ export const CatalogDetailModal: React.FC<CatalogDetailModalProps> = ({
             >
               <div className="flex items-center gap-1.5 text-xs font-bold text-sky-700 dark:text-sky-300 mb-1">
                 <FileText size={16} weight="bold" />
-                <span>Hướng dẫn gán nhãn</span>
+                <span>{t('catalog.labeling_guidelines')}</span>
               </div>
               <p className="text-xs text-sky-950 dark:text-sky-100 leading-relaxed font-medium">
                 {sign.labelingGuidelines}

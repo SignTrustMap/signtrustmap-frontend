@@ -146,7 +146,7 @@ export function DocumentPageLayout({
   return (
     <div
       className={`w-full min-h-screen pt-6 sm:pt-8 pb-16 transition-colors ${
-        isDark ? 'bg-[#030708] text-white' : 'bg-[#F8F7F7] text-gray-900'
+        isDark ? 'text-white' : 'text-gray-900'
       } ${className}`}
     >
       <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
@@ -200,7 +200,7 @@ export function DocumentPageLayout({
           {/* Right Main Content */}
           <main className="lg:col-span-9">
             <PageHeader
-              className="mb-10 text-left"
+              className="mb-8 text-left"
               badge={badge}
               title={title}
               subtitle={subtitle}

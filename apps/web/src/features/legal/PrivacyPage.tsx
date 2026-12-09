@@ -13,7 +13,6 @@ export default function PrivacyPage() {
   return (
     <DocumentPageLayout
       title={t('privacy.title')}
-      subtitle={t('privacy.subtitle')}
       tocTitle={t('privacy.toc_title')}
       sections={sections}
     />

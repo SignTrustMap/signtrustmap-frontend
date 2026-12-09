@@ -251,17 +251,27 @@ export default function SurveyHistoryPage() {
   return (
     <div
       className={`w-full min-h-[calc(100vh-80px)] py-8 sm:py-12 transition-colors ${
-        isDark ? 'bg-[#030708] text-gray-100' : 'bg-[#F8F7F7] text-gray-900'
+        isDark ? 'text-gray-100' : 'text-gray-900'
       }`}
     >
       <div className="mx-auto max-w-5xl px-4 sm:px-6 lg:px-8 space-y-6">
         {/* ─── Page Header (Standardized via PageHeader) ───────────────────── */}
         <PageHeader
           title={t('survey.history_title')}
-          subtitle={t('survey.history_subtitle')}
           bordered
           actions={
             <>
+              <Link
+                to="/survey/returned"
+                className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold border transition-colors cursor-pointer shadow-xs ${
+                  isDark
+                    ? 'bg-white/5 hover:bg-white/10 border-white/10 text-gray-200'
+                    : 'bg-white hover:bg-gray-50 border-gray-200 text-gray-700'
+                }`}
+              >
+                <span>{t('nav.survey_returned')}</span>
+              </Link>
+
               <Link
                 to="/survey/revalidation"
                 className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold border transition-colors cursor-pointer shadow-xs ${
@@ -275,7 +285,7 @@ export default function SurveyHistoryPage() {
               </Link>
 
               <Link
-                to="/survey"
+                to="/survey?mode=photo_gps"
                 className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all shadow-xs cursor-pointer ${
                   isDark
                     ? 'bg-[#00c4de] hover:bg-[#38dbf1] text-black'
@@ -283,7 +293,7 @@ export default function SurveyHistoryPage() {
                 }`}
               >
                 <Plus size={16} weight="bold" />
-                <span>{t('survey.btn_new_survey')}</span>
+                <span>{t('survey.btn_add_photo')}</span>
               </Link>
             </>
           }

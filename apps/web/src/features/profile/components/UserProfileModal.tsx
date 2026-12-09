@@ -47,12 +47,12 @@ export default function UserProfileModal({ isOpen, onClose }: UserProfileModalPr
     if (!file) return
 
     if (!file.type.startsWith('image/')) {
-      toast.error(t('profile.avatar_type_error', { defaultValue: 'Vui lòng chọn file hình ảnh hợp lệ (PNG, JPG, WebP...)' }))
+      toast.error(t('profile.avatar_type_error'))
       return
     }
 
     if (file.size > 20 * 1024 * 1024) {
-      toast.error(t('profile.avatar_size_error', { defaultValue: 'Kích thước ảnh không được vượt quá 20MB' }))
+      toast.error(t('profile.avatar_size_error'))
       return
     }
 
@@ -241,8 +241,8 @@ export default function UserProfileModal({ isOpen, onClose }: UserProfileModalPr
                     ? "bg-[#00c4de] hover:bg-[#38dbf1] text-black border-[#061417]"
                     : "bg-[#007b8b] hover:bg-[#00606d] text-white border-white"
                 }`}
-                title={t("profile.change_avatar", { defaultValue: "Đổi ảnh đại diện" })}
-                aria-label={t("profile.change_avatar", { defaultValue: "Đổi ảnh đại diện" })}
+                title={t('profile.change_avatar')}
+                aria-label={t('profile.change_avatar')}
               >
                 <Camera size={12} weight="bold" />
               </button>
@@ -440,7 +440,7 @@ export default function UserProfileModal({ isOpen, onClose }: UserProfileModalPr
                       : 'border-gray-300 bg-white hover:bg-gray-100 text-gray-700 cursor-pointer'
                   }`}
                 >
-                  {t('profile.btn_cancel', { defaultValue: 'Hủy thay đổi' })}
+                  {t('profile.btn_cancel')}
                 </button>
 
                 <button

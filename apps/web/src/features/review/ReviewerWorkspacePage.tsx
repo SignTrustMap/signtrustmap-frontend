@@ -551,14 +551,13 @@ export default function ReviewerWorkspacePage() {
   return (
     <div
       className={`w-full min-h-[calc(100vh-80px)] py-8 sm:py-10 transition-colors ${
-        isDark ? 'bg-[#030708] text-gray-100' : 'bg-[#F8F7F7] text-gray-900'
+        isDark ? 'text-gray-100' : 'text-gray-900'
       }`}
     >
       <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 space-y-6">
         {/* ─── 1. Page Header ────────────────────────────────────────── */}
         <PageHeader
           title={t('reviewer.title')}
-          subtitle={t('reviewer.subtitle')}
           bordered
           actions={
             <div className="flex items-center gap-2.5 shrink-0">

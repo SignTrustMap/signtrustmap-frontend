@@ -12,13 +12,13 @@ import { getCategoryBadgeMeta } from './categoryMeta'
 
 const CATALOG_RETURN_STORAGE_KEY = 'stm_web_catalog_return'
 
-const VEHICLE_LABELS: Record<string, { vi: string; en: string }> = {
-  CAR: { vi: 'Ô tô', en: 'Car' },
-  MOTORCYCLE: { vi: 'Xe máy', en: 'Motorcycle' },
-  TRUCK: { vi: 'Xe tải', en: 'Truck' },
-  BUS: { vi: 'Xe buýt', en: 'Bus' },
-  BICYCLE: { vi: 'Xe đạp', en: 'Bicycle' },
-  PEDESTRIAN: { vi: 'Người đi bộ', en: 'Pedestrian' },
+const VEHICLE_KEY_MAP: Record<string, string> = {
+  CAR: 'catalog.vehicles.car',
+  MOTORCYCLE: 'catalog.vehicles.motorcycle',
+  TRUCK: 'catalog.vehicles.truck',
+  BUS: 'catalog.vehicles.bus',
+  BICYCLE: 'catalog.vehicles.bicycle',
+  PEDESTRIAN: 'catalog.vehicles.pedestrian',
 }
 
 function getSavedReturnUrl(stateBackTo?: string): string {
@@ -36,7 +36,7 @@ export default function CatalogSignDetailPage() {
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
   const location = useLocation()
-  const { i18n } = useTranslation('common')
+  const { t, i18n } = useTranslation('common')
   const isEnglish = i18n.language.startsWith('en')
 
   const stateObj = location.state as { backTo?: string; sign?: BackendCatalogSignType } | null
@@ -70,7 +70,7 @@ export default function CatalogSignDetailPage() {
           (item) => item.signCode.toLowerCase() === decoded || String(item.id) === id
         )
         if (!matched) {
-          throw new Error(isEnglish ? 'Traffic sign not found' : 'Không tìm thấy biển báo')
+          throw new Error(t('catalog.not_found'))
         }
         setSign({
           ...matched,
@@ -79,12 +79,12 @@ export default function CatalogSignDetailPage() {
       }
     } catch (err: any) {
       if (!sign) {
-        setLoadError(err?.message || (isEnglish ? 'Failed to load sign details' : 'Không thể tải thông tin biển báo'))
+        setLoadError(err?.message || t('catalog.detail_load_error'))
       }
     } finally {
       setIsLoading(false)
     }
-  }, [id, isEnglish, sign])
+  }, [id, sign, t])
 
   useEffect(() => {
     fetchDetail()
@@ -103,7 +103,7 @@ export default function CatalogSignDetailPage() {
   const allowedVehicles = sign?.allowedVehicles || []
 
   return (
-    <div className="w-full min-h-[calc(100vh-80px)] bg-[#F8F7F7] dark:bg-[#030708] py-8 sm:py-10">
+    <div className="w-full min-h-[calc(100vh-80px)] py-8 sm:py-10">
       <div className="mx-auto max-w-5xl px-4 sm:px-6 lg:px-8 w-full text-left space-y-5">
         {/* Top Back Navigation */}
         <div>
@@ -113,7 +113,7 @@ export default function CatalogSignDetailPage() {
             className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white dark:bg-[#0A171C] border border-[#E8E4E3] dark:border-white/10 hover:bg-gray-50 dark:hover:bg-white/5 text-xs font-semibold text-gray-700 dark:text-gray-200 shadow-xs transition-colors cursor-pointer"
           >
             <span>←</span>
-            <span>{isEnglish ? 'Back to catalog' : 'Quay lại danh mục'}</span>
+            <span>{t('catalog.back_to_catalog')}</span>
           </button>
         </div>
 
@@ -123,16 +123,16 @@ export default function CatalogSignDetailPage() {
             <div className="py-20 px-6 text-center space-y-3">
               <CircleNotch size={28} className="animate-spin text-[#007b8b] dark:text-[#00c4de] mx-auto" />
               <p className="text-xs text-neutral-500 font-medium">
-                {isEnglish ? 'Loading sign details...' : 'Đang tải thông tin biển báo...'}
+                {t('catalog.detail_loading')}
               </p>
             </div>
           ) : loadError || !sign ? (
             <div className="py-16 px-6 text-center space-y-3">
               <h3 className="text-base font-extrabold text-gray-900 dark:text-white">
-                {isEnglish ? 'Unable to load sign details' : 'Không thể tải thông tin biển báo'}
+                {t('catalog.detail_load_error')}
               </h3>
               <p className="text-xs text-gray-600 dark:text-gray-400 max-w-md mx-auto">
-                {loadError || (isEnglish ? 'Sign not found in catalog.' : 'Biển báo không tồn tại trong danh mục.')}
+                {loadError || t('catalog.not_found')}
               </p>
               <div className="flex items-center justify-center gap-2.5 pt-2">
                 <button
@@ -140,14 +140,14 @@ export default function CatalogSignDetailPage() {
                   onClick={() => navigate(backUrl)}
                   className="px-4 py-2 rounded-xl text-xs font-semibold bg-white dark:bg-white/10 border border-gray-200 dark:border-white/15 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-white/15 cursor-pointer"
                 >
-                  {isEnglish ? 'Back to catalog' : 'Quay lại danh mục'}
+                  {t('catalog.back_to_catalog')}
                 </button>
                 <button
                   type="button"
                   onClick={fetchDetail}
                   className="px-4 py-2 rounded-xl text-xs font-bold bg-[#007b8b] hover:bg-[#00606d] text-white cursor-pointer"
                 >
-                  {isEnglish ? 'Retry' : 'Thử lại'}
+                  {t('catalog.retry')}
                 </button>
               </div>
             </div>
@@ -197,12 +197,8 @@ export default function CatalogSignDetailPage() {
                     >
                       <span className={`w-1.5 h-1.5 rounded-full ${isSignActive ? 'bg-emerald-500' : 'bg-gray-400'}`} />
                       {isSignActive
-                        ? isEnglish
-                          ? 'Active'
-                          : 'Hoạt động'
-                        : isEnglish
-                          ? 'Inactive'
-                          : 'Không hoạt động'}
+                        ? t('catalog.status_active')
+                        : t('catalog.status_inactive')}
                     </span>
                   </div>
 
@@ -222,7 +218,7 @@ export default function CatalogSignDetailPage() {
                 <div className="border-t border-gray-100 dark:border-white/10 pt-5 grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-4">
                   <div>
                     <div className="text-xs font-medium text-gray-500 dark:text-gray-400">
-                      {isEnglish ? 'Sign Code' : 'Mã hiệu'}
+                      {t('catalog.sign_code')}
                     </div>
                     <div className="mt-1 text-sm font-mono font-bold text-gray-900 dark:text-white">
                       {sign.signCode}
@@ -231,7 +227,7 @@ export default function CatalogSignDetailPage() {
 
                   <div>
                     <div className="text-xs font-medium text-gray-500 dark:text-gray-400">
-                      {isEnglish ? 'Category' : 'Nhóm biển'}
+                      {t('catalog.sign_category')}
                     </div>
                     <div className="mt-1 text-sm font-semibold text-gray-900 dark:text-white">
                       {categoryLabel}
@@ -240,7 +236,7 @@ export default function CatalogSignDetailPage() {
 
                   <div>
                     <div className="text-xs font-medium text-gray-500 dark:text-gray-400">
-                      {isEnglish ? 'Vietnamese Name' : 'Tên tiếng Việt'}
+                      {t('catalog.name_vi')}
                     </div>
                     <div className="mt-1 text-sm font-semibold text-gray-900 dark:text-white">
                       {sign.nameVi || '—'}
@@ -249,7 +245,7 @@ export default function CatalogSignDetailPage() {
 
                   <div>
                     <div className="text-xs font-medium text-gray-500 dark:text-gray-400">
-                      {isEnglish ? 'English Name' : 'Tên tiếng Anh'}
+                      {t('catalog.name_en')}
                     </div>
                     <div className="mt-1 text-sm font-semibold text-gray-900 dark:text-white">
                       {sign.nameEn || '—'}
@@ -261,12 +257,12 @@ export default function CatalogSignDetailPage() {
                 {allowedVehicles.length > 0 && (
                   <div className="border-t border-gray-100 dark:border-white/10 pt-5 space-y-2.5">
                     <div className="text-xs font-medium text-gray-500 dark:text-gray-400">
-                      {isEnglish ? 'Applicable Vehicles' : 'Phương tiện áp dụng'}
+                      {t('catalog.allowed_vehicles')}
                     </div>
                     <div className="flex flex-wrap gap-2">
                       {allowedVehicles.map((v) => {
-                        const meta = VEHICLE_LABELS[v]
-                        const label = meta ? (isEnglish ? meta.en : meta.vi) : v
+                        const key = VEHICLE_KEY_MAP[v]
+                        const label = key ? t(key) : v
                         return (
                           <span
                             key={v}

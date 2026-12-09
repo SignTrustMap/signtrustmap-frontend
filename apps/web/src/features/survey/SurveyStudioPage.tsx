@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { ClockCounterClockwise, WarningCircle } from '@phosphor-icons/react'
 import { useTheme } from '@/context/ThemeContext'
 import { useToast } from '@/context/ToastContext'
@@ -19,6 +19,7 @@ import {
   SurveyDetailsStep,
   SurveyChunkProgress,
   SurveyFinishView,
+  type SelectedPhotoItem,
 } from './components'
 
 export type SurveyStudioStep = 'media' | 'details' | 'uploading' | 'finish'
@@ -34,14 +35,17 @@ export default function SurveyStudioPage() {
   const { t } = useTranslation('common')
   const toast = useToast()
   const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
+  const initialMode = searchParams.get('mode') === 'photo_gps' ? 'photo_gps' : 'video_gpx'
 
   const [currentStep, setCurrentStep] = useState<SurveyStudioStep>('media')
-  const [mode, setMode] = useState<'video_gpx' | 'photo_gps'>('video_gpx')
+  const [mode, setMode] = useState<'video_gpx' | 'photo_gps'>(initialMode)
   const [capturedAt, setCapturedAt] = useState<string>(new Date().toISOString())
   const [videoFile, setVideoFile] = useState<File | null>(null)
   const [gpxFile, setGpxFile] = useState<File | null>(null)
   const [photoFile, setPhotoFile] = useState<File | null>(null)
   const [photoPreview, setPhotoPreview] = useState<string | null>(null)
+  const [photoItems, setPhotoItems] = useState<SelectedPhotoItem[]>([])
 
   // Coordinates & Trajectory
   const [photoLat, setPhotoLat] = useState<number | undefined>(undefined)
@@ -83,7 +87,9 @@ export default function SurveyStudioPage() {
   const hasRequiredGps =
     mode === 'video_gpx'
       ? Boolean(videoFile && hasAutoGps)
-      : Boolean(photoFile && hasAutoGps && photoLat != null && photoLng != null)
+      : photoItems.length > 0
+        ? photoItems.every((p) => p.hasGps && p.lat != null && p.lng != null)
+        : Boolean(photoFile && hasAutoGps && photoLat != null && photoLng != null)
 
   const isMediaValid = !isAnalyzingGps && hasRequiredGps
 
@@ -120,6 +126,7 @@ export default function SurveyStudioPage() {
     setVideoFile(null)
     setPhotoFile(null)
     setPhotoPreview(null)
+    setPhotoItems([])
     setGpxFile(null)
     setGpxPointsCount(undefined)
     setRouteCoordinates([])
@@ -129,6 +136,88 @@ export default function SurveyStudioPage() {
     setPhotoLng(undefined)
     setEndLat(undefined)
     setEndLng(undefined)
+  }
+
+  const syncPrimaryFromPhotoItems = (items: SelectedPhotoItem[]) => {
+    const first = items[0]
+    if (!first) {
+      setPhotoFile(null)
+      setPhotoPreview(null)
+      setPhotoLat(undefined)
+      setPhotoLng(undefined)
+      setEndLat(undefined)
+      setEndLng(undefined)
+      setHasAutoGps(false)
+      return
+    }
+    setPhotoFile(first.file)
+    setPhotoPreview(first.preview)
+    setPhotoLat(first.lat)
+    setPhotoLng(first.lng)
+    setHasAutoGps(items.every((p) => p.hasGps && p.lat != null && p.lng != null))
+    if (first.capturedAt) {
+      setCapturedAt(first.capturedAt)
+    }
+    if (first.lat != null && first.lng != null) {
+      const end = estimateEndCoordinate(first.lng, first.lat, 60)
+      setEndLng(end[0])
+      setEndLat(end[1])
+    }
+  }
+
+  const handlePhotosSelect = async (files: File[]) => {
+    const remainingSlots = Math.max(0, 3 - photoItems.length)
+    if (remainingSlots <= 0) {
+      toast.warning(t('survey.max_photos_reached'))
+      return
+    }
+    const picked = files.slice(0, remainingSlots)
+    setGpxFile(null)
+    setGpxPointsCount(undefined)
+    setIsAnalyzingGps(true)
+
+    try {
+      const newItems: SelectedPhotoItem[] = await Promise.all(
+        picked.map(async (file, index) => {
+          const preview = await new Promise<string>((resolve) => {
+            const reader = new FileReader()
+            reader.onloadend = () => resolve((reader.result as string) || '')
+            reader.readAsDataURL(file)
+          })
+          try {
+            const meta = await extractImageFileMetadata(file)
+            const hasGps = Boolean(meta.latitude && meta.longitude)
+            return {
+              id: `${Date.now()}-${index}-${file.name}`,
+              file,
+              preview,
+              lat: meta.latitude ?? undefined,
+              lng: meta.longitude ?? undefined,
+              capturedAt: meta.capturedAt ?? undefined,
+              hasGps,
+            }
+          } catch {
+            return {
+              id: `${Date.now()}-${index}-${file.name}`,
+              file,
+              preview,
+              hasGps: false,
+            }
+          }
+        })
+      )
+      const combined = [...photoItems, ...newItems]
+      setPhotoItems(combined)
+      syncPrimaryFromPhotoItems(combined)
+    } finally {
+      setIsAnalyzingGps(false)
+    }
+  }
+
+  const handleRemovePhoto = (id: string) => {
+    const next = photoItems.filter((item) => item.id !== id)
+    setPhotoItems(next)
+    syncPrimaryFromPhotoItems(next)
   }
 
   // Handle Photo Selection with automatic EXIF GPS extraction
@@ -352,48 +441,87 @@ export default function SurveyStudioPage() {
 
     try {
       const isVideo = mode === 'video_gpx'
-      const targetFile = isVideo ? videoFile! : photoFile!
-      const coordinateSource: CoordinateSource = isVideo
-        ? 'FILE GPX'
-        : hasAutoGps
-          ? 'IMAGE EXIF'
-          : 'DEVICE_GPS'
+      if (isVideo) {
+        const targetFile = videoFile!
+        let finalGpx = gpxFile
+        // Auto-synthesize companion GPX if video without separate GPX file
+        if (!finalGpx && photoLng != null && photoLat != null) {
+          const finalEndLng = endLng ?? photoLng
+          const finalEndLat = endLat ?? photoLat
+          finalGpx = createCompanionGpxFile({
+            startCoordinate: [photoLng, photoLat],
+            endCoordinate: [finalEndLng, finalEndLat],
+            trackPoints: routeCoordinates.length > 1 ? routeCoordinates : undefined,
+            capturedAt: capturedAt || new Date().toISOString(),
+            durationSeconds: durationSeconds || 60,
+            fileName: `${targetFile.name.replace(/\.[^/.]+$/, '')}-companion.gpx`,
+          })
+        }
 
-      let finalGpx = isVideo ? gpxFile : undefined
-      // Auto-synthesize companion GPX if video without separate GPX file
-      if (isVideo && !finalGpx && photoLng != null && photoLat != null) {
-        const finalEndLng = endLng ?? photoLng
-        const finalEndLat = endLat ?? photoLat
-        finalGpx = createCompanionGpxFile({
-          startCoordinate: [photoLng, photoLat],
-          endCoordinate: [finalEndLng, finalEndLat],
-          trackPoints: routeCoordinates.length > 1 ? routeCoordinates : undefined,
+        const result = await submissionsService.executeFullChunkedUpload(targetFile, {
+          submissionType: 'VIDEO_GPX',
           capturedAt: capturedAt || new Date().toISOString(),
+          coordinateSource: 'FILE GPX',
+          note: note.trim() || undefined,
+          latitude: photoLat,
+          longitude: photoLng,
           durationSeconds: durationSeconds || 60,
-          fileName: `${targetFile.name.replace(/\.[^/.]+$/, '')}-companion.gpx`,
+          gpxFile: finalGpx || undefined,
+          signal: abortController.signal,
+          checkPaused: () => isPausedRef.current,
+          onProgress: (p) => {
+            setChunkProgress(p)
+          },
         })
+
+        setSubmittedId(result.submissionId)
+        setSubmittedStatus(result.status || 'QUEUED')
+      } else {
+        const photosToUpload =
+          photoItems.length > 0
+            ? photoItems
+            : [
+                {
+                  id: 'single',
+                  file: photoFile!,
+                  preview: photoPreview || '',
+                  lat: photoLat,
+                  lng: photoLng,
+                  capturedAt,
+                  hasGps: hasAutoGps,
+                },
+              ]
+
+        let lastResult: { submissionId: string; status: string } | null = null
+        for (let i = 0; i < photosToUpload.length; i++) {
+          const item = photosToUpload[i]
+          const basePercent = Math.round((i / photosToUpload.length) * 100)
+          const slicePercent = 100 / photosToUpload.length
+          const source: CoordinateSource = item.hasGps ? 'IMAGE EXIF' : 'DEVICE_GPS'
+          lastResult = await submissionsService.executeFullChunkedUpload(item.file, {
+            submissionType: 'SINGLE_IMAGE',
+            capturedAt: item.capturedAt || capturedAt || new Date().toISOString(),
+            coordinateSource: source,
+            note: note.trim() || undefined,
+            latitude: item.lat ?? photoLat,
+            longitude: item.lng ?? photoLng,
+            durationSeconds: 60,
+            signal: abortController.signal,
+            checkPaused: () => isPausedRef.current,
+            onProgress: (p) => {
+              setChunkProgress({
+                ...p,
+                percent: Math.min(100, Math.round(basePercent + (p.percent / 100) * slicePercent)),
+              })
+            },
+          })
+        }
+
+        setSubmittedId(lastResult?.submissionId)
+        setSubmittedStatus(lastResult?.status || 'QUEUED')
       }
-
-      const result = await submissionsService.executeFullChunkedUpload(targetFile, {
-        submissionType: isVideo ? 'VIDEO_GPX' : 'SINGLE_IMAGE',
-        capturedAt: capturedAt || new Date().toISOString(),
-        coordinateSource,
-        note: note.trim() || undefined,
-        latitude: photoLat,
-        longitude: photoLng,
-        durationSeconds: durationSeconds || 60,
-        gpxFile: finalGpx || undefined,
-        signal: abortController.signal,
-        checkPaused: () => isPausedRef.current,
-        onProgress: (p) => {
-          setChunkProgress(p)
-        },
-      })
-
-      setSubmittedId(result.submissionId)
-      setSubmittedStatus(result.status || 'QUEUED')
       setCurrentStep('finish')
-      toast.success(t('survey.upload_success_title', 'Tải lên thành công! Dữ liệu đang được xử lý'))
+      toast.success(t('survey.upload_success_title'))
     } catch (err: any) {
       if (abortController.signal.aborted) {
         toast.info('Đã hủy tải lên')
@@ -417,6 +545,7 @@ export default function SurveyStudioPage() {
     setGpxFile(null)
     setPhotoFile(null)
     setPhotoPreview(null)
+    setPhotoItems([])
     setPhotoLat(undefined)
     setPhotoLng(undefined)
     setEndLat(undefined)
@@ -427,11 +556,10 @@ export default function SurveyStudioPage() {
   }
 
   return (
-    <div className={`min-h-screen pb-16 transition-colors ${isDark ? 'bg-[#030708]' : 'bg-[#F8F7F7]'}`}>
+    <div className="min-h-screen pb-16 transition-colors">
       <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 space-y-6">
         <PageHeader
           title={t('survey.title_studio', t('survey.title'))}
-          subtitle={t('survey.subtitle_studio', t('survey.subtitle'))}
           actions={
             <Button
               variant="outline"
@@ -439,7 +567,7 @@ export default function SurveyStudioPage() {
               onClick={() => navigate('/survey/history')}
               leftIcon={<ClockCounterClockwise size={18} weight="bold" />}
             >
-              {t('nav.survey_history', 'Lịch sử khảo sát')}
+              {t('nav.survey_history')}
             </Button>
           }
         />
@@ -565,12 +693,15 @@ export default function SurveyStudioPage() {
               gpxFile={gpxFile}
               photoFile={photoFile}
               photoPreview={photoPreview}
+              photoItems={photoItems}
               hasAutoGps={hasAutoGps}
               isAnalyzingGps={isAnalyzingGps}
               photoLat={photoLat}
               photoLng={photoLng}
               gpxPointsCount={gpxPointsCount}
               onPhotoSelect={handlePhotoSelect}
+              onPhotosSelect={handlePhotosSelect}
+              onRemovePhoto={handleRemovePhoto}
               onVideoSelect={handleVideoSelect}
               onGpxSelect={handleGpxSelect}
               onNext={() => {

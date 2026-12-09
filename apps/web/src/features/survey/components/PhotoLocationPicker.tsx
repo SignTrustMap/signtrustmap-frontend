@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import { useTranslation } from 'react-i18next'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import { ArrowsOutSimple, Plus, Minus } from '@phosphor-icons/react'
@@ -30,6 +31,7 @@ export function PhotoLocationPicker({
   height = '320px',
 }: PhotoLocationPickerProps) {
   const { isDark } = useTheme()
+  const { t } = useTranslation('common')
   const mapContainerRef = useRef<HTMLDivElement>(null)
   const mapInstanceRef = useRef<L.Map | null>(null)
   const startMarkerRef = useRef<L.Marker | null>(null)
@@ -316,7 +318,7 @@ export function PhotoLocationPicker({
           <button
             type="button"
             onClick={handleResetView}
-            title="Thu phóng toàn tuyến"
+            title={t('survey.map_fit_route')}
             className={`w-9 h-9 rounded-xl border shadow-md flex items-center justify-center transition-colors cursor-pointer active:scale-95 ${
               isDark
                 ? 'bg-[#071317] border-white/10 text-gray-200 hover:bg-white/10'
@@ -341,7 +343,7 @@ export function PhotoLocationPicker({
             className={`w-9 h-8 flex items-center justify-center transition-colors cursor-pointer active:bg-gray-200 dark:active:bg-white/20 ${
               isDark ? 'hover:bg-white/10' : 'hover:bg-gray-100'
             }`}
-            title="Phóng to"
+            title={t('survey.map_zoom_in')}
           >
             <Plus size={16} weight="bold" />
           </button>
@@ -354,7 +356,7 @@ export function PhotoLocationPicker({
             className={`w-9 h-8 flex items-center justify-center transition-colors cursor-pointer active:bg-gray-200 dark:active:bg-white/20 ${
               isDark ? 'hover:bg-white/10' : 'hover:bg-gray-100'
             }`}
-            title="Thu nhỏ"
+            title={t('survey.map_zoom_out')}
           >
             <Minus size={16} weight="bold" />
           </button>

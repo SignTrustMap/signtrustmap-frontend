@@ -8,15 +8,15 @@
     "cta_app": "Tải ứng dụng mobile",
     "marquee_label": "Tương thích và hỗ trợ phát triển bởi các mô hình AI & công cụ lập trình hàng đầu",
     "stats": {
-      "s1_stat": "98.5%",
-      "s1_title": "Độ chính xác AI",
-      "s1_desc": "Mô hình YOLO12 kết hợp CLIP phân loại biển báo chuẩn xác theo quy chuẩn QCVN 41:2019.",
-      "s2_stat": "150m+",
-      "s2_title": "Cảnh báo đón đầu",
-      "s2_desc": "Tự động lọc bỏ biển ngược chiều, chỉ cảnh báo những biển báo có hiệu lực trên hướng xe chạy.",
-      "s3_stat": "100%",
-      "s3_title": "Dữ liệu xác thực",
-      "s3_desc": "Mọi biển báo đều trải qua quy trình duyệt đồng thuận của cộng đồng trước khi lên bản đồ chính thức."
+      "s1_stat": "QCVN 41",
+      "s1_title": "Nhận diện bằng AI",
+      "s1_desc": "Tự động phát hiện và phân loại biển báo từ video, hình ảnh thực địa theo quy chuẩn Việt Nam.",
+      "s2_stat": "GPS & Hướng",
+      "s2_title": "Cảnh báo đúng chiều đi",
+      "s2_desc": "Lọc biển báo theo hướng di chuyển thực tế và khoảng cách phía trước khi dẫn đường.",
+      "s3_stat": "Đồng thuận",
+      "s3_title": "Kiểm duyệt cộng đồng",
+      "s3_desc": "Biển báo được Reviewer thẩm định, bỏ phiếu đồng thuận và tái xác thực định kỳ trước khi lên bản đồ."
     }
   },
   "topo": {
@@ -25,11 +25,11 @@
     "subtitle": "Giải pháp toàn diện giải quyết độ trễ và sự thay đổi liên tục của biển báo giao thông tại Việt Nam.",
     "cards": {
       "c1_tag": "Thu thập dữ liệu",
-      "c1_title": "Khảo sát thực địa với Dashcam & GPX",
-      "c1_body": "Tài xế và cộng đồng ghi lại video hành trình kèm định vị GPS chính xác trên từng cung đường di chuyển.",
+      "c1_title": "Khảo sát thực địa với Video & GPS",
+      "c1_body": "Surveyor ghi lại video hành trình hoặc chụp ảnh biển báo kèm tọa độ GPS trên tuyến đường di chuyển.",
       "c2_tag": "Xử lý AI",
       "c2_title": "Nhận diện & Phân loại chuẩn QCVN",
-      "c2_body": "Pipeline AI tự động phát hiện biển báo, cắt ảnh tối ưu và so khớp mã hiệu chuẩn theo quy chuẩn giao thông.",
+      "c2_body": "Hệ thống AI tự động phát hiện vùng biển báo, cắt ảnh và gợi ý mã hiệu chuẩn QCVN 41:2019.",
       "c3_tag": "Kiểm duyệt & Cảnh báo",
       "c3_title": "Duyệt nhanh & Dẫn đường thông minh",
       "c3_body": "Reviewer kiểm tra nhanh dữ liệu, thông tin chuẩn được cập nhật tức thì lên bản đồ dẫn đường và cảnh báo cho tài xế."
@@ -46,17 +46,17 @@
   },
   "mobile_cta": {
     "eyebrow": "// ĐÓNG GÓP & NHẬN THƯỞNG",
-    "title": "Khảo sát thực địa, nhận thưởng Credits",
-    "subtitle": "Sử dụng ứng dụng SignTrustMap để ghi lại chuyến đi (Video + GPX) hoặc chụp ảnh biển báo mới. Nhận Credits thưởng vào ví khi dữ liệu được cộng đồng duyệt.",
+    "title": "Khảo sát thực địa, nhận thưởng Credit",
+    "subtitle": "Sử dụng ứng dụng SignTrustMap trên Android để ghi hình chuyến đi, chụp ảnh biển báo mới hoặc thực hiện tái xác thực và nhận Credit vào ví khi được duyệt.",
     "cta_app": "Tải ứng dụng mobile",
-    "cta_credit": "Xem chi tiết ví Credits →",
-    "badge_1_title": "Đồng bộ Video & GPX",
-    "badge_1_desc": "Đồng bộ quỹ đạo hành trình với video chính xác",
+    "cta_credit": "Xem cơ chế Credit →",
+    "badge_1_title": "Ghi hình & GPS",
+    "badge_1_desc": "Ghi video hành trình kèm tọa độ GPS chính xác",
     "badge_2_title": "Cảnh báo theo hướng xe",
     "badge_2_desc": "Cảnh báo thông minh theo đúng chiều di chuyển",
     "badge_3_title": "Cập nhật biển báo cũ",
     "badge_3_desc": "Nhận nhiệm vụ làm mới các biển báo đã lâu",
-    "badge_4_title": "Ví Credits",
-    "badge_4_desc": "Ví Credits và lịch sử nhận thưởng minh bạch"
+    "badge_4_title": "Ví Credit",
+    "badge_4_desc": "Theo dõi số dư Credit và lịch sử giao dịch"
   }
 }

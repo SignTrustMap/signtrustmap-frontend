@@ -13,7 +13,6 @@ export default function TermsPage() {
   return (
     <DocumentPageLayout
       title={t('terms.title')}
-      subtitle={t('terms.subtitle')}
       tocTitle={t('terms.toc_title')}
       sections={sections}
     />

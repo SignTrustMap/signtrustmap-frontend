@@ -3,10 +3,6 @@ import { Link } from 'react-router-dom'
 import {
   ShieldCheck,
   Coins,
-  CheckCircle,
-  VideoCamera,
-  NavigationArrow,
-  BookOpen,
   Eye,
   EyeSlash,
   Lock,
@@ -19,7 +15,6 @@ import { useAuth } from '@/context/AuthContext'
 import { useTheme } from '@/context/ThemeContext'
 import { useToast } from '@/context/ToastContext'
 import { useTranslation } from 'react-i18next'
-import { opsPortalUrl } from '@/config/env'
 import { authService } from '@/api/services/auth.service'
 import { Avatar, AvatarImage, AvatarFallback, getInitials, PageHeader } from '@shared/ui'
 
@@ -35,7 +30,7 @@ export default function ProfilePage() {
   const { t } = useTranslation('common')
   const toast = useToast()
 
-  const [activeTab, setActiveTab] = useState<'info' | 'security' | 'workspaces'>('info')
+  const [activeTab, setActiveTab] = useState<'info' | 'security'>('info')
   const [name, setName] = useState(user?.name || '')
   const [nameError, setNameError] = useState<string | null>(null)
   const [phone, setPhone] = useState(user?.phone || '')
@@ -72,12 +67,12 @@ export default function ProfilePage() {
       file.type.startsWith('image/') ||
       /\.(jpe?g|png|webp|gif|heic|heif)$/i.test(file.name)
     if (!isImage) {
-      toast.error(t('profile.avatar_type_error', { defaultValue: 'Vui lòng chọn file hình ảnh hợp lệ (PNG, JPG, WebP, GIF...)' }))
+      toast.error(t('profile.avatar_type_error'))
       return
     }
 
     if (file.size > 20 * 1024 * 1024) {
-      toast.error(t('profile.avatar_size_error', { defaultValue: 'Kích thước ảnh không được vượt quá 20MB' }))
+      toast.error(t('profile.avatar_size_error'))
       return
     }
 
@@ -245,7 +240,7 @@ export default function ProfilePage() {
   return (
     <div
       className={`w-full min-h-[calc(100vh-80px)] py-8 sm:py-12 transition-colors ${
-        isDark ? 'bg-[#030708] text-gray-100' : 'bg-[#F8F7F7] text-gray-900'
+        isDark ? 'text-gray-100' : 'text-gray-900'
       }`}
     >
       <div className="mx-auto max-w-5xl px-4 sm:px-6 lg:px-8 space-y-6">
@@ -290,8 +285,8 @@ export default function ProfilePage() {
                       ? 'bg-[#00c4de] hover:bg-[#38dbf1] text-black border-[#071317]'
                       : 'bg-[#007b8b] hover:bg-[#00606d] text-white border-white'
                   }`}
-                  title={t('profile.change_avatar', { defaultValue: 'Đổi ảnh đại diện' })}
-                  aria-label={t('profile.change_avatar', { defaultValue: 'Đổi ảnh đại diện' })}
+                  title={t('profile.change_avatar')}
+                  aria-label={t('profile.change_avatar')}
                 >
                   <Camera size={16} weight="bold" />
                 </button>
@@ -322,9 +317,17 @@ export default function ProfilePage() {
               </div>
             </div>
 
-            {((user.role !== 'staff' && user.role !== 'admin') || user.trustScore !== undefined) && (
-              <div className="pt-4 border-t border-gray-200 dark:border-white/10 space-y-3 text-sm">
-                {user.role !== 'staff' && user.role !== 'admin' && (
+            {(() => {
+              const normalizedUserRoles = (
+                Array.isArray(user.roles) && user.roles.length > 0 ? user.roles : [user.role]
+              ).map((r) => String(r).trim().toLowerCase())
+              const hasCommunityRole = normalizedUserRoles.some(
+                (r) => r !== 'staff' && r !== 'admin',
+              )
+              if (!hasCommunityRole) return null
+
+              return (
+                <div className="pt-4 border-t border-gray-200 dark:border-white/10 space-y-3 text-sm">
                   <div className="flex items-center justify-between text-xs">
                     <span className="text-gray-600 dark:text-gray-400 flex items-center gap-1.5 font-medium">
                       <Coins size={14} className="text-amber-500" />
@@ -342,27 +345,21 @@ export default function ProfilePage() {
                       </Link>
                     </div>
                   </div>
-                )}
 
-                {user.trustScore !== undefined && (
-                  <div
-                    className={`flex items-center justify-between text-xs ${
-                      user.role !== 'staff' && user.role !== 'admin'
-                        ? 'pt-2 border-t border-gray-100 dark:border-white/5'
-                        : ''
-                    }`}
-                  >
-                    <span className="text-gray-600 dark:text-gray-400 flex items-center gap-1.5 font-medium">
-                      <ShieldCheck size={14} className="text-emerald-500" />
-                      <span>{t('profile.trust_score')}</span>
-                    </span>
-                    <span className="font-bold text-emerald-700 dark:text-emerald-400">
-                      {user.trustScore}%
-                    </span>
-                  </div>
-                )}
-              </div>
-            )}
+                  {user.trustScore !== undefined && (
+                    <div className="flex items-center justify-between text-xs pt-2 border-t border-gray-100 dark:border-white/5">
+                      <span className="text-gray-600 dark:text-gray-400 flex items-center gap-1.5 font-medium">
+                        <ShieldCheck size={14} className="text-emerald-500" />
+                        <span>{t('profile.trust_score')}</span>
+                      </span>
+                      <span className="font-bold text-emerald-700 dark:text-emerald-400">
+                        {user.trustScore}%
+                      </span>
+                    </div>
+                  )}
+                </div>
+              )
+            })()}
           </div>
 
           <div
@@ -399,20 +396,6 @@ export default function ProfilePage() {
                 }`}
               >
                 <span>{t('profile.tab_security')}</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setActiveTab('workspaces')}
-                className={`py-3 px-4 text-xs sm:text-sm font-bold border-b-2 transition-all cursor-pointer whitespace-nowrap ${
-                  activeTab === 'workspaces'
-                    ? isDark
-                      ? 'border-[#00c4de] text-[#00c4de]'
-                      : 'border-[#007b8b] text-[#007b8b]'
-                    : 'border-transparent text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white'
-                }`}
-              >
-                <span>{t('profile.tab_workspaces')}</span>
               </button>
             </div>
 
@@ -528,7 +511,7 @@ export default function ProfilePage() {
                         : 'border-gray-300 bg-white hover:bg-gray-100 text-gray-700 cursor-pointer'
                     }`}
                   >
-                    {t('profile.btn_cancel', { defaultValue: 'Hủy thay đổi' })}
+                    {t('profile.btn_cancel')}
                   </button>
 
                   <button
@@ -653,148 +636,6 @@ export default function ProfilePage() {
                   </button>
                 </div>
               </form>
-            )}
-
-            {activeTab === 'workspaces' && (
-              <div className="p-6 sm:p-8 grid grid-cols-1 sm:grid-cols-2 gap-4">
-                {(!user.role || user.role === 'driver') && (
-                  <Link
-                    to="/product/map"
-                    className={`p-4 rounded-xl border transition-all flex items-start gap-3.5 group ${
-                      isDark
-                        ? 'bg-white/[0.02] border-white/10 hover:border-[#00c4de]/50 hover:bg-white/[0.04]'
-                        : 'bg-gray-50/50 border-gray-200 hover:border-[#007b8b]/40 hover:bg-white shadow-xs'
-                    }`}
-                  >
-                    <div className="w-10 h-10 rounded-xl bg-[#00c4de]/15 text-[#007b8b] dark:text-[#00c4de] flex items-center justify-center shrink-0">
-                      <NavigationArrow size={20} weight="duotone" />
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <h3 className="font-bold text-sm text-gray-900 dark:text-white group-hover:text-[#007b8b] dark:group-hover:text-[#00c4de] transition-colors">
-                        {t('profile.workspace_driver_title')}
-                      </h3>
-                      <p className="text-xs text-gray-600 dark:text-gray-400 mt-0.5 line-clamp-2">
-                        {t('profile.workspace_driver_desc')}
-                      </p>
-                    </div>
-                  </Link>
-                )}
-
-                {user.role === 'surveyor' && (
-                  <Link
-                    to="/survey"
-                    className={`p-4 rounded-xl border transition-all flex items-start gap-3.5 group ${
-                      isDark
-                        ? 'bg-white/[0.02] border-white/10 hover:border-amber-400/50 hover:bg-white/[0.04]'
-                        : 'bg-gray-50/50 border-gray-200 hover:border-amber-400/40 hover:bg-white shadow-xs'
-                    }`}
-                  >
-                    <div className="w-10 h-10 rounded-xl bg-amber-500/15 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
-                      <VideoCamera size={20} weight="duotone" />
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <h3 className="font-bold text-sm text-gray-900 dark:text-white group-hover:text-amber-600 dark:group-hover:text-amber-400 transition-colors">
-                        {t('profile.workspace_survey_title')}
-                      </h3>
-                      <p className="text-xs text-gray-600 dark:text-gray-400 mt-0.5 line-clamp-2">
-                        {t('profile.workspace_survey_desc')}
-                      </p>
-                    </div>
-                  </Link>
-                )}
-
-                {user.role === 'reviewer' && (
-                  <Link
-                    to="/review"
-                    className={`p-4 rounded-xl border transition-all flex items-start gap-3.5 group ${
-                      isDark
-                        ? 'bg-white/[0.02] border-white/10 hover:border-emerald-400/50 hover:bg-white/[0.04]'
-                        : 'bg-gray-50/50 border-gray-200 hover:border-emerald-400/40 hover:bg-white shadow-xs'
-                    }`}
-                  >
-                    <div className="w-10 h-10 rounded-xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
-                      <CheckCircle size={20} weight="duotone" />
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <h3 className="font-bold text-sm text-gray-900 dark:text-white group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition-colors">
-                        {t('profile.workspace_reviewer_title')}
-                      </h3>
-                      <p className="text-xs text-gray-600 dark:text-gray-400 mt-0.5 line-clamp-2">
-                        {t('profile.workspace_reviewer_desc')}
-                      </p>
-                    </div>
-                  </Link>
-                )}
-
-                {(user.role === 'admin' || user.role === 'staff') && (
-                  <a
-                    href={`${opsPortalUrl}/overview`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className={`p-4 rounded-xl border transition-all flex items-start gap-3.5 group ${
-                      isDark
-                        ? 'bg-white/[0.02] border-white/10 hover:border-blue-400/50 hover:bg-white/[0.04]'
-                        : 'bg-gray-50/50 border-gray-200 hover:border-blue-400/40 hover:bg-white shadow-xs'
-                    }`}
-                  >
-                    <div className="w-10 h-10 rounded-xl bg-blue-500/15 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
-                      <ShieldCheck size={20} weight="duotone" />
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <h3 className="font-bold text-sm text-gray-900 dark:text-white group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">
-                        {t('profile.workspace_ops_title')}
-                      </h3>
-                      <p className="text-xs text-gray-600 dark:text-gray-400 mt-0.5 line-clamp-2">
-                        {t('profile.workspace_ops_desc')}
-                      </p>
-                    </div>
-                  </a>
-                )}
-
-                <Link
-                  to="/catalog"
-                  className={`p-4 rounded-xl border transition-all flex items-start gap-3.5 group ${
-                    isDark
-                      ? 'bg-white/[0.02] border-white/10 hover:border-purple-400/50 hover:bg-white/[0.04]'
-                      : 'bg-gray-50/50 border-gray-200 hover:border-purple-400/40 hover:bg-white shadow-xs'
-                  }`}
-                >
-                  <div className="w-10 h-10 rounded-xl bg-purple-500/15 text-purple-600 dark:text-purple-400 flex items-center justify-center shrink-0">
-                    <BookOpen size={20} weight="duotone" />
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <h3 className="font-bold text-sm text-gray-900 dark:text-white group-hover:text-purple-600 dark:group-hover:text-purple-400 transition-colors">
-                      {t('nav.catalog')}
-                    </h3>
-                    <p className="text-xs text-gray-600 dark:text-gray-400 mt-0.5 line-clamp-2">
-                      {t('user_menu.desc_catalog')}
-                    </p>
-                  </div>
-                </Link>
-
-                {user.role !== 'admin' && user.role !== 'staff' && (
-                  <Link
-                    to="/wallet"
-                    className={`p-4 rounded-xl border transition-all flex items-start gap-3.5 group ${
-                      isDark
-                        ? 'bg-white/[0.02] border-white/10 hover:border-amber-400/50 hover:bg-white/[0.04]'
-                        : 'bg-gray-50/50 border-gray-200 hover:border-amber-400/40 hover:bg-white shadow-xs'
-                    }`}
-                  >
-                    <div className="w-10 h-10 rounded-xl bg-amber-500/15 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
-                      <Coins size={20} weight="duotone" />
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <h3 className="font-bold text-sm text-gray-900 dark:text-white group-hover:text-amber-600 dark:group-hover:text-amber-400 transition-colors">
-                        {t('nav.wallet')}
-                      </h3>
-                      <p className="text-xs text-gray-600 dark:text-gray-400 mt-0.5 line-clamp-2">
-                        {t('profile.credits_balance')}
-                      </p>
-                    </div>
-                  </Link>
-                )}
-              </div>
             )}
           </div>
         </div>

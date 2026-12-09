@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import {
   CheckCircle,
   XCircle,
@@ -7,9 +7,7 @@ import {
   Eye,
   MagnifyingGlassPlus,
   MapPin,
-  Sparkle,
   X,
-  BookOpen,
   ArrowBendUpRight,
   Keyboard,
   CircleNotch,
@@ -18,9 +16,18 @@ import { useTranslation } from 'react-i18next'
 import type { CandidateToReview } from '@/data'
 import { Modal } from '@/components/common/Modal'
 import { ReviewerMiniMap } from './ReviewerMiniMap'
+import { reviewsService } from '@/api/services/reviews.service'
+
+export interface CandidateExtraMeta {
+  capturedAt?: string
+  votesCount?: number
+  note?: string
+  cardinalDirection?: string
+}
 
 export interface CandidateWorkspaceCardProps {
   candidate: CandidateToReview
+  extraMeta?: CandidateExtraMeta
   currentIndex: number
   totalCandidates: number
   activeView: 'crop' | 'context'
@@ -41,36 +48,86 @@ export interface CandidateWorkspaceCardProps {
   onOpenGuide?: () => void
   isSubmitting?: boolean
   submittingAction?: 'approve' | 'reject' | 'skip' | 'flag' | null
+  onGpsBlockedChange?: (blocked: boolean) => void
 }
-
-// Frequent traffic sign codes for 1-click quick correction
-const QUICK_SUGGEST_SIGNS = [
-  { code: 'P.130', nameVi: 'Cấm dừng xe và đỗ xe' },
-  { code: 'P.131a', nameVi: 'Cấm đỗ xe ngày lẻ' },
-  { code: 'P.102', nameVi: 'Cấm đi ngược chiều' },
-  { code: 'P.103a', nameVi: 'Cấm ô tô' },
-  { code: 'W.205', nameVi: 'Đường giao nhau' },
-]
 
 export function CandidateWorkspaceCard({
   candidate,
+  extraMeta,
   activeView,
   isDark,
   onViewChange,
   onDecision,
   onOpenDecline,
   onSkip,
-  onOpenCatalog,
   onOpenFlag,
   onUndo,
   canUndo = false,
-  onQuickCorrect,
   onOpenGuide,
   isSubmitting = false,
   submittingAction = null,
+  onGpsBlockedChange,
 }: CandidateWorkspaceCardProps) {
   const { t } = useTranslation('common')
   const [isZoomed, setIsZoomed] = useState(false)
+  const [checkInState, setCheckInState] = useState<{
+    status: 'idle' | 'checking' | 'nearby' | 'far' | 'error'
+    distanceMeters?: number
+    message?: string
+  }>({ status: 'idle' })
+
+  const runLocationCheck = () => {
+    if (!navigator.geolocation) {
+      setCheckInState({
+        status: 'error',
+        message: t('reviewer.checkin_unsupported'),
+      })
+      return
+    }
+    setCheckInState({ status: 'checking' })
+    navigator.geolocation.getCurrentPosition(
+      async (pos) => {
+        try {
+          const res = await reviewsService.checkInCandidate(candidate.id, {
+            lat: pos.coords.latitude,
+            lon: pos.coords.longitude,
+            accuracyMeters: pos.coords.accuracy,
+          })
+          const isNearby = Boolean(res?.eligible ?? res?.isNearby)
+          setCheckInState({
+            status: isNearby ? 'nearby' : 'far',
+            distanceMeters: res?.distanceMeters,
+            message: res?.message,
+          })
+        } catch (err: any) {
+          setCheckInState({
+            status: 'error',
+            message: err?.message || t('reviewer.checkin_error'),
+          })
+        }
+      },
+      () => {
+        setCheckInState({
+          status: 'error',
+          message: t('reviewer.checkin_denied'),
+        })
+      },
+      { enableHighAccuracy: true, timeout: 8000 }
+    )
+  }
+
+  useEffect(() => {
+    runLocationCheck()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [candidate.id])
+
+  const isFarGps =
+    checkInState.status === 'far' ||
+    (checkInState.distanceMeters != null && checkInState.distanceMeters > 50)
+
+  useEffect(() => {
+    onGpsBlockedChange?.(isFarGps)
+  }, [isFarGps, onGpsBlockedChange])
 
   const hasCrop = Boolean(candidate.cropImageUrl?.trim())
   const hasContext = Boolean(candidate.contextImageUrl?.trim())
@@ -83,8 +140,8 @@ export function CandidateWorkspaceCard({
 
   const badgeLabel =
     activeView === 'crop'
-      ? t('reviewer.badge_crop', 'Ảnh chi tiết')
-      : t('reviewer.badge_context', 'Ảnh toàn cảnh')
+      ? t('reviewer.badge_crop')
+      : t('reviewer.badge_context')
 
   const handleDeclineClick = () => {
     if (onOpenDecline) {
@@ -93,9 +150,6 @@ export function CandidateWorkspaceCard({
       onDecision('reject')
     }
   }
-
-  // Confidence calculation
-  const confidencePercent = Math.round(candidate.confidence * 100)
 
   return (
     <>
@@ -111,7 +165,7 @@ export function CandidateWorkspaceCard({
           }`}
         >
           <div className="flex items-center gap-2 text-xs sm:text-sm text-gray-600 dark:text-gray-400 font-medium">
-            <span>{t('reviewer.trip_ref', 'Chuyến khảo sát')}:</span>
+            <span>{t('reviewer.trip_ref')}:</span>
             <strong className="text-gray-900 dark:text-white font-bold font-mono">
               {candidate.sourceTripId}
             </strong>
@@ -127,10 +181,10 @@ export function CandidateWorkspaceCard({
                     ? 'border-white/10 hover:bg-white/10 text-gray-300'
                     : 'border-gray-200 hover:bg-gray-100 text-gray-700 shadow-xs'
                 }`}
-                title="Hướng dẫn & Phím tắt"
+                title={t('reviewer.guide_tooltip')}
               >
                 <Keyboard size={14} weight="bold" />
-                <span>{t('reviewer.btn_guide', 'Hướng dẫn')}</span>
+                <span>{t('reviewer.btn_guide')}</span>
               </button>
             )}
 
@@ -143,10 +197,10 @@ export function CandidateWorkspaceCard({
                     ? 'border-white/10 hover:bg-white/10 text-gray-300'
                     : 'border-gray-200 hover:bg-gray-100 text-gray-700 shadow-xs'
                 }`}
-                title="Hoàn tác"
+                title={t('reviewer.btn_undo')}
               >
                 <ArrowUUpLeft size={14} weight="bold" />
-                <span>{t('reviewer.btn_undo', 'Hoàn tác')}</span>
+                <span>{t('reviewer.btn_undo')}</span>
               </button>
             )}
           </div>
@@ -192,7 +246,7 @@ export function CandidateWorkspaceCard({
                             : 'text-gray-600 hover:text-gray-900 hover:bg-gray-100'
                       }`}
                     >
-                      {t('reviewer.btn_view_crop', 'Ảnh chi tiết')}
+                      {t('reviewer.btn_view_crop')}
                     </button>
                     <button
                       type="button"
@@ -207,7 +261,7 @@ export function CandidateWorkspaceCard({
                             : 'text-gray-600 hover:text-gray-900 hover:bg-gray-100'
                       }`}
                     >
-                      {t('reviewer.btn_view_context', 'Ảnh toàn cảnh')}
+                      {t('reviewer.btn_view_context')}
                     </button>
                   </div>
                 ) : (
@@ -231,7 +285,7 @@ export function CandidateWorkspaceCard({
                   }`}
                 >
                   <MagnifyingGlassPlus size={15} />
-                  <span>{t('reviewer.zoom_in', 'Phóng to')}</span>
+                  <span>{t('reviewer.zoom_in')}</span>
                 </div>
               </div>
             )}
@@ -250,103 +304,87 @@ export function CandidateWorkspaceCard({
 
           {/* Right: AI Prediction & Decision Controls */}
           <div className="lg:col-span-5 flex flex-col justify-between space-y-4">
-            {/* AI Prediction Card */}
+            {/* Sign Info Card */}
             <div
               className={`p-5 sm:p-6 rounded-2xl border space-y-4 ${
                 isDark ? 'bg-white/[0.02] border-white/10' : 'bg-gray-50/70 border-gray-200'
               }`}
             >
-              {/* Header with Theme-aligned AI Indicator & Confidence Progress */}
-              <div className="flex items-center justify-between pb-3 border-b border-gray-200/60 dark:border-white/10">
-                <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#007b8b]/10 dark:bg-[#00c4de]/10 text-[#007b8b] dark:text-[#00c4de] text-xs font-bold tracking-wide">
-                  <Sparkle size={14} weight="fill" />
-                  <span>{t('reviewer.ai_prediction', 'AI DỰ ĐOÁN')}</span>
-                </div>
-
-                <div className="flex items-center gap-2">
-                  <div className="w-16 h-1.5 rounded-full bg-gray-200 dark:bg-white/10 overflow-hidden">
-                    <div
-                      className="h-full bg-[#007b8b] dark:bg-[#00c4de] transition-all duration-300 rounded-full"
-                      style={{ width: `${confidencePercent}%` }}
-                    />
-                  </div>
-                  <span className="text-xs font-mono font-bold text-gray-700 dark:text-gray-300">
-                    {confidencePercent}%
-                  </span>
-                </div>
-              </div>
-
-              {/* Sign Code & Standard */}
-              <div className="space-y-1.5">
-                <div className="flex items-center gap-2">
-                  <span className="px-2.5 py-0.5 rounded-lg text-sm font-mono font-black bg-gray-900 text-white dark:bg-white dark:text-gray-950 shadow-2xs">
-                    {candidate.code}
-                  </span>
-                  <span className="text-[11px] font-mono font-medium text-gray-500 bg-gray-100 dark:bg-white/5 px-2 py-0.5 rounded-md border border-gray-200 dark:border-white/10">
-                    QCVN 41:2019
-                  </span>
-                </div>
-                <h3 className="text-lg sm:text-xl font-black text-gray-900 dark:text-white leading-snug">
+              {/* Inline Sign Code + Name */}
+              <div className="flex items-center gap-2.5 flex-wrap pb-3 border-b border-gray-200/60 dark:border-white/10">
+                <span className="px-2.5 py-0.5 rounded-lg text-sm font-mono font-black bg-gray-900 text-white dark:bg-white dark:text-gray-950 shadow-2xs shrink-0">
+                  {candidate.code}
+                </span>
+                <h3 className="text-base sm:text-lg font-black text-gray-900 dark:text-white leading-snug">
                   {candidate.suggestedName}
                 </h3>
               </div>
 
-              {/* Location Info */}
-              <div className="p-3 rounded-xl bg-white dark:bg-white/[0.03] border border-gray-200/70 dark:border-white/10 space-y-1.5 text-xs">
+              {/* Real API Metadata (no duplicate GPS) */}
+              <div className="p-3.5 rounded-xl bg-white dark:bg-white/[0.03] border border-gray-200/70 dark:border-white/10 space-y-2 text-xs">
+                {candidate.roadName &&
+                  !candidate.roadName.includes(candidate.lat.toFixed(4)) &&
+                  candidate.roadName !== 'Đường khảo sát (Camera GPS)' && (
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-gray-500 dark:text-gray-400 shrink-0">
+                        {t('reviewer.lbl_road')}
+                      </span>
+                      <span className="font-bold text-gray-900 dark:text-gray-100 truncate text-right">
+                        {candidate.roadName}
+                      </span>
+                    </div>
+                  )}
+
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-gray-500 dark:text-gray-400 flex items-center gap-1.5 shrink-0">
-                    <MapPin size={13} className="text-[#007b8b] dark:text-[#00c4de]" />
-                    <span>{t('reviewer.lbl_road', 'Tuyến đường')}</span>
+                  <span className="text-gray-500 dark:text-gray-400">
+                    {t('reviewer.lbl_coords')}
                   </span>
-                  <span className="font-bold text-gray-900 dark:text-gray-100 truncate text-right">
-                    {candidate.roadName}
-                  </span>
-                </div>
-                <div className="flex items-center justify-between font-mono text-[11px] pt-1.5 border-t border-gray-100 dark:border-white/5">
-                  <span className="text-gray-400">{t('reviewer.lbl_coords', 'Tọa độ GPS')}</span>
-                  <span className="font-semibold text-gray-700 dark:text-gray-300">
+                  <span className="font-mono font-semibold text-gray-700 dark:text-gray-300">
                     {candidate.lat.toFixed(5)}, {candidate.lng.toFixed(5)}
                   </span>
                 </div>
+
+                {extraMeta?.capturedAt && (
+                  <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-gray-100 dark:border-white/5">
+                    <span className="text-gray-500 dark:text-gray-400">
+                      {t('reviewer.lbl_captured_at')}
+                    </span>
+                    <span className="font-medium text-gray-700 dark:text-gray-300">
+                      {new Date(extraMeta.capturedAt).toLocaleString('vi-VN')}
+                    </span>
+                  </div>
+                )}
+
+                {extraMeta?.cardinalDirection && (
+                  <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-gray-100 dark:border-white/5">
+                    <span className="text-gray-500 dark:text-gray-400">
+                      {t('reviewer.lbl_direction')}
+                    </span>
+                    <span className="font-semibold text-gray-700 dark:text-gray-300">
+                      {extraMeta.cardinalDirection}
+                    </span>
+                  </div>
+                )}
               </div>
 
-              {/* Quick Correction Chips */}
-              <div className="space-y-2 pt-1">
-                <div className="flex items-center justify-between text-xs">
-                  <span className="font-semibold text-gray-600 dark:text-gray-400">
-                    {t('reviewer.quick_suggest_title', 'Sửa nhanh mã hiệu:')}
-                  </span>
-                  {onOpenCatalog && (
-                    <button
-                      type="button"
-                      onClick={onOpenCatalog}
-                      className="text-xs font-bold text-[#007b8b] dark:text-[#00c4de] hover:underline flex items-center gap-1 cursor-pointer"
-                    >
-                      <BookOpen size={13} />
-                      <span>{t('reviewer.catalog_cat_all', 'Tất cả')}</span>
-                    </button>
-                  )}
-                </div>
-                <div className="flex flex-wrap gap-1.5">
-                  {QUICK_SUGGEST_SIGNS.filter((s) => s.code !== candidate.code).map((s) => (
-                    <button
-                      key={s.code}
-                      type="button"
-                      disabled={isSubmitting}
-                      onClick={() => onQuickCorrect?.(s.code)}
-                      className={`px-2.5 py-1 rounded-lg text-xs font-mono font-bold border transition-colors cursor-pointer ${
-                        isSubmitting ? 'opacity-50 cursor-not-allowed' : ''
-                      } ${
-                        isDark
-                          ? 'bg-white/5 hover:bg-white/10 border-white/10 text-gray-200 hover:text-white'
-                          : 'bg-white hover:bg-gray-100 border-gray-200 text-gray-800 shadow-2xs hover:border-gray-300'
-                      }`}
-                      title={s.nameVi}
-                    >
-                      {s.code}
-                    </button>
-                  ))}
-                </div>
+              {/* Proximity Check-in (auto-checked on load) */}
+              <div className="p-3 rounded-xl bg-white dark:bg-white/[0.03] border border-gray-200/70 dark:border-white/10 flex items-center gap-2 text-xs">
+                <MapPin size={15} className="shrink-0 text-[#007b8b] dark:text-[#00c4de]" />
+                <span className="truncate font-semibold text-gray-700 dark:text-gray-300">
+                  {checkInState.status === 'checking' &&
+                    t('reviewer.checkin_checking')}
+                  {checkInState.status === 'nearby' &&
+                    t('reviewer.checkin_nearby')}
+                  {checkInState.status === 'far' &&
+                    (checkInState.distanceMeters != null
+                      ? t('reviewer.checkin_far_distance', {
+                          distance: Math.round(checkInState.distanceMeters),
+                        })
+                      : t('reviewer.checkin_far'))}
+                  {checkInState.status === 'error' && checkInState.message}
+                  {checkInState.status === 'idle' &&
+                    t('reviewer.checkin_checking')}
+                </span>
               </div>
             </div>
 
@@ -356,10 +394,10 @@ export function CandidateWorkspaceCard({
               <div className="grid grid-cols-2 gap-3">
                 <button
                   type="button"
-                  disabled={isSubmitting}
+                  disabled={isSubmitting || isFarGps}
                   onClick={() => onDecision('approve')}
-                  className={`py-3.5 px-4 rounded-xl font-bold text-xs sm:text-sm flex items-center justify-center gap-2 transition-all cursor-pointer active:scale-[0.98] shadow-xs ${
-                    isSubmitting ? 'opacity-80 cursor-not-allowed' : ''
+                  className={`py-3.5 px-4 rounded-xl font-bold text-xs sm:text-sm flex items-center justify-center gap-2 transition-all active:scale-[0.98] shadow-xs ${
+                    isSubmitting || isFarGps ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'
                   } ${
                     isDark
                       ? 'bg-[#00c4de] hover:bg-[#00b2ca] text-gray-950 font-extrabold'
@@ -373,17 +411,17 @@ export function CandidateWorkspaceCard({
                   )}
                   <span>
                     {isSubmitting && submittingAction === 'approve'
-                      ? t('reviewer.btn_approving', 'Đang duyệt...')
-                      : t('reviewer.btn_approve', 'Duyệt')}
+                      ? t('reviewer.btn_approving')
+                      : t('reviewer.btn_approve')}
                   </span>
                 </button>
 
                 <button
                   type="button"
-                  disabled={isSubmitting}
+                  disabled={isSubmitting || isFarGps}
                   onClick={handleDeclineClick}
-                  className={`py-3.5 px-4 rounded-xl font-bold text-xs sm:text-sm flex items-center justify-center gap-2 transition-all cursor-pointer border active:scale-[0.98] shadow-xs ${
-                    isSubmitting ? 'opacity-80 cursor-not-allowed' : ''
+                  className={`py-3.5 px-4 rounded-xl font-bold text-xs sm:text-sm flex items-center justify-center gap-2 transition-all border active:scale-[0.98] shadow-xs ${
+                    isSubmitting || isFarGps ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'
                   } ${
                     isDark
                       ? 'bg-red-500/10 hover:bg-red-500/20 border-red-500/30 text-red-300'
@@ -397,8 +435,8 @@ export function CandidateWorkspaceCard({
                   )}
                   <span>
                     {isSubmitting && submittingAction === 'reject'
-                      ? t('reviewer.btn_declining', 'Đang từ chối...')
-                      : t('reviewer.btn_reject', 'Từ chối')}
+                      ? t('reviewer.btn_declining')
+                      : t('reviewer.btn_reject')}
                   </span>
                 </button>
               </div>
@@ -423,17 +461,17 @@ export function CandidateWorkspaceCard({
                     ) : (
                       <ArrowBendUpRight size={15} weight="bold" />
                     )}
-                    <span>{t('reviewer.btn_skip', 'Bỏ qua')}</span>
+                    <span>{t('reviewer.btn_skip')}</span>
                   </button>
                 )}
 
                 {onOpenFlag && (
                   <button
                     type="button"
-                    disabled={isSubmitting}
+                    disabled={isSubmitting || isFarGps}
                     onClick={onOpenFlag}
-                    className={`py-2.5 px-3 rounded-xl border font-bold text-xs flex items-center justify-center gap-1.5 transition-all cursor-pointer shadow-xs active:scale-[0.98] ${
-                      isSubmitting ? 'opacity-80 cursor-not-allowed' : ''
+                    className={`py-2.5 px-3 rounded-xl border font-bold text-xs flex items-center justify-center gap-1.5 transition-all shadow-xs active:scale-[0.98] ${
+                      isSubmitting || isFarGps ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'
                     } ${
                       isDark
                         ? 'bg-amber-500/10 hover:bg-amber-500/20 border-amber-500/30 text-amber-300'
@@ -447,8 +485,8 @@ export function CandidateWorkspaceCard({
                     )}
                     <span>
                       {isSubmitting && submittingAction === 'flag'
-                        ? t('reviewer.btn_flagging', 'Đang báo lỗi...')
-                        : t('reviewer.btn_flag', 'Báo lỗi')}
+                        ? t('reviewer.btn_flagging')
+                        : t('reviewer.btn_flag')}
                     </span>
                   </button>
                 )}
@@ -477,7 +515,7 @@ export function CandidateWorkspaceCard({
                   ? 'border-white/10 hover:bg-white/10 text-gray-300 hover:text-white'
                   : 'border-gray-200 hover:bg-gray-100 text-gray-600 hover:text-gray-900'
                 }`}
-              title={t('reviewer.close_esc', 'Đóng')}
+              title={t('reviewer.close_esc')}
             >
               <X size={18} weight="bold" />
             </button>

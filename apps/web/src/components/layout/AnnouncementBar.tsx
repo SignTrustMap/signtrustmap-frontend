@@ -43,14 +43,14 @@ export function AnnouncementBar() {
         </div>
 
         {/* Center: Announcement Message */}
-        <div className="flex-1 flex items-center justify-center text-center truncate">
+        <div className="flex-1 min-w-0 flex items-center justify-center text-center">
           <Link
             to="/product/map"
-            className={`inline-flex items-center gap-2 font-medium transition-colors group truncate ${
+            className={`inline-flex items-center gap-2 max-w-full pr-1.5 font-medium transition-colors group ${
               isDark ? 'text-gray-300 hover:text-[#00c4de]' : 'text-gray-800 hover:text-[#007b8b]'
             }`}
           >
-            <span className={`truncate text-xs group-hover:underline ${isDark ? 'text-gray-200 group-hover:text-[#00c4de]' : 'text-gray-800 group-hover:text-[#007b8b]'}`}>
+            <span className={`min-w-0 truncate text-xs group-hover:underline ${isDark ? 'text-gray-200 group-hover:text-[#00c4de]' : 'text-gray-800 group-hover:text-[#007b8b]'}`}>
               {t('announcement.message')}
             </span>
             <ArrowRight

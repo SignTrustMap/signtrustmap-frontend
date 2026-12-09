@@ -263,6 +263,40 @@ export const submissionsService = {
   },
 
   /**
+   * Retrieve media files attached to a submission.
+   */
+  getMediaFiles: (submissionId: string): Promise<any[]> => {
+    return http.get<any[]>(API_ENDPOINTS.SUBMISSIONS.MEDIA_FILES(submissionId))
+  },
+
+  /**
+   * Submit manual bounding-box annotation for a NO_SIGN_DETECTED image submission.
+   */
+  submitManualAnnotation: (
+    submissionId: string,
+    dto: {
+      mediaFileId: string
+      signTypeId?: number
+      boundingBox: {
+        xmin: number
+        ymin: number
+        xmax: number
+        ymax: number
+        imgWidth?: number
+        imgHeight?: number
+      }
+      notes?: string
+    }
+  ): Promise<{
+    candidateId: string
+    caseId: string | null
+    status: string
+    message: string
+  }> => {
+    return http.post(API_ENDPOINTS.SUBMISSIONS.MANUAL_ANNOTATION(submissionId), dto)
+  },
+
+  /**
    * High-level orchestrated Chunked Uploader.
    * Handles temporal chunking (matching Mobile: 1-min chunks up to 45 MB limit),
    * session initialization, resilient chunk dispatch with retries,

@@ -162,7 +162,7 @@ export function SurveyDetailsStep({
           >
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold text-gray-900 dark:text-white uppercase tracking-wider">
-                {t('survey.start_point', 'Điểm bắt đầu')}
+                {t('survey.start_point')}
               </span>
             </div>
 
@@ -172,33 +172,33 @@ export function SurveyDetailsStep({
                 <div className="flex items-center gap-1.5">
                   <MapPin size={14} className="text-[#007b8b] dark:text-[#00c4de] shrink-0" weight="bold" />
                   <span className="font-bold text-sm text-gray-900 dark:text-white truncate">
-                    {startAddress?.roadName || 'Tuyến đường khảo sát'}
+                    {startAddress?.roadName || t('survey.route_road_default')}
                   </span>
                   {isResolvingStart && (
                     <CircleNotch size={12} className="animate-spin text-[#007b8b] dark:text-[#00c4de] shrink-0" />
                   )}
                 </div>
                 <p className="text-xs text-gray-500 dark:text-gray-400 line-clamp-2 pl-5">
-                  {startAddress?.displayAddress || 'Đang xác định địa chỉ...'}
+                  {startAddress?.displayAddress || t('survey.resolving_address')}
                 </p>
               </div>
             ) : (
               <div className="py-2.5 px-3 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-700 dark:text-amber-400 text-xs flex items-center gap-2">
                 <WarningCircle size={16} className="shrink-0" weight="bold" />
-                <span>{t('survey.no_coords_warning', 'Chưa có tọa độ GPS')}</span>
+                <span>{t('survey.no_coords_warning')}</span>
               </div>
             )}
 
             {/* Coordinates Display */}
             <div className="pt-2 flex items-center justify-between border-t border-gray-100 dark:border-white/5 text-[11px] font-mono text-gray-500">
-              <span className="text-gray-400">Tọa độ:</span>
+              <span className="text-gray-400">{t('survey.coord_label')}</span>
               {lat != null && lng != null ? (
                 <span className="font-semibold text-gray-700 dark:text-gray-300">
                   {lat.toFixed(6)}, {lng.toFixed(6)}
                 </span>
               ) : (
                 <span className="text-amber-600 dark:text-amber-400 italic">
-                  {t('survey.coords_unassigned', 'Chưa xác định')}
+                  {t('survey.coords_unassigned')}
                 </span>
               )}
             </div>
@@ -212,7 +212,7 @@ export function SurveyDetailsStep({
           >
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold text-gray-900 dark:text-white uppercase tracking-wider">
-                {t('survey.end_point', 'Điểm kết thúc')}
+                {t('survey.end_point')}
               </span>
             </div>
 
@@ -222,33 +222,33 @@ export function SurveyDetailsStep({
                 <div className="flex items-center gap-1.5">
                   <MapPin size={14} className="text-[#007b8b] dark:text-[#00c4de] shrink-0" weight="bold" />
                   <span className="font-bold text-sm text-gray-900 dark:text-white truncate">
-                    {endAddress?.roadName || 'Điểm kết thúc khảo sát'}
+                    {endAddress?.roadName || t('survey.end_point_default')}
                   </span>
                   {isResolvingEnd && (
                     <CircleNotch size={12} className="animate-spin text-[#007b8b] dark:text-[#00c4de] shrink-0" />
                   )}
                 </div>
                 <p className="text-xs text-gray-500 dark:text-gray-400 line-clamp-2 pl-5">
-                  {endAddress?.displayAddress || 'Đang xác định địa chỉ...'}
+                  {endAddress?.displayAddress || t('survey.resolving_address')}
                 </p>
               </div>
             ) : (
               <div className="py-2.5 px-3 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-700 dark:text-amber-400 text-xs flex items-center gap-2">
                 <WarningCircle size={16} className="shrink-0" weight="bold" />
-                <span>Chưa có tọa độ điểm kết thúc</span>
+                <span>{t('survey.no_end_coord')}</span>
               </div>
             )}
 
             {/* Coordinates Display */}
             <div className="pt-2 flex items-center justify-between border-t border-gray-100 dark:border-white/5 text-[11px] font-mono text-gray-500">
-              <span className="text-gray-400">Tọa độ:</span>
+              <span className="text-gray-400">{t('survey.coord_label')}</span>
               {endLat != null && endLng != null ? (
                 <span className="font-semibold text-gray-700 dark:text-gray-300">
                   {endLat.toFixed(6)}, {endLng.toFixed(6)}
                 </span>
               ) : (
                 <span className="text-amber-600 dark:text-amber-400 italic">
-                  {t('survey.coords_unassigned', 'Chưa xác định')}
+                  {t('survey.coords_unassigned')}
                 </span>
               )}
             </div>
@@ -263,7 +263,7 @@ export function SurveyDetailsStep({
         >
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold text-gray-900 dark:text-white uppercase tracking-wider">
-              {t('survey.sign_location_title', 'Vị trí biển báo')}
+              {t('survey.sign_location_title')}
             </span>
           </div>
 
@@ -272,32 +272,32 @@ export function SurveyDetailsStep({
               <div className="flex items-center gap-1.5">
                 <MapPin size={14} className="text-[#007b8b] dark:text-[#00c4de] shrink-0" weight="bold" />
                 <span className="font-bold text-sm text-gray-900 dark:text-white truncate">
-                  {startAddress?.roadName || 'Vị trí biển báo'}
+                  {startAddress?.roadName || t('survey.sign_location_default')}
                 </span>
                 {isResolvingStart && (
                   <CircleNotch size={12} className="animate-spin text-[#007b8b] dark:text-[#00c4de] shrink-0" />
                 )}
               </div>
               <p className="text-xs text-gray-500 dark:text-gray-400 line-clamp-2 pl-5">
-                {startAddress?.displayAddress || 'Đang xác định địa chỉ...'}
+                {startAddress?.displayAddress || t('survey.resolving_address')}
               </p>
             </div>
           ) : (
             <div className="py-2.5 px-3 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-700 dark:text-amber-400 text-xs flex items-center gap-2">
               <WarningCircle size={16} className="shrink-0" weight="bold" />
-              <span>{t('survey.no_coords_warning', 'Chưa có tọa độ GPS')}</span>
+              <span>{t('survey.no_coords_warning')}</span>
             </div>
           )}
 
           <div className="pt-2 flex items-center justify-between border-t border-gray-100 dark:border-white/5 text-[11px] font-mono text-gray-500">
-            <span className="text-gray-400">Tọa độ:</span>
+            <span className="text-gray-400">{t('survey.coord_label')}</span>
             {lat != null && lng != null ? (
               <span className="font-semibold text-gray-700 dark:text-gray-300">
                 {lat.toFixed(6)}, {lng.toFixed(6)}
               </span>
             ) : (
               <span className="text-amber-600 dark:text-amber-400 italic">
-                {t('survey.coords_unassigned', 'Chưa xác định')}
+                {t('survey.coords_unassigned')}
               </span>
             )}
           </div>
@@ -309,14 +309,14 @@ export function SurveyDetailsStep({
         <div className="flex items-center justify-between">
           <label className="text-xs font-bold text-gray-700 dark:text-gray-300 uppercase font-mono flex items-center gap-1.5">
             <MapPin size={16} className="text-[#007b8b] dark:text-[#00c4de]" weight="bold" />
-            <span>{isVideo ? t('survey.route_map_preview') : t('survey.sign_map_preview', 'Vị trí trên bản đồ')}</span>
+            <span>{isVideo ? t('survey.route_map_preview') : t('survey.sign_map_preview')}</span>
           </label>
           {isVideo && (
             <span className="text-[11px] font-mono text-gray-500 font-semibold">
               {routeCoordinates && routeCoordinates.length > 1
-                ? `Lộ trình: ${routeCoordinates.length} điểm toạ độ`
+                ? t('survey.route_points_count', { count: routeCoordinates.length })
                 : estimatedDistance != null
-                ? `Chiều dài ước tính: ~${estimatedDistance} m`
+                ? t('survey.estimated_length', { meters: estimatedDistance })
                 : ''}
             </span>
           )}
@@ -346,9 +346,9 @@ export function SurveyDetailsStep({
             const isFuture = Number.isFinite(capturedTime) && capturedTime > now + 5 * 60 * 1000;
             const isTooOld = Number.isFinite(capturedTime) && capturedTime < now - 30 * 86400 * 1000;
             const captureError = isFuture
-              ? 'Thời gian ghi nhận không thể ở tương lai.'
+              ? t('survey.captured_at_future')
               : isTooOld
-              ? 'Thời gian ghi nhận không được quá 30 ngày so với hiện tại.'
+              ? t('survey.captured_at_too_old')
               : null;
             const minDate = new Date(now - 30 * 86400 * 1000).toISOString().slice(0, 16);
             const maxDate = new Date(now + 5 * 60 * 1000).toISOString().slice(0, 16);
@@ -389,7 +389,7 @@ export function SurveyDetailsStep({
             rows={3}
             value={note}
             onChange={(e) => onNoteChange(e.target.value)}
-            placeholder={t('survey.ph_survey_note', 'Nhập ghi chú khảo sát...')}
+            placeholder={t('survey.ph_survey_note')}
             className={`w-full px-3.5 py-2.5 text-xs sm:text-sm font-medium rounded-xl border outline-none transition-all resize-y ${
               isDark
                 ? 'bg-black/50 border-white/15 text-white focus:border-[#00c4de]'

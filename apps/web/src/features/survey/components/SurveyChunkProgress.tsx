@@ -1,4 +1,5 @@
 import { Pause, Play, UploadSimple } from '@phosphor-icons/react'
+import { useTranslation } from 'react-i18next'
 import { Badge, Button } from '@shared/ui'
 import type { ChunkedUploadProgress } from '@/api/services/submissions.service'
 
@@ -19,22 +20,23 @@ export function SurveyChunkProgress({
   isDark: _isDark,
   onTogglePause,
 }: SurveyChunkProgressProps) {
+  const { t } = useTranslation('common')
   const getStepLabel = () => {
     switch (progress.step) {
       case 'initializing':
-        return 'Khởi tạo phiên tải lên...'
+        return t('survey.chunk_init')
       case 'uploading_video':
-        return 'Đang tải lên video'
+        return t('survey.chunk_video')
       case 'uploading_gpx':
-        return 'Đang tải lên dữ liệu hành trình GPX...'
+        return t('survey.chunk_gpx')
       case 'completing':
-        return 'Đang ghép file trên máy chủ lưu trữ MinIO...'
+        return t('survey.chunk_assemble')
       case 'submitting':
-        return 'Gửi hàng đợi AI phân tích biển báo...'
+        return t('survey.chunk_queue')
       case 'done':
-        return 'Hoàn tất tải lên!'
+        return t('survey.chunk_done')
       default:
-        return 'Đang xử lý...'
+        return t('survey.chunk_processing')
     }
   }
 
@@ -77,7 +79,7 @@ export function SurveyChunkProgress({
         <div className="flex items-center justify-between pt-2">
           <span className="text-xs text-gray-500 flex items-center gap-2">
             <span className="w-2 h-2 rounded-full bg-[#007b8b] dark:bg-[#00c4de] animate-ping inline-block shrink-0" />
-            <span>{isPaused ? 'Đã tạm dừng tải lên' : 'Đang truyền dữ liệu an toàn...'}</span>
+            <span>{isPaused ? t('survey.chunk_paused') : t('survey.chunk_transferring')}</span>
           </span>
           <Button
             variant="outline"
@@ -85,7 +87,7 @@ export function SurveyChunkProgress({
             onClick={onTogglePause}
             leftIcon={isPaused ? <Play size={14} weight="fill" /> : <Pause size={14} weight="fill" />}
           >
-            {isPaused ? 'Tiếp tục' : 'Tạm dừng'}
+            {isPaused ? t('survey.chunk_resume') : t('survey.chunk_pause')}
           </Button>
         </div>
       )}

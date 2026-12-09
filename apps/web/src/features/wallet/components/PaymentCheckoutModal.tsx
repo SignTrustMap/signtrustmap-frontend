@@ -1,4 +1,5 @@
 import { useEffect, useState, useCallback, useRef } from 'react'
+import { useTranslation } from 'react-i18next'
 import { X, Copy, Check, CircleNotch, ArrowSquareOut, DownloadSimple } from '@phosphor-icons/react'
 import { Modal } from '@/components/common/Modal'
 import { useToast } from '@/context/ToastContext'
@@ -23,9 +24,9 @@ export interface PaymentCheckoutModalProps {
 
 type ModalStep = 'SELECT_METHOD' | 'CHECKOUT'
 
-const PAYMENT_METHODS: { id: PaymentGatewayOption['id']; label: string; logoSrc: string }[] = [
-  { id: 'VNPAY', label: 'Chuyển khoản ngân hàng', logoSrc: '/images/payments/VietQR_Logo.svg' },
-  { id: 'MOMO', label: 'Ví MoMo', logoSrc: '/images/payments/MoMo_Logo_App.svg' },
+const PAYMENT_METHODS: { id: PaymentGatewayOption['id']; labelKey: string; logoSrc: string }[] = [
+  { id: 'VNPAY', labelKey: 'wallet.gateway_vnpay', logoSrc: '/images/payments/vnpay-logo.png' },
+  { id: 'MOMO', labelKey: 'wallet.gateway_momo', logoSrc: '/images/payments/MoMo_Logo_App.svg' },
 ]
 
 const BANK_DISPLAY_NAMES: Record<string, string> = {
@@ -51,6 +52,7 @@ export function PaymentCheckoutModal({
   onPaymentSuccess,
 }: PaymentCheckoutModalProps) {
   const toast = useToast()
+  const { t } = useTranslation('common')
 
   const [step, setStep] = useState<ModalStep>('SELECT_METHOD')
   const [selectedGateway, setSelectedGateway] = useState<PaymentGatewayOption['id']>('VNPAY')
@@ -100,12 +102,12 @@ export function PaymentCheckoutModal({
         selectedGateway === 'MOMO' &&
         (!res?.payUrl || res.payUrl.includes('/momo/simulate/'))
       ) {
-        toast.error('Cổng thanh toán MoMo chưa được cấu hình.')
+        toast.error(t('wallet.momo_not_configured'))
         return
       }
 
       if (selectedGateway === 'VNPAY' && !res?.payUrl) {
-        toast.error('Không nhận được liên kết thanh toán VNPay.')
+        toast.error(t('wallet.vnpay_no_link'))
         return
       }
 
@@ -114,10 +116,10 @@ export function PaymentCheckoutModal({
       setStep('CHECKOUT')
 
       if (selectedGateway === 'VNPAY' && res.payUrl) {
-        window.location.assign(res.payUrl)
+        window.open(res.payUrl, '_blank', 'noopener,noreferrer')
       }
     } catch (err: any) {
-      toast.error(err?.message || 'Không thể tạo đơn thanh toán.')
+      toast.error(err?.message || t('wallet.order_create_error'))
     } finally {
       setIsCreatingOrder(false)
     }
@@ -134,7 +136,7 @@ export function PaymentCheckoutModal({
       if (status === 'SUCCESS') {
         settledOrderRef.current = orderCode
         const credited = detail.package?.creditAmount || effectiveCredits
-        toast.success(`Nạp thành công +${credited.toLocaleString('vi-VN')} Credits`)
+        toast.success(t('wallet.topup_success_credits', { credits: credited.toLocaleString('vi-VN') }))
         await onPaymentSuccess()
         onClose()
         return
@@ -142,7 +144,7 @@ export function PaymentCheckoutModal({
 
       if (status === 'FAILED' || status === 'EXPIRED') {
         settledOrderRef.current = orderCode
-        toast.error('Giao dịch không thành công hoặc đã hết hạn.')
+        toast.error(t('wallet.tx_failed_expired'))
       }
     } catch {
       // ignore transient polling error
@@ -160,7 +162,7 @@ export function PaymentCheckoutModal({
   const handleCopy = (text: string, field: string) => {
     navigator.clipboard.writeText(text)
     setCopiedField(field)
-    toast.success(`Đã sao chép: ${text}`)
+    toast.success(t('wallet.copied_text', { text }))
     setTimeout(() => setCopiedField(null), 2000)
   }
 
@@ -182,8 +184,8 @@ export function PaymentCheckoutModal({
   }
 
   const packageDisplayName = isCustomMode
-    ? 'Số lượng tùy chỉnh'
-    : packageItem?.packageName || 'Gói nạp Credits'
+    ? t('wallet.custom_quantity')
+    : packageItem?.packageName || t('wallet.package_default_name')
 
   const displayPriceVnd = order?.paymentOrder?.amountVnd
     ? Math.round(Number(order.paymentOrder.amountVnd))
@@ -211,11 +213,11 @@ export function PaymentCheckoutModal({
         <div className="px-6 py-4 border-b border-gray-100 dark:border-white/10 flex items-center justify-between gap-3">
           <div>
             <h3 className="font-extrabold text-base sm:text-lg">
-              {step === 'SELECT_METHOD' ? 'Chọn phương thức thanh toán' : 'Thanh toán đơn hàng'}
+              {step === 'SELECT_METHOD' ? t('wallet.modal_select_method') : t('wallet.modal_checkout')}
             </h3>
             {step === 'SELECT_METHOD' && (
               <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
-                {packageDisplayName} • {effectiveCredits.toLocaleString('vi-VN')} Credits
+                {packageDisplayName} • {effectiveCredits.toLocaleString('vi-VN')} Credit
               </p>
             )}
           </div>
@@ -224,7 +226,7 @@ export function PaymentCheckoutModal({
             type="button"
             onClick={onClose}
             className="p-2 rounded-xl text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-white/5 transition-colors cursor-pointer"
-            aria-label="Đóng"
+            aria-label={t('catalog.btn_close')}
           >
             <X size={20} weight="bold" />
           </button>
@@ -235,6 +237,7 @@ export function PaymentCheckoutModal({
             <div className="space-y-2.5">
               {PAYMENT_METHODS.map((method) => {
                 const isSelected = selectedGateway === method.id
+                const methodLabel = t(method.labelKey)
                 return (
                   <button
                     key={method.id}
@@ -253,10 +256,10 @@ export function PaymentCheckoutModal({
                     <div className="flex items-center gap-3">
                       <img
                         src={method.logoSrc}
-                        alt={method.label}
+                        alt={methodLabel}
                         className="w-9 h-9 rounded-lg object-contain bg-white p-1 border border-gray-100 dark:border-white/10 shrink-0"
                       />
-                      <span className="text-sm font-bold">{method.label}</span>
+                      <span className="text-sm font-bold">{methodLabel}</span>
                     </div>
 
                     <div className="flex items-center gap-3">
@@ -264,7 +267,7 @@ export function PaymentCheckoutModal({
                         className={`text-sm font-mono font-bold ${isDark ? 'text-[#00c4de]' : 'text-[#007b8b]'
                           }`}
                       >
-                        {effectivePriceVnd.toLocaleString('vi-VN')} đ
+                        {t('wallet.currency_vnd', { amount: effectivePriceVnd.toLocaleString('vi-VN') })}
                       </span>
                       <span
                         className={`w-4 h-4 rounded-full border-2 flex items-center justify-center ${isSelected
@@ -298,7 +301,7 @@ export function PaymentCheckoutModal({
                   }`}
               >
                 {isCreatingOrder && <CircleNotch size={14} className="animate-spin" />}
-                <span>Tiếp tục thanh toán</span>
+                <span>{t('wallet.btn_continue_payment')}</span>
               </button>
             </div>
           </div>
@@ -313,25 +316,25 @@ export function PaymentCheckoutModal({
                 }`}
               >
                 <div>
-                  <div className="text-xs text-gray-500 dark:text-gray-400">Tổng cần thanh toán</div>
+                  <div className="text-xs text-gray-500 dark:text-gray-400">{t('wallet.total_to_pay')}</div>
                   <div
                     className={`text-2xl font-mono font-black mt-0.5 ${
                       isDark ? 'text-[#00c4de]' : 'text-[#007b8b]'
                     }`}
                   >
-                    {displayPriceVnd.toLocaleString('vi-VN')} đ
+                    {t('wallet.currency_vnd', { amount: displayPriceVnd.toLocaleString('vi-VN') })}
                   </div>
                 </div>
                 <div className="pt-2.5 border-t border-gray-200/70 dark:border-white/10 flex items-center justify-between gap-4 text-xs">
-                  <span className="text-gray-500 dark:text-gray-400">Đơn hàng</span>
+                  <span className="text-gray-500 dark:text-gray-400">{t('wallet.order_lbl')}</span>
                   <span className="font-mono font-semibold text-gray-900 dark:text-white">
                     {order.paymentOrder.orderCode}
                   </span>
                 </div>
                 <div className="flex items-center justify-between gap-4 text-xs">
-                  <span className="text-gray-500 dark:text-gray-400">Số lượng nhận</span>
+                  <span className="text-gray-500 dark:text-gray-400">{t('wallet.receive_amount')}</span>
                   <span className="font-bold text-amber-600 dark:text-amber-400">
-                    +{displayCredits.toLocaleString('vi-VN')} Credits
+                    +{displayCredits.toLocaleString('vi-VN')} Credit
                   </span>
                 </div>
               </div>
@@ -344,7 +347,7 @@ export function PaymentCheckoutModal({
                     {order.qrCodeUrl ? (
                       <img
                         src={order.qrCodeUrl}
-                        alt="Mã VietQR"
+                        alt={t('wallet.qr_alt')}
                         className="w-full h-full object-contain"
                       />
                     ) : (
@@ -363,7 +366,7 @@ export function PaymentCheckoutModal({
                       }`}
                     >
                       <DownloadSimple size={15} />
-                      <span>Tải mã QR</span>
+                      <span>{t('wallet.btn_download_qr')}</span>
                     </button>
                   )}
                 </div>
@@ -373,7 +376,7 @@ export function PaymentCheckoutModal({
                     <div className="divide-y divide-gray-100 dark:divide-white/10 text-xs">
                       <div className="py-2.5 flex items-center justify-between gap-3">
                         <div>
-                          <div className="text-gray-500 dark:text-gray-400">Ngân hàng</div>
+                          <div className="text-gray-500 dark:text-gray-400">{t('wallet.bank_lbl')}</div>
                           <div className="font-bold text-sm text-gray-900 dark:text-white mt-0.5">
                             {bankDisplayName}
                           </div>
@@ -393,7 +396,7 @@ export function PaymentCheckoutModal({
 
                       <div className="py-2.5 flex items-center justify-between gap-3">
                         <div>
-                          <div className="text-gray-500 dark:text-gray-400">Chủ tài khoản</div>
+                          <div className="text-gray-500 dark:text-gray-400">{t('wallet.account_holder_lbl')}</div>
                           <div className="font-bold text-sm text-gray-900 dark:text-white uppercase mt-0.5">
                             {order.bankInfo.accountName}
                           </div>
@@ -413,7 +416,7 @@ export function PaymentCheckoutModal({
 
                       <div className="py-2.5 flex items-center justify-between gap-3">
                         <div>
-                          <div className="text-gray-500 dark:text-gray-400">Số tài khoản</div>
+                          <div className="text-gray-500 dark:text-gray-400">{t('wallet.account_number_lbl')}</div>
                           <div className="font-mono font-bold text-sm text-gray-900 dark:text-white mt-0.5">
                             {order.bankInfo.accountNo}
                           </div>
@@ -433,7 +436,7 @@ export function PaymentCheckoutModal({
 
                       <div className="py-2.5 flex items-center justify-between gap-3">
                         <div className="min-w-0">
-                          <div className="text-gray-500 dark:text-gray-400">Nội dung thanh toán</div>
+                          <div className="text-gray-500 dark:text-gray-400">{t('wallet.payment_note_lbl')}</div>
                           <div
                             className={`inline-block font-mono font-bold text-sm break-all mt-1 px-2 py-0.5 rounded-md ${
                               isDark
@@ -471,11 +474,11 @@ export function PaymentCheckoutModal({
                     rel="noopener noreferrer"
                     className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl font-bold text-xs bg-[#a50064] hover:bg-[#860051] text-white transition-all cursor-pointer"
                   >
-                    <span>Mở MoMo thanh toán</span>
+                    <span>{t('wallet.btn_open_momo')}</span>
                     <ArrowSquareOut size={15} />
                   </a>
                 ) : (
-                  <div className="text-xs text-gray-400">Chưa có liên kết thanh toán MoMo.</div>
+                  <div className="text-xs text-gray-400">{t('wallet.momo_missing_link')}</div>
                 )}
               </div>
             )}
@@ -486,17 +489,19 @@ export function PaymentCheckoutModal({
                   <>
                     <a
                       href={order.payUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
                       className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl font-bold text-xs bg-[#005baa] hover:bg-[#004687] text-white transition-all cursor-pointer"
                     >
-                      <span>Chuyển sang cổng thanh toán VNPay</span>
+                      <span>{t('wallet.btn_open_vnpay')}</span>
                       <ArrowSquareOut size={15} />
                     </a>
                     <p className="text-xs text-gray-500 dark:text-gray-400">
-                      Đang chuyển hướng sang VNPay. Nếu trình duyệt chưa tự chuyển, hãy nhấn nút ở trên.
+                      {t('wallet.vnpay_popup_hint')}
                     </p>
                   </>
                 ) : (
-                  <div className="text-xs text-gray-400">Chưa có liên kết thanh toán VNPay.</div>
+                  <div className="text-xs text-gray-400">{t('wallet.vnpay_missing_link')}</div>
                 )}
               </div>
             )}
@@ -507,7 +512,7 @@ export function PaymentCheckoutModal({
                   size={14}
                   className={`animate-spin ${isDark ? 'text-[#00c4de]' : 'text-[#007b8b]'}`}
                 />
-                <span>Đang chờ thanh toán...</span>
+                <span>{t('wallet.waiting_payment')}</span>
               </div>
             )}
           </div>

@@ -123,6 +123,16 @@ export interface VnpayReturnVerifyResponse {
   message: string
 }
 
+function sortPackagesByPrice(items: TopUpPackage[]): TopUpPackage[] {
+  return [...items]
+    .filter((pkg) => pkg.isActive !== false)
+    .sort((a, b) => {
+      const priceDiff = Number(a.priceVnd || 0) - Number(b.priceVnd || 0)
+      if (priceDiff !== 0) return priceDiff
+      return (a.creditAmount || 0) - (b.creditAmount || 0)
+    })
+}
+
 export const walletService = {
   /**
    * Get user wallet balance and recent transactions
@@ -145,25 +155,28 @@ export const walletService = {
   },
 
   /**
-   * Get available top-up packages with fallback to mobile defaults
+   * Get available top-up packages sorted by price ascending
    */
   getTopupPackages: async (): Promise<TopUpPackage[]> => {
     try {
       const data = await http.get<TopUpPackage[]>(API_ENDPOINTS.WALLET.PACKAGES)
       if (Array.isArray(data) && data.length > 0) {
-        return data
+        return sortPackagesByPrice(data)
       }
     } catch {
-      try {
-        const fallback = await http.get<TopUpPackage[]>(API_ENDPOINTS.PAYMENTS.PACKAGES)
-        if (Array.isArray(fallback) && fallback.length > 0) {
-          return fallback
-        }
-      } catch {
-        // use default fallback
-      }
+      // try payments endpoint fallback
     }
-    return DEFAULT_TOP_UP_PACKAGES
+
+    try {
+      const fallback = await http.get<TopUpPackage[]>(API_ENDPOINTS.PAYMENTS.PACKAGES)
+      if (Array.isArray(fallback) && fallback.length > 0) {
+        return sortPackagesByPrice(fallback)
+      }
+    } catch {
+      // use default fallback
+    }
+
+    return sortPackagesByPrice(DEFAULT_TOP_UP_PACKAGES)
   },
 
   /**
