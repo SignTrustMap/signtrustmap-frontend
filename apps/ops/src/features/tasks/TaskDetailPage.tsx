@@ -480,7 +480,7 @@ export default function TaskDetailPage() {
         </div>
 
         <div className="p-5 sm:p-6 space-y-6">
-          {/* ZONE 1: THÔNG TIN NHIỆM VỤ & BẢN ĐỒ */}
+          {/* ZONE 1: TASK OVERVIEW & MAP */}
           <section className="space-y-3">
             <h2 className="text-xs font-mono font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">
               {t('ops:tasks_i18n.section_task_info')}
@@ -665,7 +665,7 @@ export default function TaskDetailPage() {
             </div>
           </section>
 
-          {/* ZONE 2: KHU SO SÁNH HỒ SƠ GỐC & BẰNG CHỨNG MỚI */}
+          {/* ZONE 2: ORIGINAL RECORD VS NEW EVIDENCE COMPARISON */}
           <section className="pt-5 border-t border-gray-100 dark:border-white/10 space-y-4">
             <h2 className="text-xs font-mono font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">
               {t('ops:tasks_i18n.section_evidence_comparison')}

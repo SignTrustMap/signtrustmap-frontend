@@ -152,7 +152,8 @@
     "tab_edit": "Chỉnh sửa thông tin",
     "btn_edit_sign": "Chỉnh sửa",
     "btn_save_changes": "Lưu thay đổi",
-    "toast_sign_updated": "Đã cập nhật thông tin biển báo thành công!"
+    "toast_sign_updated": "Đã cập nhật thông tin biển báo thành công!",
+    "unit_signs": "biển báo"
   },
   "missing_signs": {
     "btn_approve_and_create": "Phê duyệt & Tạo Biển Mới",
@@ -1330,7 +1331,10 @@
     "login_success": "Đăng nhập thành công",
     "google_auth_failed": "Xác thực Google thất bại",
     "demo_grid_403_title": "Ô kiểm thử 403 (Nhấn Ctrl 5 lần để bật/tắt)",
-    "demo_grid_ops_title": "Ô tài khoản Ops hợp lệ (Nhấn Ctrl 5 lần để bật/tắt)"
+    "demo_grid_ops_title": "Ô tài khoản Ops hợp lệ (Nhấn Ctrl 5 lần để bật/tắt)",
+    "load_error": "Không thể tải dữ liệu từ máy chủ.",
+    "save_error": "Lưu thay đổi thất bại. Vui lòng thử lại.",
+    "btn_retry": "Thử lại"
   },
   "audit_i18n": {
     "action_active_learning_config": "Cấu hình học chủ động",
@@ -2140,7 +2144,10 @@
     "warn_enter_vi_name": "Vui lòng nhập tên tiếng Việt!",
     "warn_select_category": "Vui lòng chọn nhóm biển!",
     "warn_select_vehicles": "Vui lòng chọn ít nhất một loại phương tiện áp dụng!",
-    "warn_upload_image_required": "Bắt buộc phải tải lên file ảnh đại diện quy chuẩn (SVG, PNG, JPG, WebP) để tạo biển mới!"
+    "warn_upload_image_required": "Bắt buộc phải tải lên file ảnh đại diện quy chuẩn (SVG, PNG, JPG, WebP) để tạo biển mới!",
+    "candidate_id_label": "Mã ứng viên",
+    "submission_id_label": "Mã bài nộp",
+    "resolved_at_label": "Thời gian giải quyết"
   },
   "settings_i18n": {
     "ai_runtime_config_desc": "Cấu hình AI runtime {{group}}.{{field}}",

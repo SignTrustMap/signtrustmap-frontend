@@ -585,7 +585,7 @@ export default function CatalogSignCreatePage() {
                   })}
                 </div>
 
-                <div className="min-h-[16px] flex items-center">
+                <div className="min-h-4 flex items-center">
                   {allowedVehicles.length === 0 ? (
                     <p className="text-[10px] text-red-500 font-medium">
                       {t('ops:catalog_pages.err_min_one_vehicle')}

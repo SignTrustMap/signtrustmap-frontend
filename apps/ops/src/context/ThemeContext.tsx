@@ -77,7 +77,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     const maxDistanceY = Math.max(y, window.innerHeight - y)
     const maxRadius = Math.hypot(maxDistanceX, maxDistanceY)
 
-    // Kháng lỗi HiDPI & màn hình scale (DPR) bằng cách nhân devicePixelRatio và thêm 5% buffer
+    // Prevent HiDPI / DPR scaling artifacts by multiplying by devicePixelRatio with a 5% buffer
     const dpr = typeof window !== 'undefined' ? (window.devicePixelRatio || 1) : 1
     const exactEndRadius = Math.ceil(maxRadius * dpr * 1.05)
 

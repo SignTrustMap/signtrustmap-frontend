@@ -28,7 +28,7 @@ type AiopsTabId = 'metrics' | 'models' | 'benchmark' | 'versions'
 export default function AiopsPage() {
   const { t } = useTranslation('ops')
 
-  // Search Params for direct URL linking (?tab=versions hoặc ?tab=lifecycle)
+  // Search params for direct URL linking (?tab=versions or ?tab=lifecycle)
   const [searchParams, setSearchParams] = useSearchParams()
   const tabFromUrl = searchParams.get('tab')
   const validTabs = ['metrics', 'models', 'benchmark', 'active-learning', 'evaluation', 'lifecycle', 'versions']

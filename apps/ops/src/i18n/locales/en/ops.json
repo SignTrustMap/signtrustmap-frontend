@@ -147,7 +147,13 @@
     "btn_cancel": "Cancel",
     "btn_publish": "Publish to Catalog",
     "toast_published": "Sign created successfully",
-    "btn_close_esc": "Close (Esc)"
+    "btn_close_esc": "Close (Esc)",
+    "modal_approve_create_title": "Approve and create new sign in catalog",
+    "tab_details": "Details",
+    "tab_edit": "Edit Information",
+    "btn_edit_sign": "Edit",
+    "btn_save_changes": "Save Changes",
+    "toast_sign_updated": "Traffic sign information updated successfully!"
   },
   "missing_signs": {
     "btn_approve_and_create": "Approve & Create Sign",
@@ -283,7 +289,10 @@
     "btn_override_tooltip": "Override spatial attributes",
     "btn_delete_tooltip": "Delete erroneous or spoofed data",
     "placeholder_direction": "Southeast (135°)",
-    "btn_close": "Close"
+    "btn_close": "Close",
+    "tab_corridors": "Road Corridors",
+    "tab_geofences": "Restricted Geofences",
+    "tab_overrides": "Sign Attribute Overrides"
   },
   "escalations": {
     "title": "Admin Escalations",
@@ -324,7 +333,13 @@
     "affected_target": "Affected Resource",
     "resolved_audit_notice": "This case has been resolved and approved by the Administrator, recorded in the Audit Log.",
     "rejected_audit_notice": "This request has been rejected and returned to Staff.",
-    "btn_close": "Close"
+    "btn_close": "Close",
+    "th_id": "Case ID",
+    "th_type": "Category",
+    "th_target": "Target",
+    "th_created_at": "Created At",
+    "th_actions": "Details",
+    "modal_details_title": "High-Level Escalation Record"
   },
   "economy": {
     "title": "Credit & Reward Rules",
@@ -1316,7 +1331,10 @@
     "login_success": "Signed in successfully",
     "google_auth_failed": "Google authentication failed",
     "demo_grid_403_title": "403 Test Grid Cells (Ctrl x5 to toggle)",
-    "demo_grid_ops_title": "Ops Authorized Grid Cells (Ctrl x5 to toggle)"
+    "demo_grid_ops_title": "Ops Authorized Grid Cells (Ctrl x5 to toggle)",
+    "load_error": "Failed to load data from server.",
+    "save_error": "Failed to save changes. Please try again.",
+    "btn_retry": "Retry"
   },
   "audit_i18n": {
     "action_active_learning_config": "Active learning config",

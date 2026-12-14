@@ -112,7 +112,7 @@ export function ConfusionDiffHeatmap({
   return (
     <div className="h-full p-4 sm:p-5 rounded-xl border border-[#E8E4E3] dark:border-white/10 bg-white dark:bg-[#0A171C] shadow-xs space-y-3 text-left flex flex-col">
       {/* Row 1: Title & Controls (aligned horizontally with Per-Class Delta) */}
-      <div className="min-h-[32px] flex flex-wrap items-center justify-between gap-2">
+      <div className="min-h-8 flex flex-wrap items-center justify-between gap-2">
         <h4 className="text-sm font-bold text-gray-900 dark:text-white">
           {t('ops:aiops_life.confusion_matrix_diff_title')}
         </h4>
@@ -143,7 +143,7 @@ export function ConfusionDiffHeatmap({
             {Array.from({ length: 100 }).map((_, idx) => (
               <div
                 key={idx}
-                className="h-7 rounded-[3px] bg-gray-100 dark:bg-white/5"
+                className="h-7 rounded-sm bg-gray-100 dark:bg-white/5"
               />
             ))}
           </div>
@@ -292,7 +292,7 @@ export function ConfusionDiffHeatmap({
                             })
                           }}
                           style={bgStyle}
-                          className={`h-8 w-full rounded-[3px] text-[10px] font-mono font-bold flex items-center justify-center transition-all ${
+                          className={`h-8 w-full rounded-sm text-[10px] font-mono font-bold flex items-center justify-center transition-all ${
                             hasChange
                               ? 'cursor-pointer text-white shadow-2xs hover:scale-[1.03]'
                               : isCrosshair

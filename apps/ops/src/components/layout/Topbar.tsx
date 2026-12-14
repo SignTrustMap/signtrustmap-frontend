@@ -48,7 +48,7 @@ export function Topbar() {
         </a>
 
         {/* Divider */}
-        <div className="hidden sm:block w-[1px] h-4 bg-gray-200 dark:bg-white/10" />
+        <div className="hidden sm:block w-px h-4 bg-gray-200 dark:bg-white/10" />
 
         {/* Theme Toggle Button (Circular Ripple effect on click) */}
         <button

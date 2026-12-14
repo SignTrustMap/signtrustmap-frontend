@@ -457,7 +457,7 @@ export default function AuditLogsPage() {
                         {resText}
                       </td>
 
-                      {/* 6. Chi tiết */}
+                      {/* 6. Details */}
                       <td className="py-3.5 px-4 text-center">
                         <button
                           type="button"

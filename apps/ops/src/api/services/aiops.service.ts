@@ -827,6 +827,7 @@ export const aiopsService = {
           Accept: 'text/event-stream',
         }
         let response: Response
+        // Use native fetch() for SSE text/event-stream ReadableStream (Axios browser adapter lacks incremental stream support)
         try {
           response = await fetch(`${activeBase}${streamPath}`, {
             method: 'GET',
@@ -1317,6 +1318,7 @@ export const aiopsService = {
 
     const startStream = async () => {
       try {
+        // Use native fetch() for SSE text/event-stream ReadableStream (Axios browser adapter lacks incremental stream support)
         const response = await fetch(resolveEdgeUrl(streamUrl), {
           method: 'GET',
           headers: {

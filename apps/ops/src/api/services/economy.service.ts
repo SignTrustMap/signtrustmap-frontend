@@ -192,7 +192,7 @@ export const economyService = {
     return http.patch<any>(API_ENDPOINTS.ECONOMY.WALLET_FREEZE(walletId), data)
   },
 
-  // ── Credit & Reward Approval Review (Xét duyệt điểm thưởng) ─────
+  // ── Credit & Reward Approval Review ─────────────────────────────
   getCreditApprovals: async (
     params?: CreditApprovalQueryParams
   ): Promise<PaginatedCreditApprovalsResponse> => {

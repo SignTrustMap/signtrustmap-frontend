@@ -44,7 +44,7 @@ export function ClassDeltaDivergingChart({
   return (
     <div className="h-full p-4 sm:p-5 rounded-xl border border-[#E8E4E3] dark:border-white/10 bg-white dark:bg-[#0A171C] shadow-xs space-y-3 text-left flex flex-col">
       {/* Row 1: Title & Controls */}
-      <div className="min-h-[32px] flex flex-wrap items-center justify-between gap-2">
+      <div className="min-h-8 flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <h4 className="text-sm font-bold text-gray-900 dark:text-white">
             {t('ops:aiops_life.per_class_delta_title')}

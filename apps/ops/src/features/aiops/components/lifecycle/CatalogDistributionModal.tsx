@@ -53,7 +53,7 @@ export function CatalogDistributionModal({ onClose }: CatalogDistributionModalPr
 
   const rawList: CatalogSignDistributionItem[] = useMemo(() => data?.distribution || [], [data])
 
-  // Trích xuất danh mục động trực tiếp từ dữ liệu API trả về
+  // Extract dynamic categories directly from API response
   const dynamicCategories = useMemo(() => {
     const set = new Set<string>()
     rawList.forEach((item) => {
@@ -62,7 +62,7 @@ export function CatalogDistributionModal({ onClose }: CatalogDistributionModalPr
     return ['ALL', ...Array.from(set)]
   }, [rawList])
 
-  // Lọc và sắp xếp theo số mẫu verified
+  // Filter and sort by verified sample count
   const filteredList = useMemo(() => {
     const filtered = rawList.filter((item) => {
       if (selectedCategory !== 'ALL' && item.category !== selectedCategory) {
@@ -93,7 +93,7 @@ export function CatalogDistributionModal({ onClose }: CatalogDistributionModalPr
     [rawList]
   )
 
-  // Phân trang
+  // Pagination
   const paginatedList = useMemo(() => {
     const start = (currentPage - 1) * pageSize
     return filteredList.slice(start, start + pageSize)
@@ -196,7 +196,7 @@ export function CatalogDistributionModal({ onClose }: CatalogDistributionModalPr
             </div>
           </div>
 
-          {/* Table Content (Sticky Header, dễ nhìn, font chữ rõ ràng) */}
+          {/* Table Content (Sticky Header) */}
           <div className="overflow-y-auto flex-1">
             {loading ? (
               <div className="p-12 text-center text-xs font-mono text-gray-400">
@@ -212,7 +212,7 @@ export function CatalogDistributionModal({ onClose }: CatalogDistributionModalPr
               </div>
             ) : (
               <table className="w-full text-left text-xs">
-                {/* Header dính để khi cuộn không mất tiêu đề cột */}
+                {/* Sticky header to keep column titles visible while scrolling */}
                 <thead className="sticky top-0 bg-gray-50 dark:bg-[#061115] border-b border-gray-200 dark:border-white/10 text-[11px] text-gray-500 dark:text-gray-400 font-mono z-10 shadow-2xs">
                   <tr>
                     <th className="py-2.5 px-4 font-semibold w-28">{t('ops:aiops_life.col_sign_code')}</th>
@@ -242,26 +242,26 @@ export function CatalogDistributionModal({ onClose }: CatalogDistributionModalPr
                         key={item.class_id || item.sign_code}
                         className="hover:bg-gray-50/80 dark:hover:bg-white/[0.02] transition-colors"
                       >
-                        {/* 1. Mã biển */}
+                        {/* 1. Sign Code */}
                         <td className="py-2.5 px-4 font-mono font-bold text-gray-900 dark:text-white whitespace-nowrap">
                           {item.sign_code}
                         </td>
 
-                        {/* 2. Tên biển */}
+                        {/* 2. Sign Name */}
                         <td className="py-2.5 px-4 text-gray-800 dark:text-gray-200 font-medium">
                           {i18n.language?.startsWith('en')
                             ? item.name_en || item.name_vi || '-'
                             : item.name_vi || item.name_en || '-'}
                         </td>
 
-                        {/* 3. Danh mục */}
+                        {/* 3. Category */}
                         <td className="py-2.5 px-4 whitespace-nowrap">
                           <span className="px-2 py-0.5 rounded text-[11px] font-mono font-semibold bg-gray-100 dark:bg-white/10 text-gray-700 dark:text-gray-300">
                             {getCategoryLabel(item.category)}
                           </span>
                         </td>
 
-                        {/* 4. Số mẫu verified */}
+                        {/* 4. Verified Samples */}
                         <td className="py-2.5 px-4 font-mono whitespace-nowrap">
                           <div className="flex items-center justify-end gap-2.5">
                             {count > 0 ? (
@@ -289,7 +289,7 @@ export function CatalogDistributionModal({ onClose }: CatalogDistributionModalPr
             )}
           </div>
 
-          {/* Footer phân trang Catalog */}
+          {/* Catalog Pagination Footer */}
           <div className="px-5 py-2.5 bg-gray-50/50 dark:bg-white/[0.02] border-t border-gray-200 dark:border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shrink-0">
             <div className="flex-1 min-w-0">
               {filteredList.length > 0 && (
