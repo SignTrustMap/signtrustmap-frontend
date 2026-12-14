@@ -1,3 +1,4 @@
+import axios from 'axios'
 import { apiClient } from '../client'
 import { API_ENDPOINTS } from '../endpoints'
 import { env } from '@/config/env'
@@ -75,15 +76,15 @@ async function getCatalogRequestConfig(): Promise<{ headers: { Authorization: st
     if (!guestTokenPromise) {
       guestTokenPromise = (async () => {
         try {
-          const res = await fetch(`${env.apiBaseUrl}/api/v1/auth/login`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ email: 'demo@stm.dev', password: 'Demo@123' }),
-          })
-          if (res.ok) {
-            const data = await res.json()
-            guestCatalogToken = data.accessToken || data.token || null
-          }
+          const res = await axios.post<{ accessToken?: string; token?: string }>(
+            `${env.apiBaseUrl}/api/v1/auth/login`,
+            { email: 'demo@stm.dev', password: 'Demo@123' },
+            {
+              headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+              timeout: 15000,
+            }
+          )
+          guestCatalogToken = res.data?.accessToken || res.data?.token || null
         } catch {
           // Continue even if guest token fetch fails
         } finally {

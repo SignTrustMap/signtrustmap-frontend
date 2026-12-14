@@ -5,12 +5,9 @@ import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import { createTileLayer } from '@shared/map'
 import {
-  MagnifyingGlass,
   CircleNotch,
   ArrowLeft,
   CheckCircle,
-  X,
-  WarningCircle,
 } from '@phosphor-icons/react'
 import { useTheme } from '@/context/ThemeContext'
 import { useToast } from '@/context/ToastContext'
@@ -22,9 +19,11 @@ import {
 } from '@/api/services/reviews.service'
 import { PageHeader } from '@/components/common/PageHeader'
 import { Pagination } from '@/components/common/Pagination'
-import { Modal } from '@/components/common/Modal'
 import { usePersistedPageSize } from '@shared/ui'
-import { ReviewSignThumbnail } from './components/ReviewSignThumbnail'
+import { BountyAvailableCard } from './components/BountyAvailableCard'
+import { BountyClaimedCard } from './components/BountyClaimedCard'
+import { BountyClaimModal } from './components/BountyClaimModal'
+import { BountyFilterToolbar } from './components/BountyFilterToolbar'
 
 type BountyTab = 'AVAILABLE' | 'CLAIMED'
 type TypeFilter = 'ALL' | QuestTargetType
@@ -265,89 +264,16 @@ export default function ReviewBountyPage() {
           isDark ? 'bg-[#071317]/90 border-white/10' : 'bg-white/90 border-[#E8E4E3]'
         }`}
       >
-        {/* Tabs: Có thể nhận / Đang thực hiện */}
-        <div className="flex items-center gap-6 border-b border-gray-200 dark:border-white/10">
-          <button
-            type="button"
-            onClick={() => setActiveTab('AVAILABLE')}
-            className={`pb-3 text-sm font-extrabold relative cursor-pointer transition-colors ${
-              activeTab === 'AVAILABLE'
-                ? 'text-[#007b8b] dark:text-[#00c4de]'
-                : 'text-gray-500 hover:text-gray-800 dark:hover:text-gray-200'
-            }`}
-          >
-            <span>{t('reviewer.bounty.tab_available')}</span>
-            {activeTab === 'AVAILABLE' && (
-              <span className="absolute bottom-0 left-0 right-0 h-0.5 rounded-full bg-[#007b8b] dark:bg-[#00c4de]" />
-            )}
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveTab('CLAIMED')}
-            className={`pb-3 text-sm font-extrabold relative flex items-center gap-2 cursor-pointer transition-colors ${
-              activeTab === 'CLAIMED'
-                ? 'text-[#007b8b] dark:text-[#00c4de]'
-                : 'text-gray-500 hover:text-gray-800 dark:hover:text-gray-200'
-            }`}
-          >
-            <span>{t('reviewer.bounty.tab_claimed')}</span>
-            {claimedQuests.length > 0 && (
-              <span className="px-2 py-0.5 rounded-full text-[11px] font-mono bg-[#007b8b]/15 text-[#007b8b] dark:bg-[#00c4de]/20 dark:text-[#00c4de]">
-                {claimedQuests.length}
-              </span>
-            )}
-            {activeTab === 'CLAIMED' && (
-              <span className="absolute bottom-0 left-0 right-0 h-0.5 rounded-full bg-[#007b8b] dark:bg-[#00c4de]" />
-            )}
-          </button>
-        </div>
-
-        {/* Filter pills + Search */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-2">
-            {(
-              [
-                { id: 'ALL', label: t('reviewer.bounty.filter_all') },
-                { id: 'CANDIDATE_VALIDATION', label: t('reviewer.bounty.type_candidate') },
-                { id: 'REVALIDATION_TASK', label: t('reviewer.bounty.type_revalidation') },
-              ] as const
-            ).map((pill) => (
-              <button
-                key={pill.id}
-                type="button"
-                onClick={() => setTypeFilter(pill.id)}
-                className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-colors cursor-pointer ${
-                  typeFilter === pill.id
-                    ? 'bg-[#007b8b] text-white dark:bg-[#00c4de] dark:text-black'
-                    : isDark
-                      ? 'bg-white/5 text-gray-300 hover:bg-white/10 border border-white/10'
-                      : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
-                }`}
-              >
-                {pill.label}
-              </button>
-            ))}
-          </div>
-
-          <div className="relative sm:w-80">
-            <MagnifyingGlass
-              size={15}
-              className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"
-            />
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder={t('reviewer.bounty.search_placeholder')}
-              className={`w-full pl-9 pr-3 py-2 rounded-xl border text-xs focus:outline-none ${
-                isDark
-                  ? 'bg-black/40 border-white/10 text-white placeholder:text-gray-500'
-                  : 'bg-gray-50 border-gray-200 text-gray-900 placeholder:text-gray-400'
-              }`}
-            />
-          </div>
-        </div>
+        <BountyFilterToolbar
+          isDark={isDark}
+          activeTab={activeTab}
+          claimedCount={claimedQuests.length}
+          typeFilter={typeFilter}
+          searchQuery={searchQuery}
+          onTabChange={setActiveTab}
+          onTypeFilterChange={setTypeFilter}
+          onSearchChange={setSearchQuery}
+        />
 
         {/* Content */}
         {isLoading ? (
@@ -368,175 +294,29 @@ export default function ReviewBountyPage() {
           <>
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
               {activeTab === 'AVAILABLE'
-                ? paginatedAvailable.map((quest) => {
-                    const distanceText = formatDistance(quest.distanceMeters)
-                    const dateText = formatDate(quest.capturedAt || quest.createdAt)
-                    const address =
-                      quest.displayAddress || quest.roadName || quest.nearestLocation || '—'
-                    const isBusy = claimingId === quest.targetId
-
-                    return (
-                      <div
-                        key={`${quest.targetType}-${quest.targetId}`}
-                        className={`p-4 rounded-2xl border flex flex-col justify-between gap-4 transition-colors ${
-                          isDark
-                            ? 'bg-white/[0.03] border-white/10 hover:border-white/20'
-                            : 'bg-gray-50/50 border-gray-200 hover:bg-white hover:shadow-sm'
-                        }`}
-                      >
-                        <div className="space-y-3">
-                          <div className="flex items-center justify-between gap-2">
-                            <div className="flex items-center gap-1.5 flex-wrap">
-                              {quest.signCode && (
-                                <span className="px-2 py-0.5 rounded-md text-xs font-mono font-extrabold bg-[#007b8b]/12 text-[#007b8b] dark:bg-[#00c4de]/15 dark:text-[#00c4de]">
-                                  {quest.signCode}
-                                </span>
-                              )}
-                              <span className="text-[11px] font-semibold text-gray-500 dark:text-gray-400">
-                                {getTypeLabel(quest.targetType)}
-                              </span>
-                              {quest.isPromoted && (
-                                <span className="px-2 py-0.5 rounded-md text-[11px] font-bold bg-amber-500/15 text-amber-600 dark:text-amber-400">
-                                  {t('reviewer.bounty.bonus_badge')}
-                                </span>
-                              )}
-                            </div>
-                            <span className="text-xs font-extrabold font-mono text-[#007b8b] dark:text-[#00c4de] shrink-0">
-                              +{quest.totalRewardCredits} {t('reviewer.bounty.points_unit')}
-                            </span>
-                          </div>
-
-                          <div className="flex items-start gap-3">
-                            <ReviewSignThumbnail
-                              cropUrl={quest.signCropUrl}
-                              frameUrl={quest.bestFrameUrl}
-                              signCode={quest.signCode}
-                              alt={quest.signName || quest.title}
-                              isDark={isDark}
-                            />
-                            <div className="min-w-0 flex-1 space-y-1">
-                              <h3 className="text-sm font-bold text-gray-900 dark:text-white line-clamp-1">
-                                {quest.signName || quest.title}
-                              </h3>
-                              <p className="text-xs text-gray-600 dark:text-gray-400 line-clamp-2">
-                                {address}
-                              </p>
-                              {(distanceText || dateText) && (
-                                <p className="text-[11px] text-gray-500 dark:text-gray-500">
-                                  {[
-                                    distanceText && t('reviewer.bounty.distance', { distance: distanceText }),
-                                    dateText,
-                                  ]
-                                    .filter(Boolean)
-                                    .join(' · ')}
-                                </p>
-                              )}
-                            </div>
-                          </div>
-                        </div>
-
-                        <div className="flex items-center justify-between gap-3 pt-3 border-t border-gray-200 dark:border-white/10">
-                          <span className="text-xs text-gray-500 dark:text-gray-400">
-                            {t('reviewer.bounty.time_limit', {
-                              minutes: quest.timeLimitMinutes || 120,
-                            })}
-                          </span>
-
-                          <button
-                            type="button"
-                            disabled={isBusy}
-                            onClick={() => setSelectedQuestToClaim(quest)}
-                            className="px-3.5 py-1.5 rounded-xl text-xs font-bold bg-[#007b8b] hover:bg-[#00606d] dark:bg-[#00c4de] dark:hover:bg-[#38dbf1] text-white dark:text-black transition-colors cursor-pointer disabled:opacity-50"
-                          >
-                            {isBusy ? t('reviewer.bounty.btn_claiming') : t('reviewer.bounty.btn_claim')}
-                          </button>
-                        </div>
-                      </div>
-                    )
-                  })
-                : paginatedClaimed.map((claim) => {
-                    const address =
-                      claim.displayAddress || claim.roadName || claim.nearestLocation || '—'
-                    const remainingMins =
-                      claim.remainingSeconds != null
-                        ? Math.max(0, Math.ceil(claim.remainingSeconds / 60))
-                        : claim.timeLimitMinutes
-                    const isBusy = abandoningId === claim.id
-
-                    return (
-                      <div
-                        key={claim.id}
-                        className={`p-4 rounded-2xl border flex flex-col justify-between gap-4 transition-colors ${
-                          isDark
-                            ? 'bg-white/[0.03] border-white/10 hover:border-white/20'
-                            : 'bg-gray-50/50 border-gray-200 hover:bg-white hover:shadow-sm'
-                        }`}
-                      >
-                        <div className="space-y-3">
-                          <div className="flex items-center justify-between gap-2">
-                            <div className="flex items-center gap-1.5 flex-wrap">
-                              {claim.signCode && (
-                                <span className="px-2 py-0.5 rounded-md text-xs font-mono font-extrabold bg-[#007b8b]/12 text-[#007b8b] dark:bg-[#00c4de]/15 dark:text-[#00c4de]">
-                                  {claim.signCode}
-                                </span>
-                              )}
-                              <span className="text-[11px] font-semibold text-gray-500 dark:text-gray-400">
-                                {getTypeLabel(claim.targetType)}
-                              </span>
-                            </div>
-                            <span className="text-xs font-extrabold font-mono text-[#007b8b] dark:text-[#00c4de] shrink-0">
-                              +{claim.totalRewardCredits ?? claim.baseRewardCredits}{' '}
-                              {t('reviewer.bounty.points_unit')}
-                            </span>
-                          </div>
-
-                          <div className="flex items-start gap-3">
-                            <ReviewSignThumbnail
-                              cropUrl={claim.signCropUrl}
-                              frameUrl={claim.bestFrameUrl}
-                              signCode={claim.signCode}
-                              alt={claim.signName || claim.title || 'Quest'}
-                              isDark={isDark}
-                            />
-                            <div className="min-w-0 flex-1 space-y-1">
-                              <h3 className="text-sm font-bold text-gray-900 dark:text-white line-clamp-1">
-                                {claim.signName || claim.title || t('reviewer.bounty.type_candidate')}
-                              </h3>
-                              <p className="text-xs text-gray-600 dark:text-gray-400 line-clamp-2">
-                                {address}
-                              </p>
-                              <p className="text-[11px] text-amber-600 dark:text-amber-400 font-semibold">
-                                {t('reviewer.bounty.remaining_minutes', { minutes: remainingMins })}
-                              </p>
-                            </div>
-                          </div>
-                        </div>
-
-                        <div className="flex items-center justify-end gap-2 pt-3 border-t border-gray-200 dark:border-white/10">
-                          <button
-                            type="button"
-                            disabled={isBusy}
-                            onClick={() => void handleAbandon(claim)}
-                            className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-colors cursor-pointer disabled:opacity-50 ${
-                              isDark
-                                ? 'border-white/15 text-gray-300 hover:bg-white/5'
-                                : 'border-gray-300 text-gray-700 hover:bg-gray-50'
-                            }`}
-                          >
-                            {t('reviewer.bounty.btn_abandon')}
-                          </button>
-
-                          <button
-                            type="button"
-                            onClick={() => handleStartClaimed(claim)}
-                            className="px-4 py-1.5 rounded-xl text-xs font-bold bg-[#007b8b] hover:bg-[#00606d] dark:bg-[#00c4de] dark:hover:bg-[#38dbf1] text-white dark:text-black transition-colors cursor-pointer"
-                          >
-                            {t('reviewer.bounty.btn_start')}
-                          </button>
-                        </div>
-                      </div>
-                    )
-                  })}
+                ? paginatedAvailable.map((quest) => (
+                    <BountyAvailableCard
+                      key={`${quest.targetType}-${quest.targetId}`}
+                      quest={quest}
+                      isDark={isDark}
+                      isBusy={claimingId === quest.targetId}
+                      typeLabel={getTypeLabel(quest.targetType)}
+                      distanceText={formatDistance(quest.distanceMeters)}
+                      dateText={formatDate(quest.capturedAt || quest.createdAt)}
+                      onClaimClick={setSelectedQuestToClaim}
+                    />
+                  ))
+                : paginatedClaimed.map((claim) => (
+                    <BountyClaimedCard
+                      key={claim.id}
+                      claim={claim}
+                      isDark={isDark}
+                      isBusy={abandoningId === claim.id}
+                      typeLabel={getTypeLabel(claim.targetType)}
+                      onAbandon={(c) => void handleAbandon(c)}
+                      onStart={handleStartClaimed}
+                    />
+                  ))}
             </div>
 
             {currentList.length > 0 && (
@@ -557,121 +337,17 @@ export default function ReviewBountyPage() {
       </div>
 
       {/* Claim Confirmation Modal (mirrors mobile QuestClaimConfirmModal) */}
-      <Modal
-        isOpen={Boolean(selectedQuestToClaim)}
+      <BountyClaimModal
+        quest={selectedQuestToClaim}
+        isDark={isDark}
+        claimingId={claimingId}
+        modalMapRef={modalMapRef}
+        formatDistance={formatDistance}
         onClose={() => {
           if (!claimingId) setSelectedQuestToClaim(null)
         }}
-        maxWidth="max-w-lg"
-      >
-        {selectedQuestToClaim && (
-          <div
-            className={`w-full rounded-2xl border p-6 shadow-2xl text-left ${
-              isDark
-                ? 'bg-[#071317] border-white/15 text-white'
-                : 'bg-white border-[#E8E4E3] text-gray-900'
-            }`}
-          >
-            <div className="flex items-center justify-between gap-3 pb-4 border-b border-gray-200 dark:border-white/10">
-              <h2 className="text-lg font-bold">{t('reviewer.bounty.modal_claim_title')}</h2>
-              <button
-                type="button"
-                disabled={Boolean(claimingId)}
-                onClick={() => setSelectedQuestToClaim(null)}
-                className="p-1.5 rounded-lg text-gray-400 hover:text-gray-700 dark:hover:text-white cursor-pointer"
-              >
-                <X size={18} weight="bold" />
-              </button>
-            </div>
-
-            <div className="mt-4 space-y-4">
-              <div
-                className={`p-3.5 rounded-xl border flex items-center gap-3.5 ${
-                  isDark ? 'bg-white/5 border-white/10' : 'bg-gray-50 border-gray-200'
-                }`}
-              >
-                <ReviewSignThumbnail
-                  cropUrl={selectedQuestToClaim.signCropUrl}
-                  frameUrl={selectedQuestToClaim.bestFrameUrl}
-                  signCode={selectedQuestToClaim.signCode}
-                  alt={selectedQuestToClaim.signName || selectedQuestToClaim.title}
-                  isDark={isDark}
-                />
-                <div className="min-w-0 flex-1 space-y-1">
-                  <h3 className="text-sm font-bold text-gray-900 dark:text-white line-clamp-2">
-                    {selectedQuestToClaim.signName || selectedQuestToClaim.title}
-                  </h3>
-                  {selectedQuestToClaim.signCode && (
-                    <p className="text-xs text-gray-500 dark:text-gray-400 font-mono">
-                      {t('reviewer.bounty.modal_sign_code', { code: selectedQuestToClaim.signCode })}
-                    </p>
-                  )}
-                  <p className="text-xs font-bold text-[#007b8b] dark:text-[#00c4de]">
-                    {t('reviewer.bounty.modal_reward', {
-                      points:
-                        selectedQuestToClaim.totalRewardCredits ??
-                        selectedQuestToClaim.baseRewardCredits +
-                          (selectedQuestToClaim.escalatedBonusCredits || 0),
-                    })}
-                  </p>
-                </div>
-              </div>
-
-              {selectedQuestToClaim.latitude != null && selectedQuestToClaim.longitude != null && (
-                <div className="relative h-44 rounded-xl overflow-hidden border border-gray-200 dark:border-white/10">
-                  <div ref={modalMapRef} className="w-full h-full z-0" />
-                  <div
-                    className={`absolute bottom-2.5 left-2.5 z-[400] px-3 py-1 rounded-lg text-xs font-bold border shadow-sm ${
-                      isDark
-                        ? 'bg-[#071317]/90 border-white/15 text-white'
-                        : 'bg-white/95 border-gray-200 text-gray-900'
-                    }`}
-                  >
-                    {selectedQuestToClaim.distanceMeters != null
-                      ? t('reviewer.bounty.modal_distance_from_you', {
-                          distance: formatDistance(selectedQuestToClaim.distanceMeters),
-                        })
-                      : selectedQuestToClaim.displayAddress ||
-                        selectedQuestToClaim.roadName ||
-                        selectedQuestToClaim.nearestLocation ||
-                        '—'}
-                  </div>
-                </div>
-              )}
-
-              <div className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/25 flex items-start gap-2.5 text-xs text-amber-700 dark:text-amber-300">
-                <WarningCircle size={18} weight="bold" className="shrink-0 mt-0.5 text-amber-500" />
-                <p className="leading-relaxed">
-                  {t('reviewer.bounty.modal_warning', {
-                    minutes: selectedQuestToClaim.timeLimitMinutes || 120,
-                  })}
-                </p>
-              </div>
-
-              <div className="flex items-center justify-between gap-3 pt-2 border-t border-gray-200 dark:border-white/10">
-                <button
-                  type="button"
-                  disabled={Boolean(claimingId)}
-                  onClick={() => setSelectedQuestToClaim(null)}
-                  className="px-4 py-2 text-xs font-semibold text-gray-500 hover:text-gray-800 dark:hover:text-gray-200 cursor-pointer"
-                >
-                  {t('reviewer.bounty.modal_btn_skip')}
-                </button>
-                <button
-                  type="button"
-                  disabled={Boolean(claimingId)}
-                  onClick={() => void handleConfirmClaim()}
-                  className="px-5 py-2.5 rounded-xl text-xs font-bold bg-[#007b8b] hover:bg-[#00606d] dark:bg-[#00c4de] dark:hover:bg-[#38dbf1] text-white dark:text-black transition-colors cursor-pointer disabled:opacity-50"
-                >
-                  {claimingId
-                    ? t('reviewer.bounty.btn_claiming')
-                    : t('reviewer.bounty.modal_btn_confirm')}
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
-      </Modal>
+        onConfirm={() => void handleConfirmClaim()}
+      />
     </div>
   )
 }

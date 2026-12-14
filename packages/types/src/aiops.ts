@@ -132,6 +132,7 @@ export interface SystemConfigResponse {
   }
   few_shot_support: {
     shots_per_class: number
+    min_shots_per_class: number
     num_anchors: number
     num_medoids: number
     min_crop_size: number

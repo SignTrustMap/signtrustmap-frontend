@@ -12,6 +12,7 @@ import CustomSelect from '@/components/common/CustomSelect';
 import {
   ArrowsClockwise,
   CircleNotch,
+  Image as ImageIcon,
 } from '@phosphor-icons/react';
 import { TrafficSignGraphic } from '@/features/catalog/components/TrafficSignGraphic';
 import { catalogService, type CatalogSignTypeItem } from '@/api/services/catalog.service';
@@ -283,6 +284,7 @@ export default function TasksPage() {
               <tr>
                 <th className="py-3 px-4 font-semibold">{t('ops:tasks_i18n.col_task_id')}</th>
                 <th className="py-3 px-4 font-semibold">{t('ops:tasks_i18n.col_sign')}</th>
+                <th className="py-3 px-4 font-semibold">{t('ops:tasks_i18n.col_actual_image')}</th>
                 <th className="py-3 px-4 font-semibold">{t('ops:tasks_i18n.col_location')}</th>
                 <th className="py-3 px-4 font-semibold">{t('ops:tasks_i18n.col_status')}</th>
                 <th className="py-3 px-4 font-semibold text-center">{t('ops:tasks_i18n.col_evidence')}</th>
@@ -297,7 +299,7 @@ export default function TasksPage() {
             >
               {isLoading && filteredTasks.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="py-12 text-center text-gray-400 font-medium">
+                  <td colSpan={8} className="py-12 text-center text-gray-400 font-medium">
                     <div className="inline-flex items-center gap-2 text-neutral-500">
                       <CircleNotch
                         size={18}
@@ -309,7 +311,7 @@ export default function TasksPage() {
                 </tr>
               ) : filteredTasks.length === 0 ? (
                 <TableEmptyRow
-                  colSpan={7}
+                  colSpan={8}
                   isEn={Boolean(i18n.language?.startsWith('en'))}
                   hasFilter={activeTab !== 'all' || Boolean(searchQuery.trim())}
                   onReset={() => {
@@ -377,6 +379,21 @@ export default function TasksPage() {
                             </span>
                           </div>
                         </div>
+                      </td>
+
+                      <td className="py-3.5 px-4">
+                        {task.origImageUrl ? (
+                          <img
+                            src={task.origImageUrl}
+                            alt={task.signName}
+                            loading="lazy"
+                            className="w-9 h-9 rounded-lg object-cover border border-gray-200 dark:border-white/10 bg-neutral-100 dark:bg-black/30"
+                          />
+                        ) : (
+                          <div className="w-9 h-9 rounded-lg border border-gray-200 dark:border-white/10 bg-gray-100 dark:bg-white/5 flex items-center justify-center text-gray-400">
+                            <ImageIcon size={16} />
+                          </div>
+                        )}
                       </td>
 
                       <td className="py-3.5 px-4 text-gray-700 dark:text-gray-300">

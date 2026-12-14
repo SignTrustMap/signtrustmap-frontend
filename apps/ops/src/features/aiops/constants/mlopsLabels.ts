@@ -29,6 +29,7 @@ const PARAM_LABEL_KEYS: Record<string, string> = {
   alpha: 'ops:aiops_core.param_alpha',
   beta: 'ops:aiops_core.param_beta',
   shots_per_class: 'ops:aiops_core.param_shots_per_class',
+  min_shots_per_class: 'ops:aiops_core.param_min_shots_per_class',
   num_anchors: 'ops:aiops_core.param_num_anchors',
   num_medoids: 'ops:aiops_core.param_num_medoids',
   min_sharpness: 'ops:aiops_core.param_min_sharpness',
@@ -69,4 +70,37 @@ export function formatMetricValue(metricName: string, val: number | string | und
     return num.toFixed(4)
   }
   return num % 1 === 0 ? num.toString() : num.toFixed(2)
+}
+
+/**
+ * Validate `min_shots_per_class` and `shots_per_class` bounds.
+ * Returns a localized error message if invalid, or `null` when valid.
+ */
+export function validateShotBounds(minShots: unknown, maxShots: unknown): string | null {
+  const hasMin = minShots !== undefined && minShots !== null && minShots !== ''
+  const hasMax = maxShots !== undefined && maxShots !== null && maxShots !== ''
+
+  let parsedMin: number | null = null
+  if (hasMin) {
+    const num = typeof minShots === 'number' ? minShots : Number(minShots)
+    if (!Number.isInteger(num) || num < 1) {
+      return i18n.t('ops:aiops_core.err_min_shots_invalid')
+    }
+    parsedMin = num
+  }
+
+  let parsedMax: number | null = null
+  if (hasMax) {
+    const num = typeof maxShots === 'number' ? maxShots : Number(maxShots)
+    if (!Number.isInteger(num) || num < 1) {
+      return i18n.t('ops:aiops_core.err_max_shots_invalid')
+    }
+    parsedMax = num
+  }
+
+  if (parsedMin !== null && parsedMax !== null && parsedMin > parsedMax) {
+    return i18n.t('ops:aiops_core.err_min_shots_exceeds_max')
+  }
+
+  return null
 }

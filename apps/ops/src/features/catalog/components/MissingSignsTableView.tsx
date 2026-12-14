@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
+import { Image as ImageIcon } from '@phosphor-icons/react'
 import { Pagination } from '@/components/common/Pagination'
 import { STANDARD_PAGE_SIZE_OPTIONS } from '@shared/ui'
 import { TableEmptyRow } from '@/components/common/ListEmptyState'
@@ -132,6 +133,7 @@ export function MissingSignsTableView({
             <tr>
               <th className="py-3 px-4 font-semibold whitespace-nowrap">{t('ops:catalog_comp.th_proposal_id')}</th>
               <th className="py-3 px-4 font-semibold min-w-[200px]">{t('ops:catalog_comp.th_target_entity')}</th>
+              <th className="py-3 px-4 font-semibold whitespace-nowrap">{t('ops:catalog_comp.th_actual_image')}</th>
               <th className="py-3 px-4 font-semibold whitespace-nowrap">{t('ops:catalog_comp.th_category')}</th>
               <th className="py-3 px-4 font-semibold whitespace-nowrap">{t('ops:catalog_comp.th_reporter')}</th>
               <th className="py-3 px-4 font-semibold whitespace-nowrap">{t('ops:catalog_comp.th_created_at')}</th>
@@ -142,7 +144,7 @@ export function MissingSignsTableView({
           <tbody className="divide-y divide-gray-100 dark:divide-white/5">
             {reports.length === 0 ? (
               <TableEmptyRow
-                colSpan={7}
+                colSpan={8}
                 isEn={i18n.language?.startsWith('en')}
                 hasFilter={hasFilter}
                 onReset={onResetFilter}
@@ -159,24 +161,40 @@ export function MissingSignsTableView({
                     onClick={() => onSelectReport(report)}
                     className="hover:bg-neutral-50/80 dark:hover:bg-white/[0.03] transition-colors cursor-pointer group"
                   >
-                    {/* 1. Id của new-types: tóm gọn, có màu nhấn nhẹ font mono */}
+                    {/* 1. New-type ID: truncated, subtle mono accent */}
                     <td className="py-3.5 px-4 font-mono font-semibold text-[#007b8b] dark:text-[#00c4de] whitespace-nowrap">
                       <span className="group-hover:underline">#{report.id.slice(0, 8)}</span>
                     </td>
 
-                    {/* 2. Tên biển đề xuất (bỏ suggestedColorScheme, suggestedShape, description) */}
+                    {/* 2. Proposed Sign Name */}
                     <td className="py-3.5 px-4 font-medium text-gray-900 dark:text-gray-100">
                       <span className="group-hover:text-[#007b8b] dark:group-hover:text-[#00c4de] transition-colors">
                         {report.tempLabel}
                       </span>
                     </td>
 
-                    {/* 3. Nhóm biển: từ ngữ thông dụng chuẩn */}
+                    {/* Actual Image */}
+                    <td className="py-3.5 px-4">
+                      {report.cropImageUrl || report.sampleImageUrl || report.bestFrameUrl ? (
+                        <img
+                          src={report.cropImageUrl || report.sampleImageUrl || report.bestFrameUrl}
+                          alt={report.tempLabel}
+                          loading="lazy"
+                          className="w-9 h-9 rounded-lg object-cover border border-gray-200 dark:border-white/10 bg-neutral-100 dark:bg-black/30"
+                        />
+                      ) : (
+                        <div className="w-9 h-9 rounded-lg border border-gray-200 dark:border-white/10 bg-gray-100 dark:bg-white/5 flex items-center justify-center text-gray-400">
+                          <ImageIcon size={16} />
+                        </div>
+                      )}
+                    </td>
+
+                    {/* 3. Sign Group */}
                     <td className="py-3.5 px-4 text-gray-700 dark:text-gray-300 whitespace-nowrap">
                       {categoryName}
                     </td>
 
-                    {/* 4. Người tạo (ưu tiên tên, fallback UUID; bấm để xem hồ sơ) */}
+                    {/* 4. Creator (prefer display name, fallback to UUID; click to view profile) */}
                     <td className="py-3.5 px-4 font-mono text-[11px] text-gray-600 dark:text-gray-400 whitespace-nowrap max-w-[180px]">
                       {report.reporterId && onInspectUser ? (
                         <UserIdentityButton
@@ -191,19 +209,19 @@ export function MissingSignsTableView({
                       )}
                     </td>
 
-                    {/* 6. Thời gian tạo */}
+                    {/* 6. Created At */}
                     <td className="py-3.5 px-4 text-gray-500 dark:text-gray-400 font-mono text-[11px] whitespace-nowrap">
                       {formatDate(report.reportedAt, i18n.language)}
                     </td>
 
-                    {/* 7. Trạng thái: chữ có màu sắc ngữ cảnh nhẹ nhàng giống /escalations */}
+                    {/* 7. Status */}
                     <td className="py-3.5 px-4 whitespace-nowrap">
                       <span className={`font-medium ${status.textColor}`}>
                         {status.label}
                       </span>
                     </td>
 
-                    {/* 8. Chi Tiết: nút bấm nhẹ nhàng, có hover rõ nét giống /escalations */}
+                    {/* 8. Details Action */}
                     <td className="py-3.5 px-4 text-center whitespace-nowrap">
                       <button
                         type="button"

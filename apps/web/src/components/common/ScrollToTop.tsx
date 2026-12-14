@@ -11,7 +11,7 @@ export function ScrollToTop() {
   const { pathname, hash } = useLocation()
   const [isVisible, setIsVisible] = useState(false)
 
-  // Tự động cuộn mượt mà lên đầu trang mỗi khi chuyển route
+  // Smoothly scroll to the top of the page on route change
   useEffect(() => {
     if (hash) {
       const element = document.getElementById(hash.replace('#', ''))

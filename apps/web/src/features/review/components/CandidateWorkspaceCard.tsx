@@ -1,22 +1,17 @@
 import { useState, useEffect } from 'react'
 import {
-  CheckCircle,
-  XCircle,
-  Flag,
   ArrowUUpLeft,
   Eye,
   MagnifyingGlassPlus,
-  MapPin,
-  X,
-  ArrowBendUpRight,
   Keyboard,
-  CircleNotch,
 } from '@phosphor-icons/react'
 import { useTranslation } from 'react-i18next'
-import type { CandidateToReview } from '@/data'
-import { Modal } from '@/components/common/Modal'
+import type { CandidateToReview } from '@/features/review/types'
 import { ReviewerMiniMap } from './ReviewerMiniMap'
 import { reviewsService } from '@/api/services/reviews.service'
+import { CandidateActionButtons } from './CandidateActionButtons'
+import { CandidateZoomModal } from './CandidateZoomModal'
+import { CandidateMetadataCard, type CandidateCheckInState } from './CandidateMetadataCard'
 
 export interface CandidateExtraMeta {
   capturedAt?: string
@@ -70,11 +65,7 @@ export function CandidateWorkspaceCard({
 }: CandidateWorkspaceCardProps) {
   const { t } = useTranslation('common')
   const [isZoomed, setIsZoomed] = useState(false)
-  const [checkInState, setCheckInState] = useState<{
-    status: 'idle' | 'checking' | 'nearby' | 'far' | 'error'
-    distanceMeters?: number
-    message?: string
-  }>({ status: 'idle' })
+  const [checkInState, setCheckInState] = useState<CandidateCheckInState>({ status: 'idle' })
 
   const runLocationCheck = () => {
     if (!navigator.geolocation) {
@@ -304,227 +295,43 @@ export function CandidateWorkspaceCard({
 
           {/* Right: AI Prediction & Decision Controls */}
           <div className="lg:col-span-5 flex flex-col justify-between space-y-4">
-            {/* Sign Info Card */}
-            <div
-              className={`p-5 sm:p-6 rounded-2xl border space-y-4 ${
-                isDark ? 'bg-white/[0.02] border-white/10' : 'bg-gray-50/70 border-gray-200'
-              }`}
-            >
-              {/* Inline Sign Code + Name */}
-              <div className="flex items-center gap-2.5 flex-wrap pb-3 border-b border-gray-200/60 dark:border-white/10">
-                <span className="px-2.5 py-0.5 rounded-lg text-sm font-mono font-black bg-gray-900 text-white dark:bg-white dark:text-gray-950 shadow-2xs shrink-0">
-                  {candidate.code}
-                </span>
-                <h3 className="text-base sm:text-lg font-black text-gray-900 dark:text-white leading-snug">
-                  {candidate.suggestedName}
-                </h3>
-              </div>
-
-              {/* Real API Metadata (no duplicate GPS) */}
-              <div className="p-3.5 rounded-xl bg-white dark:bg-white/[0.03] border border-gray-200/70 dark:border-white/10 space-y-2 text-xs">
-                {candidate.roadName &&
-                  !candidate.roadName.includes(candidate.lat.toFixed(4)) &&
-                  candidate.roadName !== 'Đường khảo sát (Camera GPS)' && (
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-gray-500 dark:text-gray-400 shrink-0">
-                        {t('reviewer.lbl_road')}
-                      </span>
-                      <span className="font-bold text-gray-900 dark:text-gray-100 truncate text-right">
-                        {candidate.roadName}
-                      </span>
-                    </div>
-                  )}
-
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-gray-500 dark:text-gray-400">
-                    {t('reviewer.lbl_coords')}
-                  </span>
-                  <span className="font-mono font-semibold text-gray-700 dark:text-gray-300">
-                    {candidate.lat.toFixed(5)}, {candidate.lng.toFixed(5)}
-                  </span>
-                </div>
-
-                {extraMeta?.capturedAt && (
-                  <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-gray-100 dark:border-white/5">
-                    <span className="text-gray-500 dark:text-gray-400">
-                      {t('reviewer.lbl_captured_at')}
-                    </span>
-                    <span className="font-medium text-gray-700 dark:text-gray-300">
-                      {new Date(extraMeta.capturedAt).toLocaleString('vi-VN')}
-                    </span>
-                  </div>
-                )}
-
-                {extraMeta?.cardinalDirection && (
-                  <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-gray-100 dark:border-white/5">
-                    <span className="text-gray-500 dark:text-gray-400">
-                      {t('reviewer.lbl_direction')}
-                    </span>
-                    <span className="font-semibold text-gray-700 dark:text-gray-300">
-                      {extraMeta.cardinalDirection}
-                    </span>
-                  </div>
-                )}
-              </div>
-
-              {/* Proximity Check-in (auto-checked on load) */}
-              <div className="p-3 rounded-xl bg-white dark:bg-white/[0.03] border border-gray-200/70 dark:border-white/10 flex items-center gap-2 text-xs">
-                <MapPin size={15} className="shrink-0 text-[#007b8b] dark:text-[#00c4de]" />
-                <span className="truncate font-semibold text-gray-700 dark:text-gray-300">
-                  {checkInState.status === 'checking' &&
-                    t('reviewer.checkin_checking')}
-                  {checkInState.status === 'nearby' &&
-                    t('reviewer.checkin_nearby')}
-                  {checkInState.status === 'far' &&
-                    (checkInState.distanceMeters != null
-                      ? t('reviewer.checkin_far_distance', {
-                          distance: Math.round(checkInState.distanceMeters),
-                        })
-                      : t('reviewer.checkin_far'))}
-                  {checkInState.status === 'error' && checkInState.message}
-                  {checkInState.status === 'idle' &&
-                    t('reviewer.checkin_checking')}
-                </span>
-              </div>
-            </div>
+            <CandidateMetadataCard
+              code={candidate.code}
+              suggestedName={candidate.suggestedName}
+              roadName={candidate.roadName}
+              lat={candidate.lat}
+              lng={candidate.lng}
+              capturedAt={extraMeta?.capturedAt}
+              cardinalDirection={extraMeta?.cardinalDirection}
+              checkInState={checkInState}
+              isDark={isDark}
+            />
 
             {/* Core Action Buttons */}
-            <div className="space-y-2.5">
-              {/* Primary Actions: Approve & Decline */}
-              <div className="grid grid-cols-2 gap-3">
-                <button
-                  type="button"
-                  disabled={isSubmitting || isFarGps}
-                  onClick={() => onDecision('approve')}
-                  className={`py-3.5 px-4 rounded-xl font-bold text-xs sm:text-sm flex items-center justify-center gap-2 transition-all active:scale-[0.98] shadow-xs ${
-                    isSubmitting || isFarGps ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'
-                  } ${
-                    isDark
-                      ? 'bg-[#00c4de] hover:bg-[#00b2ca] text-gray-950 font-extrabold'
-                      : 'bg-[#007b8b] hover:bg-[#006876] text-white'
-                  }`}
-                >
-                  {isSubmitting && submittingAction === 'approve' ? (
-                    <CircleNotch size={18} className="animate-spin" />
-                  ) : (
-                    <CheckCircle size={18} weight="bold" />
-                  )}
-                  <span>
-                    {isSubmitting && submittingAction === 'approve'
-                      ? t('reviewer.btn_approving')
-                      : t('reviewer.btn_approve')}
-                  </span>
-                </button>
-
-                <button
-                  type="button"
-                  disabled={isSubmitting || isFarGps}
-                  onClick={handleDeclineClick}
-                  className={`py-3.5 px-4 rounded-xl font-bold text-xs sm:text-sm flex items-center justify-center gap-2 transition-all border active:scale-[0.98] shadow-xs ${
-                    isSubmitting || isFarGps ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'
-                  } ${
-                    isDark
-                      ? 'bg-red-500/10 hover:bg-red-500/20 border-red-500/30 text-red-300'
-                      : 'bg-red-50 hover:bg-red-100 border-red-200 text-red-700'
-                  }`}
-                >
-                  {isSubmitting && submittingAction === 'reject' ? (
-                    <CircleNotch size={18} className="animate-spin" />
-                  ) : (
-                    <XCircle size={18} weight="bold" />
-                  )}
-                  <span>
-                    {isSubmitting && submittingAction === 'reject'
-                      ? t('reviewer.btn_declining')
-                      : t('reviewer.btn_reject')}
-                  </span>
-                </button>
-              </div>
-
-              {/* Secondary Actions: Skip & Report */}
-              <div className="grid grid-cols-2 gap-2.5">
-                {onSkip && (
-                  <button
-                    type="button"
-                    disabled={isSubmitting}
-                    onClick={onSkip}
-                    className={`py-2.5 px-3 rounded-xl border font-bold text-xs flex items-center justify-center gap-1.5 transition-all cursor-pointer shadow-xs active:scale-[0.98] ${
-                      isSubmitting ? 'opacity-80 cursor-not-allowed' : ''
-                    } ${
-                      isDark
-                        ? 'bg-white/5 hover:bg-white/10 border-white/10 text-gray-300'
-                        : 'bg-white hover:bg-gray-100 border-gray-200 text-gray-700'
-                    }`}
-                  >
-                    {isSubmitting && submittingAction === 'skip' ? (
-                      <CircleNotch size={15} className="animate-spin" />
-                    ) : (
-                      <ArrowBendUpRight size={15} weight="bold" />
-                    )}
-                    <span>{t('reviewer.btn_skip')}</span>
-                  </button>
-                )}
-
-                {onOpenFlag && (
-                  <button
-                    type="button"
-                    disabled={isSubmitting || isFarGps}
-                    onClick={onOpenFlag}
-                    className={`py-2.5 px-3 rounded-xl border font-bold text-xs flex items-center justify-center gap-1.5 transition-all shadow-xs active:scale-[0.98] ${
-                      isSubmitting || isFarGps ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'
-                    } ${
-                      isDark
-                        ? 'bg-amber-500/10 hover:bg-amber-500/20 border-amber-500/30 text-amber-300'
-                        : 'bg-amber-50 hover:bg-amber-100 border-amber-300 text-amber-900'
-                    }`}
-                  >
-                    {isSubmitting && submittingAction === 'flag' ? (
-                      <CircleNotch size={15} className="animate-spin" />
-                    ) : (
-                      <Flag size={15} weight="bold" />
-                    )}
-                    <span>
-                      {isSubmitting && submittingAction === 'flag'
-                        ? t('reviewer.btn_flagging')
-                        : t('reviewer.btn_flag')}
-                    </span>
-                  </button>
-                )}
-              </div>
-            </div>
+            <CandidateActionButtons
+              isDark={isDark}
+              isSubmitting={isSubmitting}
+              isFarGps={isFarGps}
+              submittingAction={submittingAction}
+              hasSkip={Boolean(onSkip)}
+              hasFlag={Boolean(onOpenFlag)}
+              onApprove={() => onDecision('approve')}
+              onDecline={handleDeclineClick}
+              onSkip={onSkip}
+              onFlag={onOpenFlag}
+            />
           </div>
         </div>
       </div>
 
-      {/* Image Zoom Modal */}
-      <Modal isOpen={isZoomed && Boolean(imageUrl)} onClose={() => setIsZoomed(false)} maxWidth="max-w-4xl" topSpacing="py-6 sm:py-8">
-        <div className={`p-4 sm:p-5 rounded-2xl border shadow-2xl ${isDark ? 'bg-[#071317] border-white/15' : 'bg-white border-gray-200'}`}>
-          <div className="flex items-center justify-between pb-3 border-b border-gray-200 dark:border-white/10 mb-3">
-            <div className="flex items-center gap-2">
-              <span className="px-2.5 py-0.5 rounded-lg text-xs font-mono font-bold bg-red-100 dark:bg-red-500/20 text-red-950 dark:text-red-300 border border-red-300 dark:border-red-500/30">
-                {candidate.code}
-              </span>
-              <h4 className="text-sm sm:text-base font-bold text-gray-900 dark:text-white">
-                {candidate.suggestedName}
-              </h4>
-            </div>
-            <button
-              type="button"
-              onClick={() => setIsZoomed(false)}
-              className={`p-2 rounded-xl border transition-colors cursor-pointer ${isDark
-                  ? 'border-white/10 hover:bg-white/10 text-gray-300 hover:text-white'
-                  : 'border-gray-200 hover:bg-gray-100 text-gray-600 hover:text-gray-900'
-                }`}
-              title={t('reviewer.close_esc')}
-            >
-              <X size={18} weight="bold" />
-            </button>
-          </div>
-          <div className="max-h-[75vh] overflow-hidden flex items-center justify-center rounded-xl bg-black/5 dark:bg-black/40">
-            <img src={imageUrl} alt={candidate.suggestedName} className="max-h-[75vh] w-auto object-contain rounded-lg" />
-          </div>
-        </div>
-      </Modal>
+      <CandidateZoomModal
+        isOpen={isZoomed}
+        isDark={isDark}
+        code={candidate.code}
+        suggestedName={candidate.suggestedName}
+        imageUrl={imageUrl}
+        onClose={() => setIsZoomed(false)}
+      />
     </>
   )
 }

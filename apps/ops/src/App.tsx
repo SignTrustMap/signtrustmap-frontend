@@ -12,7 +12,6 @@ import { ErrorBoundary } from '@shared/ui'
 
 // Lazy-loaded pages for bundle splitting
 const LoginPage = lazy(() => import('@/features/auth/LoginPage'))
-const ForgotPasswordPage = lazy(() => import('@/features/auth/ForgotPasswordPage'))
 const ResetPasswordPage = lazy(() => import('@/features/auth/ResetPasswordPage'))
 const NotFound404Page = lazy(() => import('@/features/auth/NotFound404Page'))
 const UnexpectedError500Page = lazy(() => import('@/features/auth/UnexpectedError500Page'))
@@ -20,7 +19,6 @@ const UnexpectedError500Page = lazy(() => import('@/features/auth/UnexpectedErro
 const DashboardPage = lazy(() => import('@/features/dashboard/DashboardPage'))
 const UsersPage = lazy(() => import('@/features/users/UsersPage'))
 const UserDetailPage = lazy(() => import('@/features/users/UserDetailPage'))
-const RolesPage = lazy(() => import('@/features/roles/RolesPage'))
 const CatalogPage = lazy(() => import('@/features/catalog/CatalogPage'))
 const CatalogSignDetailPage = lazy(() => import('@/features/catalog/CatalogSignDetailPage'))
 const CatalogSignCreatePage = lazy(() => import('@/features/catalog/CatalogSignCreatePage'))
@@ -85,14 +83,6 @@ function ProtectedLayout() {
             element={
               <AdminGuard>
                 <UserDetailPage />
-              </AdminGuard>
-            }
-          />
-          <Route
-            path="/roles"
-            element={
-              <AdminGuard>
-                <RolesPage />
               </AdminGuard>
             }
           />
@@ -359,7 +349,6 @@ export default function App() {
                 <Suspense fallback={<PageLoadingFallback />}>
                   <Routes>
                     <Route path="/login" element={<LoginPage />} />
-                    <Route path="/forgot-password" element={<ForgotPasswordPage />} />
                     <Route path="/reset-password" element={<ResetPasswordPage />} />
                     <Route path="/*" element={<ProtectedLayout />} />
                   </Routes>

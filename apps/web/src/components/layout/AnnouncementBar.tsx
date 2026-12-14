@@ -83,7 +83,7 @@ export function AnnouncementBar() {
           </button>
 
           {/* Divider */}
-          <div className={`w-[1px] h-3.5 ${isDark ? 'bg-white/15' : 'bg-black/15'}`} />
+          <div className={`w-px h-3.5 ${isDark ? 'bg-white/15' : 'bg-black/15'}`} />
 
           {/* Language Toggle Pill */}
           <button

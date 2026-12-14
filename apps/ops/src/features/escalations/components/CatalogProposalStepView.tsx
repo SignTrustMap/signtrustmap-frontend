@@ -46,27 +46,27 @@ export function getCategoryPrefix(category?: SignCategoryItem): string {
     return 'IE.'
   }
 
-  // 3. Prohibitory signs (Biển báo cấm)
+  // 3. Prohibitory signs
   if (code.includes('PROHIBIT') || code.includes('CAM') || name.includes('cấm')) {
     return 'P.'
   }
 
-  // 4. Warning signs (Biển cảnh báo)
+  // 4. Warning signs
   if (code.includes('WARN') || code.includes('CANH_BAO') || name.includes('cảnh báo') || name.includes('nguy hiểm')) {
     return 'W.'
   }
 
-  // 5. Mandatory signs (Biển hiệu lệnh)
+  // 5. Mandatory signs
   if (code.includes('MANDAT') || code.includes('ORDER') || code.includes('HIEU_LENH') || name.includes('hiệu lệnh')) {
     return 'R.'
   }
 
-  // 6. Information / Guide signs (Biển chỉ dẫn)
+  // 6. Information / Guide signs
   if (code.includes('GUIDE') || code.includes('INFO') || code.includes('CHI_DAN') || name.includes('chỉ dẫn')) {
     return 'I.'
   }
 
-  // 7. Supplementary / Additional signs (Biển phụ)
+  // 7. Supplementary / Additional signs
   if (code.includes('SUPPLE') || code.includes('ADDIT') || code.includes('PHU') || name.includes('phụ')) {
     return 'S.'
   }
@@ -108,7 +108,7 @@ export function getCategoryVisualSpec(category?: SignCategoryItem, _isEn = false
   const code = (category.code || '').toUpperCase().trim()
   const name = `${category.nameVi || ''} ${category.nameEn || ''}`.toLowerCase()
 
-  // 1. Biển tốc độ tối đa: Hình tròn, Viền đỏ, nền trắng
+  // 1. Maximum speed limit sign: Circular, red border, white background
   if (code.includes('SPEED') || name.includes('tốc độ')) {
     return {
       shape: i18n.t('ops:escalations_i18n.shape_circle'),
@@ -118,7 +118,7 @@ export function getCategoryVisualSpec(category?: SignCategoryItem, _isEn = false
     }
   }
 
-  // 2. Biển báo tạm thời / Biển báo công trường: Nền màu vàng, Hình dạng không quan trọng
+  // 2. Temporary / Construction sign: Yellow background, flexible shape
   if (
     code.includes('TEMP') ||
     code.includes('CONSTRUCT') ||
@@ -134,7 +134,7 @@ export function getCategoryVisualSpec(category?: SignCategoryItem, _isEn = false
     }
   }
 
-  // 3. Biển báo cấm: hình tròn, Viền đỏ, nền màu trắng
+  // 3. Prohibitory sign: Circular, red border, white background
   if (code === 'P' || code.includes('PROHIBIT') || code.includes('CAM') || name.includes('cấm')) {
     return {
       shape: i18n.t('ops:escalations_i18n.shape_circle'),
@@ -144,7 +144,7 @@ export function getCategoryVisualSpec(category?: SignCategoryItem, _isEn = false
     }
   }
 
-  // 4. Biển báo nguy hiểm: Hình tam giác đều, Viền đỏ, nền màu vàng
+  // 4. Warning sign: Equilateral triangle, red border, yellow background
   if (
     code === 'W' ||
     code.includes('WARN') ||
@@ -160,7 +160,7 @@ export function getCategoryVisualSpec(category?: SignCategoryItem, _isEn = false
     }
   }
 
-  // 5. Biển hiệu lệnh: Hình tròn, Nền màu xanh lam
+  // 5. Mandatory sign: Circular, blue background
   if (
     code === 'R' ||
     code.includes('MANDAT') ||
@@ -176,7 +176,7 @@ export function getCategoryVisualSpec(category?: SignCategoryItem, _isEn = false
     }
   }
 
-  // 6. Biển chỉ dẫn: Hình chữ nhật/hình vuông, Nền màu xanh lam
+  // 6. Information / Guide sign: Rectangular/square, blue background
   if (
     code === 'I' ||
     code === 'IE' ||
@@ -194,7 +194,7 @@ export function getCategoryVisualSpec(category?: SignCategoryItem, _isEn = false
     }
   }
 
-  // 7. Biển phụ: Hình chữ nhật, Viền đen, nền màu trắng
+  // 7. Supplementary sign: Rectangular, black border, white background
   if (code === 'S' || code.includes('SUPPLE') || code.includes('PHU') || name.includes('phụ')) {
     return {
       shape: i18n.t('ops:escalations_i18n.shape_rectangle'),
@@ -472,7 +472,7 @@ export function CatalogProposalStepView({
 
     try {
       // =========================================================================
-      // BƯỚC 1: Tạo biển mới trong Database qua API approve-and-create-type
+      // STEP 1: Create new sign in database via approve-and-create-type API
       // =========================================================================
       const createRes = await catalogService.approveAndCreateType(
         reportId,
@@ -492,8 +492,8 @@ export function CatalogProposalStepView({
       const newSignTypeId = createdSignType?.id
 
       // =========================================================================
-      // BƯỚC 2: Cập nhật trạng thái ca Escalation sang RESOLVED
-      // (Chỉ được phép thực thi sau khi Bước 1 trả về thành công)
+      // STEP 2: Update escalation case status to RESOLVED
+      // (Only execute after Step 1 succeeds)
       // =========================================================================
       try {
         await escalationService.resolveCase(caseId, {
@@ -590,14 +590,14 @@ export function CatalogProposalStepView({
       {/* Scrollable Form Body */}
       <form id="catalog-proposal-step-form" onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-5">
         <div className="grid grid-cols-1 md:grid-cols-12 gap-5 items-stretch">
-          {/* ─── CỘT TRÁI: 100% VỀ ẢNH ĐẠI DIỆN (5 cols) ───── */}
+          {/* ─── LEFT COLUMN: REPRESENTATIVE IMAGE (5 cols) ───── */}
           <div className="md:col-span-5 flex flex-col h-full">
             <div className="p-3.5 rounded-xl border border-gray-200 dark:border-white/10 bg-gray-50/60 dark:bg-white/[0.02] flex flex-col h-full justify-between gap-3 shadow-2xs">
               <div className="text-[11px] font-bold text-gray-900 dark:text-white shrink-0">
                 {t('ops:escalations_i18n.sign_representative_image')} <span className="text-red-500">*</span>
               </div>
 
-              {/* Khung ảnh: flex-1 tự co giãn đồng bộ chiều cao với cột phải */}
+              {/* Image frame: flex-1 auto-expands to match right column height */}
               <div
                 onClick={() => fileInputRef.current?.click()}
                 onDragEnter={handleDragOver}
@@ -675,9 +675,9 @@ export function CatalogProposalStepView({
             </div>
           </div>
 
-          {/* ─── CỘT PHẢI: TOÀN BỘ THÔNG SỐ & PHÊ DUYỆT (7 cols) ───── */}
+          {/* ─── RIGHT COLUMN: PARAMETERS & APPROVAL (7 cols) ───── */}
           <div className="md:col-span-7 flex flex-col gap-3">
-            {/* Hàng 1: Nhóm biển & Mã biển */}
+            {/* Row 1: Sign Category & Sign Code */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 shrink-0">
               <div className="space-y-1">
                 <label className="text-[11px] font-bold text-gray-700 dark:text-gray-300 block">
@@ -718,7 +718,7 @@ export function CatalogProposalStepView({
                   ) : null}
                 </div>
 
-                {/* 2 ô nhỏ: Ô đầu tiền tố (không sửa được), Ô 2 chỉ nhập số */}
+                {/* 2 compact inputs: read-only prefix + numeric suffix */}
                 <div className="flex items-center gap-2">
                   <div className="relative shrink-0">
                     <input
@@ -759,7 +759,7 @@ export function CatalogProposalStepView({
               </div>
             </div>
 
-            {/* Hàng 2: Tên tiếng Việt & Tên tiếng Anh */}
+            {/* Row 2: Vietnamese Name & English Name */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 shrink-0">
               <div className="space-y-1">
                 <label className="text-[11px] font-bold text-gray-700 dark:text-gray-300 block">
@@ -789,7 +789,7 @@ export function CatalogProposalStepView({
               </div>
             </div>
 
-            {/* Hàng 3: Phương tiện áp dụng (allowedVehicles) */}
+            {/* Row 3: Applicable Vehicles (allowedVehicles) */}
             <div className="space-y-1.5 shrink-0">
               <div className="flex items-center justify-between">
                 <label className="text-[11px] font-bold text-gray-700 dark:text-gray-300 block">
@@ -840,8 +840,8 @@ export function CatalogProposalStepView({
                 })}
               </div>
 
-              {/* Hàng thông báo cố định chiều cao (Zero Layout Shift): hợp lệ hiện hướng dẫn, bỏ chọn hiện cảnh báo */}
-              <div className="min-h-[16px] flex items-center">
+              {/* Fixed-height notice row (Zero Layout Shift): shows guide when valid, warning when unselected */}
+              <div className="min-h-4 flex items-center">
                 {allowedVehicles.length === 0 ? (
                   <p className="text-[10px] text-red-500 font-medium animate-in fade-in">
                     {t('ops:escalations_i18n.vehicle_required_hint')}
@@ -854,7 +854,7 @@ export function CatalogProposalStepView({
               </div>
             </div>
 
-            {/* Mô tả từ người gửi (Mô tả của người gửi / ghi chú quy định từ hiện trường - hiển thị giống bên staff) */}
+            {/* Submitter description / field notes */}
             {description ? (
               <div className="space-y-1 shrink-0">
                 <span className="text-[10px] font-semibold text-gray-500 dark:text-gray-400 flex items-center gap-1">
@@ -867,7 +867,7 @@ export function CatalogProposalStepView({
               </div>
             ) : null}
 
-            {/* Hàng 5: Ghi chú phê duyệt * (Kích thước chuẩn, vừa vặn không bị kéo dãn bất thường) */}
+            {/* Row 5: Approval notes * */}
             <div className="space-y-1 shrink-0">
               <label className="text-[11px] font-bold text-gray-700 dark:text-gray-300 block shrink-0">
                 {t('ops:escalations_i18n.review_notes_label')} <span className="text-red-500">*</span>

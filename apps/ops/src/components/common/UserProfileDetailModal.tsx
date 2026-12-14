@@ -294,14 +294,11 @@ export function UserProfileDetailModal({
   let localAvatar: string | null = null
   if (typeof window !== 'undefined' && userId) {
     try {
-      localAvatar = localStorage.getItem('stm_avatar_' + userId)
-      if (!localAvatar) {
-        const rawOpsUser = localStorage.getItem('stm_ops_user')
-        if (rawOpsUser) {
-          const parsed = JSON.parse(rawOpsUser)
-          if (parsed?.id === userId && parsed?.avatar) {
-            localAvatar = parsed.avatar
-          }
+      const rawOpsUser = localStorage.getItem('stm_ops_user')
+      if (rawOpsUser) {
+        const parsed = JSON.parse(rawOpsUser)
+        if (parsed?.id === userId && parsed?.avatar) {
+          localAvatar = parsed.avatar
         }
       }
     } catch {}
@@ -433,7 +430,7 @@ export function UserProfileDetailModal({
               </p>
             ) : (
               <>
-                {/* 3. Vai trò */}
+                {/* 3. Roles */}
                 <div className="space-y-1.5">
                   <label className="block text-xs font-bold text-gray-900 dark:text-white">
                     {t('ops:core.roles')}
@@ -456,7 +453,7 @@ export function UserProfileDetailModal({
                   </div>
                 </div>
 
-                {/* 4. Trạng thái */}
+                {/* 4. Status */}
                 <div className="space-y-1.5">
                   <label className="block text-xs font-bold text-gray-900 dark:text-white">
                     {t('ops:core.status')}
@@ -489,7 +486,7 @@ export function UserProfileDetailModal({
                   </div>
                 </div>
 
-                {/* 5. Thống kê uy tín & Hiệu suất */}
+                {/* 5. Reputation & Performance Stats */}
                 {profile?.statistics && (
                   <div className="space-y-3 pt-4 border-t border-gray-200/60 dark:border-white/10">
                     <div className="flex items-center justify-between">

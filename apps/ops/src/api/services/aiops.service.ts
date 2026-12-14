@@ -142,6 +142,7 @@ export interface TimoConfig {
 
 export interface FewShotSupportConfig {
   shots_per_class: number
+  min_shots_per_class: number
   num_anchors: number
   num_medoids: number
   min_crop_size: number
@@ -300,6 +301,7 @@ export interface ClassifierRebuildRequest {
   alpha?: number
   beta?: number
   shots_per_class?: number
+  min_shots_per_class?: number
   num_anchors?: number
   num_medoids?: number
   min_sharpness?: number
@@ -825,6 +827,7 @@ export const aiopsService = {
           Accept: 'text/event-stream',
         }
         let response: Response
+        // Use native fetch() for SSE text/event-stream ReadableStream (Axios browser adapter lacks incremental stream support)
         try {
           response = await fetch(`${activeBase}${streamPath}`, {
             method: 'GET',
@@ -1315,6 +1318,7 @@ export const aiopsService = {
 
     const startStream = async () => {
       try {
+        // Use native fetch() for SSE text/event-stream ReadableStream (Axios browser adapter lacks incremental stream support)
         const response = await fetch(resolveEdgeUrl(streamUrl), {
           method: 'GET',
           headers: {

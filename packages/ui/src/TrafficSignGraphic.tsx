@@ -110,7 +110,7 @@ export function TrafficSignGraphic({ sign, className = 'w-16 h-16', size }: Traf
     )
   }
 
-  // P.102: Cấm đi ngược chiều
+  // P.102: No entry
   if (code === 'P.102') {
     return (
       <svg
@@ -125,7 +125,7 @@ export function TrafficSignGraphic({ sign, className = 'w-16 h-16', size }: Traf
     )
   }
 
-  // P.103a: Cấm ô tô
+  // P.103a: No cars
   if (code === 'P.103A' || code === 'P.103') {
     return (
       <svg
@@ -156,7 +156,7 @@ export function TrafficSignGraphic({ sign, className = 'w-16 h-16', size }: Traf
     )
   }
 
-  // P.127: Tốc độ tối đa cho phép 60 km/h
+  // P.127: Maximum speed limit 60 km/h
   if (code === 'P.127') {
     return (
       <svg
@@ -181,7 +181,7 @@ export function TrafficSignGraphic({ sign, className = 'w-16 h-16', size }: Traf
     )
   }
 
-  // P.124a: Cấm quay đầu xe
+  // P.124a: No U-turn
   if (code === 'P.124A' || code === 'P.124') {
     return (
       <svg
@@ -212,7 +212,7 @@ export function TrafficSignGraphic({ sign, className = 'w-16 h-16', size }: Traf
     )
   }
 
-  // W.201a: Chỗ ngoặt nguy hiểm vòng bên trái
+  // W.201a: Sharp left curve ahead
   if (code === 'W.201A' || code === 'W.201') {
     return (
       <svg
@@ -240,7 +240,7 @@ export function TrafficSignGraphic({ sign, className = 'w-16 h-16', size }: Traf
     )
   }
 
-  // W.205a: Đường giao nhau cùng mức
+  // W.205a: Crossroads ahead
   if (code === 'W.205A' || code === 'W.205') {
     return (
       <svg
@@ -262,7 +262,7 @@ export function TrafficSignGraphic({ sign, className = 'w-16 h-16', size }: Traf
     )
   }
 
-  // W.207a: Giao nhau với đường không ưu tiên
+  // W.207a: Side road intersection with non-priority road
   if (code === 'W.207A' || code === 'W.207') {
     return (
       <svg
@@ -287,7 +287,7 @@ export function TrafficSignGraphic({ sign, className = 'w-16 h-16', size }: Traf
     )
   }
 
-  // R.301a: Hướng đi phải theo - Đi thẳng
+  // R.301a: Proceed straight only
   if (code === 'R.301A' || code === 'R.301') {
     return (
       <svg
@@ -304,7 +304,7 @@ export function TrafficSignGraphic({ sign, className = 'w-16 h-16', size }: Traf
     )
   }
 
-  // R.302a: Hướng phải đi vòng chướng ngại vật - Vòng sang phải
+  // R.302a: Keep right around obstacle
   if (code === 'R.302A' || code === 'R.302') {
     return (
       <svg
@@ -322,7 +322,7 @@ export function TrafficSignGraphic({ sign, className = 'w-16 h-16', size }: Traf
     )
   }
 
-  // I.401: Bắt đầu đường ưu tiên (Priority Road Diamond)
+  // I.401: Priority Road Diamond
   if (code === 'I.401') {
     return (
       <svg
@@ -357,7 +357,7 @@ export function TrafficSignGraphic({ sign, className = 'w-16 h-16', size }: Traf
     )
   }
 
-  // I.407a: Đường một chiều
+  // I.407a: One-way road
   if (code === 'I.407A' || code === 'I.407') {
     return (
       <svg
@@ -374,7 +374,7 @@ export function TrafficSignGraphic({ sign, className = 'w-16 h-16', size }: Traf
     )
   }
 
-  // S.501: Phạm vi tác dụng của biển
+  // S.501: Effective distance plate
   if (code === 'S.501') {
     return (
       <svg

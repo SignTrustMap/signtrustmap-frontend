@@ -169,7 +169,7 @@ html.dark input::placeholder {
 
 /* 6. High-Contrast Badges & Status Pills */
 
-/* Red / Danger / Cao / Chờ xử lý / Gian lận */
+/* Red / Danger / High / Pending / Fraud */
 html.dark .bg-\[\#fee2e2\],
 html.dark .bg-red-50,
 html.dark .bg-red-100 {
@@ -178,7 +178,7 @@ html.dark .bg-red-100 {
   color: #f87171 !important;
 }
 
-/* Green / Success / An toàn / Đã giải quyết / Đang hoạt động */
+/* Green / Success / Safe / Resolved / Active */
 html.dark .bg-\[\#dcfce7\],
 html.dark .bg-emerald-50,
 html.dark .bg-emerald-100 {
@@ -187,7 +187,7 @@ html.dark .bg-emerald-100 {
   color: #4ade80 !important;
 }
 
-/* Amber / Warning / Nghi vấn / Vừa / Hết hạn */
+/* Amber / Warning / Suspicious / Medium / Expired */
 html.dark .bg-\[\#fef3c7\],
 html.dark .bg-\[\#ffedd5\],
 html.dark .bg-amber-50,
@@ -197,7 +197,7 @@ html.dark .bg-amber-100 {
   color: #fbbf24 !important;
 }
 
-/* Blue / Teal / Info / Đang xem xét / Đang xác minh */
+/* Blue / Teal / Info / Under Review / Verifying */
 html.dark .bg-\[\#dbeafe\],
 html.dark .bg-\[\#e0f2fe\],
 html.dark .bg-\[\#d3f7ff\],
@@ -208,7 +208,7 @@ html.dark .bg-blue-100 {
   color: #38bdf8 !important;
 }
 
-/* Gray / Inactive / Thấp */
+/* Gray / Inactive / Low */
 html.dark .bg-gray-100,
 html.dark .bg-gray-200 {
   background-color: rgba(255, 255, 255, 0.08) !important;

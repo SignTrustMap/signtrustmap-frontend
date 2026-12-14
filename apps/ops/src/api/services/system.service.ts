@@ -264,6 +264,7 @@ export const systemService = {
           headers.Authorization = `Bearer ${token}`
         }
 
+        // Use native fetch() for SSE text/event-stream ReadableStream (Axios browser adapter lacks incremental stream support)
         const response = await fetch(url, {
           method: 'GET',
           headers,

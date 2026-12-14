@@ -16,7 +16,7 @@ export interface OverrideSpatialSignDto {
 
 export const spatialService = {
   /**
-   * Phương án 1: Query FastAPI GIS (/api/v1/spatial/signs) with dynamic viewport bounding box.
+   * Option 1: Query FastAPI GIS (/api/v1/spatial/signs) with dynamic viewport bounding box.
    * Returns GeoJSON FeatureCollection and maps to OpsSignItem[].
    */
   getSpatialGeoJsonSigns: async (params: SpatialSignsQueryParams): Promise<OpsSignItem[]> => {

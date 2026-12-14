@@ -355,7 +355,7 @@ export function MissingSignMergeModal({
             </div>
           </div>
 
-          {/* ─── SIGNS SCROLLABLE LIST (Y hệt trang /review web) ────────── */}
+          {/* ─── SIGNS SCROLLABLE LIST ────────── */}
           <div className="flex-1 overflow-y-auto divide-y divide-gray-100 dark:divide-white/5 p-3 sm:p-4 min-h-[260px]">
             {isLoading ? (
               <div className="h-64 flex flex-col items-center justify-center gap-3">
@@ -471,7 +471,7 @@ export function MissingSignMergeModal({
             )}
           </div>
 
-          {/* ─── MODAL FOOTER (Y hệt trang /review web) ────────────────── */}
+          {/* ─── MODAL FOOTER ────────────────── */}
           <div className="p-3 sm:p-4 border-t border-gray-200 dark:border-white/10 flex items-center justify-between flex-wrap gap-3 text-xs bg-gray-50/70 dark:bg-white/[0.01] shrink-0">
             {multiSelect ? (
               <div className="flex items-center gap-2.5">

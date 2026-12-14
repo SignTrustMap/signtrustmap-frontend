@@ -61,7 +61,8 @@
     "candidate_verification": "Hàng đợi kiểm duyệt",
     "revalidation_tasks": "Nhiệm vụ tái thẩm định",
     "missing_sign_reports": "Đề xuất biển mới",
-    "credits_approval": "Xét duyệt điểm thưởng"
+    "credits_approval": "Xét duyệt điểm thưởng",
+    "incident_reports": "Báo cáo sự cố"
   },
   "common": {
     "loading_page": "Đang tải trang...",

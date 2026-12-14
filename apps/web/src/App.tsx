@@ -1,17 +1,23 @@
-import { useEffect, lazy, Suspense } from 'react'
+import { lazy, Suspense } from 'react'
 import { BrowserRouter, Routes, Route, useLocation, Navigate } from 'react-router-dom'
-import { I18nextProvider, useTranslation } from 'react-i18next'
+import { I18nextProvider } from 'react-i18next'
 import i18n from '@/i18n'
 import { ThemeProvider, useTheme } from '@/context/ThemeContext'
 import { I18nProvider } from '@/context/I18nContext'
-import { AuthProvider, useAuth } from '@/context/AuthContext'
+import { AuthProvider } from '@/context/AuthContext'
 import { ToastProvider } from '@/context/ToastContext'
 import { AnnouncementBar } from '@/components/layout/AnnouncementBar'
 import { Navbar } from '@/components/layout/Navbar'
 import { Footer } from '@/components/layout/Footer'
 import { ScrollToTop } from '@/components/common/ScrollToTop'
-import { opsPortalUrl } from '@/config/env'
 import { ErrorBoundary } from '@shared/ui'
+import {
+  PageLoadingFallback,
+  RoleRoute,
+  ProtectedRoute,
+  GuestOnlyRoute,
+  OpsRouteRedirectHandler,
+} from '@/routes/RouteGuards'
 
 // Lazy-loaded pages for bundle splitting
 const Home = lazy(() => import('@/features/home/HomePage'))
@@ -45,125 +51,7 @@ const ProfilePage = lazy(() => import('@/features/profile/ProfilePage'))
 const Forbidden403Page = lazy(() => import('@/features/auth/Forbidden403Page'))
 const NotFound404Page = lazy(() => import('@/features/auth/NotFound404Page'))
 const UnexpectedError500Page = lazy(() => import('@/features/auth/UnexpectedError500Page'))
-const ForgotPasswordPage = lazy(() => import('@/features/auth/ForgotPasswordPage'))
 const ResetPasswordPage = lazy(() => import('@/features/auth/ResetPasswordPage'))
-
-function PageLoadingFallback() {
-  const { t } = useTranslation()
-  return (
-    <div className="flex items-center justify-center min-h-[50vh] w-full">
-      <div className="flex flex-col items-center gap-3">
-        <div className="w-8 h-8 rounded-full border-2 border-[#00c4de]/20 border-t-[#00c4de] animate-spin" />
-        <span className="text-xs text-gray-400 dark:text-gray-500 font-mono tracking-wider">
-          {t('common.loading_page')}
-        </span>
-      </div>
-    </div>
-  )
-}
-
-type CommunityRole = 'driver' | 'surveyor' | 'reviewer'
-type AppRole = CommunityRole | 'staff' | 'admin'
-
-/**
- * Route guard strictly enforcing specific roles.
- * Unauthenticated users -> /login with return target.
- * Authenticated users without permission -> /403.
- */
-function RoleRoute({
-  allow,
-  children,
-}: {
-  allow: AppRole[]
-  children: React.ReactNode
-}) {
-  const { user, isAuthenticated, isLoading } = useAuth()
-  const location = useLocation()
-
-  if (isLoading) return null
-
-  if (!isAuthenticated) {
-    return <Navigate to="/login" state={{ from: location.pathname }} replace />
-  }
-
-  const userRoles = (
-    Array.isArray(user?.roles) && user.roles.length > 0 ? user.roles : [user?.role]
-  )
-    .map((r) => String(r || '').trim().toLowerCase() as AppRole)
-    .filter(Boolean)
-
-  if (userRoles.length === 0 || !userRoles.some((r) => allow.includes(r))) {
-    // In-place render: Keep original URL in address bar (standard practice for easy access sharing & refresh)
-    return <Forbidden403Page />
-  }
-
-  return <>{children}</>
-}
-
-/**
- * Route guard for general authenticated users (Profile, Account).
- */
-function ProtectedRoute({ children }: { children: React.ReactNode }) {
-  const { isAuthenticated, isLoading } = useAuth()
-  const location = useLocation()
-
-  if (isLoading) return null
-  if (!isAuthenticated) {
-    return <Navigate to="/login" state={{ from: location.pathname }} replace />
-  }
-  return <>{children}</>
-}
-
-/**
- * Route guard for guests only (unauthenticated).
- * If user is already logged in, redirects them immediately to Home '/'.
- */
-function GuestOnlyRoute({ children }: { children: React.ReactNode }) {
-  const { isAuthenticated, isLoading } = useAuth()
-  if (isLoading) return null
-  if (isAuthenticated) {
-    return <Navigate to="/" replace />
-  }
-  return <>{children}</>
-}
-
-/**
- * Automatically redirect any Ops Portal specific routes (e.g. /reports, /tasks, /users...)
- * to the Ops Portal subdomain in case user types or deletes the "ops." prefix.
- */
-function OpsRouteRedirectHandler() {
-  const { pathname, search } = useLocation()
-
-  useEffect(() => {
-    const opsPrefixes = [
-      '/reports',
-      '/tasks',
-      '/candidates',
-      '/credits',
-      '/audit-logs',
-      '/settings',
-      '/roles',
-      '/staff',
-      '/users',
-      '/exports',
-      '/escalations',
-      '/spatial-data',
-      '/mlops',
-      '/aiops',
-      '/catalog/new-types',
-      '/catalog/missing-types',
-    ]
-
-    const isOpsRoute = opsPrefixes.some((p) => pathname === p || pathname.startsWith(`${p}/`))
-
-    if (isOpsRoute) {
-      const destination = `${opsPortalUrl}${pathname}${search}`
-      window.location.replace(destination)
-    }
-  }, [pathname, search])
-
-  return null
-}
 
 function AppLayout() {
   const { pathname } = useLocation()
@@ -250,14 +138,6 @@ function AppLayout() {
               element={
                 <GuestOnlyRoute>
                   <Signup />
-                </GuestOnlyRoute>
-              }
-            />
-            <Route
-              path="/forgot-password"
-              element={
-                <GuestOnlyRoute>
-                  <ForgotPasswordPage />
                 </GuestOnlyRoute>
               }
             />

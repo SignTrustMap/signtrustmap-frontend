@@ -12,7 +12,7 @@ import {
 } from '@phosphor-icons/react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@shared/ui'
-import type { ReviewHistoryItem } from '@/data'
+import type { ReviewHistoryItem } from '@/features/review/types'
 
 interface SubmissionSummaryViewProps {
   historyItems: ReviewHistoryItem[]

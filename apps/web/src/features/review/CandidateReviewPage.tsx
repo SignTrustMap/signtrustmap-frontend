@@ -5,11 +5,7 @@ import { ArrowLeft, ClockCounterClockwise } from '@phosphor-icons/react'
 import { useTheme } from '@/context/ThemeContext'
 import { useToast } from '@/context/ToastContext'
 import { useTranslation } from 'react-i18next'
-import {
-  type CandidateToReview,
-  type FlagReasonCode,
-  type ReviewHistoryItem,
-} from '@/data'
+import type { CandidateToReview, FlagReasonCode, ReviewHistoryItem } from '@/features/review/types'
 import { reviewsService } from '@/api/services/reviews.service'
 import { catalogService, type BackendCatalogSignType } from '@/api/services/catalog.service'
 import { resolveMediaUrl } from './utils/resolveMediaUrl'

@@ -1,12 +1,8 @@
 import type { RouteSign, VerifiedMapSign } from '@shared/types'
+import { env } from '@/config/env'
 import i18n from '@/i18n'
 
-const S3_BASE = (
-  import.meta.env.VITE_STORAGE_URL ||
-  import.meta.env.VITE_S3_URL ||
-  import.meta.env.VITE_CDN_URL ||
-  (import.meta.env.DEV ? '/storage' : 'https://s3.signmap.site')
-).replace(/\/$/, '')
+const S3_BASE = env.storageUrl.replace(/\/$/, '')
 
 export function normalizeSignCodeCase(code?: string): string {
   if (!code) return ''

@@ -6,7 +6,7 @@ import {
   type ClassifierRebuildResponse,
   type ModelVersionItem,
 } from '@/api/services/aiops.service'
-import { getParamDisplayLabel } from '../../constants/mlopsLabels'
+import { getParamDisplayLabel, validateShotBounds } from '../../constants/mlopsLabels'
 
 interface ClassifierRebuildFormProps {
   currentHyperparams?: Record<string, any>
@@ -116,6 +116,12 @@ export function ClassifierRebuildForm({
       return
     }
 
+    const shotError = validateShotBounds(params.min_shots_per_class, params.shots_per_class)
+    if (shotError) {
+      setErrorMsg(shotError)
+      return
+    }
+
     setIsSubmitting(true)
     setErrorMsg(null)
 
@@ -197,7 +203,7 @@ export function ClassifierRebuildForm({
             <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-gray-400 block mb-2">
               {t('ops:aiops_life.default_hyperparams')}
             </span>
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2.5">
               {paramKeys.map((key) => {
                 const label = getParamDisplayLabel(key)
                 return (

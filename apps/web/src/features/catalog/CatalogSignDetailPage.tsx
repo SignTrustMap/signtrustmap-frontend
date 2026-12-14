@@ -203,7 +203,7 @@ export default function CatalogSignDetailPage() {
                   </div>
 
                   <div>
-                    <h1 className="text-2xl sm:text-3xl font-extrabold text-gray-900 dark:text-white tracking-tight leading-snug">
+                    <h1 className="text-2xl sm:text-3xl font-bold text-gray-900 dark:text-white tracking-tight leading-snug">
                       {primaryName || '—'}
                     </h1>
                     {secondaryName && secondaryName !== primaryName && (

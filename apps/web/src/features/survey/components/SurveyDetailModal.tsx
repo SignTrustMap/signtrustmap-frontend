@@ -7,18 +7,18 @@ import {
   ArrowCounterClockwise,
   ArrowsClockwise,
   Check,
-  Copy,
   MagnifyingGlassPlus,
-  ChartBar,
-  CheckCircle,
 } from '@phosphor-icons/react'
 import { useTheme } from '@/context/ThemeContext'
 import { useTranslation } from 'react-i18next'
 import { Modal } from '@/components/common/Modal'
 import { SurveyRouteMap } from './SurveyRouteMap'
+import { SurveyDetailCandidatesCard } from './SurveyDetailCandidatesCard'
+import { SurveyImageLightbox } from './SurveyImageLightbox'
+import { SurveyDetailInfoCard } from './SurveyDetailInfoCard'
 import { submissionsService } from '@/api/services/submissions.service'
 import { resolveImageUrl } from '@/features/product/utils/signUrlHelpers'
-import type { SurveySubmissionItem, ExtractedCandidateItem } from '@/data'
+import type { SurveySubmissionItem, ExtractedCandidateItem } from '@/features/survey/types'
 import type { SubmissionStatus } from '@shared/types'
 
 interface SurveyDetailModalProps {
@@ -460,202 +460,37 @@ export function SurveyDetailModal({
               </div>
             )}
 
-            {/* 3. Detection Results Card */}
-            <div className={cardClass}>
-              <div className="flex items-center gap-2 mb-4">
-                <ChartBar size={18} weight="duotone" className="text-[#007b8b] dark:text-[#00c4de]" />
-                <h3 className="text-sm font-extrabold text-gray-900 dark:text-white">
-                  {t('survey.detail.recognition_title')}
-                </h3>
-              </div>
-
-              <div className="grid grid-cols-2 divide-x divide-gray-200 dark:divide-white/10 text-center py-1">
-                <div className="px-3">
-                  <div className="text-2xl font-extrabold text-[#007b8b] dark:text-[#00c4de]">
-                    {extractedCount}
-                  </div>
-                  <div className="text-xs font-medium text-[#007b8b] dark:text-[#00c4de] mt-1">
-                    {t('survey.detail.signs_extracted')}
-                  </div>
-                </div>
-                <div className="px-3">
-                  <div className="text-xl sm:text-2xl font-extrabold text-gray-900 dark:text-white">
-                    {gpsSourceLabel}
-                  </div>
-                  <div className="text-xs font-medium text-[#007b8b] dark:text-[#00c4de] mt-1">
-                    {t('survey.detail.gps_source')}
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* 4. Survey Record Information Card */}
-            <div className={`${cardClass} space-y-3`}>
-              <h3 className="text-sm font-extrabold text-gray-900 dark:text-white">
-                {t('survey.detail.info_title')}
-              </h3>
-
-              <div className="space-y-2.5 text-xs">
-                <div className="flex items-center justify-between gap-4">
-                  <span className="font-medium text-[#007b8b] dark:text-[#00c4de] shrink-0">
-                    {t('survey.detail.submission_id')}
-                  </span>
-                  <div className="flex items-center gap-2 min-w-0">
-                    <span className="font-mono text-gray-800 dark:text-gray-200 truncate">
-                      {submission.id}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => void handleCopyId()}
-                      className="p-1 rounded-md text-gray-400 hover:text-gray-700 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-white/10 transition-colors cursor-pointer shrink-0"
-                    >
-                      {copiedId ? (
-                        <Check size={14} className="text-emerald-500" weight="bold" />
-                      ) : (
-                        <Copy size={14} />
-                      )}
-                    </button>
-                  </div>
-                </div>
-
-                <div className="flex items-center justify-between gap-4">
-                  <span className="font-medium text-[#007b8b] dark:text-[#00c4de] shrink-0">
-                    {t('survey.detail.type')}
-                  </span>
-                  <span className="font-semibold text-gray-800 dark:text-gray-200">
-                    {isVideo ? t('survey.detail.type_video') : t('survey.detail.type_image')}
-                  </span>
-                </div>
-
-                <div className="flex items-center justify-between gap-4">
-                  <span className="font-medium text-[#007b8b] dark:text-[#00c4de] shrink-0">
-                    {t('survey.detail.captured_at')}
-                  </span>
-                  <span className="font-medium text-gray-800 dark:text-gray-200">
-                    {formatDisplayDate(liveMeta?.capturedAt || liveMeta?.createdAt)}
-                  </span>
-                </div>
-
-                <div className="space-y-1.5 pt-1">
-                  <span className="font-medium text-[#007b8b] dark:text-[#00c4de] block">
-                    {t('survey.detail.surveyor_note')}
-                  </span>
-                  <div
-                    className={`rounded-xl p-3 text-xs leading-relaxed break-words ${
-                      isDark ? 'bg-white/[0.04] text-gray-300' : 'bg-gray-100/80 text-gray-700'
-                    }`}
-                  >
-                    <div>{noteText}</div>
-                    {coordSuffix && (
-                      <div className="font-mono text-[11px] text-gray-500 dark:text-gray-400 mt-1">
-                        {coordSuffix}
-                      </div>
-                    )}
-                  </div>
-                </div>
-              </div>
-            </div>
+            <SurveyDetailInfoCard
+              isDark={isDark}
+              cardClass={cardClass}
+              extractedCount={extractedCount}
+              gpsSourceLabel={gpsSourceLabel}
+              submissionId={submission.id}
+              isVideo={isVideo}
+              displayDate={formatDisplayDate(liveMeta?.capturedAt || liveMeta?.createdAt)}
+              noteText={noteText}
+              coordSuffix={coordSuffix}
+              copiedId={copiedId}
+              onCopyId={() => void handleCopyId()}
+            />
 
             {/* 5. Detected Traffic Signs Card */}
-            <div className={`${cardClass} space-y-3`}>
-              <h3 className="text-sm font-extrabold text-gray-900 dark:text-white">
-                {t('survey.detail.detected_signs_title', { count: displayCandidates.length })}
-              </h3>
-
-              {displayCandidates.length === 0 ? (
-                <p className="text-xs text-gray-500 dark:text-gray-400 py-3 text-center">
-                  {t('survey.candidates_empty')}
-                </p>
-              ) : (
-                <div className="space-y-2.5">
-                  {displayCandidates.map((cand) => {
-                    const confPct =
-                      cand.confidence <= 1
-                        ? (cand.confidence * 100).toFixed(2)
-                        : cand.confidence.toFixed(2)
-
-                    return (
-                      <div
-                        key={cand.id}
-                        onClick={() => setSelectedCandidate(cand)}
-                        className={`p-3 rounded-xl border flex items-center gap-3.5 transition-colors ${
-                          isDark
-                            ? 'bg-white/[0.02] border-white/10 hover:bg-white/[0.05]'
-                            : 'bg-gray-50/70 border-gray-200 hover:bg-gray-50'
-                        }`}
-                      >
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation()
-                            if (cand.cropImageUrl) setZoomedImageUrl(cand.cropImageUrl)
-                          }}
-                          className="relative w-14 h-14 rounded-xl overflow-hidden border border-gray-200 dark:border-white/10 bg-gray-100 dark:bg-black/30 shrink-0 cursor-pointer group"
-                        >
-                          {cand.cropImageUrl ? (
-                            <img
-                              src={cand.cropImageUrl}
-                              alt={cand.signName}
-                              className="w-full h-full object-cover"
-                            />
-                          ) : (
-                            <div className="w-full h-full flex items-center justify-center text-xs font-mono font-bold text-gray-400">
-                              {cand.signCode}
-                            </div>
-                          )}
-                          <span className="absolute bottom-1 right-1 w-4 h-4 rounded-full bg-black/65 text-white flex items-center justify-center">
-                            <MagnifyingGlassPlus size={10} weight="bold" />
-                          </span>
-                        </button>
-
-                        <div className="min-w-0 flex-1 space-y-1">
-                          <div className="flex items-center gap-2 flex-wrap">
-                            <span className="px-2 py-0.5 rounded-md text-[11px] font-mono font-bold bg-[#007b8b]/10 dark:bg-[#00c4de]/15 text-[#007b8b] dark:text-[#00c4de] border border-[#007b8b]/20 dark:border-[#00c4de]/30">
-                              {cand.signCode}
-                            </span>
-                            <span className="text-xs sm:text-sm font-bold text-gray-900 dark:text-white truncate">
-                              {cand.signName}
-                            </span>
-                          </div>
-
-                          <div className="flex items-center gap-1.5 text-xs font-semibold text-emerald-600 dark:text-emerald-400">
-                            <CheckCircle size={14} weight="fill" />
-                            <span>{t('survey.detail.confidence_label', { value: confPct })}</span>
-                          </div>
-                        </div>
-                      </div>
-                    )
-                  })}
-                </div>
-              )}
-            </div>
+            <SurveyDetailCandidatesCard
+              isDark={isDark}
+              cardClass={cardClass}
+              candidates={displayCandidates}
+              onSelectCandidate={setSelectedCandidate}
+              onZoomImage={setZoomedImageUrl}
+            />
           </div>
         </div>
       </Modal>
 
-      {/* Lightbox for zooming photo / sign crop */}
-      <Modal
-        isOpen={Boolean(zoomedImageUrl)}
+      <SurveyImageLightbox
+        imageUrl={zoomedImageUrl}
+        alt={noteText}
         onClose={() => setZoomedImageUrl(null)}
-        maxWidth="max-w-3xl"
-      >
-        <div className="relative rounded-2xl overflow-hidden bg-black border border-white/15 shadow-2xl">
-          <button
-            type="button"
-            onClick={() => setZoomedImageUrl(null)}
-            className="absolute top-3 right-3 z-10 p-2 rounded-full bg-black/70 text-white hover:bg-black transition-colors cursor-pointer"
-          >
-            <X size={18} />
-          </button>
-          {zoomedImageUrl && (
-            <img
-              src={zoomedImageUrl}
-              alt={noteText}
-              className="w-full max-h-[82vh] object-contain mx-auto"
-            />
-          )}
-        </div>
-      </Modal>
+      />
     </>
   )
 }

@@ -152,7 +152,8 @@
     "tab_edit": "Chỉnh sửa thông tin",
     "btn_edit_sign": "Chỉnh sửa",
     "btn_save_changes": "Lưu thay đổi",
-    "toast_sign_updated": "Đã cập nhật thông tin biển báo thành công!"
+    "toast_sign_updated": "Đã cập nhật thông tin biển báo thành công!",
+    "unit_signs": "biển báo"
   },
   "missing_signs": {
     "btn_approve_and_create": "Phê duyệt & Tạo Biển Mới",
@@ -1330,7 +1331,10 @@
     "login_success": "Đăng nhập thành công",
     "google_auth_failed": "Xác thực Google thất bại",
     "demo_grid_403_title": "Ô kiểm thử 403 (Nhấn Ctrl 5 lần để bật/tắt)",
-    "demo_grid_ops_title": "Ô tài khoản Ops hợp lệ (Nhấn Ctrl 5 lần để bật/tắt)"
+    "demo_grid_ops_title": "Ô tài khoản Ops hợp lệ (Nhấn Ctrl 5 lần để bật/tắt)",
+    "load_error": "Không thể tải dữ liệu từ máy chủ.",
+    "save_error": "Lưu thay đổi thất bại. Vui lòng thử lại.",
+    "btn_retry": "Thử lại"
   },
   "audit_i18n": {
     "action_active_learning_config": "Cấu hình học chủ động",
@@ -1849,7 +1853,8 @@
     "btn_details": "Chi tiết",
     "minimap_recenter_title": "Đưa về vị trí biển",
     "minimap_zoom_in_title": "Phóng to",
-    "minimap_zoom_out_title": "Thu nhỏ"
+    "minimap_zoom_out_title": "Thu nhỏ",
+    "th_actual_image": "Ảnh thực tế"
   },
   "economy_i18n": {
     "aria_close": "Đóng",
@@ -2140,7 +2145,10 @@
     "warn_enter_vi_name": "Vui lòng nhập tên tiếng Việt!",
     "warn_select_category": "Vui lòng chọn nhóm biển!",
     "warn_select_vehicles": "Vui lòng chọn ít nhất một loại phương tiện áp dụng!",
-    "warn_upload_image_required": "Bắt buộc phải tải lên file ảnh đại diện quy chuẩn (SVG, PNG, JPG, WebP) để tạo biển mới!"
+    "warn_upload_image_required": "Bắt buộc phải tải lên file ảnh đại diện quy chuẩn (SVG, PNG, JPG, WebP) để tạo biển mới!",
+    "candidate_id_label": "Mã ứng viên",
+    "submission_id_label": "Mã bài nộp",
+    "resolved_at_label": "Thời gian giải quyết"
   },
   "settings_i18n": {
     "ai_runtime_config_desc": "Cấu hình AI runtime {{group}}.{{field}}",
@@ -2514,7 +2522,8 @@
     "vehicle_bicycle": "Xe đạp",
     "vehicle_pedestrian": "Người đi bộ",
     "field_labeling_guidelines": "Hướng dẫn gán nhãn",
-    "alt_full_preview": "Xem ảnh đầy đủ"
+    "alt_full_preview": "Xem ảnh đầy đủ",
+    "col_actual_image": "Ảnh thực tế"
   },
   "mgmt_i18n": {
     "candidate_status_verified": "Đã duyệt",
@@ -2777,7 +2786,8 @@
     "ban_reason_placeholder": "Nhập lý do khóa người dùng...",
     "processing": "Đang thực hiện...",
     "confirm_ban_btn": "Xác nhận khóa",
-    "confirm_ban_single_msg": "Bạn có chắc muốn khóa người dùng {{name}} không?"
+    "confirm_ban_single_msg": "Bạn có chắc muốn khóa người dùng {{name}} không?",
+    "col_actual_image": "Ảnh thực tế"
   },
   "aiops_core": {
     "metric_top1_accuracy": "Độ chính xác Top-1",
@@ -2793,6 +2803,10 @@
     "param_alpha": "Hệ số alpha TIMO",
     "param_beta": "Hệ số beta văn bản",
     "param_shots_per_class": "Số shot tối đa mỗi class",
+    "param_min_shots_per_class": "Số shot tối thiểu mỗi class",
+    "err_min_shots_invalid": "Số shot tối thiểu mỗi class phải là số nguyên từ 1 trở lên",
+    "err_max_shots_invalid": "Số shot tối đa mỗi class phải là số nguyên từ 1 trở lên",
+    "err_min_shots_exceeds_max": "Số shot tối thiểu mỗi class không được lớn hơn số shot tối đa mỗi class",
     "param_num_anchors": "Số anchor mỗi class",
     "param_num_medoids": "Số medoid tối đa",
     "param_min_sharpness": "Ngưỡng độ nét tối thiểu",

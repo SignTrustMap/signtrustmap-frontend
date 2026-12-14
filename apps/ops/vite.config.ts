@@ -5,6 +5,22 @@ import { resolve } from 'path'
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (!id.includes('node_modules')) return
+          if (id.includes('react-router-dom') || id.includes('/react/') || id.includes('\\react\\') || id.includes('react-dom')) {
+            return 'vendor-react'
+          }
+          if (id.includes('i18next')) return 'vendor-i18n'
+          if (id.includes('axios')) return 'vendor-http'
+          if (id.includes('leaflet')) return 'vendor-map'
+          if (id.includes('@phosphor-icons/react')) return 'vendor-icons'
+        },
+      },
+    },
+  },
   resolve: {
     alias: {
       '@': resolve(import.meta.dirname, './src'),

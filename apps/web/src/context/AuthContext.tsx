@@ -1,5 +1,5 @@
 import { createContext, useContext, useState, useEffect, useCallback, type ReactNode } from 'react'
-import type { DemoUserAccount } from '@/data'
+import type { DemoUserAccount } from '@/features/auth/demoAccounts'
 import { authService, type AuthRegisterPayload } from '@/api/services/auth.service'
 import { walletService } from '@/api/services/wallet.service'
 import { normalizeBackendRole } from '@shared/types'
@@ -22,7 +22,6 @@ const AuthContext = createContext<AuthContextValue | null>(null)
 
 const USER_STORAGE_KEY = 'stm_web_user'
 const TOKEN_STORAGE_KEY = 'stm_access_token'
-const AVATAR_STORAGE_KEY_PREFIX = 'stm_avatar_'
 
 function sanitizeName(name: string): string {
   return name ? name.replace(/\s*\([^)]*\)/g, '').trim() : name
@@ -48,12 +47,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           if (parsed && parsed.name) {
             parsed.name = sanitizeName(parsed.name)
           }
-          if (parsed && parsed.id) {
-            const cachedAvatar = localStorage.getItem(AVATAR_STORAGE_KEY_PREFIX + parsed.id) || sessionStorage.getItem(AVATAR_STORAGE_KEY_PREFIX + parsed.id)
-            if (cachedAvatar) {
-              parsed.avatar = cachedAvatar
-            }
-          }
           setUser(parsed)
         } else if (storedUser && !token) {
           localStorage.removeItem(USER_STORAGE_KEY)
@@ -75,8 +68,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             const normalizedRoles = Array.isArray(profile.roles) && profile.roles.length > 0
               ? profile.roles
               : [primaryRole]
-            const cachedAvatar = localStorage.getItem(AVATAR_STORAGE_KEY_PREFIX + profile.id) || sessionStorage.getItem(AVATAR_STORAGE_KEY_PREFIX + profile.id)
-            const resolvedAvatar = profile.avatarUrl || cachedAvatar || undefined
+            const resolvedAvatar = profile.avatarUrl || undefined
             const refreshedUser: DemoUserAccount = {
               id: profile.id,
               email: profile.email,
@@ -171,7 +163,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const normalizedRoles = Array.isArray(res.user.roles) && res.user.roles.length > 0
         ? res.user.roles
         : [primaryRole]
-      const cachedAvatar = localStorage.getItem(AVATAR_STORAGE_KEY_PREFIX + res.user.id) || sessionStorage.getItem(AVATAR_STORAGE_KEY_PREFIX + res.user.id)
       const authenticatedUser: DemoUserAccount = {
         id: res.user.id,
         role: primaryRole,
@@ -180,7 +171,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         icon: primaryRole === 'surveyor' ? '📹' : primaryRole === 'reviewer' ? '⚖️' : '🚗',
         email: res.user.email,
         name: res.user.fullName || res.user.email.split('@')[0],
-        avatar: (res.user as any).avatarUrl || cachedAvatar || undefined,
+        avatar: (res.user as any).avatarUrl || undefined,
         credits: 0,
         trustScore: 90,
         joinDate: new Date().toLocaleDateString('vi-VN'),
@@ -223,7 +214,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const normalizedRoles = Array.isArray(res.user.roles) && res.user.roles.length > 0
         ? res.user.roles
         : [primaryRole]
-      const cachedAvatar = localStorage.getItem(AVATAR_STORAGE_KEY_PREFIX + res.user.id) || sessionStorage.getItem(AVATAR_STORAGE_KEY_PREFIX + res.user.id)
       const googleUser: DemoUserAccount = {
         id: res.user.id,
         role: primaryRole,
@@ -232,7 +222,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         icon: primaryRole === 'surveyor' ? '📹' : primaryRole === 'reviewer' ? '⚖️' : '🚗',
         email: res.user.email,
         name: res.user.fullName || res.user.email.split('@')[0],
-        avatar: (res.user as any).avatarUrl || cachedAvatar || undefined,
+        avatar: (res.user as any).avatarUrl || undefined,
         credits: 0,
         trustScore: 90,
         joinDate: new Date().toLocaleDateString('vi-VN'),
@@ -257,17 +247,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const isLocal = !!localStorage.getItem(TOKEN_STORAGE_KEY)
     const storage = isLocal ? localStorage : sessionStorage
 
-    if (updatedData.avatar) {
-      const currentId = user?.id || (storage.getItem(USER_STORAGE_KEY) ? JSON.parse(storage.getItem(USER_STORAGE_KEY)!).id : undefined)
-      if (currentId) {
-        try {
-          localStorage.setItem(AVATAR_STORAGE_KEY_PREFIX + currentId, updatedData.avatar)
-        } catch (e) {
-          console.warn('Failed to cache avatar in localStorage', e)
-        }
-      }
-    }
-
     if (token && (updatedData.name !== undefined || updatedData.phone !== undefined || updatedData.avatar !== undefined)) {
       const safeAvatarUrl =
         updatedData.avatar && updatedData.avatar.length <= 500 && !updatedData.avatar.startsWith('data:')
@@ -287,7 +266,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       storage.setItem(USER_STORAGE_KEY, JSON.stringify(updated))
       return updated
     })
-  }, [user?.id])
+  }, [])
 
   const claimDailyBonus = useCallback((amount: number = 25): number => {
     let newCredits = 0

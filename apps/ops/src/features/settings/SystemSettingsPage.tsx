@@ -23,6 +23,7 @@ import {
   parseAiEdgeParamKey,
   parseTypedAiValue,
 } from './aiConfigParams'
+import { validateShotBounds } from '@/features/aiops/constants/mlopsLabels'
 import {
   ArrowsClockwise,
   CircleNotch,
@@ -317,17 +318,17 @@ function ParamTreeItem({
       <div className="relative">
         {/* Sibling vertical trunk line */}
         <span
-          className={`absolute left-0 w-px bg-gray-300 dark:bg-white/20 z-10 pointer-events-none ${isLast ? 'top-0 h-[14px]' : 'top-0 bottom-0'
+          className={`absolute left-0 w-px bg-gray-300 dark:bg-white/20 z-10 pointer-events-none ${isLast ? 'top-0 h-3.5' : 'top-0 bottom-0'
             }`}
         />
 
         {/* Horizontal branch line from sibling trunk to this folder toggle */}
-        <span className="absolute left-0 top-[14px] w-[14px] h-px bg-gray-300 dark:bg-white/20 z-10 pointer-events-none" />
+        <span className="absolute left-0 top-3.5 w-3.5 h-px bg-gray-300 dark:bg-white/20 z-10 pointer-events-none" />
 
         {/* Folder row */}
         <div
           onClick={() => onToggle(globalKey)}
-          className="relative ml-[14px] flex items-center justify-between py-1 pl-0 pr-1.5 rounded-md hover:bg-gray-50 dark:hover:bg-white/5 transition-colors group cursor-pointer"
+          className="relative ml-3.5 flex items-center justify-between py-1 pl-0 pr-1.5 rounded-md hover:bg-gray-50 dark:hover:bg-white/5 transition-colors group cursor-pointer"
         >
           {/* Drop line from folder toggle button down to children */}
           {isExpanded && (
@@ -380,17 +381,17 @@ function ParamTreeItem({
     <div className="relative">
       {/* Sibling vertical trunk line */}
       <span
-        className={`absolute left-0 w-px bg-gray-300 dark:bg-white/20 z-10 pointer-events-none ${isLast ? 'top-0 h-[14px]' : 'top-0 bottom-0'
+        className={`absolute left-0 w-px bg-gray-300 dark:bg-white/20 z-10 pointer-events-none ${isLast ? 'top-0 h-3.5' : 'top-0 bottom-0'
           }`}
       />
 
       {/* Horizontal branch line from sibling trunk to this leaf */}
-      <span className="absolute left-0 top-[14px] w-[14px] h-px bg-gray-300 dark:bg-white/20 z-10 pointer-events-none" />
+      <span className="absolute left-0 top-3.5 w-3.5 h-px bg-gray-300 dark:bg-white/20 z-10 pointer-events-none" />
 
       {/* Leaf content row: Click anywhere on line opens modal */}
       <div
         onClick={() => onSelectParam(param)}
-        className="relative ml-[14px] flex items-center justify-between py-1 pl-1 pr-1.5 rounded-md hover:bg-gray-50 dark:hover:bg-white/5 transition-colors group cursor-pointer"
+        className="relative ml-3.5 flex items-center justify-between py-1 pl-1 pr-1.5 rounded-md hover:bg-gray-50 dark:hover:bg-white/5 transition-colors group cursor-pointer"
       >
         <div className="flex items-center gap-2.5 min-w-0 shrink-0">
           {/* Config key */}
@@ -980,6 +981,23 @@ export default function SystemSettingsPage() {
           toast.warning(parsed.error)
           return
         }
+        if (
+          aiTarget.group === 'few_shot_support' &&
+          (aiTarget.field === 'min_shots_per_class' || aiTarget.field === 'shots_per_class')
+        ) {
+          const siblingKey =
+            aiTarget.field === 'min_shots_per_class'
+              ? 'ai.few_shot_support.shots_per_class'
+              : 'ai.few_shot_support.min_shots_per_class'
+          const siblingVal = rawParameters.find((p) => p.key === siblingKey)?.value
+          const minShots = aiTarget.field === 'min_shots_per_class' ? parsed.value : siblingVal
+          const maxShots = aiTarget.field === 'shots_per_class' ? parsed.value : siblingVal
+          const shotError = validateShotBounds(minShots, maxShots)
+          if (shotError) {
+            toast.warning(shotError)
+            return
+          }
+        }
         const updatedGroup = await AiopsService.updateConfigGroup(aiTarget.group, {
           [aiTarget.field]: parsed.value,
         })
@@ -1168,7 +1186,7 @@ export default function SystemSettingsPage() {
           <span>{t('ops:settings_i18n.tab_consensus')}</span>
         </button>
 
-        {/* Tab 2: Sign Categories (Thời hạn theo loại biển) */}
+        {/* Tab 2: Sign Categories */}
         <button
           type="button"
           onClick={() => setActiveTab('freshness')}
@@ -1180,7 +1198,7 @@ export default function SystemSettingsPage() {
           <span>{t('ops:settings_i18n.tab_freshness')}</span>
         </button>
 
-        {/* Tab 3: Road Types (Thời hạn theo loại đường) */}
+        {/* Tab 3: Road Types */}
         <button
           type="button"
           onClick={() => setActiveTab('routes')}
@@ -1485,7 +1503,7 @@ export default function SystemSettingsPage() {
                 </h3>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 text-xs">
-                  {/* Toggle: Tự động cấm tài khoản mới */}
+                  {/* Toggle: Auto-ban new accounts */}
                   <div className="p-3.5 bg-gray-50 dark:bg-white/5 rounded-xl space-y-2 border border-gray-200/60 dark:border-white/5 flex flex-col justify-between">
                     <div>
                       <label className="block font-semibold text-gray-700 dark:text-gray-300">
@@ -1519,7 +1537,7 @@ export default function SystemSettingsPage() {
                     </div>
                   </div>
 
-                  {/* Input: Ngưỡng uy tín tối thiểu tài khoản mới */}
+                  {/* Input: Minimum reputation threshold for new accounts */}
                   <div className="p-3.5 bg-gray-50 dark:bg-white/5 rounded-xl space-y-1.5 border border-gray-200/60 dark:border-white/5">
                     <label className="block font-semibold text-gray-700 dark:text-gray-300">
                       {t('ops:settings_i18n.lbl_provisional_min_reliability')}
@@ -1541,7 +1559,7 @@ export default function SystemSettingsPage() {
                     </p>
                   </div>
 
-                  {/* Input: Giới hạn đánh giá sai liên tiếp */}
+                  {/* Input: Consecutive incorrect evaluation limit */}
                   <div className="p-3.5 bg-gray-50 dark:bg-white/5 rounded-xl space-y-1.5 border border-gray-200/60 dark:border-white/5">
                     <label className="block font-semibold text-gray-700 dark:text-gray-300">
                       {t('ops:settings_i18n.lbl_provisional_consecutive_errors')}
@@ -1860,7 +1878,7 @@ export default function SystemSettingsPage() {
                   </div>
                 )}
 
-                {/* Thanh tìm kiếm đặt ngay sau 2 nút mở rộng và thu gọn */}
+                {/* Search bar placed right after expand/collapse buttons */}
                 <div className="relative flex items-center min-w-[220px] sm:w-64">
                   <input
                     type="text"
@@ -1903,20 +1921,20 @@ export default function SystemSettingsPage() {
                           className={`absolute left-[7px] w-px bg-gray-300 dark:bg-white/20 z-10 pointer-events-none ${isFirstGroup && isLastGroup
                             ? 'hidden'
                             : isFirstGroup
-                              ? 'top-[14px] bottom-0'
+                              ? 'top-3.5 bottom-0'
                               : isLastGroup
-                                ? 'top-0 h-[14px]'
+                                ? 'top-0 h-3.5'
                                 : 'top-0 bottom-0'
                             }`}
                         />
 
                         {/* Horizontal branch line from trunk to domain toggle */}
-                        <span className="absolute left-[7px] top-[14px] w-[13px] h-px bg-gray-300 dark:bg-white/20 z-10 pointer-events-none" />
+                        <span className="absolute left-2 top-3.5 w-3.5 h-px bg-gray-300 dark:bg-white/20 z-10 pointer-events-none" />
 
                         {/* Domain Header Row */}
                         <div
                           onClick={() => toggleKey(group.domainKey)}
-                          className="relative ml-[20px] flex items-center justify-between py-1 pl-0 pr-1.5 rounded-md hover:bg-gray-50 dark:hover:bg-white/5 transition-colors group cursor-pointer"
+                          className="relative ml-5 flex items-center justify-between py-1 pl-0 pr-1.5 rounded-md hover:bg-gray-50 dark:hover:bg-white/5 transition-colors group cursor-pointer"
                         >
                           {/* Drop line from domain toggle button down to children */}
                           {isExpanded && (
@@ -2129,7 +2147,7 @@ export default function SystemSettingsPage() {
         </div>
       )}
 
-      {/* ─── Modal: Cập nhật tham số ─── */}
+      {/* ─── Modal: Update Parameter ─── */}
       {isParamModalOpen && editingParam && (
         <ModalPortal>
           <div
@@ -2142,7 +2160,7 @@ export default function SystemSettingsPage() {
               aria-modal="true"
               onClick={(e) => e.stopPropagation()}
             >
-              {/* Header: Chỉ có nút đóng ở trên */}
+              {/* Header: Close button only at top */}
               <div className="flex items-center justify-between pb-3 border-b border-gray-200 dark:border-white/10">
                 <h3 className="text-sm font-bold text-gray-900 dark:text-white">
                   {t('ops:settings_i18n.modal_update_param_title')}
@@ -2159,7 +2177,7 @@ export default function SystemSettingsPage() {
 
               {/* Body */}
               <form onSubmit={handleUpdateParameter} className="space-y-3.5">
-                {/* Thông tin tham số */}
+                {/* Parameter information */}
                 <div className="p-3 rounded-xl bg-gray-50 dark:bg-white/5 border border-gray-100 dark:border-white/5 space-y-2.5">
                   <div>
                     <span className="block text-[11px] text-gray-500 dark:text-gray-400 font-medium mb-0.5">
@@ -2199,7 +2217,7 @@ export default function SystemSettingsPage() {
                   </div>
                 </div>
 
-                {/* Nhập giá trị */}
+                {/* Value input */}
                 <div>
                   <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
                     {t('ops:settings_i18n.lbl_value')}
@@ -2298,7 +2316,7 @@ export default function SystemSettingsPage() {
                   )}
                 </div>
 
-                {/* Nhập mô tả */}
+                {/* Description input */}
                 <div>
                   <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
                     {t('ops:settings_i18n.lbl_description')}
@@ -2311,7 +2329,7 @@ export default function SystemSettingsPage() {
                   />
                 </div>
 
-                {/* Nhập lý do thay đổi */}
+                {/* Change reason input */}
                 <div>
                   <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
                     {t('ops:settings_i18n.lbl_change_reason')}
@@ -2325,7 +2343,7 @@ export default function SystemSettingsPage() {
                   />
                 </div>
 
-                {/* Footer: 2 nút cập nhật và đặt lại, chỉ bấm khi có thay đổi */}
+                {/* Footer: Update and Reset buttons, enabled only when modified */}
                 <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-gray-200 dark:border-white/10">
                   <button
                     type="button"
@@ -2354,7 +2372,7 @@ export default function SystemSettingsPage() {
         </ModalPortal>
       )}
 
-      {/* Modal Thêm mới hoặc Cập nhật loại biển báo */}
+      {/* Modal: Create or update sign category */}
       {isRuleFormOpen && (
         <ModalPortal>
           <div
@@ -2421,7 +2439,7 @@ export default function SystemSettingsPage() {
                 )}
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                  {/* Hạn chụp lại với inline suffix ngày */}
+                  {/* Recapture deadline with inline days suffix */}
                   <div className="space-y-1">
                     <label className="block font-semibold text-gray-700 dark:text-gray-300">
                       {t('ops:settings_i18n.th_recapture_cycle')}
@@ -2441,7 +2459,7 @@ export default function SystemSettingsPage() {
                     </div>
                   </div>
 
-                  {/* Mức ưu tiên */}
+                  {/* Priority level */}
                   <div className="space-y-1">
                     <label className="block font-semibold text-gray-700 dark:text-gray-300">
                       {t('ops:settings_i18n.th_priority')}
@@ -2461,7 +2479,7 @@ export default function SystemSettingsPage() {
                     />
                   </div>
 
-                  {/* Bán kính với inline suffix m */}
+                  {/* Radius with inline m suffix */}
                   <div className="space-y-1">
                     <label className="block font-semibold text-gray-700 dark:text-gray-300">
                       {t('ops:settings_i18n.th_radius')}
@@ -2482,7 +2500,7 @@ export default function SystemSettingsPage() {
                     </div>
                   </div>
 
-                  {/* Giới hạn mỗi ngày với inline suffix ảnh/ngày */}
+                  {/* Daily limit with inline photos/day suffix */}
                   <div className="space-y-1">
                     <label className="block font-semibold text-gray-700 dark:text-gray-300">
                       {t('ops:settings_i18n.lbl_daily_limit')}
@@ -2503,7 +2521,7 @@ export default function SystemSettingsPage() {
                     </div>
                   </div>
 
-                  {/* Lý do thay đổi */}
+                  {/* Change reason */}
                   <div className="space-y-1 sm:col-span-2">
                     <label className="block font-semibold text-gray-700 dark:text-gray-300">
                       {t('ops:settings_i18n.lbl_change_reason')}

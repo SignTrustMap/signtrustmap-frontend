@@ -147,7 +147,13 @@
     "btn_cancel": "Cancel",
     "btn_publish": "Publish to Catalog",
     "toast_published": "Sign created successfully",
-    "btn_close_esc": "Close (Esc)"
+    "btn_close_esc": "Close (Esc)",
+    "modal_approve_create_title": "Approve and create new sign in catalog",
+    "tab_details": "Details",
+    "tab_edit": "Edit Information",
+    "btn_edit_sign": "Edit",
+    "btn_save_changes": "Save Changes",
+    "toast_sign_updated": "Traffic sign information updated successfully!"
   },
   "missing_signs": {
     "btn_approve_and_create": "Approve & Create Sign",
@@ -283,7 +289,10 @@
     "btn_override_tooltip": "Override spatial attributes",
     "btn_delete_tooltip": "Delete erroneous or spoofed data",
     "placeholder_direction": "Southeast (135°)",
-    "btn_close": "Close"
+    "btn_close": "Close",
+    "tab_corridors": "Road Corridors",
+    "tab_geofences": "Restricted Geofences",
+    "tab_overrides": "Sign Attribute Overrides"
   },
   "escalations": {
     "title": "Admin Escalations",
@@ -324,7 +333,13 @@
     "affected_target": "Affected Resource",
     "resolved_audit_notice": "This case has been resolved and approved by the Administrator, recorded in the Audit Log.",
     "rejected_audit_notice": "This request has been rejected and returned to Staff.",
-    "btn_close": "Close"
+    "btn_close": "Close",
+    "th_id": "Case ID",
+    "th_type": "Category",
+    "th_target": "Target",
+    "th_created_at": "Created At",
+    "th_actions": "Details",
+    "modal_details_title": "High-Level Escalation Record"
   },
   "economy": {
     "title": "Credit & Reward Rules",
@@ -902,7 +917,7 @@
     "modal_details_subtitle": "Review citizen report evidence and dispatch field operations",
     "lbl_description": "Citizen Report Description:",
     "lbl_evidence_photo": "Field Evidence Photo",
-    "lbl_sign_reference": "QCĐN 41 Reference Standard",
+    "lbl_sign_reference": "QCVN 41 Reference Standard",
     "lbl_reporter_info": "Reporter Contact:",
     "lbl_assigned_staff": "Assigned Staff:",
     "btn_dispatch_survey": "Dispatch Re-survey (Flow 8)",
@@ -964,7 +979,7 @@
     "lbl_submitted_by": "Submitted by:",
     "lbl_gps_offset": "GPS Offset:",
     "lbl_field_notes_title": "Field Survey Notes:",
-    "lbl_standard_catalog_ref": "QCĐN 41 Reference Standard",
+    "lbl_standard_catalog_ref": "QCVN 41 Reference Standard",
     "lbl_surveyor_evidence": "Surveyor Field Photo",
     "lbl_bounty_reward": "Bounty Reward:",
     "btn_create_task": "New Revalidation Task",
@@ -1114,7 +1129,7 @@
     "btn_fit_bounds": "Fit Bounds",
     "btn_copy_coords": "Copy Coords",
     "toast_copied_coords": "WGS84 coordinates copied to clipboard!",
-    "sec_standard_sign": "Catalog Standard QCĐN 41:2019",
+    "sec_standard_sign": "Catalog Standard QCVN 41:2019",
     "sec_camera_crop": "Field Camera Detection Crop",
     "lbl_detected_model": "AI Detector:",
     "lbl_survey_session": "Survey Session:",
@@ -1316,7 +1331,10 @@
     "login_success": "Signed in successfully",
     "google_auth_failed": "Google authentication failed",
     "demo_grid_403_title": "403 Test Grid Cells (Ctrl x5 to toggle)",
-    "demo_grid_ops_title": "Ops Authorized Grid Cells (Ctrl x5 to toggle)"
+    "demo_grid_ops_title": "Ops Authorized Grid Cells (Ctrl x5 to toggle)",
+    "load_error": "Failed to load data from server.",
+    "save_error": "Failed to save changes. Please try again.",
+    "btn_retry": "Retry"
   },
   "audit_i18n": {
     "action_active_learning_config": "Active learning config",
@@ -1835,7 +1853,8 @@
     "btn_details": "Details",
     "minimap_recenter_title": "Center on sign location",
     "minimap_zoom_in_title": "Zoom in",
-    "minimap_zoom_out_title": "Zoom out"
+    "minimap_zoom_out_title": "Zoom out",
+    "th_actual_image": "Actual Image"
   },
   "economy_i18n": {
     "aria_close": "Close",
@@ -2408,7 +2427,7 @@
     "sort_almost_done": "Almost done",
     "sort_claims_desc": "Most claimed",
     "col_id": "ID",
-    "col_sign": "Sign",
+    "col_sign": "Traffic Sign",
     "col_type": "Type",
     "col_location": "Location",
     "col_status": "Status",
@@ -2503,7 +2522,8 @@
     "vehicle_bicycle": "Bicycle",
     "vehicle_pedestrian": "Pedestrian",
     "field_labeling_guidelines": "Labeling guidelines",
-    "alt_full_preview": "Full preview"
+    "alt_full_preview": "Full preview",
+    "col_actual_image": "Actual Image"
   },
   "mgmt_i18n": {
     "candidate_status_verified": "Approved",
@@ -2555,7 +2575,7 @@
     "sort_newest": "Newest",
     "sort_oldest": "Oldest",
     "col_id": "ID",
-    "col_sign": "Sign",
+    "col_sign": "Traffic Sign",
     "col_location": "Location",
     "col_submitter": "Submitter",
     "col_status": "Status",
@@ -2766,7 +2786,8 @@
     "ban_reason_placeholder": "Enter ban reason...",
     "processing": "Processing...",
     "confirm_ban_btn": "Confirm Ban",
-    "confirm_ban_single_msg": "Are you sure you want to ban user {{name}}?"
+    "confirm_ban_single_msg": "Are you sure you want to ban user {{name}}?",
+    "col_actual_image": "Actual Image"
   },
   "aiops_core": {
     "metric_top1_accuracy": "Top-1 accuracy",
@@ -2782,6 +2803,10 @@
     "param_alpha": "TIMO alpha coefficient",
     "param_beta": "Text beta coefficient",
     "param_shots_per_class": "Max shots per class",
+    "param_min_shots_per_class": "Min shots per class",
+    "err_min_shots_invalid": "Min shots per class must be an integer of at least 1",
+    "err_max_shots_invalid": "Max shots per class must be an integer of at least 1",
+    "err_min_shots_exceeds_max": "Min shots per class cannot exceed max shots per class",
     "param_num_anchors": "Anchors per class",
     "param_num_medoids": "Max medoids",
     "param_min_sharpness": "Min sharpness threshold",

@@ -537,7 +537,7 @@ export function MissingSignInspectionModal({
 
                 {/* Key-Value Specs Card (Clean, neutral layout) */}
                 <div className="rounded-xl border border-gray-200/80 dark:border-white/10 bg-gray-50/50 dark:bg-white/[0.02] divide-y divide-gray-200/60 dark:divide-white/5 text-xs">
-                  {/* Mã đối tượng */}
+                  {/* Target ID */}
                   {report.id && (
                     <div className="flex items-center justify-between py-2.5 px-3.5 text-gray-500 dark:text-gray-400 text-[11px] font-mono">
                       <span className="flex items-center gap-1.5 text-gray-500 dark:text-gray-400 shrink-0">
@@ -564,7 +564,7 @@ export function MissingSignInspectionModal({
                     </div>
                   )}
 
-                  {/* Vị trí GPS */}
+                  {/* GPS Coordinates */}
                   <div className="flex items-center justify-between py-2.5 px-3.5 text-gray-500 dark:text-gray-400 text-[11px] font-mono">
                     <span className="flex items-center gap-1.5 text-gray-500 dark:text-gray-400 shrink-0">
                       <MapPin size={12} className="text-gray-400 shrink-0" />

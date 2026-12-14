@@ -517,12 +517,12 @@ export default function UsersPage() {
                           onClick={() => navigate(`/users/${u.id}`, { state: { user: u, backTo: '/users' } })}
                           className="hover:bg-neutral-50/80 dark:hover:bg-white/[0.03] transition-colors cursor-pointer group"
                         >
-                          {/* Cột hình ảnh kế bên cột Người dùng */}
+                          {/* Avatar column next to User column */}
                           <td className="py-3 px-3 text-center w-14">
                             <UserAvatar url={u.avatar_url} name={u.full_name} size="sm" className="mx-auto" />
                           </td>
 
-                          {/* 1. Người dùng: Tên + Email */}
+                          {/* 1. User: Name + Email */}
                           <td className="py-3.5 px-4">
                             <div className="space-y-0.5">
                               <p className="font-semibold text-gray-900 dark:text-gray-100">
@@ -534,12 +534,12 @@ export default function UsersPage() {
                             </div>
                           </td>
 
-                          {/* 2. Mã ID: Rút gọn 8 ký tự, font-mono */}
+                          {/* 2. ID: Truncated 8 chars, font-mono */}
                           <td className="py-3.5 px-4 font-mono font-semibold text-[#007b8b] dark:text-[#00c4de]">
                             <span className="group-hover:underline">#{u.id.slice(0, 8)}</span>
                           </td>
 
-                          {/* 3. Vai trò: Chuỗi văn bản thuần ngăn cách bằng dấu phẩy */}
+                          {/* 3. Roles: Comma-separated plain text */}
                           <td className="py-3.5 px-4 text-xs">
                             {u.roles && u.roles.length > 0 ? (
                               u.roles.map((r, i) => {
@@ -564,17 +564,17 @@ export default function UsersPage() {
                             )}
                           </td>
 
-                          {/* 5. Trạng thái: Chữ thuần có màu ngữ cảnh */}
+                          {/* 5. Status: Semantic colored text */}
                           <td className="py-3.5 px-4">
                             <span className={statusMeta.textColor}>{statusMeta.label}</span>
                           </td>
 
-                          {/* 6. Ngày tham gia */}
+                          {/* 6. Joined Date */}
                           <td className="py-3.5 px-4 text-gray-500 dark:text-gray-400 font-mono text-[11px] whitespace-nowrap">
                             {formatShortDate(u.created_at, locale)}
                           </td>
 
-                          {/* 7. Nút xem chi tiết */}
+                          {/* 7. Details Button */}
                           <td className="py-3.5 px-4 text-center">
                             <button
                               type="button"

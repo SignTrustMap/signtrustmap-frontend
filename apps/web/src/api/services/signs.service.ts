@@ -60,7 +60,7 @@ export const signsService = {
   },
 
   /**
-   * Phương án 1: Query FastAPI GIS (/api/v1/spatial/signs) with dynamic viewport bounding box.
+   * Option 1: Query FastAPI GIS (/api/v1/spatial/signs) with dynamic viewport bounding box.
    * Returns GeoJSON FeatureCollection and maps to SignItem[].
    */
   getSpatialSigns: async (params: SpatialSignsQueryParams): Promise<SignItem[]> => {

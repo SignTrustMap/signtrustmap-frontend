@@ -4,7 +4,7 @@ import { Flag, X } from '@phosphor-icons/react'
 import { useTheme } from '@/context/ThemeContext'
 import { Modal } from '@/components/common/Modal'
 import { Button } from '@shared/ui'
-import type { FlagReasonCode } from '@/data'
+import type { FlagReasonCode } from '@/features/review/types'
 
 export type MobileReportIssueType = 'missing_type' | 'other'
 

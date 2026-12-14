@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, type FormEvent } from 'react'
-import { useNavigate, useLocation, Link } from 'react-router-dom'
+import { useNavigate, useLocation } from 'react-router-dom'
 import { useAuth } from './AuthContext'
 import { useTheme } from '@/context/ThemeContext'
 import { useToast } from '@/context/ToastContext'
@@ -390,7 +390,7 @@ export default function LoginPage() {
             <span>{currentLang.toUpperCase()}</span>
           </button>
 
-          <div className="w-[1px] h-4 bg-gray-500/30 hidden sm:block" />
+          <div className="w-px h-4 bg-gray-500/30 hidden sm:block" />
 
           <a
             href={communityPortalUrl}
@@ -492,14 +492,6 @@ export default function LoginPage() {
                   >
                     {t('login.password')}
                   </label>
-                  <Link
-                    to="/forgot-password"
-                    className={`text-xs font-bold hover:underline ${
-                      isDark ? 'text-[#00c4de]' : 'text-[#007b8b]'
-                    }`}
-                  >
-                    {t('login.forgot_password')}
-                  </Link>
                 </div>
                 <div className="relative">
                   <input

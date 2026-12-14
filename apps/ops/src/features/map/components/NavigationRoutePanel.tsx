@@ -249,7 +249,7 @@ export function NavigationRoutePanel({
         </div>
       </div>
 
-      {/* Tabs Header: Biển báo (Count) vs Chi tiết bước rẽ (Count) */}
+      {/* Tabs Header: Signs (Count) vs Turn-by-Turn Steps (Count) */}
       <div className="flex border-b border-inherit bg-gray-50/50 dark:bg-white/[0.02]">
         <button
           type="button"
