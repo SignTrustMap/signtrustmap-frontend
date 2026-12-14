@@ -19,7 +19,6 @@ const UnexpectedError500Page = lazy(() => import('@/features/auth/UnexpectedErro
 const DashboardPage = lazy(() => import('@/features/dashboard/DashboardPage'))
 const UsersPage = lazy(() => import('@/features/users/UsersPage'))
 const UserDetailPage = lazy(() => import('@/features/users/UserDetailPage'))
-const RolesPage = lazy(() => import('@/features/roles/RolesPage'))
 const CatalogPage = lazy(() => import('@/features/catalog/CatalogPage'))
 const CatalogSignDetailPage = lazy(() => import('@/features/catalog/CatalogSignDetailPage'))
 const CatalogSignCreatePage = lazy(() => import('@/features/catalog/CatalogSignCreatePage'))
@@ -84,14 +83,6 @@ function ProtectedLayout() {
             element={
               <AdminGuard>
                 <UserDetailPage />
-              </AdminGuard>
-            }
-          />
-          <Route
-            path="/roles"
-            element={
-              <AdminGuard>
-                <RolesPage />
               </AdminGuard>
             }
           />

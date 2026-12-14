@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { ArrowsClockwise, CircleNotch } from '@phosphor-icons/react'
+import { ArrowsClockwise, CircleNotch, Image as ImageIcon } from '@phosphor-icons/react'
+import { resolveImageUrl } from '@/features/map/utils/signUrlHelpers'
 import PageHeader from '@/components/common/PageHeader'
 import { DataFilterBar } from '@/components/common/DataFilterBar'
 import { TableEmptyRow } from '@/components/common/ListEmptyState'
@@ -361,6 +362,9 @@ export default function BountyBoardPage() {
                   {t('ops:tasks_i18n.col_sign')}
                 </th>
                 <th className="py-3 px-4 font-semibold whitespace-nowrap">
+                  {t('ops:tasks_i18n.col_actual_image')}
+                </th>
+                <th className="py-3 px-4 font-semibold whitespace-nowrap">
                   {t('ops:tasks_i18n.col_type')}
                 </th>
                 <th className="py-3 px-4 font-semibold whitespace-nowrap">
@@ -388,7 +392,7 @@ export default function BountyBoardPage() {
             >
               {isLoading && items.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="py-12 text-center text-gray-400 font-medium">
+                  <td colSpan={9} className="py-12 text-center text-gray-400 font-medium">
                     <div className="inline-flex items-center gap-2 text-neutral-500">
                       <CircleNotch
                         size={18}
@@ -400,7 +404,7 @@ export default function BountyBoardPage() {
                 </tr>
               ) : items.length === 0 ? (
                 <TableEmptyRow
-                  colSpan={8}
+                  colSpan={9}
                   isEn={Boolean(i18n.language?.startsWith('en'))}
                   hasFilter={
                     targetTypeFilter !== 'all' ||
@@ -442,6 +446,10 @@ export default function BountyBoardPage() {
                             undefined,
                         }
                       : null
+                  const actualImageUrl =
+                    item.signCropUrl || item.bestFrameUrl
+                      ? resolveImageUrl(item.signCropUrl || item.bestFrameUrl)
+                      : ''
                   const statusDisplay = getStatusDisplay(item.targetStatus, t)
                   const locationText =
                     item.latitude != null && item.longitude != null
@@ -486,6 +494,21 @@ export default function BountyBoardPage() {
                             </span>
                           </div>
                         </div>
+                      </td>
+
+                      <td className="py-3.5 px-4">
+                        {actualImageUrl ? (
+                          <img
+                            src={actualImageUrl}
+                            alt={signName}
+                            loading="lazy"
+                            className="w-9 h-9 rounded-lg object-cover border border-gray-200 dark:border-white/10 bg-neutral-100 dark:bg-black/30"
+                          />
+                        ) : (
+                          <div className="w-9 h-9 rounded-lg border border-gray-200 dark:border-white/10 bg-gray-100 dark:bg-white/5 flex items-center justify-center text-gray-400">
+                            <ImageIcon size={16} />
+                          </div>
+                        )}
                       </td>
 
                       <td className="py-3.5 px-4 whitespace-nowrap text-gray-700 dark:text-gray-300">

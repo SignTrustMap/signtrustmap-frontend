@@ -84,7 +84,7 @@ export default function AboutPage() {
             isDark ? 'text-[#00c4de]' : 'text-[#007b8b] font-bold'
           }`}
         >
-          // ĐỒ ÁN TỐT NGHIỆP
+          // Graduation Project
         </p>
 
         <h1

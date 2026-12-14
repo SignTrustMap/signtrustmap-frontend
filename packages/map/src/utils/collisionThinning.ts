@@ -18,40 +18,40 @@ export function getTrafficSignPriority(sign: CollisionCandidate): number {
 
   // 1. Critical Prohibitory Signs (Highest Priority - Life safety, major access/turn restrictions)
   if (
-    code.startsWith('P.102') || // Cấm đi ngược chiều
-    code.startsWith('P.101') || // Đường cấm
-    code.startsWith('P.103') || // Cấm ô tô
-    code.startsWith('P.106') || // Cấm xe tải
-    code.startsWith('P.115') || // Hạn chế tải trọng
-    code.startsWith('P.117') || // Hạn chế chiều cao (Cầu, hầm)
-    code.startsWith('P.123') || // Cấm rẽ trái/phải
-    code.startsWith('P.124') || // Cấm quay đầu
-    code.startsWith('P.127')    // Tốc độ tối đa cho phép
+    code.startsWith('P.102') || // No entry
+    code.startsWith('P.101') || // Road closed
+    code.startsWith('P.103') || // No cars
+    code.startsWith('P.106') || // No trucks
+    code.startsWith('P.115') || // Weight limit
+    code.startsWith('P.117') || // Height limit (bridges, tunnels)
+    code.startsWith('P.123') || // No left/right turn
+    code.startsWith('P.124') || // No U-turn
+    code.startsWith('P.127')    // Speed limit
   ) {
     return 100
   }
 
-  // 2. Standard Prohibitory Signs (P - Biển cấm dừng, đỗ, các phương tiện khác)
+  // 2. Standard Prohibitory Signs (P - No stopping, parking, or specific vehicles)
   if (code.startsWith('P.') || code.startsWith('P') || category === 'P') {
     return 80
   }
 
-  // 3. Danger Warning Signs (W - Biển cảnh báo nguy hiểm: Công trường, khúc cua, giao cắt)
+  // 3. Danger Warning Signs (W - Construction, sharp curves, intersections)
   if (code.startsWith('W.') || code.startsWith('W') || category === 'W') {
     return 65
   }
 
-  // 4. Mandatory Signs (R - Biển hiệu lệnh: Vòng xuyến, hướng đi phải theo)
+  // 4. Mandatory Signs (R - Roundabout, mandatory direction)
   if (code.startsWith('R.') || code.startsWith('R') || category === 'R') {
     return 50
   }
 
-  // 5. Information & Priority Direction Signs (I - Biển chỉ dẫn)
+  // 5. Information & Priority Direction Signs (I - Guide signs)
   if (code.startsWith('I.') || code.startsWith('I') || category === 'I') {
     return 30
   }
 
-  // 6. Supplementary Signs (S - Biển phụ) and others
+  // 6. Supplementary Signs (S - Additional plates) and others
   return 15
 }
 

@@ -1,4 +1,4 @@
-﻿import type { RecaptureRequestSummary } from '@/api/services/catalog.service'
+import type { RecaptureRequestSummary } from '@/api/services/catalog.service'
 import type { UserProfileSummary } from '@/api/services/user.service'
 
 export type CatalogCategory =
@@ -51,7 +51,7 @@ export interface MissingSignTypeReport {
   roadAddress?: string
   aiConfidence?: number
   clipPrompt?: string
-  priority?: 'Cao' | 'Vá»«a' | 'Tháº¥p'
+  priority?: 'Cao' | 'Vừa' | 'Thấp'
   reporterNote: string
   similarCatalogEntries: string[]
   status: 'Open' | 'Approved' | 'Rejected' | 'Merged' | 'Escalated' | 'Incomplete'
@@ -81,17 +81,17 @@ export interface AvailableSignOption {
 }
 
 export const availableCatalogSigns: AvailableSignOption[] = [
-  { code: 'P.102', nameKey: 'cat_prohibitory', codeTitle: 'P.102 - Cáº¥m Ä‘i ngÆ°á»£c chiá»u' },
-  { code: 'P.103a', nameKey: 'cat_prohibitory', codeTitle: 'P.103a - Cáº¥m Ã´ tÃ´' },
-  { code: 'P.127', nameKey: 'cat_speed_limit', codeTitle: 'P.127 - Tá»‘c Ä‘á»™ tá»‘i Ä‘a cho phÃ©p (60 km/h)' },
-  { code: 'P.124a', nameKey: 'cat_prohibitory', codeTitle: 'P.124a - Cáº¥m quay Ä‘áº§u xe' },
-  { code: 'R.301a', nameKey: 'cat_mandatory', codeTitle: 'R.301a - HÆ°á»›ng Ä‘i pháº£i theo (Äi tháº³ng)' },
-  { code: 'R.302a', nameKey: 'cat_mandatory', codeTitle: 'R.302a - HÆ°á»›ng pháº£i Ä‘i vÃ²ng chÆ°á»›ng ngáº¡i váº­t' },
-  { code: 'W.201a', nameKey: 'cat_warning', codeTitle: 'W.201a - Chá»— ngoáº·t nguy hiá»ƒm vÃ²ng bÃªn trÃ¡i' },
-  { code: 'W.205a', nameKey: 'cat_warning', codeTitle: 'W.205a - ÄÆ°á»ng giao nhau cÃ¹ng má»©c' },
-  { code: 'W.207a', nameKey: 'cat_warning', codeTitle: 'W.207a - Giao nhau vá»›i Ä‘Æ°á»ng khÃ´ng Æ°u tiÃªn' },
-  { code: 'I.401', nameKey: 'cat_guide', codeTitle: 'I.401 - Báº¯t Ä‘áº§u Ä‘Æ°á»ng Æ°u tiÃªn' },
-  { code: 'I.407a', nameKey: 'cat_guide', codeTitle: 'I.407a - ÄÆ°á»ng má»™t chiá»u' },
-  { code: 'S.501', nameKey: 'cat_additional', codeTitle: 'S.501 - Pháº¡m vi tÃ¡c dá»¥ng cá»§a biá»ƒn' },
+  { code: 'P.102', nameKey: 'cat_prohibitory', codeTitle: 'P.102 - Cấm đi ngược chiều' },
+  { code: 'P.103a', nameKey: 'cat_prohibitory', codeTitle: 'P.103a - Cấm ô tô' },
+  { code: 'P.127', nameKey: 'cat_speed_limit', codeTitle: 'P.127 - Tốc độ tối đa cho phép (60 km/h)' },
+  { code: 'P.124a', nameKey: 'cat_prohibitory', codeTitle: 'P.124a - Cấm quay đầu xe' },
+  { code: 'R.301a', nameKey: 'cat_mandatory', codeTitle: 'R.301a - Hướng đi phải theo (Đi thẳng)' },
+  { code: 'R.302a', nameKey: 'cat_mandatory', codeTitle: 'R.302a - Hướng phải đi vòng chướng ngại vật' },
+  { code: 'W.201a', nameKey: 'cat_warning', codeTitle: 'W.201a - Chỗ ngoặt nguy hiểm vòng bên trái' },
+  { code: 'W.205a', nameKey: 'cat_warning', codeTitle: 'W.205a - Đường giao nhau cùng mức' },
+  { code: 'W.207a', nameKey: 'cat_warning', codeTitle: 'W.207a - Giao nhau với đường không ưu tiên' },
+  { code: 'I.401', nameKey: 'cat_guide', codeTitle: 'I.401 - Bắt đầu đường ưu tiên' },
+  { code: 'I.407a', nameKey: 'cat_guide', codeTitle: 'I.407a - Đường một chiều' },
+  { code: 'S.501', nameKey: 'cat_additional', codeTitle: 'S.501 - Phạm vi tác dụng của biển' },
 ]
 

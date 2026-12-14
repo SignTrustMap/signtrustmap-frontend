@@ -1,6 +1,6 @@
-﻿export type ReportStatus = 'Pending' | 'Investigating' | 'Resolved'
+export type ReportStatus = 'Pending' | 'Investigating' | 'Resolved'
 export type IssueType = 'damaged' | 'obscured' | 'missing' | 'incorrect'
-export type ReportPriority = 'Cao' | 'Vá»«a' | 'Tháº¥p'
+export type ReportPriority = 'Cao' | 'Vừa' | 'Thấp'
 
 export interface SignReportItem {
   id: string

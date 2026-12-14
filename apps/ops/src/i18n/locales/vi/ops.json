@@ -1853,7 +1853,8 @@
     "btn_details": "Chi tiết",
     "minimap_recenter_title": "Đưa về vị trí biển",
     "minimap_zoom_in_title": "Phóng to",
-    "minimap_zoom_out_title": "Thu nhỏ"
+    "minimap_zoom_out_title": "Thu nhỏ",
+    "th_actual_image": "Ảnh thực tế"
   },
   "economy_i18n": {
     "aria_close": "Đóng",
@@ -2521,7 +2522,8 @@
     "vehicle_bicycle": "Xe đạp",
     "vehicle_pedestrian": "Người đi bộ",
     "field_labeling_guidelines": "Hướng dẫn gán nhãn",
-    "alt_full_preview": "Xem ảnh đầy đủ"
+    "alt_full_preview": "Xem ảnh đầy đủ",
+    "col_actual_image": "Ảnh thực tế"
   },
   "mgmt_i18n": {
     "candidate_status_verified": "Đã duyệt",
@@ -2784,7 +2786,8 @@
     "ban_reason_placeholder": "Nhập lý do khóa người dùng...",
     "processing": "Đang thực hiện...",
     "confirm_ban_btn": "Xác nhận khóa",
-    "confirm_ban_single_msg": "Bạn có chắc muốn khóa người dùng {{name}} không?"
+    "confirm_ban_single_msg": "Bạn có chắc muốn khóa người dùng {{name}} không?",
+    "col_actual_image": "Ảnh thực tế"
   },
   "aiops_core": {
     "metric_top1_accuracy": "Độ chính xác Top-1",

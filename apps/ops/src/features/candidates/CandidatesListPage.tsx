@@ -14,8 +14,9 @@ import {
   UserIdentityButton,
   UserProfileDetailModal,
 } from '@/components/common/UserProfileDetailModal'
-import { CircleNotch, ArrowsClockwise } from '@phosphor-icons/react'
+import { CircleNotch, ArrowsClockwise, Image as ImageIcon } from '@phosphor-icons/react'
 import { TrafficSignGraphic } from '@/features/catalog/components/TrafficSignGraphic'
+import { resolveImageUrl } from '@/features/map/utils/signUrlHelpers'
 import { catalogService, type CatalogSignTypeItem } from '@/api/services/catalog.service'
 import {
   candidatesService,
@@ -29,6 +30,7 @@ export interface CandidateTableItem {
   id: string
   signCode: string
   signName: string
+  actualImageUrl?: string
   confidenceScore: number | null
   status: string
   statusTagVi?: string
@@ -270,10 +272,20 @@ export default function CandidatesListPage() {
         const resolvedRequiredGps =
           item.requiredGpsVerifications ?? item.candidate?.requiredGpsVerifications ?? null
 
+        const rawCropUrl =
+          item.signCropUrl ||
+          item.sign_crop_url ||
+          item.bestFrameUrl ||
+          item.best_frame_url ||
+          item.candidate?.signCropUrl ||
+          item.candidate?.bestFrameUrl
+        const actualImageUrl = rawCropUrl ? resolveImageUrl(rawCropUrl) : ''
+
         return {
           id: String(item.id),
           signCode,
           signName,
+          actualImageUrl,
           confidenceScore,
           status: resolvedStatus,
           statusTagVi: resolvedStatus === 'WAITING_FOR_GPS' ? undefined : item.statusTagVi,
@@ -425,6 +437,7 @@ export default function CandidatesListPage() {
               <tr>
                 <th className="py-3 px-4 font-semibold whitespace-nowrap">{t('ops:mgmt_i18n.col_id')}</th>
                 <th className="py-3 px-4 font-semibold min-w-[200px]">{t('ops:mgmt_i18n.col_sign')}</th>
+                <th className="py-3 px-4 font-semibold whitespace-nowrap">{t('ops:mgmt_i18n.col_actual_image')}</th>
                 <th className="py-3 px-4 font-semibold whitespace-nowrap">{t('ops:mgmt_i18n.col_location')}</th>
                 <th className="py-3 px-4 font-semibold whitespace-nowrap">{t('ops:mgmt_i18n.col_submitter')}</th>
                 <th className="py-3 px-4 font-semibold whitespace-nowrap">{t('ops:mgmt_i18n.col_status')}</th>
@@ -438,7 +451,7 @@ export default function CandidatesListPage() {
             >
               {isLoading && candidates.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="py-12 text-center text-gray-400 font-medium">
+                  <td colSpan={7} className="py-12 text-center text-gray-400 font-medium">
                     <div className="inline-flex items-center gap-2 text-neutral-500">
                       <CircleNotch
                         size={18}
@@ -450,7 +463,7 @@ export default function CandidatesListPage() {
                 </tr>
               ) : candidates.length === 0 ? (
                 <TableEmptyRow
-                  colSpan={6}
+                  colSpan={7}
                   hasFilter={statusFilter !== 'all' || Boolean(debouncedSearch.trim())}
                   onReset={() => {
                     setSearchQuery('')
@@ -519,6 +532,21 @@ export default function CandidatesListPage() {
                             </span>
                           </div>
                         </div>
+                      </td>
+
+                      <td className="py-3.5 px-4">
+                        {c.actualImageUrl ? (
+                          <img
+                            src={c.actualImageUrl}
+                            alt={c.signName}
+                            loading="lazy"
+                            className="w-9 h-9 rounded-lg object-cover border border-gray-200 dark:border-white/10 bg-neutral-100 dark:bg-black/30"
+                          />
+                        ) : (
+                          <div className="w-9 h-9 rounded-lg border border-gray-200 dark:border-white/10 bg-gray-100 dark:bg-white/5 flex items-center justify-center text-gray-400">
+                            <ImageIcon size={16} />
+                          </div>
+                        )}
                       </td>
 
                       <td className="py-3.5 px-4 text-gray-700 dark:text-gray-300">

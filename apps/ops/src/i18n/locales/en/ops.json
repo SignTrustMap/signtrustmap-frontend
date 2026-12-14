@@ -917,7 +917,7 @@
     "modal_details_subtitle": "Review citizen report evidence and dispatch field operations",
     "lbl_description": "Citizen Report Description:",
     "lbl_evidence_photo": "Field Evidence Photo",
-    "lbl_sign_reference": "QCĐN 41 Reference Standard",
+    "lbl_sign_reference": "QCVN 41 Reference Standard",
     "lbl_reporter_info": "Reporter Contact:",
     "lbl_assigned_staff": "Assigned Staff:",
     "btn_dispatch_survey": "Dispatch Re-survey (Flow 8)",
@@ -979,7 +979,7 @@
     "lbl_submitted_by": "Submitted by:",
     "lbl_gps_offset": "GPS Offset:",
     "lbl_field_notes_title": "Field Survey Notes:",
-    "lbl_standard_catalog_ref": "QCĐN 41 Reference Standard",
+    "lbl_standard_catalog_ref": "QCVN 41 Reference Standard",
     "lbl_surveyor_evidence": "Surveyor Field Photo",
     "lbl_bounty_reward": "Bounty Reward:",
     "btn_create_task": "New Revalidation Task",
@@ -1129,7 +1129,7 @@
     "btn_fit_bounds": "Fit Bounds",
     "btn_copy_coords": "Copy Coords",
     "toast_copied_coords": "WGS84 coordinates copied to clipboard!",
-    "sec_standard_sign": "Catalog Standard QCĐN 41:2019",
+    "sec_standard_sign": "Catalog Standard QCVN 41:2019",
     "sec_camera_crop": "Field Camera Detection Crop",
     "lbl_detected_model": "AI Detector:",
     "lbl_survey_session": "Survey Session:",
@@ -1853,7 +1853,8 @@
     "btn_details": "Details",
     "minimap_recenter_title": "Center on sign location",
     "minimap_zoom_in_title": "Zoom in",
-    "minimap_zoom_out_title": "Zoom out"
+    "minimap_zoom_out_title": "Zoom out",
+    "th_actual_image": "Actual Image"
   },
   "economy_i18n": {
     "aria_close": "Close",
@@ -2426,7 +2427,7 @@
     "sort_almost_done": "Almost done",
     "sort_claims_desc": "Most claimed",
     "col_id": "ID",
-    "col_sign": "Sign",
+    "col_sign": "Traffic Sign",
     "col_type": "Type",
     "col_location": "Location",
     "col_status": "Status",
@@ -2521,7 +2522,8 @@
     "vehicle_bicycle": "Bicycle",
     "vehicle_pedestrian": "Pedestrian",
     "field_labeling_guidelines": "Labeling guidelines",
-    "alt_full_preview": "Full preview"
+    "alt_full_preview": "Full preview",
+    "col_actual_image": "Actual Image"
   },
   "mgmt_i18n": {
     "candidate_status_verified": "Approved",
@@ -2573,7 +2575,7 @@
     "sort_newest": "Newest",
     "sort_oldest": "Oldest",
     "col_id": "ID",
-    "col_sign": "Sign",
+    "col_sign": "Traffic Sign",
     "col_location": "Location",
     "col_submitter": "Submitter",
     "col_status": "Status",
@@ -2784,7 +2786,8 @@
     "ban_reason_placeholder": "Enter ban reason...",
     "processing": "Processing...",
     "confirm_ban_btn": "Confirm Ban",
-    "confirm_ban_single_msg": "Are you sure you want to ban user {{name}}?"
+    "confirm_ban_single_msg": "Are you sure you want to ban user {{name}}?",
+    "col_actual_image": "Actual Image"
   },
   "aiops_core": {
     "metric_top1_accuracy": "Top-1 accuracy",

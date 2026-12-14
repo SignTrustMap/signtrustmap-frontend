@@ -76,11 +76,6 @@ export function Sidebar() {
           label: t('nav.users'),
           href: '/users',
         },
-        {
-          icon: <ShieldCheck size={18} weight="duotone" />,
-          label: t('nav.roles'),
-          href: '/roles',
-        },
       ],
     },
     {

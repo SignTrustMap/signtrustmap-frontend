@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
+import { Image as ImageIcon } from '@phosphor-icons/react'
 import { Pagination } from '@/components/common/Pagination'
 import { STANDARD_PAGE_SIZE_OPTIONS } from '@shared/ui'
 import { TableEmptyRow } from '@/components/common/ListEmptyState'
@@ -132,6 +133,7 @@ export function MissingSignsTableView({
             <tr>
               <th className="py-3 px-4 font-semibold whitespace-nowrap">{t('ops:catalog_comp.th_proposal_id')}</th>
               <th className="py-3 px-4 font-semibold min-w-[200px]">{t('ops:catalog_comp.th_target_entity')}</th>
+              <th className="py-3 px-4 font-semibold whitespace-nowrap">{t('ops:catalog_comp.th_actual_image')}</th>
               <th className="py-3 px-4 font-semibold whitespace-nowrap">{t('ops:catalog_comp.th_category')}</th>
               <th className="py-3 px-4 font-semibold whitespace-nowrap">{t('ops:catalog_comp.th_reporter')}</th>
               <th className="py-3 px-4 font-semibold whitespace-nowrap">{t('ops:catalog_comp.th_created_at')}</th>
@@ -142,7 +144,7 @@ export function MissingSignsTableView({
           <tbody className="divide-y divide-gray-100 dark:divide-white/5">
             {reports.length === 0 ? (
               <TableEmptyRow
-                colSpan={7}
+                colSpan={8}
                 isEn={i18n.language?.startsWith('en')}
                 hasFilter={hasFilter}
                 onReset={onResetFilter}
@@ -169,6 +171,22 @@ export function MissingSignsTableView({
                       <span className="group-hover:text-[#007b8b] dark:group-hover:text-[#00c4de] transition-colors">
                         {report.tempLabel}
                       </span>
+                    </td>
+
+                    {/* Actual Image */}
+                    <td className="py-3.5 px-4">
+                      {report.cropImageUrl || report.sampleImageUrl || report.bestFrameUrl ? (
+                        <img
+                          src={report.cropImageUrl || report.sampleImageUrl || report.bestFrameUrl}
+                          alt={report.tempLabel}
+                          loading="lazy"
+                          className="w-9 h-9 rounded-lg object-cover border border-gray-200 dark:border-white/10 bg-neutral-100 dark:bg-black/30"
+                        />
+                      ) : (
+                        <div className="w-9 h-9 rounded-lg border border-gray-200 dark:border-white/10 bg-gray-100 dark:bg-white/5 flex items-center justify-center text-gray-400">
+                          <ImageIcon size={16} />
+                        </div>
+                      )}
                     </td>
 
                     {/* 3. Sign Group */}
