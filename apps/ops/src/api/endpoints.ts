@@ -35,12 +35,6 @@ export const API_ENDPOINTS = {
     STATISTICS_SUMMARY: '/api/v1/admin/users/statistics/summary',
   },
 
-  ROLES: {
-    BASE: '/api/v1/roles',
-    DETAIL: (roleId: string) => `/api/v1/roles/${roleId}`,
-    UPDATE_PERMISSIONS: (roleId: string) => `/api/v1/roles/${roleId}/permissions`,
-  },
-
   // ── Security & Audit Logs ─────────────────────────────────────────
   AUDIT: {
     LOGS: '/api/v1/admin/audit-logs',

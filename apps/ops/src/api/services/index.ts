@@ -1,5 +1,4 @@
 export * from './user.service'
-export * from './role.service'
 export * from './catalog.service'
 export * from './spatial.service'
 export * from './escalation.service'
