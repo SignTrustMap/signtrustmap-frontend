@@ -294,14 +294,11 @@ export function UserProfileDetailModal({
   let localAvatar: string | null = null
   if (typeof window !== 'undefined' && userId) {
     try {
-      localAvatar = localStorage.getItem('stm_avatar_' + userId)
-      if (!localAvatar) {
-        const rawOpsUser = localStorage.getItem('stm_ops_user')
-        if (rawOpsUser) {
-          const parsed = JSON.parse(rawOpsUser)
-          if (parsed?.id === userId && parsed?.avatar) {
-            localAvatar = parsed.avatar
-          }
+      const rawOpsUser = localStorage.getItem('stm_ops_user')
+      if (rawOpsUser) {
+        const parsed = JSON.parse(rawOpsUser)
+        if (parsed?.id === userId && parsed?.avatar) {
+          localAvatar = parsed.avatar
         }
       }
     } catch {}
