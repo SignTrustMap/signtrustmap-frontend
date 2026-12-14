@@ -2,6 +2,10 @@ import { useState, useEffect, useRef, type FormEvent } from 'react'
 import { Link, useNavigate, useLocation } from 'react-router-dom'
 import { Eye, EyeSlash, CircleNotch, WarningCircle } from '@phosphor-icons/react'
 import { useTheme } from '@/context/ThemeContext'
+import { AuthTerrainBackground } from './components/AuthTerrainBackground'
+import { DemoAccountSidebars } from './components/DemoAccountSidebars'
+import { GoogleAuthDividerButton } from './components/GoogleAuthDividerButton'
+import { MobileDemoQuickFill } from './components/MobileDemoQuickFill'
 import { useToast } from '@/context/ToastContext'
 import { useTranslation } from 'react-i18next'
 import { useAuth } from '@/context/AuthContext'
@@ -177,110 +181,14 @@ export default function Login() {
       className={`w-full flex-1 flex flex-col items-center justify-center px-4 pt-6 sm:pt-8 pb-12 relative overflow-hidden transition-colors ${isDark ? 'bg-[#030708] text-white' : 'bg-[#F8F7F7] text-gray-900'
         }`}
     >
-      <div className="absolute inset-0 pointer-events-none z-0">
-        <img
-          src="/images/hero-wireframe.jpg"
-          alt="3D Wireframe Terrain Mesh"
-          className={`w-full h-full object-cover object-bottom transition-all ${isDark
-            ? 'opacity-45 brightness-[0.75] contrast-[1.2] mix-blend-screen'
-            : 'opacity-30 mix-blend-multiply filter invert hue-rotate-180 brightness-95 contrast-125'
-            }`}
-        />
-        <div
-          className={`absolute top-0 left-1/2 -translate-x-1/2 w-[750px] h-[350px] blur-[130px] ${isDark
-            ? 'bg-gradient-to-b from-[#00c4de]/15 via-[#007b8b]/6 to-transparent'
-            : 'bg-gradient-to-b from-[#007b8b]/15 via-[#d3f7ff]/30 to-transparent'
-            }`}
-        />
-        <div
-          className={`absolute inset-0 bg-gradient-to-b ${isDark
-            ? 'from-[#030708]/90 via-[#030708]/60 to-[#030708]'
-            : 'from-[#F8F7F7]/90 via-[#F8F7F7]/60 to-[#F8F7F7]'
-            }`}
-        />
-        <div
-          className="absolute inset-0 opacity-[0.08]"
-          style={{
-            backgroundImage:
-              'radial-gradient(circle, #00c4de 1px, transparent 1px), linear-gradient(to right, #00c4de 1px, transparent 1px), linear-gradient(to bottom, #00c4de 1px, transparent 1px)',
-            backgroundSize: '48px 48px',
-          }}
-        />
-      </div>
+      <AuthTerrainBackground isDark={isDark} />
 
-      <div
-        className={`fixed left-0 top-1/2 -translate-y-1/2 z-30 hidden md:flex flex-col border-y border-r transition-all duration-300 ${isRevealed
-          ? 'border-[#00c4de]/50 bg-black/40 backdrop-blur-sm shadow-[0_0_20px_rgba(0,196,222,0.25)]'
-          : 'border-transparent hover:border-[#00c4de]/20'
-          }`}
-        title="Demo Account Grid Cells (Ctrl x5 to toggle)"
-      >
-        {leftAccounts.map((acc) => (
-          <button
-            key={acc.id}
-            type="button"
-            onClick={() => handleSecretFill(acc)}
-            className={`group relative w-12 h-12 border transition-all duration-200 flex items-center justify-center cursor-pointer select-none ${isRevealed
-              ? 'border-[#00c4de]/30 bg-[#00c4de]/10 hover:border-[#00c4de] hover:bg-[#00c4de]/25 hover:shadow-[inset_0_0_16px_rgba(0,196,222,0.35)]'
-              : 'border-transparent hover:border-[#007b8b]/60 dark:hover:border-[#00c4de]/60 hover:bg-[#00c4de]/10 hover:shadow-[inset_0_0_16px_rgba(0,196,222,0.25)]'
-              }`}
-            aria-label={`${acc.label} (${acc.role.toUpperCase()})`}
-          >
-            <span
-              className={`text-xl select-none transition-all duration-200 pointer-events-none ${isRevealed
-                ? 'opacity-100 scale-100 group-hover:scale-110'
-                : 'opacity-0 group-hover:opacity-100 group-hover:scale-110'
-                }`}
-            >
-              {acc.icon}
-            </span>
-
-            <div className="absolute left-14 top-1/2 -translate-y-1/2 opacity-0 group-hover:opacity-100 -translate-x-1 group-hover:translate-x-0 transition-all duration-150 pointer-events-none z-40 whitespace-nowrap">
-              <span className="text-[11px] font-mono font-bold tracking-wide text-[#007b8b] dark:text-[#00c4de] bg-white/95 dark:bg-[#06161b]/95 px-2.5 py-1 rounded-md shadow-lg border border-[#007b8b]/30 dark:border-[#00c4de]/40 backdrop-blur-md flex items-center gap-1.5">
-                <span>{acc.icon}</span>
-                <span>{acc.label} • {acc.role.toUpperCase()}</span>
-              </span>
-            </div>
-          </button>
-        ))}
-      </div>
-
-      <div
-        className={`fixed right-0 top-1/2 -translate-y-1/2 z-30 hidden md:flex flex-col border-y border-l transition-all duration-300 ${isRevealed
-          ? 'border-[#00c4de]/50 bg-black/40 backdrop-blur-sm shadow-[0_0_20px_rgba(0,196,222,0.25)]'
-          : 'border-transparent hover:border-[#00c4de]/20'
-          }`}
-        title="Demo Account Grid Cells (Ctrl x5 to toggle)"
-      >
-        {rightAccounts.map((acc) => (
-          <button
-            key={acc.id}
-            type="button"
-            onClick={() => handleSecretFill(acc)}
-            className={`group relative w-12 h-12 border transition-all duration-200 flex items-center justify-center cursor-pointer select-none ${isRevealed
-              ? 'border-[#00c4de]/30 bg-[#00c4de]/10 hover:border-[#00c4de] hover:bg-[#00c4de]/25 hover:shadow-[inset_0_0_16px_rgba(0,196,222,0.35)]'
-              : 'border-transparent hover:border-[#007b8b]/60 dark:hover:border-[#00c4de]/60 hover:bg-[#00c4de]/10 hover:shadow-[inset_0_0_16px_rgba(0,196,222,0.25)]'
-              }`}
-            aria-label={`${acc.label} (${acc.role.toUpperCase()})`}
-          >
-            <span
-              className={`text-xl select-none transition-all duration-200 pointer-events-none ${isRevealed
-                ? 'opacity-100 scale-100 group-hover:scale-110'
-                : 'opacity-0 group-hover:opacity-100 group-hover:scale-110'
-                }`}
-            >
-              {acc.icon}
-            </span>
-
-            <div className="absolute right-14 top-1/2 -translate-y-1/2 opacity-0 group-hover:opacity-100 translate-x-1 group-hover:translate-x-0 transition-all duration-150 pointer-events-none z-40 whitespace-nowrap">
-              <span className="text-[11px] font-mono font-bold tracking-wide text-[#007b8b] dark:text-[#00c4de] bg-white/95 dark:bg-[#06161b]/95 px-2.5 py-1 rounded-md shadow-lg border border-[#007b8b]/30 dark:border-[#00c4de]/40 backdrop-blur-md flex items-center gap-1.5">
-                <span>{acc.icon}</span>
-                <span>{acc.label} • {acc.role.toUpperCase()}</span>
-              </span>
-            </div>
-          </button>
-        ))}
-      </div>
+      <DemoAccountSidebars
+        leftAccounts={leftAccounts}
+        rightAccounts={rightAccounts}
+        isRevealed={isRevealed}
+        onSelectAccount={handleSecretFill}
+      />
 
       <div className="w-full max-w-md relative z-10 mx-auto">
         <div
@@ -349,7 +257,7 @@ export default function Login() {
             </div>
 
             <div>
-              <div className="flex items-center justify-between mb-1.5">
+              <div className="mb-1.5">
                 <label
                   htmlFor="login-password"
                   className={`text-xs font-bold uppercase tracking-wide font-mono ${isDark ? 'text-gray-300' : 'text-gray-700'
@@ -357,13 +265,6 @@ export default function Login() {
                 >
                   {t('auth.login.password_label')}
                 </label>
-                <Link
-                  to="/forgot-password"
-                  className={`text-xs font-bold hover:underline ${isDark ? 'text-[#00c4de]' : 'text-[#007b8b]'
-                    }`}
-                >
-                  {t('auth.login.forgot_password')}
-                </Link>
               </div>
 
               <div className="relative">
@@ -443,31 +344,12 @@ export default function Login() {
               )}
             </button>
 
-            <div className="relative my-4">
-              <div className="absolute inset-0 flex items-center">
-                <div className={`w-full border-t ${isDark ? 'border-white/10' : 'border-gray-200'}`} />
-              </div>
-              <div className="relative flex justify-center text-xs">
-                <span
-                  className={`px-4 text-[11px] font-mono font-bold uppercase tracking-widest ${isDark ? 'bg-[#061417] text-gray-300' : 'bg-white text-gray-600'
-                    }`}
-                >
-                  {t('auth.login.or')}
-                </span>
-              </div>
-            </div>
-
-            <button
-              type="button"
+            <GoogleAuthDividerButton
+              isDark={isDark}
+              orLabel={t('auth.login.or')}
+              buttonLabel={t('auth.login.google')}
               onClick={handleGoogleLogin}
-              className={`w-full flex items-center justify-center gap-3 py-3 px-4 rounded-full border text-sm font-semibold transition-all shadow-xs active:scale-[0.98] cursor-pointer ${isDark
-                ? 'border-white/15 bg-white/5 hover:bg-white/10 text-white'
-                : 'border-gray-300 bg-white hover:bg-gray-50 text-gray-800 shadow-gray-200/50'
-                }`}
-            >
-              <img src="/brand/google-g.png" alt="Google" className="w-5 h-5 object-contain" />
-              <span>{t('auth.login.google')}</span>
-            </button>
+            />
           </form>
 
           <div
@@ -485,40 +367,12 @@ export default function Login() {
           </div>
         </div>
 
-        <div className="md:hidden flex items-center justify-between w-full px-3 mt-3">
-          <div className="flex gap-2">
-            {leftAccounts.map((acc) => (
-              <button
-                key={acc.id}
-                type="button"
-                onClick={() => handleSecretFill(acc)}
-                className={`w-8 h-8 rounded-lg border flex items-center justify-center transition-all ${isRevealed
-                  ? 'border-[#00c4de]/40 bg-[#00c4de]/15 opacity-100'
-                  : 'border-transparent active:border-[#00c4de]/40 active:bg-[#00c4de]/10 opacity-10 hover:opacity-100'
-                  }`}
-                title={acc.label}
-              >
-                <span className="text-xs">{acc.icon}</span>
-              </button>
-            ))}
-          </div>
-          <div className="flex gap-2">
-            {rightAccounts.map((acc) => (
-              <button
-                key={acc.id}
-                type="button"
-                onClick={() => handleSecretFill(acc)}
-                className={`w-8 h-8 rounded-lg border flex items-center justify-center transition-all ${isRevealed
-                  ? 'border-[#00c4de]/40 bg-[#00c4de]/15 opacity-100'
-                  : 'border-transparent active:border-[#00c4de]/40 active:bg-[#00c4de]/10 opacity-10 hover:opacity-100'
-                  }`}
-                title={acc.label}
-              >
-                <span className="text-xs">{acc.icon}</span>
-              </button>
-            ))}
-          </div>
-        </div>
+        <MobileDemoQuickFill
+          leftAccounts={leftAccounts}
+          rightAccounts={rightAccounts}
+          isRevealed={isRevealed}
+          onSelectAccount={handleSecretFill}
+        />
       </div>
     </div>
   )

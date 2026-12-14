@@ -4,27 +4,7 @@ import { useTranslation } from 'react-i18next'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import { createTileLayer, updateVectorTileStyle } from '@shared/map'
-import {
-  Camera,
-  X,
-  UploadSimple,
-  Check,
-  Plus,
-  Minus,
-  CircleNotch,
-  ArrowLeft,
-  Crosshair,
-  NavigationArrow,
-  CaretDown,
-  CaretUp,
-  ImageBroken,
-  ChatCenteredText,
-  UsersThree,
-  WarningCircle,
-  ArrowsLeftRight,
-  GpsFix,
-  ShieldCheck,
-} from '@phosphor-icons/react'
+import { CircleNotch } from '@phosphor-icons/react'
 import { useTheme } from '@/context/ThemeContext'
 import { useToast } from '@/context/ToastContext'
 import {
@@ -33,10 +13,12 @@ import {
   type RevalidationEvidenceType,
 } from '@/api/services/revalidation.service'
 import { submissionsService } from '@/api/services/submissions.service'
-import { Modal } from '@/components/common/Modal'
-import { TrafficSignGraphic } from '@/features/catalog/components/TrafficSignGraphic'
-import { resolveImageUrl, resolveRepresentativeSignUrl } from '@/features/product/utils/signUrlHelpers'
 import { extractImageFileMetadata } from './utils/imageExif'
+import { resolveRepresentativeSignUrl } from '@/features/product/utils/signUrlHelpers'
+import { RevalMapTopBar } from './components/RevalMapTopBar'
+import { RevalMapControls } from './components/RevalMapControls'
+import { RevalSignDetailsCard } from './components/RevalSignDetailsCard'
+import { RevalSubmitModal } from './components/RevalSubmitModal'
 
 type PriorityBucket = 'ALL' | 'HIGH' | 'MEDIUM' | 'LOW'
 
@@ -543,710 +525,77 @@ export default function SurveyRevalidationPage() {
         {/* Full-viewport Leaflet Map (matches /product/map, no search bar) */}
         <div ref={mapContainerRef} className="w-full h-full z-0" />
 
-        {/* Floating Top Bar: Back + Title (Left) & Priority Filter Pills (Right) */}
-        <div className="absolute top-4 left-4 right-4 z-[1000] flex flex-wrap items-center justify-between gap-2.5 pointer-events-none">
-          <div className="flex items-center gap-2 pointer-events-auto">
-            <button
-              type="button"
-              onClick={() => navigate('/survey/workspace')}
-              className={`inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-2xl border text-xs font-bold shadow-lg transition-colors cursor-pointer ${
-                isDark
-                  ? 'bg-[#071317]/95 border-white/15 text-gray-100 hover:bg-[#0d1f26]'
-                  : 'bg-white/95 border-[#E8E4E3] text-gray-800 hover:bg-gray-50'
-              }`}
-            >
-              <ArrowLeft size={15} weight="bold" />
-              <span>{t('survey.reval.btn_back')}</span>
-            </button>
+        <RevalMapTopBar
+          isDark={isDark}
+          availableCount={availableCount}
+          priorityFilter={priorityFilter}
+          priorityCounts={priorityCounts}
+          onBack={() => navigate('/survey/workspace')}
+          onSelectPriority={setPriorityFilter}
+        />
 
+        {/* Loading Overlay */}
+        {isLoading && (
+          <div className="absolute inset-0 z-[900] flex items-center justify-center bg-black/20 backdrop-blur-[1px] pointer-events-none">
             <div
-              className={`px-4 py-2 rounded-2xl border shadow-lg flex items-center gap-2.5 backdrop-blur-md ${
-                isDark
-                  ? 'bg-[#071317]/95 border-white/15 text-white'
-                  : 'bg-white/95 border-[#E8E4E3] text-gray-900'
+              className={`px-5 py-3.5 rounded-2xl border shadow-xl flex items-center gap-3 ${
+                isDark ? 'bg-[#071317] border-white/15 text-gray-200' : 'bg-white border-[#E8E4E3] text-gray-700'
               }`}
             >
-              <span className="text-xs sm:text-sm font-extrabold">{t('survey.reval.page_title')}</span>
-              <span className="px-2 py-0.5 rounded-full text-[11px] font-mono font-bold bg-[#007b8b]/15 dark:bg-[#00c4de]/15 text-[#007b8b] dark:text-[#00c4de]">
-                {availableCount}
-              </span>
+              <CircleNotch size={20} className="animate-spin text-[#007b8b] dark:text-[#00c4de]" />
+              <span className="text-xs font-bold">{t('survey.reval.loading')}</span>
             </div>
           </div>
+        )}
 
-          {/* Priority Filter Pill Bar (Top-Right) */}
-          <div
-            className={`pointer-events-auto inline-flex flex-wrap items-center gap-1 p-1 rounded-2xl border shadow-lg backdrop-blur-md ${
-              isDark ? 'bg-[#071317]/95 border-white/15' : 'bg-white/95 border-[#E8E4E3]'
-            }`}
-          >
-            {(
-              [
-                { id: 'ALL', label: t('survey.reval.priority_all'), dot: '#007b8b', count: priorityCounts.all },
-                { id: 'HIGH', label: t('survey.reval.priority_high'), dot: '#E11D48', count: priorityCounts.high },
-                { id: 'MEDIUM', label: t('survey.reval.priority_medium'), dot: '#F59E0B', count: priorityCounts.medium },
-                { id: 'LOW', label: t('survey.reval.priority_low'), dot: '#10B981', count: priorityCounts.low },
-              ] as const
-            ).map((opt) => {
-              const active = priorityFilter === opt.id
-              return (
-                <button
-                  key={opt.id}
-                  type="button"
-                  onClick={() => setPriorityFilter(opt.id)}
-                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-                    active
-                      ? isDark
-                        ? 'bg-[#00c4de]/20 text-white border border-[#00c4de]/40'
-                        : 'bg-teal-50 text-gray-900 border border-[#007b8b]/30'
-                      : 'text-gray-600 dark:text-gray-300 hover:bg-gray-100/80 dark:hover:bg-white/10 border border-transparent'
-                  }`}
-                >
-                  <span
-                    className="w-2 h-2 rounded-full shrink-0"
-                    style={{ backgroundColor: opt.dot }}
-                  />
-                  <span>{opt.label}</span>
-                  <span className="font-mono text-[11px] opacity-80">{opt.count}</span>
-                </button>
-              )
-            })}
-          </div>
-        </div>
+        <RevalMapControls
+          isDark={isDark}
+          hasUserCoordinate={Boolean(userCoordinate)}
+          onCenterOnUser={handleCenterOnUser}
+          onRecenterAll={handleRecenterAll}
+          onZoomIn={handleZoomIn}
+          onZoomOut={handleZoomOut}
+        />
 
-          {/* Loading Overlay */}
-          {isLoading && (
-            <div className="absolute inset-0 z-[900] flex items-center justify-center bg-black/20 backdrop-blur-[1px] pointer-events-none">
-              <div
-                className={`px-5 py-3.5 rounded-2xl border shadow-xl flex items-center gap-3 ${
-                  isDark ? 'bg-[#071317] border-white/15 text-gray-200' : 'bg-white border-[#E8E4E3] text-gray-700'
-                }`}
-              >
-                <CircleNotch size={20} className="animate-spin text-[#007b8b] dark:text-[#00c4de]" />
-                <span className="text-xs font-bold">{t('survey.reval.loading')}</span>
-              </div>
-            </div>
-          )}
+        {selectedTask && (
+          <RevalSignDetailsCard
+            isDark={isDark}
+            task={selectedTask}
+            taskEvidences={taskEvidences}
+            isLoadingEvidences={isLoadingEvidences}
+            isDetailExpanded={isDetailExpanded}
+            isSubmitted={submittedIds.has(selectedTask.id)}
+            statusChip={getStatusChip(selectedTask)}
+            formatShortDate={formatShortDate}
+            onToggleExpand={() => setIsDetailExpanded((prev) => !prev)}
+            onClose={() => setSelectedTask(null)}
+            onOpenSubmit={handleOpenSubmit}
+          />
+        )}
+      </div>
 
-          {/* Floating Bottom-Right Map Controls (Exact /product/map ProductMapFloatingControls parity) */}
-          <div className="absolute bottom-6 right-6 z-[1000] flex flex-col items-center gap-3 pointer-events-auto">
-            <button
-              type="button"
-              onClick={handleCenterOnUser}
-              className={`w-11 h-11 rounded-2xl border flex items-center justify-center shadow-lg hover:shadow-xl transition-all cursor-pointer active:scale-95 ${
-                userCoordinate
-                  ? isDark
-                    ? 'bg-[#071317] border-[#00c4de]/50 text-[#00c4de]'
-                    : 'bg-white border-teal-400 text-[#007b8b]'
-                  : isDark
-                    ? 'bg-[#071317] hover:bg-[#0c1e24] text-gray-300 border-white/10'
-                    : 'bg-white hover:bg-gray-50 text-gray-700 border-gray-200'
-              }`}
-              title={t('survey.reval.my_location')}
-            >
-              <Crosshair
-                size={20}
-                weight={userCoordinate ? 'fill' : 'bold'}
-                className={userCoordinate ? 'text-[#007b8b] dark:text-[#00c4de] animate-pulse' : ''}
-              />
-            </button>
-
-            <button
-              type="button"
-              onClick={handleRecenterAll}
-              className={`w-11 h-11 rounded-2xl border flex items-center justify-center shadow-lg hover:shadow-xl transition-all cursor-pointer active:scale-95 text-[#007b8b] dark:text-[#00c4de] ${
-                isDark
-                  ? 'bg-[#071317] hover:bg-[#0c1e24] border-white/10'
-                  : 'bg-white hover:bg-gray-50 border-gray-200'
-              }`}
-              title={t('survey.reval.recenter_map')}
-            >
-              <NavigationArrow size={18} weight="bold" />
-            </button>
-
-            <div
-              className={`flex flex-col rounded-2xl border shadow-lg overflow-hidden ${
-                isDark
-                  ? 'bg-[#071317] border-white/10 text-gray-100'
-                  : 'bg-white border-gray-200 text-gray-800'
-              }`}
-            >
-              <button
-                type="button"
-                onClick={handleZoomIn}
-                className={`w-11 h-10 flex items-center justify-center transition-colors cursor-pointer ${
-                  isDark ? 'hover:bg-white/10' : 'hover:bg-gray-100'
-                }`}
-                title={t('survey.reval.zoom_in')}
-              >
-                <Plus size={18} weight="bold" />
-              </button>
-              <div className={`w-full h-px ${isDark ? 'bg-white/10' : 'bg-gray-200'}`} />
-              <button
-                type="button"
-                onClick={handleZoomOut}
-                className={`w-11 h-10 flex items-center justify-center transition-colors cursor-pointer ${
-                  isDark ? 'hover:bg-white/10' : 'hover:bg-gray-100'
-                }`}
-                title={t('survey.reval.zoom_out')}
-              >
-                <Minus size={18} weight="bold" />
-              </button>
-            </div>
-          </div>
-
-          {/* Floating Selected Sign Details Card (Mobile RevalidationSignDetailsCard parity) */}
-          {selectedTask && (() => {
-            const statusChip = getStatusChip(selectedTask)
-            const latestEvidence = taskEvidences.length > 0 ? taskEvidences[0] : null
-            const submittedPhotoUrl = resolveImageUrl(
-              latestEvidence?.mediaUrl || selectedTask.historicalCropUrl,
-              selectedTask.code
-            )
-            const standardSignUrl = resolveRepresentativeSignUrl(
-              selectedTask.representativeUrl,
-              selectedTask.code
-            )
-            const rawFreshness = Number(selectedTask.currentTrustScore ?? 0)
-            const freshnessPercent = Math.max(
-              0,
-              Math.min(100, Math.round(rawFreshness <= 1 && rawFreshness > 0 ? rawFreshness * 100 : rawFreshness))
-            )
-            const freshnessBarColor =
-              freshnessPercent >= 80 ? '#10B981' : freshnessPercent >= 50 ? '#F59E0B' : '#E11D48'
-
-            return (
-              <div className="absolute bottom-5 left-1/2 -translate-x-1/2 w-[calc(100%-2rem)] max-w-[460px] z-[1000] pointer-events-auto">
-                <div
-                  className={`p-5 rounded-3xl border shadow-2xl backdrop-blur-md transition-colors ${
-                    isDark
-                      ? 'bg-[#071317]/95 border-white/15 text-white'
-                      : 'bg-white/95 border-[#E8E4E3] text-gray-900'
-                  }`}
-                >
-                  {/* Header: Title + Status Chip + Collapse & Close */}
-                  <div className="flex items-start justify-between gap-2.5">
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <h3 className="text-base font-extrabold truncate">{selectedTask.name}</h3>
-                        <span className={`inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-0.5 rounded-full ${statusChip.cls}`}>
-                          <WarningCircle size={12} weight="fill" />
-                          <span>{statusChip.label}</span>
-                        </span>
-                      </div>
-                      <p className="text-xs text-gray-500 dark:text-gray-400 truncate mt-1">
-                        {selectedTask.code} ·{' '}
-                        {selectedTask.displayAddress ||
-                          selectedTask.roadName ||
-                          `${selectedTask.latitude.toFixed(5)}, ${selectedTask.longitude.toFixed(5)}`}
-                      </p>
-                    </div>
-
-                    <div className="flex items-center gap-1 shrink-0">
-                      <button
-                        type="button"
-                        onClick={() => setIsDetailExpanded((prev) => !prev)}
-                        className="p-1.5 rounded-xl text-gray-400 hover:text-gray-700 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-white/10 cursor-pointer"
-                      >
-                        {isDetailExpanded ? <CaretDown size={16} weight="bold" /> : <CaretUp size={16} weight="bold" />}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setSelectedTask(null)}
-                        className="p-1.5 rounded-xl text-gray-400 hover:text-gray-700 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-white/10 cursor-pointer"
-                      >
-                        <X size={16} weight="bold" />
-                      </button>
-                    </div>
-                  </div>
-
-                  {isDetailExpanded && (
-                    <div className="mt-4 space-y-4">
-                      {/* SO SÁNH BẰNG CHỨNG (2-column grid matching mobile) */}
-                      <div className="space-y-2">
-                        <div className="text-[11px] font-extrabold uppercase tracking-wider text-gray-500 dark:text-gray-400">
-                          {t('survey.reval.evidence_compare_title')}
-                        </div>
-                        <div
-                          className={`grid grid-cols-2 rounded-2xl border overflow-hidden divide-x ${
-                            isDark
-                              ? 'border-white/15 divide-white/15 bg-white/[0.02]'
-                              : 'border-gray-200 divide-gray-200 bg-gray-50/40'
-                          }`}
-                        >
-                          {/* Box 1: Biển báo chuẩn */}
-                          <div className="p-3 flex flex-col items-center gap-2">
-                            <span className="text-[11px] font-extrabold uppercase tracking-wide text-gray-700 dark:text-gray-300 text-center">
-                              {t('survey.reval.evidence_standard_label')}
-                            </span>
-                            <div className="w-20 h-20 flex items-center justify-center">
-                              <TrafficSignGraphic
-                                sign={{
-                                  code: selectedTask.code,
-                                  nameVi: selectedTask.name,
-                                  imageUrl: standardSignUrl,
-                                }}
-                                className="w-16 h-16 object-contain"
-                              />
-                            </div>
-                          </div>
-
-                          {/* Box 2: Ảnh khảo sát gửi lên */}
-                          <div className="p-3 flex flex-col items-center gap-2">
-                            <span className="text-[11px] font-extrabold uppercase tracking-wide text-[#007b8b] dark:text-[#00c4de] text-center">
-                              {t('survey.reval.evidence_submitted_label')}
-                            </span>
-                            <div className="w-full h-20 rounded-xl overflow-hidden flex items-center justify-center bg-black/5 dark:bg-white/5">
-                              {submittedPhotoUrl ? (
-                                <img
-                                  src={submittedPhotoUrl}
-                                  alt={selectedTask.name}
-                                  className="w-full h-full object-cover"
-                                />
-                              ) : isLoadingEvidences ? (
-                                <CircleNotch size={20} className="animate-spin text-[#007b8b] dark:text-[#00c4de]" />
-                              ) : (
-                                <div className="flex flex-col items-center justify-center gap-1 text-gray-400 px-2 text-center">
-                                  <ImageBroken size={20} />
-                                  <span className="text-[10px] font-medium">
-                                    {t('survey.reval.evidence_no_photo')}
-                                  </span>
-                                </div>
-                              )}
-                            </div>
-                          </div>
-                        </div>
-                      </div>
-
-                      {/* Community Reviews / Evidences Summary */}
-                      <div className="flex items-start gap-2.5 text-xs">
-                        <div
-                          className={`p-2 rounded-xl border shrink-0 ${
-                            taskEvidences.length > 0
-                              ? 'bg-[#007b8b]/10 border-[#007b8b]/25 text-[#007b8b] dark:bg-[#00c4de]/10 dark:border-[#00c4de]/25 dark:text-[#00c4de]'
-                              : isDark
-                                ? 'bg-white/5 border-white/10 text-gray-400'
-                                : 'bg-gray-50 border-gray-200 text-gray-500'
-                          }`}
-                        >
-                          {taskEvidences.length > 0 ? (
-                            <UsersThree size={16} weight="bold" />
-                          ) : (
-                            <ChatCenteredText size={16} weight="bold" />
-                          )}
-                        </div>
-                        <div className="min-w-0">
-                          <p className="font-bold text-gray-900 dark:text-white">
-                            {isLoadingEvidences
-                              ? t('survey.reval.reviews_checking')
-                              : taskEvidences.length > 0
-                                ? t('survey.reval.reviews_count_title', { count: taskEvidences.length })
-                                : t('survey.reval.reviews_empty_title')}
-                          </p>
-                          <p className="text-[11px] text-gray-500 dark:text-gray-400 mt-0.5 line-clamp-1">
-                            {isLoadingEvidences
-                              ? t('survey.reval.reviews_checking_sub')
-                              : taskEvidences.length > 0
-                                ? latestEvidence?.capturedAt
-                                  ? t('survey.reval.reviews_latest_date', {
-                                      date: formatShortDate(latestEvidence.capturedAt),
-                                    })
-                                  : t('survey.reval.reviews_pending_consensus')
-                                : t('survey.reval.reviews_empty_sub')}
-                          </p>
-                        </div>
-                      </div>
-
-                      {/* Freshness Bar + Last Checked Date */}
-                      <div className="flex items-end justify-between gap-4">
-                        <div className="flex-1 space-y-1.5">
-                          <div className="flex items-center justify-between text-xs">
-                            <span className="font-bold text-gray-700 dark:text-gray-300">
-                              {t('survey.reval.freshness_label')}
-                            </span>
-                            <span className="font-mono font-extrabold" style={{ color: freshnessBarColor }}>
-                              {freshnessPercent}%
-                            </span>
-                          </div>
-                          <div className="w-full h-2 rounded-full bg-gray-200 dark:bg-white/10 overflow-hidden">
-                            <div
-                              className="h-full rounded-full transition-all duration-300"
-                              style={{
-                                width: `${freshnessPercent}%`,
-                                backgroundColor: freshnessBarColor,
-                              }}
-                            />
-                          </div>
-                        </div>
-
-                        <div className="text-right shrink-0">
-                          <div className="text-[11px] text-gray-500 dark:text-gray-400">
-                            {t('survey.reval.last_checked_label')}
-                          </div>
-                          <div className="text-xs font-mono font-bold text-gray-900 dark:text-white">
-                            {formatShortDate(selectedTask.lastVerifiedDate)}
-                          </div>
-                        </div>
-                      </div>
-
-                      {/* Full-width Primary CTA Button */}
-                      <button
-                        type="button"
-                        onClick={() => handleOpenSubmit(selectedTask)}
-                        disabled={submittedIds.has(selectedTask.id)}
-                        className={`w-full py-3 px-4 rounded-2xl text-xs sm:text-sm font-extrabold transition-all shadow-md cursor-pointer flex items-center justify-center gap-2 ${
-                          submittedIds.has(selectedTask.id)
-                            ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
-                            : isDark
-                              ? 'bg-[#00c4de] hover:bg-[#38dbf1] text-black shadow-[#00c4de]/20'
-                              : 'bg-[#007b8b] hover:bg-[#00606d] text-white shadow-[#007b8b]/20'
-                        }`}
-                      >
-                        {submittedIds.has(selectedTask.id) ? (
-                          <>
-                            <Check size={16} weight="bold" />
-                            <span>{t('survey.reval.btn_evidence_submitted')}</span>
-                          </>
-                        ) : (
-                          <>
-                            <Camera size={16} weight="bold" />
-                            <span>{t('survey.reval.btn_field_check')}</span>
-                          </>
-                        )}
-                      </button>
-                    </div>
-                  )}
-                </div>
-              </div>
-            )
-          })()}
-        </div>
-
-      <Modal
-        isOpen={isSubmitModalOpen && Boolean(selectedTask)}
+      <RevalSubmitModal
+        isOpen={isSubmitModalOpen}
+        isDark={isDark}
+        task={selectedTask}
+        taskEvidences={taskEvidences}
+        statusChip={selectedTask ? getStatusChip(selectedTask) : null}
+        evidenceType={evidenceType}
+        needsMediaUpload={needsMediaUpload}
+        evidencePreview={evidencePreview}
+        evidenceFile={evidenceFile}
+        gpsStatus={gpsStatus}
+        distanceFromTarget={distanceFromTarget}
+        isTooFar={isTooFar}
+        notes={notes}
+        isSubmitting={isSubmitting}
+        canSubmit={Boolean(canSubmitReval)}
         onClose={() => setIsSubmitModalOpen(false)}
-        maxWidth="max-w-xl"
-      >
-        {selectedTask && (() => {
-          const statusChip = getStatusChip(selectedTask)
-          const latestEvidence = taskEvidences.length > 0 ? taskEvidences[0] : null
-          const standardSignUrl = resolveRepresentativeSignUrl(
-            selectedTask.representativeUrl,
-            selectedTask.code
-          )
-          const submittedPhotoUrl = resolveImageUrl(
-            latestEvidence?.mediaUrl || selectedTask.historicalCropUrl,
-            selectedTask.code
-          )
-
-          const conclusionOptions: Array<{
-            id: RevalidationEvidenceType
-            title: string
-            desc: string
-          }> = [
-            {
-              id: 'STILL_ACTIVE',
-              title: t('survey.reval.opt_still_active_title'),
-              desc: t('survey.reval.opt_still_active_desc'),
-            },
-            {
-              id: 'REMOVED',
-              title: t('survey.reval.opt_removed_title'),
-              desc: t('survey.reval.opt_removed_desc'),
-            },
-            {
-              id: 'CHANGED',
-              title: t('survey.reval.opt_changed_title'),
-              desc: t('survey.reval.opt_changed_desc'),
-            },
-          ]
-
-          const submitLabel = isSubmitting
-            ? t('survey.reval.btn_submitting')
-            : needsMediaUpload
-              ? t('survey.reval.btn_submit_evidence_changed')
-              : t('survey.reval.btn_submit_result')
-
-          return (
-            <div
-              className={`w-full rounded-2xl border shadow-2xl relative text-left transition-colors max-h-[88vh] overflow-hidden flex flex-col ${
-                isDark ? 'bg-[#071317] border-white/15 text-white' : 'bg-white border-[#E8E4E3] text-gray-900'
-              }`}
-            >
-              {/* Header */}
-              <div className="flex items-start justify-between gap-3 px-6 pt-5 pb-4 border-b border-gray-200 dark:border-white/10 shrink-0">
-                <div>
-                  <div className="flex items-center gap-2.5 flex-wrap">
-                    <h2 className="text-lg font-extrabold">{t('survey.reval.inspect_modal_title')}</h2>
-                    <span className="font-mono font-extrabold text-xs px-2.5 py-0.5 rounded-md bg-[#007b8b] text-white dark:bg-[#00c4de] dark:text-black">
-                      {selectedTask.code}
-                    </span>
-                  </div>
-                  <p className="text-xs text-[#007b8b] dark:text-[#00c4de] font-semibold mt-0.5">
-                    {selectedTask.roadName || selectedTask.displayAddress || `${selectedTask.latitude.toFixed(5)}, ${selectedTask.longitude.toFixed(5)}`}
-                  </p>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() => setIsSubmitModalOpen(false)}
-                  className="p-1.5 rounded-xl text-gray-400 hover:text-gray-700 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-white/10 cursor-pointer"
-                >
-                  <X size={18} weight="bold" />
-                </button>
-              </div>
-
-              <form onSubmit={handleSubmitEvidence} className="px-6 py-4 space-y-5 overflow-y-auto flex-1">
-                {/* Summary + Standard vs Submitted Photo Card */}
-                <div
-                  className={`p-4 rounded-2xl border space-y-3 ${
-                    isDark ? 'bg-white/[0.03] border-white/10' : 'bg-gray-50/70 border-gray-200'
-                  }`}
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <h3 className="text-sm font-extrabold text-gray-900 dark:text-white truncate">
-                        {selectedTask.name}
-                      </h3>
-                      <p className="text-xs text-gray-500 dark:text-gray-400 line-clamp-2 mt-0.5">
-                        {selectedTask.displayAddress || selectedTask.roadName}
-                      </p>
-                    </div>
-                    <span className={`inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-0.5 rounded-full shrink-0 ${statusChip.cls}`}>
-                      <ShieldCheck size={12} weight="fill" />
-                      <span>{statusChip.label}</span>
-                    </span>
-                  </div>
-
-                  <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-3">
-                    <div
-                      className={`h-24 rounded-xl border flex items-center justify-center p-2 ${
-                        isDark ? 'bg-black/30 border-white/10' : 'bg-white border-gray-200'
-                      }`}
-                    >
-                      <TrafficSignGraphic
-                        sign={{
-                          code: selectedTask.code,
-                          nameVi: selectedTask.name,
-                          imageUrl: standardSignUrl,
-                        }}
-                        className="w-16 h-16 object-contain"
-                      />
-                    </div>
-
-                    <ArrowsLeftRight size={18} className="text-[#007b8b] dark:text-[#00c4de] shrink-0" />
-
-                    <div
-                      className={`h-24 rounded-xl border overflow-hidden flex items-center justify-center ${
-                        isDark ? 'bg-black/30 border-[#00c4de]/35' : 'bg-white border-[#007b8b]/30'
-                      }`}
-                    >
-                      {submittedPhotoUrl ? (
-                        <img src={submittedPhotoUrl} alt={selectedTask.name} className="w-full h-full object-cover" />
-                      ) : (
-                        <div className="flex flex-col items-center gap-1 text-gray-400 px-2 text-center">
-                          <ImageBroken size={18} />
-                          <span className="text-[10px]">{t('survey.reval.evidence_no_photo')}</span>
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                </div>
-
-                {/* Kết luận tái thẩm định (* Bắt buộc) */}
-                <div className="space-y-2.5">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-extrabold text-gray-900 dark:text-white">
-                      {t('survey.reval.conclusion_title')}
-                    </span>
-                    <span className="text-[11px] font-bold text-rose-500">
-                      {t('survey.reval.required_badge')}
-                    </span>
-                  </div>
-
-                  <div className="space-y-2">
-                    {conclusionOptions.map((opt) => {
-                      const active = evidenceType === opt.id
-                      return (
-                        <button
-                          key={opt.id}
-                          type="button"
-                          onClick={() => setEvidenceType(opt.id)}
-                          className={`w-full p-3.5 rounded-2xl border flex items-start gap-3 text-left transition-all cursor-pointer ${
-                            active
-                              ? isDark
-                                ? 'bg-[#00c4de]/10 border-[#00c4de] text-white'
-                                : 'bg-teal-50/70 border-[#007b8b] text-gray-900'
-                              : isDark
-                                ? 'bg-white/[0.02] border-white/10 hover:bg-white/[0.05] text-gray-300'
-                                : 'bg-white border-gray-200 hover:bg-gray-50 text-gray-800'
-                          }`}
-                        >
-                          <div
-                            className={`mt-0.5 w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0 ${
-                              active
-                                ? isDark
-                                  ? 'border-[#00c4de] bg-[#00c4de]'
-                                  : 'border-[#007b8b] bg-[#007b8b]'
-                                : 'border-gray-400 dark:border-gray-600'
-                            }`}
-                          >
-                            {active && <div className={`w-1.5 h-1.5 rounded-full ${isDark ? 'bg-black' : 'bg-white'}`} />}
-                          </div>
-                          <div className="min-w-0">
-                            <div className="text-xs sm:text-sm font-bold">{opt.title}</div>
-                            <div className="text-xs text-[#007b8b] dark:text-[#00c4de] mt-0.5">
-                              {opt.desc}
-                            </div>
-                          </div>
-                        </button>
-                      )
-                    })}
-                  </div>
-                </div>
-
-                {/* Upload Media: ONLY required when CHANGED */}
-                {needsMediaUpload ? (
-                  <div>
-                    <label className="block text-xs font-extrabold text-gray-900 dark:text-white mb-1.5">
-                      {t('survey.reval.upload_label')} <span className="text-rose-500">*</span>
-                    </label>
-                    <div
-                      className={`border-2 border-dashed rounded-2xl p-4 text-center cursor-pointer transition-colors relative ${
-                        isDark
-                          ? 'border-white/20 hover:border-[#00c4de]/60 bg-white/5'
-                          : 'border-gray-300 hover:border-[#007b8b]/60 bg-gray-50'
-                      }`}
-                    >
-                      <input
-                        type="file"
-                        accept="image/*"
-                        onChange={handleFileChange}
-                        className="absolute inset-0 opacity-0 cursor-pointer"
-                      />
-                      {evidencePreview ? (
-                        <div className="flex flex-col items-center gap-2">
-                          <img
-                            src={evidencePreview}
-                            alt="Evidence Preview"
-                            className="max-h-44 rounded-xl object-contain border border-white/15"
-                          />
-                          <span className="text-xs text-emerald-500 font-bold">
-                            {t('survey.reval.photo_selected', { name: evidenceFile?.name || '' })}
-                          </span>
-                        </div>
-                      ) : (
-                        <div className="flex flex-col items-center justify-center py-3 text-gray-400">
-                          <UploadSimple size={24} className="mb-1.5 text-[#007b8b] dark:text-[#00c4de]" />
-                          <span className="text-xs font-bold text-gray-700 dark:text-gray-300">
-                            {t('survey.reval.upload_cta')}
-                          </span>
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                ) : (
-                  <div
-                    className={`p-3 rounded-xl border text-xs ${
-                      isDark
-                        ? 'bg-white/[0.02] border-white/10 text-gray-400'
-                        : 'bg-gray-50 border-gray-200 text-gray-600'
-                    }`}
-                  >
-                    {evidenceType === 'STILL_ACTIVE'
-                      ? t('survey.reval.no_photo_needed_active')
-                      : t('survey.reval.no_photo_needed_removed')}
-                  </div>
-                )}
-
-                {/* Tọa độ & GPS check (<= 50m) */}
-                <div className="space-y-2">
-                  <div className="text-xs font-extrabold text-gray-900 dark:text-white">
-                    {t('survey.reval.gps_section_title')}
-                  </div>
-                  <div
-                    className={`p-4 rounded-2xl border space-y-3 ${
-                      isDark ? 'bg-white/[0.03] border-white/10' : 'bg-white border-gray-200'
-                    }`}
-                  >
-                    <div className="flex items-center gap-2 text-xs sm:text-sm font-bold">
-                      <GpsFix
-                        size={18}
-                        weight="bold"
-                        className={
-                          isTooFar
-                            ? 'text-rose-500'
-                            : distanceFromTarget != null
-                              ? 'text-emerald-500'
-                              : 'text-[#007b8b] dark:text-[#00c4de]'
-                        }
-                      />
-                      <span>
-                        {gpsStatus === 'locating'
-                          ? t('survey.reval.gps_checking')
-                          : distanceFromTarget != null
-                            ? t('survey.reval.gps_distance', { distance: distanceFromTarget.toFixed(1) })
-                            : t('survey.reval.gps_denied')}
-                      </span>
-                    </div>
-
-                    <p
-                      className={`text-xs ${
-                        isTooFar
-                          ? 'text-rose-500 font-semibold'
-                          : distanceFromTarget != null
-                            ? 'text-emerald-600 dark:text-emerald-400 font-semibold'
-                            : 'text-[#007b8b] dark:text-[#00c4de]'
-                      }`}
-                    >
-                      {distanceFromTarget == null
-                        ? t('survey.reval.gps_outside_radius')
-                        : isTooFar
-                          ? t('survey.reval.gps_outside_radius')
-                          : t('survey.reval.gps_within_radius')}
-                    </p>
-                  </div>
-                </div>
-
-                {/* Ghi chú */}
-                <div className="space-y-1.5">
-                  <label className="block text-xs font-extrabold text-gray-900 dark:text-white">
-                    {t('survey.reval.notes_label')}
-                  </label>
-                  <textarea
-                    value={notes}
-                    onChange={(e) => setNotes(e.target.value)}
-                    rows={2}
-                    placeholder={t('survey.reval.notes_input_placeholder')}
-                    className={`w-full p-3 text-xs rounded-xl border outline-none transition-all ${
-                      isDark
-                        ? 'bg-black/40 border-white/15 text-white placeholder-gray-500 focus:border-[#00c4de]'
-                        : 'bg-gray-50 border-gray-200 text-gray-900 placeholder-gray-400 focus:border-[#007b8b]'
-                    }`}
-                  />
-                </div>
-
-                {/* Submit CTA */}
-                <div className="pt-2">
-                  <button
-                    type="submit"
-                    disabled={!canSubmitReval}
-                    className={`w-full py-3 px-5 rounded-xl text-xs sm:text-sm font-extrabold transition-all shadow-md flex items-center justify-center gap-2 ${
-                      !canSubmitReval
-                        ? 'bg-gray-300 dark:bg-white/10 text-gray-500 dark:text-gray-400 cursor-not-allowed'
-                        : isDark
-                          ? 'bg-[#00c4de] hover:bg-[#38dbf1] text-black shadow-[#00c4de]/20 cursor-pointer'
-                          : 'bg-[#007b8b] hover:bg-[#00606d] text-white shadow-[#007b8b]/20 cursor-pointer'
-                    }`}
-                  >
-                    <Camera size={16} weight="bold" />
-                    <span>{submitLabel}</span>
-                  </button>
-                </div>
-              </form>
-            </div>
-          )
-        })()}
-      </Modal>
+        onEvidenceTypeChange={setEvidenceType}
+        onFileChange={handleFileChange}
+        onNotesChange={setNotes}
+        onSubmit={handleSubmitEvidence}
+      />
     </div>
   )
 }

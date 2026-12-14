@@ -1,7 +1,9 @@
 import { useState, type FormEvent } from 'react'
 import { Link, useNavigate, useLocation } from 'react-router-dom'
-import { Eye, EyeSlash, CircleNotch, WarningCircle } from '@phosphor-icons/react'
+import { CircleNotch, WarningCircle } from '@phosphor-icons/react'
 import { useTheme } from '@/context/ThemeContext'
+import { GoogleAuthDividerButton } from './components/GoogleAuthDividerButton'
+import { PasswordField } from './components/PasswordField'
 import { useToast } from '@/context/ToastContext'
 import { useTranslation } from 'react-i18next'
 import { isValidPersonName } from '@shared/types'
@@ -120,33 +122,29 @@ export default function Signup() {
 
   return (
     <div
-      className={`w-full flex-1 flex flex-col items-center justify-center px-4 pt-6 sm:pt-8 pb-12 relative overflow-hidden transition-colors ${
-        isDark ? 'bg-[#030708] text-white' : 'bg-[#F8F7F7] text-gray-900'
-      }`}
+      className={`w-full flex-1 flex flex-col items-center justify-center px-4 pt-6 sm:pt-8 pb-12 relative overflow-hidden transition-colors ${isDark ? 'bg-[#030708] text-white' : 'bg-[#F8F7F7] text-gray-900'
+        }`}
     >
       <div className="absolute inset-0 pointer-events-none z-0">
         <img
           src="/images/hero-wireframe.jpg"
           alt="3D Wireframe Terrain Mesh"
-          className={`w-full h-full object-cover object-bottom transition-all ${
-            isDark
-              ? 'opacity-45 brightness-[0.75] contrast-[1.2] mix-blend-screen'
-              : 'opacity-30 mix-blend-multiply filter invert hue-rotate-180 brightness-95 contrast-125'
-          }`}
+          className={`w-full h-full object-cover object-bottom transition-all ${isDark
+            ? 'opacity-45 brightness-[0.75] contrast-[1.2] mix-blend-screen'
+            : 'opacity-30 mix-blend-multiply filter invert hue-rotate-180 brightness-95 contrast-125'
+            }`}
         />
         <div
-          className={`absolute top-0 left-1/2 -translate-x-1/2 w-[750px] h-[350px] blur-[130px] ${
-            isDark
-              ? 'bg-gradient-to-b from-[#00c4de]/15 via-[#007b8b]/6 to-transparent'
-              : 'bg-gradient-to-b from-[#007b8b]/15 via-[#d3f7ff]/30 to-transparent'
-          }`}
+          className={`absolute top-0 left-1/2 -translate-x-1/2 w-[750px] h-[350px] blur-[130px] ${isDark
+            ? 'bg-gradient-to-b from-[#00c4de]/15 via-[#007b8b]/6 to-transparent'
+            : 'bg-gradient-to-b from-[#007b8b]/15 via-[#d3f7ff]/30 to-transparent'
+            }`}
         />
         <div
-          className={`absolute inset-0 bg-gradient-to-b ${
-            isDark
-              ? 'from-[#030708]/90 via-[#030708]/60 to-[#030708]'
-              : 'from-[#F8F7F7]/90 via-[#F8F7F7]/60 to-[#F8F7F7]'
-          }`}
+          className={`absolute inset-0 bg-gradient-to-b ${isDark
+            ? 'from-[#030708]/90 via-[#030708]/60 to-[#030708]'
+            : 'from-[#F8F7F7]/90 via-[#F8F7F7]/60 to-[#F8F7F7]'
+            }`}
         />
         <div
           className="absolute inset-0 opacity-[0.08]"
@@ -160,11 +158,10 @@ export default function Signup() {
 
       <div className="w-full max-w-md relative z-10 mx-auto">
         <div
-          className={`rounded-3xl p-6 sm:p-8 border shadow-2xl text-left transition-all ${
-            isDark
-              ? 'glass-panel border-white/15 bg-[#061417]/95 backdrop-blur-2xl'
-              : 'bg-white border-[#E8E4E3] shadow-gray-200/80'
-          }`}
+          className={`rounded-3xl p-6 sm:p-8 border shadow-2xl text-left transition-all ${isDark
+            ? 'glass-panel border-white/15 bg-[#061417]/95 backdrop-blur-2xl'
+            : 'bg-white border-[#E8E4E3] shadow-gray-200/80'
+            }`}
         >
           <div className="flex flex-col items-center text-center mb-6">
             <Link to="/" className="inline-block mb-3 hover:scale-105 transition-transform">
@@ -175,9 +172,8 @@ export default function Signup() {
               />
             </Link>
             <h1
-              className={`text-2xl sm:text-3xl font-extrabold tracking-tight font-sans flex flex-col items-center gap-1 ${
-                isDark ? 'text-white' : 'text-gray-900'
-              }`}
+              className={`text-2xl sm:text-3xl font-extrabold tracking-tight font-sans flex flex-col items-center gap-1 ${isDark ? 'text-white' : 'text-gray-900'
+                }`}
             >
               <span>{t('auth.signup.title_action')}</span>
               <span>
@@ -193,9 +189,8 @@ export default function Signup() {
             <div className="flex flex-col gap-1">
               <label
                 htmlFor="signup-name"
-                className={`text-xs font-bold uppercase tracking-wide font-mono ${
-                  isDark ? 'text-gray-300' : 'text-gray-700'
-                }`}
+                className={`text-xs font-bold uppercase tracking-wide font-mono ${isDark ? 'text-gray-300' : 'text-gray-700'
+                  }`}
               >
                 {t('auth.signup.name_label')} <span className="text-rose-500 font-bold ml-0.5" aria-hidden="true">*</span>
               </label>
@@ -219,15 +214,14 @@ export default function Signup() {
                 placeholder={t('auth.signup.name_placeholder')}
                 aria-invalid={!!nameError}
                 aria-describedby={nameError ? 'signup-name-error' : undefined}
-                className={`w-full px-4 py-2.5 text-sm rounded-xl border transition-all outline-none ${
-                  nameError
-                    ? isDark
-                      ? 'bg-white/5 border-rose-500 text-white placeholder:text-gray-500 focus:border-rose-500 focus:ring-2 focus:ring-rose-500/20'
-                      : 'bg-white border-rose-500 text-gray-900 placeholder:text-gray-400 focus:border-rose-500 focus:ring-2 focus:ring-rose-500/20 shadow-xs'
-                    : isDark
-                      ? 'border-white/15 bg-black/40 text-white placeholder:text-gray-500 focus:border-[#00c4de] focus:ring-1 focus:ring-[#00c4de]'
-                      : 'border-gray-300 bg-gray-50/70 text-gray-900 placeholder:text-gray-400 focus:bg-white focus:border-[#007b8b] focus:ring-2 focus:ring-[#007b8b]/20 shadow-xs'
-                }`}
+                className={`w-full px-4 py-2.5 text-sm rounded-xl border transition-all outline-none ${nameError
+                  ? isDark
+                    ? 'bg-white/5 border-rose-500 text-white placeholder:text-gray-500 focus:border-rose-500 focus:ring-2 focus:ring-rose-500/20'
+                    : 'bg-white border-rose-500 text-gray-900 placeholder:text-gray-400 focus:border-rose-500 focus:ring-2 focus:ring-rose-500/20 shadow-xs'
+                  : isDark
+                    ? 'border-white/15 bg-black/40 text-white placeholder:text-gray-500 focus:border-[#00c4de] focus:ring-1 focus:ring-[#00c4de]'
+                    : 'border-gray-300 bg-gray-50/70 text-gray-900 placeholder:text-gray-400 focus:bg-white focus:border-[#007b8b] focus:ring-2 focus:ring-[#007b8b]/20 shadow-xs'
+                  }`}
               />
               {nameError && (
                 <p
@@ -243,9 +237,8 @@ export default function Signup() {
             <div className="flex flex-col gap-1">
               <label
                 htmlFor="signup-email"
-                className={`text-xs font-bold uppercase tracking-wide font-mono ${
-                  isDark ? 'text-gray-300' : 'text-gray-700'
-                }`}
+                className={`text-xs font-bold uppercase tracking-wide font-mono ${isDark ? 'text-gray-300' : 'text-gray-700'
+                  }`}
               >
                 {t('auth.signup.email_label')} <span className="text-rose-500 font-bold ml-0.5" aria-hidden="true">*</span>
               </label>
@@ -261,15 +254,14 @@ export default function Signup() {
                 placeholder="name@example.com"
                 aria-invalid={!!emailError}
                 aria-describedby={emailError ? 'signup-email-error' : undefined}
-                className={`w-full px-4 py-2.5 text-sm rounded-xl border transition-all outline-none ${
-                  emailError
-                    ? isDark
-                      ? 'bg-white/5 border-rose-500 text-white placeholder:text-gray-500 focus:border-rose-500 focus:ring-2 focus:ring-rose-500/20'
-                      : 'bg-white border-rose-500 text-gray-900 placeholder:text-gray-400 focus:border-rose-500 focus:ring-2 focus:ring-rose-500/20 shadow-xs'
-                    : isDark
-                      ? 'border-white/15 bg-black/40 text-white placeholder:text-gray-500 focus:border-[#00c4de] focus:ring-1 focus:ring-[#00c4de]'
-                      : 'border-gray-300 bg-gray-50/70 text-gray-900 placeholder:text-gray-400 focus:bg-white focus:border-[#007b8b] focus:ring-2 focus:ring-[#007b8b]/20 shadow-xs'
-                }`}
+                className={`w-full px-4 py-2.5 text-sm rounded-xl border transition-all outline-none ${emailError
+                  ? isDark
+                    ? 'bg-white/5 border-rose-500 text-white placeholder:text-gray-500 focus:border-rose-500 focus:ring-2 focus:ring-rose-500/20'
+                    : 'bg-white border-rose-500 text-gray-900 placeholder:text-gray-400 focus:border-rose-500 focus:ring-2 focus:ring-rose-500/20 shadow-xs'
+                  : isDark
+                    ? 'border-white/15 bg-black/40 text-white placeholder:text-gray-500 focus:border-[#00c4de] focus:ring-1 focus:ring-[#00c4de]'
+                    : 'border-gray-300 bg-gray-50/70 text-gray-900 placeholder:text-gray-400 focus:bg-white focus:border-[#007b8b] focus:ring-2 focus:ring-[#007b8b]/20 shadow-xs'
+                  }`}
               />
               {emailError && (
                 <p
@@ -285,9 +277,8 @@ export default function Signup() {
             <div className="flex flex-col gap-1">
               <label
                 htmlFor="signup-phone"
-                className={`text-xs font-bold uppercase tracking-wide font-mono ${
-                  isDark ? 'text-gray-300' : 'text-gray-700'
-                }`}
+                className={`text-xs font-bold uppercase tracking-wide font-mono ${isDark ? 'text-gray-300' : 'text-gray-700'
+                  }`}
               >
                 {t('auth.signup.phone_label')}
               </label>
@@ -298,121 +289,50 @@ export default function Signup() {
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
                 placeholder={t('auth.signup.phone_placeholder')}
-                className={`w-full px-4 py-2.5 text-sm rounded-xl border transition-all outline-none ${
-                  isDark
-                    ? 'border-white/15 bg-black/40 text-white placeholder:text-gray-500 focus:border-[#00c4de] focus:ring-1 focus:ring-[#00c4de]'
-                    : 'border-gray-300 bg-gray-50/70 text-gray-900 placeholder:text-gray-400 focus:bg-white focus:border-[#007b8b] focus:ring-2 focus:ring-[#007b8b]/20 shadow-xs'
-                }`}
+                className={`w-full px-4 py-2.5 text-sm rounded-xl border transition-all outline-none ${isDark
+                  ? 'border-white/15 bg-black/40 text-white placeholder:text-gray-500 focus:border-[#00c4de] focus:ring-1 focus:ring-[#00c4de]'
+                  : 'border-gray-300 bg-gray-50/70 text-gray-900 placeholder:text-gray-400 focus:bg-white focus:border-[#007b8b] focus:ring-2 focus:ring-[#007b8b]/20 shadow-xs'
+                  }`}
               />
             </div>
 
-            <div className="flex flex-col gap-1">
-              <label
-                htmlFor="signup-pw"
-                className={`text-xs font-bold uppercase tracking-wide font-mono ${
-                  isDark ? 'text-gray-300' : 'text-gray-700'
-                }`}
-              >
-                {t('auth.signup.password_label')} <span className="text-rose-500 font-bold ml-0.5" aria-hidden="true">*</span>
-              </label>
-              <div className="relative">
-                <input
-                  id="signup-pw"
-                  type={showPw ? 'text' : 'password'}
-                  autoComplete="new-password"
-                  value={password}
-                  onChange={(e) => {
-                    setPassword(e.target.value)
-                    if (passwordError) setPasswordError(null)
-                  }}
-                  placeholder={t('auth.signup.password_placeholder')}
-                  aria-invalid={!!passwordError}
-                  aria-describedby={passwordError ? 'signup-pw-error' : undefined}
-                  className={`w-full px-4 py-2.5 pr-10 text-sm rounded-xl border transition-all outline-none ${
-                    passwordError
-                      ? isDark
-                        ? 'bg-white/5 border-rose-500 text-white placeholder:text-gray-500 focus:border-rose-500 focus:ring-2 focus:ring-rose-500/20'
-                        : 'bg-white border-rose-500 text-gray-900 placeholder:text-gray-400 focus:border-rose-500 focus:ring-2 focus:ring-rose-500/20 shadow-xs'
-                      : isDark
-                        ? 'border-white/15 bg-black/40 text-white placeholder:text-gray-500 focus:border-[#00c4de] focus:ring-1 focus:ring-[#00c4de]'
-                        : 'border-gray-300 bg-gray-50/70 text-gray-900 placeholder:text-gray-400 focus:bg-white focus:border-[#007b8b] focus:ring-2 focus:ring-[#007b8b]/20 shadow-xs'
-                  }`}
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPw(!showPw)}
-                  className={`absolute right-3 top-1/2 -translate-y-1/2 p-1 cursor-pointer transition-colors ${
-                    isDark ? 'text-gray-400 hover:text-white' : 'text-gray-400 hover:text-gray-800'
-                  }`}
-                  aria-label={showPw ? t('auth.signup.hide_pw') : t('auth.signup.show_pw')}
-                >
-                  {showPw ? <EyeSlash size={18} /> : <Eye size={18} />}
-                </button>
-              </div>
-              {passwordError && (
-                <p
-                  id="signup-pw-error"
-                  className="mt-1 text-[12px] text-rose-500 dark:text-rose-400 font-medium flex items-center gap-1.5 animate-in fade-in slide-in-from-top-0.5 duration-150"
-                >
-                  <WarningCircle size={14} weight="fill" className="shrink-0" />
-                  <span>{passwordError}</span>
-                </p>
-              )}
-            </div>
+            <PasswordField
+              id="signup-pw"
+              errorId="signup-pw-error"
+              isDark={isDark}
+              label={t('auth.signup.password_label')}
+              value={password}
+              placeholder={t('auth.signup.password_placeholder')}
+              autoComplete="new-password"
+              showPassword={showPw}
+              error={passwordError}
+              showLabel={t('auth.signup.show_pw')}
+              hideLabel={t('auth.signup.hide_pw')}
+              onChange={(val) => {
+                setPassword(val)
+                if (passwordError) setPasswordError(null)
+              }}
+              onToggleShow={() => setShowPw(!showPw)}
+            />
 
-            <div className="flex flex-col gap-1">
-              <label
-                htmlFor="signup-confirm-pw"
-                className={`text-xs font-bold uppercase tracking-wide font-mono ${
-                  isDark ? 'text-gray-300' : 'text-gray-700'
-                }`}
-              >
-                {t('auth.signup.confirm_password_label')} <span className="text-rose-500 font-bold ml-0.5" aria-hidden="true">*</span>
-              </label>
-              <div className="relative">
-                <input
-                  id="signup-confirm-pw"
-                  type={showConfirmPw ? 'text' : 'password'}
-                  autoComplete="new-password"
-                  value={confirmPassword}
-                  onChange={(e) => {
-                    setConfirmPassword(e.target.value)
-                    if (confirmPasswordError) setConfirmPasswordError(null)
-                  }}
-                  placeholder={t('auth.signup.confirm_password_placeholder')}
-                  aria-invalid={!!confirmPasswordError}
-                  aria-describedby={confirmPasswordError ? 'signup-confirm-pw-error' : undefined}
-                  className={`w-full px-4 py-2.5 pr-10 text-sm rounded-xl border transition-all outline-none ${
-                    confirmPasswordError
-                      ? isDark
-                        ? 'bg-white/5 border-rose-500 text-white placeholder:text-gray-500 focus:border-rose-500 focus:ring-2 focus:ring-rose-500/20'
-                        : 'bg-white border-rose-500 text-gray-900 placeholder:text-gray-400 focus:border-rose-500 focus:ring-2 focus:ring-rose-500/20 shadow-xs'
-                      : isDark
-                        ? 'border-white/15 bg-black/40 text-white placeholder:text-gray-500 focus:border-[#00c4de] focus:ring-1 focus:ring-[#00c4de]'
-                        : 'border-gray-300 bg-gray-50/70 text-gray-900 placeholder:text-gray-400 focus:bg-white focus:border-[#007b8b] focus:ring-2 focus:ring-[#007b8b]/20 shadow-xs'
-                  }`}
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowConfirmPw(!showConfirmPw)}
-                  className={`absolute right-3 top-1/2 -translate-y-1/2 p-1 cursor-pointer transition-colors ${
-                    isDark ? 'text-gray-400 hover:text-white' : 'text-gray-400 hover:text-gray-800'
-                  }`}
-                  aria-label={showConfirmPw ? t('auth.signup.hide_pw') : t('auth.signup.show_pw')}
-                >
-                  {showConfirmPw ? <EyeSlash size={18} /> : <Eye size={18} />}
-                </button>
-              </div>
-              {confirmPasswordError && (
-                <p
-                  id="signup-confirm-pw-error"
-                  className="mt-1 text-[12px] text-rose-500 dark:text-rose-400 font-medium flex items-center gap-1.5 animate-in fade-in slide-in-from-top-0.5 duration-150"
-                >
-                  <WarningCircle size={14} weight="fill" className="shrink-0" />
-                  <span>{confirmPasswordError}</span>
-                </p>
-              )}
-            </div>
+            <PasswordField
+              id="signup-confirm-pw"
+              errorId="signup-confirm-pw-error"
+              isDark={isDark}
+              label={t('auth.signup.confirm_password_label')}
+              value={confirmPassword}
+              placeholder={t('auth.signup.confirm_password_placeholder')}
+              autoComplete="new-password"
+              showPassword={showConfirmPw}
+              error={confirmPasswordError}
+              showLabel={t('auth.signup.show_pw')}
+              hideLabel={t('auth.signup.hide_pw')}
+              onChange={(val) => {
+                setConfirmPassword(val)
+                if (confirmPasswordError) setConfirmPasswordError(null)
+              }}
+              onToggleShow={() => setShowConfirmPw(!showConfirmPw)}
+            />
 
 
             <div className="flex items-start gap-2.5 my-1">
@@ -421,15 +341,13 @@ export default function Signup() {
                 type="checkbox"
                 checked={agreeTerms}
                 onChange={(e) => setAgreeTerms(e.target.checked)}
-                className={`w-4 h-4 mt-0.5 rounded cursor-pointer ${
-                  isDark ? 'accent-[#00c4de]' : 'accent-[#007b8b]'
-                }`}
+                className={`w-4 h-4 mt-0.5 rounded cursor-pointer ${isDark ? 'accent-[#00c4de]' : 'accent-[#007b8b]'
+                  }`}
               />
               <label
                 htmlFor="signup-terms"
-                className={`text-[11px] leading-relaxed cursor-pointer ${
-                  isDark ? 'text-gray-400' : 'text-gray-600'
-                }`}
+                className={`text-[11px] leading-relaxed cursor-pointer ${isDark ? 'text-gray-400' : 'text-gray-600'
+                  }`}
               >
                 {t('auth.signup.terms_agree_prefix')}
                 <Link
@@ -456,11 +374,10 @@ export default function Signup() {
             <button
               type="submit"
               disabled={isLoading}
-              className={`w-full py-3.5 font-bold text-sm rounded-full shadow-lg disabled:opacity-50 disabled:cursor-not-allowed active:scale-[0.98] transition-all flex items-center justify-center gap-2 cursor-pointer ${
-                isDark
-                  ? 'bg-[#00c4de] hover:bg-[#38dbf1] text-black shadow-[#00c4de]/25'
-                  : 'bg-[#007b8b] hover:bg-[#00606d] text-white shadow-[#007b8b]/25'
-              }`}
+              className={`w-full py-3.5 font-bold text-sm rounded-full shadow-lg disabled:opacity-50 disabled:cursor-not-allowed active:scale-[0.98] transition-all flex items-center justify-center gap-2 cursor-pointer ${isDark
+                ? 'bg-[#00c4de] hover:bg-[#38dbf1] text-black shadow-[#00c4de]/25'
+                : 'bg-[#007b8b] hover:bg-[#00606d] text-white shadow-[#007b8b]/25'
+                }`}
             >
               {isLoading ? (
                 <>
@@ -472,46 +389,23 @@ export default function Signup() {
               )}
             </button>
 
-            <div className="relative flex items-center justify-center my-1.5 w-full">
-              <div className="absolute inset-0 flex items-center">
-                <div className={`w-full border-t ${isDark ? 'border-white/10' : 'border-gray-200'}`} />
-              </div>
-              <div className="relative flex justify-center text-xs">
-                <span
-                  className={`px-4 text-[11px] font-mono uppercase tracking-widest ${
-                    isDark ? 'bg-[#061417] text-gray-400' : 'bg-white text-gray-400'
-                  }`}
-                >
-                  {t('auth.signup.or')}
-                </span>
-              </div>
-            </div>
-
-            <button
-              type="button"
+            <GoogleAuthDividerButton
+              isDark={isDark}
+              orLabel={t('auth.signup.or')}
+              buttonLabel={t('auth.signup.google')}
               onClick={handleGoogleSignup}
-              className={`w-full flex items-center justify-center gap-3 py-3 px-4 rounded-full border text-sm font-semibold transition-all shadow-xs active:scale-[0.98] cursor-pointer ${
-                isDark
-                  ? 'border-white/15 bg-white/5 hover:bg-white/10 text-white'
-                  : 'border-gray-300 bg-white hover:bg-gray-50 text-gray-800 shadow-gray-200/50'
-              }`}
-            >
-              <img src="/brand/google-g.png" alt="Google" className="w-5 h-5 object-contain" />
-              <span>{t('auth.signup.google')}</span>
-            </button>
+            />
           </form>
 
           <div
-            className={`text-center text-xs mt-5 pt-4 border-t ${
-              isDark ? 'text-gray-400 border-white/10' : 'text-gray-600 border-gray-100'
-            }`}
+            className={`text-center text-xs mt-5 pt-4 border-t ${isDark ? 'text-gray-400 border-white/10' : 'text-gray-600 border-gray-100'
+              }`}
           >
             <span>{t('auth.signup.has_account')} </span>
             <Link
               to="/login"
-              className={`font-bold hover:underline ${
-                isDark ? 'text-[#00c4de]' : 'text-[#007b8b]'
-              }`}
+              className={`font-bold hover:underline ${isDark ? 'text-[#00c4de]' : 'text-[#007b8b]'
+                }`}
             >
               {t('auth.signup.go_login')}
             </Link>
