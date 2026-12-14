@@ -142,6 +142,7 @@ export interface TimoConfig {
 
 export interface FewShotSupportConfig {
   shots_per_class: number
+  min_shots_per_class: number
   num_anchors: number
   num_medoids: number
   min_crop_size: number
@@ -300,6 +301,7 @@ export interface ClassifierRebuildRequest {
   alpha?: number
   beta?: number
   shots_per_class?: number
+  min_shots_per_class?: number
   num_anchors?: number
   num_medoids?: number
   min_sharpness?: number

@@ -23,6 +23,7 @@ import {
   parseAiEdgeParamKey,
   parseTypedAiValue,
 } from './aiConfigParams'
+import { validateShotBounds } from '@/features/aiops/constants/mlopsLabels'
 import {
   ArrowsClockwise,
   CircleNotch,
@@ -979,6 +980,23 @@ export default function SystemSettingsPage() {
         if (!parsed.ok) {
           toast.warning(parsed.error)
           return
+        }
+        if (
+          aiTarget.group === 'few_shot_support' &&
+          (aiTarget.field === 'min_shots_per_class' || aiTarget.field === 'shots_per_class')
+        ) {
+          const siblingKey =
+            aiTarget.field === 'min_shots_per_class'
+              ? 'ai.few_shot_support.shots_per_class'
+              : 'ai.few_shot_support.min_shots_per_class'
+          const siblingVal = rawParameters.find((p) => p.key === siblingKey)?.value
+          const minShots = aiTarget.field === 'min_shots_per_class' ? parsed.value : siblingVal
+          const maxShots = aiTarget.field === 'shots_per_class' ? parsed.value : siblingVal
+          const shotError = validateShotBounds(minShots, maxShots)
+          if (shotError) {
+            toast.warning(shotError)
+            return
+          }
         }
         const updatedGroup = await AiopsService.updateConfigGroup(aiTarget.group, {
           [aiTarget.field]: parsed.value,
