@@ -7,7 +7,7 @@ import {
   Copy,
   Flag,
 } from '@phosphor-icons/react'
-import type { SignItem } from '@/data'
+import type { SignItem } from '@/features/product/constants/signCategories'
 import type { CategoryMeta } from './ProductMapSidebar'
 
 interface SignInspectorCardProps {

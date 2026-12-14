@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import { ShieldCheck, Sparkle, TrafficSignal, Coins } from '@phosphor-icons/react'
-import type { ReviewerMetrics } from '@/data'
+import type { ReviewerMetrics } from '@/features/review/types'
 
 interface ReviewerStatsCardsProps {
   stats: ReviewerMetrics

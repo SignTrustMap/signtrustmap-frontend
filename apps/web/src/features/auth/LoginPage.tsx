@@ -11,7 +11,7 @@ import { useTranslation } from 'react-i18next'
 import { useAuth } from '@/context/AuthContext'
 import { authService } from '@/api/services/auth.service'
 import { env } from '@/config/env'
-import { mockDemoAccounts, type DemoUserAccount } from '@/data'
+import { demoAccounts, type DemoUserAccount } from '@/features/auth/demoAccounts'
 
 /**
  * Authentication and Login view for the Community Portal.
@@ -105,8 +105,8 @@ export default function Login() {
     }
   }, [location.search, t, toast])
 
-  const leftAccounts = mockDemoAccounts.slice(0, 3)
-  const rightAccounts = mockDemoAccounts.slice(3)
+  const leftAccounts = demoAccounts.slice(0, 3)
+  const rightAccounts = demoAccounts.slice(3)
 
   function handleSecretFill(acc: DemoUserAccount) {
     setEmail(acc.email)

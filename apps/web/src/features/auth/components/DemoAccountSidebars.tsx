@@ -1,4 +1,4 @@
-import type { DemoUserAccount } from '@/data'
+import type { DemoUserAccount } from '@/features/auth/demoAccounts'
 
 interface DemoAccountSidebarsProps {
   leftAccounts: DemoUserAccount[]

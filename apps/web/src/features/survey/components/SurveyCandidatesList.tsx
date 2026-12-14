@@ -1,6 +1,6 @@
 import { CheckCircle, Clock, WarningCircle } from '@phosphor-icons/react'
 import { useTranslation } from 'react-i18next'
-import type { ExtractedCandidateItem } from '@/data'
+import type { ExtractedCandidateItem } from '@/features/survey/types'
 
 interface SurveyCandidatesListProps {
   candidates: ExtractedCandidateItem[]

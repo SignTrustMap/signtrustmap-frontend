@@ -1,10 +1,9 @@
 import { useEffect, useRef } from 'react'
-import { useTranslation } from 'react-i18next'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
-import { ArrowsOutSimple, Plus, Minus } from '@phosphor-icons/react'
 import { useTheme } from '@/context/ThemeContext'
 import { createTileLayer, setupLeafletDefaultIcons } from '@shared/map'
+import { PhotoMapControls } from './PhotoMapControls'
 
 // Initialize default Leaflet marker assets safely
 setupLeafletDefaultIcons()
@@ -33,7 +32,6 @@ export function PhotoLocationPicker({
   height = '320px',
 }: PhotoLocationPickerProps) {
   const { isDark } = useTheme()
-  const { t } = useTranslation('common')
   const mapContainerRef = useRef<HTMLDivElement>(null)
   const mapInstanceRef = useRef<L.Map | null>(null)
   const startMarkerRef = useRef<L.Marker | null>(null)
@@ -361,57 +359,13 @@ export function PhotoLocationPicker({
     <div className="relative isolate z-0 rounded-2xl overflow-hidden border border-gray-200 dark:border-white/10 shadow-sm">
       <div ref={mapContainerRef} style={{ height, width: '100%' }} />
 
-      {/* Floating Map Controls: Bottom Right Stack */}
-      <div className="absolute right-3.5 bottom-3.5 z-[1000] flex flex-col items-center gap-2 pointer-events-auto">
-        {/* Recenter Route Bounds (Only for Video with Both S & D) */}
-        {mode === 'video_gpx' && hasLocation && endLat != null && endLng != null && (
-          <button
-            type="button"
-            onClick={handleResetView}
-            title={t('survey.map_fit_route')}
-            className={`w-9 h-9 rounded-xl border shadow-md flex items-center justify-center transition-colors cursor-pointer active:scale-95 ${
-              isDark
-                ? 'bg-[#071317] border-white/10 text-gray-200 hover:bg-white/10'
-                : 'bg-white border-gray-200 text-gray-700 hover:bg-gray-50'
-            }`}
-          >
-            <ArrowsOutSimple size={16} weight="bold" />
-          </button>
-        )}
-
-        {/* Zoom In & Zoom Out Stack (Google Maps Style) */}
-        <div
-          className={`flex flex-col rounded-xl border shadow-md overflow-hidden ${
-            isDark
-              ? 'bg-[#071317] border-white/10 text-gray-100'
-              : 'bg-white border-gray-200 text-gray-800'
-          }`}
-        >
-          <button
-            type="button"
-            onClick={handleZoomIn}
-            className={`w-9 h-8 flex items-center justify-center transition-colors cursor-pointer active:bg-gray-200 dark:active:bg-white/20 ${
-              isDark ? 'hover:bg-white/10' : 'hover:bg-gray-100'
-            }`}
-            title={t('survey.map_zoom_in')}
-          >
-            <Plus size={16} weight="bold" />
-          </button>
-
-          <div className={`w-full h-px ${isDark ? 'bg-white/10' : 'bg-gray-200'}`} />
-
-          <button
-            type="button"
-            onClick={handleZoomOut}
-            className={`w-9 h-8 flex items-center justify-center transition-colors cursor-pointer active:bg-gray-200 dark:active:bg-white/20 ${
-              isDark ? 'hover:bg-white/10' : 'hover:bg-gray-100'
-            }`}
-            title={t('survey.map_zoom_out')}
-          >
-            <Minus size={16} weight="bold" />
-          </button>
-        </div>
-      </div>
+      <PhotoMapControls
+        isDark={isDark}
+        showFitRoute={mode === 'video_gpx' && hasLocation && endLat != null && endLng != null}
+        onResetView={handleResetView}
+        onZoomIn={handleZoomIn}
+        onZoomOut={handleZoomOut}
+      />
     </div>
   )
 }

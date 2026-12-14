@@ -10,15 +10,16 @@ import {
   Copy,
   MagnifyingGlassPlus,
   ChartBar,
-  CheckCircle,
 } from '@phosphor-icons/react'
 import { useTheme } from '@/context/ThemeContext'
 import { useTranslation } from 'react-i18next'
 import { Modal } from '@/components/common/Modal'
 import { SurveyRouteMap } from './SurveyRouteMap'
+import { SurveyDetailCandidatesCard } from './SurveyDetailCandidatesCard'
+import { SurveyImageLightbox } from './SurveyImageLightbox'
 import { submissionsService } from '@/api/services/submissions.service'
 import { resolveImageUrl } from '@/features/product/utils/signUrlHelpers'
-import type { SurveySubmissionItem, ExtractedCandidateItem } from '@/data'
+import type { SurveySubmissionItem, ExtractedCandidateItem } from '@/features/survey/types'
 import type { SubmissionStatus } from '@shared/types'
 
 interface SurveyDetailModalProps {
@@ -557,105 +558,22 @@ export function SurveyDetailModal({
             </div>
 
             {/* 5. Detected Traffic Signs Card */}
-            <div className={`${cardClass} space-y-3`}>
-              <h3 className="text-sm font-extrabold text-gray-900 dark:text-white">
-                {t('survey.detail.detected_signs_title', { count: displayCandidates.length })}
-              </h3>
-
-              {displayCandidates.length === 0 ? (
-                <p className="text-xs text-gray-500 dark:text-gray-400 py-3 text-center">
-                  {t('survey.candidates_empty')}
-                </p>
-              ) : (
-                <div className="space-y-2.5">
-                  {displayCandidates.map((cand) => {
-                    const confPct =
-                      cand.confidence <= 1
-                        ? (cand.confidence * 100).toFixed(2)
-                        : cand.confidence.toFixed(2)
-
-                    return (
-                      <div
-                        key={cand.id}
-                        onClick={() => setSelectedCandidate(cand)}
-                        className={`p-3 rounded-xl border flex items-center gap-3.5 transition-colors ${
-                          isDark
-                            ? 'bg-white/[0.02] border-white/10 hover:bg-white/[0.05]'
-                            : 'bg-gray-50/70 border-gray-200 hover:bg-gray-50'
-                        }`}
-                      >
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation()
-                            if (cand.cropImageUrl) setZoomedImageUrl(cand.cropImageUrl)
-                          }}
-                          className="relative w-14 h-14 rounded-xl overflow-hidden border border-gray-200 dark:border-white/10 bg-gray-100 dark:bg-black/30 shrink-0 cursor-pointer group"
-                        >
-                          {cand.cropImageUrl ? (
-                            <img
-                              src={cand.cropImageUrl}
-                              alt={cand.signName}
-                              className="w-full h-full object-cover"
-                            />
-                          ) : (
-                            <div className="w-full h-full flex items-center justify-center text-xs font-mono font-bold text-gray-400">
-                              {cand.signCode}
-                            </div>
-                          )}
-                          <span className="absolute bottom-1 right-1 w-4 h-4 rounded-full bg-black/65 text-white flex items-center justify-center">
-                            <MagnifyingGlassPlus size={10} weight="bold" />
-                          </span>
-                        </button>
-
-                        <div className="min-w-0 flex-1 space-y-1">
-                          <div className="flex items-center gap-2 flex-wrap">
-                            <span className="px-2 py-0.5 rounded-md text-[11px] font-mono font-bold bg-[#007b8b]/10 dark:bg-[#00c4de]/15 text-[#007b8b] dark:text-[#00c4de] border border-[#007b8b]/20 dark:border-[#00c4de]/30">
-                              {cand.signCode}
-                            </span>
-                            <span className="text-xs sm:text-sm font-bold text-gray-900 dark:text-white truncate">
-                              {cand.signName}
-                            </span>
-                          </div>
-
-                          <div className="flex items-center gap-1.5 text-xs font-semibold text-emerald-600 dark:text-emerald-400">
-                            <CheckCircle size={14} weight="fill" />
-                            <span>{t('survey.detail.confidence_label', { value: confPct })}</span>
-                          </div>
-                        </div>
-                      </div>
-                    )
-                  })}
-                </div>
-              )}
-            </div>
+            <SurveyDetailCandidatesCard
+              isDark={isDark}
+              cardClass={cardClass}
+              candidates={displayCandidates}
+              onSelectCandidate={setSelectedCandidate}
+              onZoomImage={setZoomedImageUrl}
+            />
           </div>
         </div>
       </Modal>
 
-      {/* Lightbox for zooming photo / sign crop */}
-      <Modal
-        isOpen={Boolean(zoomedImageUrl)}
+      <SurveyImageLightbox
+        imageUrl={zoomedImageUrl}
+        alt={noteText}
         onClose={() => setZoomedImageUrl(null)}
-        maxWidth="max-w-3xl"
-      >
-        <div className="relative rounded-2xl overflow-hidden bg-black border border-white/15 shadow-2xl">
-          <button
-            type="button"
-            onClick={() => setZoomedImageUrl(null)}
-            className="absolute top-3 right-3 z-10 p-2 rounded-full bg-black/70 text-white hover:bg-black transition-colors cursor-pointer"
-          >
-            <X size={18} />
-          </button>
-          {zoomedImageUrl && (
-            <img
-              src={zoomedImageUrl}
-              alt={noteText}
-              className="w-full max-h-[82vh] object-contain mx-auto"
-            />
-          )}
-        </div>
-      </Modal>
+      />
     </>
   )
 }

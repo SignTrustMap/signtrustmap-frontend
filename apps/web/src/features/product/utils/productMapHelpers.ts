@@ -1,6 +1,6 @@
 import L from 'leaflet'
 import type { TFunction } from 'i18next'
-import type { SignItem } from '@/data'
+import type { SignItem } from '@/features/product/constants/signCategories'
 import type { RouteSign } from '@shared/types'
 import type { CategoryMeta } from '../components/ProductMapSidebar'
 

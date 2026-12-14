@@ -3,7 +3,7 @@ import { Plus, VideoCamera, CircleNotch } from '@phosphor-icons/react'
 import { useTranslation } from 'react-i18next'
 import { STANDARD_PAGE_SIZE_OPTIONS } from '@shared/ui'
 import { Pagination } from '@/components/common/Pagination'
-import type { SurveySubmissionItem } from '@/data'
+import type { SurveySubmissionItem } from '@/features/survey/types'
 
 interface SurveyHistoryTableProps<T extends SurveySubmissionItem> {
   isDark: boolean

@@ -1,6 +1,6 @@
 import { useTheme } from '@/context/ThemeContext'
 import { useTranslation } from 'react-i18next'
-import { sponsorList } from '@/data'
+import { sponsorList } from '@/features/home/constants/sponsors'
 
 /**
  * Infinite-scroll marquee displaying AI & tech ecosystem sponsor logos.

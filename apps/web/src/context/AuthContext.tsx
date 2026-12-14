@@ -1,5 +1,5 @@
 import { createContext, useContext, useState, useEffect, useCallback, type ReactNode } from 'react'
-import type { DemoUserAccount } from '@/data'
+import type { DemoUserAccount } from '@/features/auth/demoAccounts'
 import { authService, type AuthRegisterPayload } from '@/api/services/auth.service'
 import { walletService } from '@/api/services/wallet.service'
 import { normalizeBackendRole } from '@shared/types'

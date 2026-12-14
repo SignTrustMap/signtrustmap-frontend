@@ -284,7 +284,7 @@ export default function WalletPage() {
           title={t('wallet.title')}
         />
 
-        {/* ─── Top-level Navigation Tabs (Cách 1) ──────────────────────── */}
+        {/* ─── Top-level Navigation Tabs ───────────────────────────────── */}
         <WalletTabsHeader
           isDark={isDark}
           activeTab={activeTab}
@@ -292,7 +292,7 @@ export default function WalletPage() {
           onSelectTab={handleSelectTab}
         />
 
-        {/* ─── TAB 1: Nạp Credits (Dedicated Checkout Workflow) ───────── */}
+        {/* ─── TAB 1: Top-up Credits (Dedicated Checkout Workflow) ─────── */}
         {activeTab === 'TOPUP' && (
           <WalletTopupTab
             isDark={isDark}
@@ -314,7 +314,7 @@ export default function WalletPage() {
           />
         )}
 
-        {/* ─── TAB 2: Nhiệm vụ đóng góp (Dedicated Contributor Hub) ───── */}
+        {/* ─── TAB 2: Contributor Missions (Dedicated Contributor Hub) ───── */}
         {activeTab === 'MISSIONS' && (
           <WalletMissionsTab
             isDark={isDark}

@@ -587,21 +587,21 @@ export function useProductMap({
         setIsPlaceDetailOpen(false)
 
         // Google Maps Camera Motion:
-        // 1. Dời camera qua vị trí hiện tại của người dùng (User GPS)
-        // 2. Sau đó zoom out mở rộng tầm nhìn để thấy toàn bộ tuyến đường (fitBounds)
+        // 1. Pan camera to the user's current position (User GPS)
+        // 2. Then zoom out to fit the entire route (fitBounds)
         if (mapInstanceRef.current) {
           const map = mapInstanceRef.current
           const originLat = userOrigin[1]
           const originLng = userOrigin[0]
 
           if (animateCameraTransition) {
-            // Bước 1: Lướt camera qua vị trí hiện tại
+            // Step 1: Fly camera to the user's current position
             map.flyTo([originLat, originLng], 15, {
               duration: 0.8,
               easeLinearity: 0.3,
             })
 
-            // Bước 2: Sau khi lướt về vị trí hiện tại, zoom out bao quát toàn bộ lộ trình
+            // Step 2: After panning to current position, zoom out to fit the full route
             setTimeout(() => {
               if (mapInstanceRef.current) {
                 const latLngs = route.coordinates.map(
@@ -615,7 +615,7 @@ export function useProductMap({
               }
             }, 650)
           } else {
-            // Khi đổi phương tiện: chỉ fitBounds trực tiếp
+            // When switching transport mode: fitBounds directly
             const latLngs = route.coordinates.map(
               (c): [number, number] => [c[1], c[0]]
             )

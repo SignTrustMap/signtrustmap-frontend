@@ -8,7 +8,7 @@ import {
   ShieldCheck,
   Flag,
 } from '@phosphor-icons/react'
-import { signCategories, type SignItem } from '@/data'
+import { signCategories, type SignItem } from '@/features/product/constants/signCategories'
 
 export interface CategoryMeta {
   code: string

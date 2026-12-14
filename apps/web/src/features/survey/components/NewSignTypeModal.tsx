@@ -166,7 +166,7 @@ export function NewSignTypeModal({
 
         {/* ─── Form Container with Scroll ───────────────────────────────────────────── */}
         <form onSubmit={handleSubmit} className="space-y-5 max-h-[calc(85vh-200px)] overflow-y-auto pr-1">
-          {/* Section 1: Thông tin biển báo */}
+          {/* Section 1: Sign Information */}
           <div
             className={`p-4 sm:p-5 rounded-2xl border space-y-4 ${
               isDark ? 'bg-white/[0.02] border-white/10' : 'bg-gray-50/70 border-gray-200'
@@ -209,7 +209,7 @@ export function NewSignTypeModal({
             </div>
           </div>
 
-          {/* Section 2: Ảnh chụp thực tế minh chứng */}
+          {/* Section 2: Photographic Evidence */}
           <div
             className={`p-4 sm:p-5 rounded-2xl border space-y-3 ${
               isDark ? 'bg-white/[0.02] border-white/10' : 'bg-gray-50/70 border-gray-200'
@@ -264,7 +264,7 @@ export function NewSignTypeModal({
             )}
           </div>
 
-          {/* Section 3: Vị trí & Tọa độ thực địa */}
+          {/* Section 3: Field Location & Coordinates */}
           <div
             className={`p-4 sm:p-5 rounded-2xl border space-y-3 ${
               isDark ? 'bg-white/[0.02] border-white/10' : 'bg-gray-50/70 border-gray-200'
@@ -326,7 +326,7 @@ export function NewSignTypeModal({
             </div>
           </div>
 
-          {/* Section 4: Lý do hoặc ghi chú cho Staff */}
+          {/* Section 4: Reason or Notes for Staff */}
           <div
             className={`p-4 sm:p-5 rounded-2xl border space-y-2 ${
               isDark ? 'bg-white/[0.02] border-white/10' : 'bg-gray-50/70 border-gray-200'

@@ -4,7 +4,7 @@ import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import { createTileLayer } from '@shared/map'
 import { useTheme } from '@/context/ThemeContext'
-import type { ExtractedCandidateItem } from '@/data'
+import type { ExtractedCandidateItem } from '@/features/survey/types'
 
 interface SurveyRouteMapProps {
   routePoints?: [number, number][]
@@ -113,11 +113,11 @@ export function SurveyRouteMap({
     candidates.forEach((cand) => {
       const isSelected = cand.id === selectedCandidateId
 
-      let bgHex = '#ef4444' // P - Cấm
-      if (cand.category === 'W') bgHex = '#f59e0b' // Cảnh báo
-      if (cand.category === 'R') bgHex = '#007b8b' // Hiệu lệnh
-      if (cand.category === 'I') bgHex = '#00c4de' // Chỉ dẫn
-      if (cand.category === 'S') bgHex = '#6b7280' // Phụ
+      let bgHex = '#ef4444' // P - Prohibition
+      if (cand.category === 'W') bgHex = '#f59e0b' // Warning
+      if (cand.category === 'R') bgHex = '#007b8b' // Regulatory
+      if (cand.category === 'I') bgHex = '#00c4de' // Informational
+      if (cand.category === 'S') bgHex = '#6b7280' // Supplementary
 
       const size = isSelected ? 34 : 28
       const borderWidth = isSelected ? 3 : 2

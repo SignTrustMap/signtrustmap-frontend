@@ -1,7 +1,3 @@
-/**
- * Centralized mock user data for demo & rapid testing
- */
-
 export type UserRole =
   | 'DRIVER'
   | 'SURVEYOR'
@@ -32,32 +28,7 @@ export interface DemoUserAccount {
   joinDate?: string
 }
 
-export function normalizeRole(role?: string): 'driver' | 'surveyor' | 'reviewer' | 'staff' | 'admin' {
-  const r = (role || '').trim().toLowerCase()
-  if (r === 'admin') return 'admin'
-  if (r === 'staff') return 'staff'
-  if (r === 'reviewer') return 'reviewer'
-  if (r === 'surveyor') return 'surveyor'
-  return 'driver'
-}
-
-export function formatRoleName(role?: string): 'Driver' | 'Surveyor' | 'Reviewer' | 'Staff' | 'Admin' {
-  const normalized = normalizeRole(role)
-  switch (normalized) {
-    case 'admin':
-      return 'Admin'
-    case 'staff':
-      return 'Staff'
-    case 'reviewer':
-      return 'Reviewer'
-    case 'surveyor':
-      return 'Surveyor'
-    default:
-      return 'Driver'
-  }
-}
-
-export const mockDemoAccounts: DemoUserAccount[] = [
+export const demoAccounts: DemoUserAccount[] = [
   {
     id: 'demo-driver',
     role: 'driver',

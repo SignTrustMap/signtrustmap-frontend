@@ -9,7 +9,7 @@ import {
   Flag,
 } from '@phosphor-icons/react'
 import { useTheme } from '@/context/ThemeContext'
-import type { ReviewHistoryItem } from '@/data'
+import type { ReviewHistoryItem } from '@/features/review/types'
 
 interface ReviewHistoryDrawerProps {
   isOpen: boolean

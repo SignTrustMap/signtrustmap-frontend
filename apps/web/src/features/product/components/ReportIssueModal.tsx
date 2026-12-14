@@ -16,7 +16,7 @@ import { useToast } from '@/context/ToastContext'
 import { Modal } from '@/components/common/Modal'
 import { CustomSelect } from '@/components/common/CustomSelect'
 import { signsService } from '@/api/services/signs.service'
-import type { SignItem } from '@/data'
+import type { SignItem } from '@/features/product/constants/signCategories'
 
 interface ReportIssueModalProps {
   isOpen: boolean
@@ -144,7 +144,7 @@ export function ReportIssueModal({
           onSubmit={handleSubmit}
           className="space-y-5 max-h-[calc(85vh-200px)] overflow-y-auto pr-1"
         >
-          {/* Section 1: Thông tin biển báo cần phản ánh */}
+          {/* Section 1: Target sign details */}
           <div
             className={`p-4 sm:p-5 rounded-2xl border space-y-4 ${
               isDark ? 'bg-white/[0.02] border-white/10' : 'bg-gray-50/70 border-gray-200'
@@ -220,7 +220,7 @@ export function ReportIssueModal({
             </div>
           </div>
 
-          {/* Section 2: Ảnh chụp thực tế minh chứng (Photographic Evidence) */}
+          {/* Section 2: Photographic Evidence */}
           <div
             className={`p-4 sm:p-5 rounded-2xl border space-y-3 ${
               isDark ? 'bg-white/[0.02] border-white/10' : 'bg-gray-50/70 border-gray-200'
@@ -279,7 +279,7 @@ export function ReportIssueModal({
             )}
           </div>
 
-          {/* Section 3: Vị trí & Tọa độ thực địa */}
+          {/* Section 3: Field Location & Coordinates */}
           <div
             className={`p-4 sm:p-5 rounded-2xl border space-y-3 ${
               isDark ? 'bg-white/[0.02] border-white/10' : 'bg-gray-50/70 border-gray-200'
@@ -336,7 +336,7 @@ export function ReportIssueModal({
             </div>
           </div>
 
-          {/* Section 4: Mô tả chi tiết sự cố thực địa */}
+          {/* Section 4: Detailed Field Issue Description */}
           <div
             className={`p-4 sm:p-5 rounded-2xl border space-y-2 ${
               isDark ? 'bg-white/[0.02] border-white/10' : 'bg-gray-50/70 border-gray-200'
