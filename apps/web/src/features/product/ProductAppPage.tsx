@@ -171,7 +171,7 @@ export default function ProductApp() {
 
                 {/* 3D Tilted Android Device */}
                 <div
-                  className="relative w-[248px] sm:w-[272px] rounded-[2.4rem] p-[10px] bg-gradient-to-br from-[#353f47] via-[#1b2126] to-[#0c1013] border border-white/20"
+                  className="relative w-[248px] sm:w-[272px] rounded-[2.4rem] p-2.5 bg-gradient-to-br from-[#353f47] via-[#1b2126] to-[#0c1013] border border-white/20"
                   style={{
                     transform: 'rotateY(-16deg) rotateX(6deg) rotateZ(2deg)',
                     transformStyle: 'preserve-3d',

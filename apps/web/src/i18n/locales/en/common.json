@@ -1072,6 +1072,7 @@
     "flag_modal_badge": "Anomaly Flagging",
     "flag_modal_title": "Flag Anomaly Report",
     "flag_modal_subtitle": "Select flag reason to escalate to Ops staff for moderation",
+    "flag_prompt": "Select a reason to flag this sign candidate:",
     "flag_reason_blurry": "Blurry / Poor lighting / Glare",
     "flag_reason_blurry_desc": "Image lacks sharpness or lighting to recognize sign",
     "flag_reason_obstructed": "Obstructed sign",

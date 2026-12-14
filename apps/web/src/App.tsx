@@ -80,7 +80,7 @@ function RoleRoute({
   const { user, isAuthenticated, isLoading } = useAuth()
   const location = useLocation()
 
-  if (isLoading) return null
+  if (isLoading) return <PageLoadingFallback />
 
   if (!isAuthenticated) {
     return <Navigate to="/login" state={{ from: location.pathname }} replace />
@@ -107,7 +107,7 @@ function ProtectedRoute({ children }: { children: React.ReactNode }) {
   const { isAuthenticated, isLoading } = useAuth()
   const location = useLocation()
 
-  if (isLoading) return null
+  if (isLoading) return <PageLoadingFallback />
   if (!isAuthenticated) {
     return <Navigate to="/login" state={{ from: location.pathname }} replace />
   }
@@ -120,7 +120,7 @@ function ProtectedRoute({ children }: { children: React.ReactNode }) {
  */
 function GuestOnlyRoute({ children }: { children: React.ReactNode }) {
   const { isAuthenticated, isLoading } = useAuth()
-  if (isLoading) return null
+  if (isLoading) return <PageLoadingFallback />
   if (isAuthenticated) {
     return <Navigate to="/" replace />
   }

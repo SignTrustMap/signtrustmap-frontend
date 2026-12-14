@@ -458,7 +458,7 @@ export function NavigationRoutePanel({
                         <div className="text-xs font-bold leading-tight">{cat.title}</div>
                       </div>
                       <span
-                        className={`w-4 h-4 rounded-[5px] border flex items-center justify-center shrink-0 transition-colors ${
+                        className={`w-4 h-4 rounded-sm border flex items-center justify-center shrink-0 transition-colors ${
                           isChecked
                             ? `${cat.checkboxBgClass} text-white`
                             : 'border-gray-300 dark:border-white/25 bg-transparent'
@@ -698,7 +698,7 @@ export function NavigationRoutePanel({
                   }`}
                 >
                   <span
-                    className={`w-3.5 h-3.5 rounded-[4px] border flex items-center justify-center shrink-0 transition-colors ${
+                    className={`w-3.5 h-3.5 rounded-sm border flex items-center justify-center shrink-0 transition-colors ${
                       isProhibitoryHidden
                         ? 'border-gray-300 dark:border-white/20 bg-transparent'
                         : 'border-red-500 bg-red-500 text-white'
@@ -725,7 +725,7 @@ export function NavigationRoutePanel({
                   }`}
                 >
                   <span
-                    className={`w-3.5 h-3.5 rounded-[4px] border flex items-center justify-center shrink-0 transition-colors ${
+                    className={`w-3.5 h-3.5 rounded-sm border flex items-center justify-center shrink-0 transition-colors ${
                       isWarningHidden
                         ? 'border-gray-300 dark:border-white/20 bg-transparent'
                         : 'border-amber-500 bg-amber-500 text-white'

@@ -27,6 +27,27 @@ export default defineConfig({
       'react-i18next',
     ],
   },
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (!id.includes('node_modules')) return
+          if (id.includes('react-dom') || id.includes('react-router-dom') || id.includes('/react/')) {
+            return 'react-vendor'
+          }
+          if (id.includes('leaflet') || id.includes('maplibre')) {
+            return 'map-vendor'
+          }
+          if (id.includes('i18next')) {
+            return 'i18n-vendor'
+          }
+          if (id.includes('@phosphor-icons')) {
+            return 'icons-vendor'
+          }
+        },
+      },
+    },
+  },
   server: {
     port: 5173,
     proxy: {
